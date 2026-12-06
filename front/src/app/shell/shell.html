@@ -1,0 +1,43 @@
+<a class="skip" href="#contenido">Saltar al contenido</a>
+<aside class="side">
+  <mg-shader-backdrop class="backdrop" [frameMs]="80" />
+  <div class="side-head">
+    <mg-brand [link]="home()" [destination]="home() === '/migrar' ? 'Migrar' : 'Historial'" />
+    <button type="button" class="toggle" (click)="toggle()" [attr.aria-expanded]="!collapsed()" [attr.aria-label]="collapsed() ? 'Expandir menú' : 'Contraer menú'" [matTooltip]="collapsed() ? 'Expandir menú' : 'Contraer menú'" matTooltipPosition="right">
+      <mat-icon>{{ collapsed() ? 'left_panel_open' : 'left_panel_close' }}</mat-icon>
+    </button>
+  </div>
+
+  <nav aria-label="Principal">
+    @for (link of links(); track link.path) {
+      <a class="link" [routerLink]="link.path" routerLinkActive="active" ariaCurrentWhenActive="page" [matTooltip]="link.label" matTooltipPosition="right" [matTooltipDisabled]="!compact() && !collapsed()">
+        <mat-icon aria-hidden="true">{{ link.icon }}</mat-icon>
+        <span class="nav-label">{{ link.label }}</span>
+      </a>
+    }
+  </nav>
+
+  <div class="side-foot">
+    <div class="user">
+      <span class="identity">
+        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+        <button type="button" class="health" [class]="state()" (click)="openStatus()" [attr.aria-label]="stateLabel() + ', ver detalle'" [matTooltip]="stateLabel()" matTooltipPosition="right">
+          <span class="sr-only" role="status" aria-live="polite">{{ stateLabel() }}</span>
+        </button>
+      </span>
+      @if (profile(); as user) {
+        <span class="who">
+          <span class="name" [title]="user.user">{{ name() }}</span>
+          <span class="role">{{ roles[user.role] }}</span>
+        </span>
+      }
+      <button type="button" class="out" (click)="signOut()" aria-label="Cerrar sesión" matTooltip="Cerrar sesión">
+        <mat-icon>logout</mat-icon>
+      </button>
+    </div>
+  </div>
+</aside>
+
+<main id="contenido" tabindex="-1">
+  <router-outlet />
+</main>
