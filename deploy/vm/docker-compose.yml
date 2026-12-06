@@ -1,0 +1,294 @@
+name: migrador
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+      labels: com.docker.compose.project,com.docker.compose.service
+
+services:
+  caddy:
+    <<: *hardening
+    image: caddy:2.10-alpine
+    environment:
+      MIGRADOR_HOST: ${MIGRADOR_HOST:?MIGRADOR_HOST}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      TLS_PROFILE: ${TLS_PROFILE:-acme}
+      GRAFANA_REDIRECT_HOST: ${GRAFANA_REDIRECT_HOST:-grafana.localhost}
+      GRAFANA_REDIRECT_URL: ${GRAFANA_REDIRECT_URL:-https://grafana.com}
+      AUTH_PROVIDER: ${AUTH_PROVIDER:-oauth2}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      edge:
+        ipv4_address: 172.28.20.2
+    mem_limit: ${CADDY_MEM_LIMIT:-128m}
+
+  oauth2-proxy:
+    <<: *hardening
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    command:
+      - --http-address=0.0.0.0:4180
+      - --provider=google
+      - --scope=openid email profile
+      - --email-domain=*
+      - --redirect-url=https://${MIGRADOR_HOST}/oauth2/callback
+      - --whitelist-domain=${MIGRADOR_HOST}
+      - --upstream=static://202
+      - --reverse-proxy
+      - --trusted-proxy-ip=172.28.20.2
+      - --real-client-ip-header=X-Real-IP
+      - --set-xauthrequest
+      - --skip-provider-button
+      - --approval-prompt=auto
+      - --cookie-name=_l2m_auth
+      - --cookie-secure
+      - --cookie-httponly
+      - --cookie-samesite=lax
+      - --cookie-expire=8h
+      - --silence-ping-logging
+      - --pass-access-token=false
+    environment:
+      OAUTH2_PROXY_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:?GOOGLE_OAUTH_CLIENT_ID}
+      OAUTH2_PROXY_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:?GOOGLE_OAUTH_CLIENT_SECRET}
+      OAUTH2_PROXY_COOKIE_SECRET: ${OAUTH2_PROXY_COOKIE_SECRET:?OAUTH2_PROXY_COOKIE_SECRET}
+    read_only: true
+    cap_drop: [ALL]
+    networks: [edge]
+    mem_limit: ${OAUTH2_PROXY_MEM_LIMIT:-64m}
+
+  authelia:
+    <<: *hardening
+    profiles: ["authelia"]
+    image: authelia/authelia:4.39
+    environment:
+      TZ: UTC
+      MIGRADOR_HOST: ${MIGRADOR_HOST}
+      X_AUTHELIA_CONFIG_FILTERS: template
+      AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET: ${AUTHELIA_JWT_SECRET:-}
+      AUTHELIA_SESSION_SECRET: ${AUTHELIA_SESSION_SECRET:-}
+      AUTHELIA_STORAGE_ENCRYPTION_KEY: ${AUTHELIA_STORAGE_ENCRYPTION_KEY:-}
+    volumes:
+      - ./authelia/configuration.yml:/config/configuration.yml:ro
+      - ./secrets/users_database.yml:/config/users_database.yml:ro
+      - authelia-data:/data
+    networks: [edge]
+    mem_limit: ${AUTHELIA_MEM_LIMIT:-192m}
+
+  front:
+    <<: *hardening
+    image: migrador-front:${VERSION:-latest}
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    networks:
+      edge: {}
+      app:
+        ipv4_address: 172.28.10.10
+    mem_limit: ${FRONT_MEM_LIMIT:-64m}
+
+  api:
+    <<: *hardening
+    image: migrador-api:${VERSION:-latest}
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/migrador
+      DB_USER: migrador
+      DB_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD}
+      VALKEY_URL: redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD}@valkey:6379
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+      OTEL_SERVICE_NAME: l2m-api
+      CORS_ORIGINS: https://${MIGRADOR_HOST}
+      HTTP_PROXY_FORWARDING: "true"
+      HTTP_TRUSTED_PROXIES: 172.28.10.10
+      MIGRADOR_AUTH_REQUIRED: ${MIGRADOR_AUTH_REQUIRED:-true}
+      MIGRADOR_DEFAULT_ROLE: ${MIGRADOR_DEFAULT_ROLE:-migrador}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:?ADMIN_EMAILS}
+      MAILTRAP_API_TOKEN: ${MAILTRAP_API_TOKEN:-}
+      MAIL_FROM: ${MAIL_FROM:-Legacy2Modern <no-reply@juferoga.pro>}
+      MAIL_ENABLED: ${MAIL_ENABLED:-true}
+      MAIL_DAILY_CAP: ${MAIL_DAILY_CAP:-100}
+      DOMAIN: ${DOMAIN:-${MIGRADOR_HOST}}
+      APP_ENV: ${APP_ENV:-oracle}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=70
+    depends_on:
+      mysql:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    networks: [app, egress]
+    mem_limit: ${API_MEM_LIMIT:-2048m}
+
+  worker:
+    <<: *hardening
+    image: migrador-worker:${VERSION:-latest}
+    environment:
+      DATABASE_URL: mysql://migrador:${MYSQL_PASSWORD}@mysql:3306/migrador
+      VALKEY_URL: redis://:${VALKEY_PASSWORD}@valkey:6379
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+      OTEL_SERVICE_NAME: l2m-worker
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+      APP_ENV: ${APP_ENV:-oracle}
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    pids_limit: 128
+    depends_on:
+      api:
+        condition: service_started
+    networks: [app]
+    mem_limit: ${WORKER_MEM_LIMIT:-1024m}
+
+  mysql:
+    <<: *hardening
+    image: mysql:8.4.13
+    environment:
+      MYSQL_DATABASE: migrador
+      MYSQL_USER: migrador
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD}
+    command: ["--innodb-buffer-pool-size=1G", "--skip-name-resolve", "--performance-schema=OFF"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -umigrador -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      retries: 30
+    networks: [app]
+    mem_limit: ${MYSQL_MEM_LIMIT:-2048m}
+
+  valkey:
+    <<: *hardening
+    image: valkey/valkey:9.2.1-alpine
+    command: ["valkey-server", "--requirepass", "${VALKEY_PASSWORD}", "--appendonly", "yes", "--maxmemory", "384mb", "--maxmemory-policy", "volatile-lru"]
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli -a $$VALKEY_PASSWORD --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      retries: 20
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD}
+    networks: [app]
+    mem_limit: ${VALKEY_MEM_LIMIT:-512m}
+
+  alloy:
+    <<: *hardening
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/alloy-data
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    environment:
+      GRAFANA_OTLP_ENDPOINT: ${GRAFANA_OTLP_ENDPOINT:?GRAFANA_OTLP_ENDPOINT}
+      GRAFANA_INSTANCE_ID: ${GRAFANA_INSTANCE_ID:?GRAFANA_INSTANCE_ID}
+      GRAFANA_OTLP_TOKEN: ${GRAFANA_OTLP_TOKEN:?GRAFANA_OTLP_TOKEN}
+      L2M_ENVIRONMENT: ${L2M_ENVIRONMENT:-oracle}
+      L2M_COMPOSE_PROJECT: migrador
+      ALLOY_MEMORY_LIMIT: 180MiB
+    user: "0"
+    read_only: true
+    cap_drop: [ALL]
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - alloy-data:/alloy-data
+    networks: [app, egress]
+    mem_limit: ${ALLOY_MEM_LIMIT:-256m}
+
+  jaeger:
+    <<: *hardening
+    profiles: ["observabilidad-local"]
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+      QUERY_BASE_PATH: /jaeger
+      SPAN_STORAGE_TYPE: badger
+      BADGER_EPHEMERAL: "false"
+      BADGER_DIRECTORY_VALUE: /badger/data
+      BADGER_DIRECTORY_KEY: /badger/key
+      BADGER_SPAN_STORE_TTL: 168h
+    user: "0"
+    volumes:
+      - jaeger-data:/badger
+    networks: [edge, app]
+    mem_limit: ${JAEGER_MEM_LIMIT:-768m}
+
+  prometheus:
+    <<: *hardening
+    profiles: ["observabilidad-local"]
+    image: prom/prometheus:v2.55.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks: [app]
+    mem_limit: ${PROMETHEUS_MEM_LIMIT:-768m}
+
+  grafana:
+    <<: *hardening
+    profiles: ["observabilidad-local"]
+    image: grafana/grafana:11.3.1
+    environment:
+      GF_SERVER_ROOT_URL: https://${MIGRADOR_HOST}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks: [edge, app]
+    mem_limit: ${GRAFANA_MEM_LIMIT:-384m}
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.28.20.0/24
+          ip_range: 172.28.20.128/25
+          gateway: 172.28.20.1
+  app:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.10.0/24
+          ip_range: 172.28.10.128/25
+          gateway: 172.28.10.1
+  egress:
+    ipam:
+      config:
+        - subnet: 172.28.30.0/24
+          gateway: 172.28.30.1
+
+volumes:
+  alloy-data:
+  caddy-data:
+  caddy-config:
+  authelia-data:
+  mysql-data:
+  valkey-data:
+  jaeger-data:
+  prometheus-data:
+  grafana-data:

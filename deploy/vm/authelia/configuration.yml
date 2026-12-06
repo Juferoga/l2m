@@ -1,0 +1,51 @@
+server:
+  address: 'tcp://0.0.0.0:9091/auth'
+
+log:
+  level: 'info'
+
+theme: 'auto'
+
+authentication_backend:
+  password_reset:
+    disable: true
+  password_change:
+    disable: true
+  file:
+    path: '/config/users_database.yml'
+    watch: true
+    password:
+      algorithm: 'argon2'
+
+access_control:
+  default_policy: 'deny'
+  rules:
+    - domain: '{{ env "MIGRADOR_HOST" }}'
+      policy: 'one_factor'
+      subject:
+        - 'group:revisores'
+        - 'group:admins'
+
+session:
+  name: 'migrador_session'
+  same_site: 'lax'
+  expiration: '8h'
+  inactivity: '1h'
+  remember_me: '-1'
+  cookies:
+    - domain: '{{ env "MIGRADOR_HOST" }}'
+      authelia_url: 'https://{{ env "MIGRADOR_HOST" }}/auth'
+      default_redirection_url: 'https://{{ env "MIGRADOR_HOST" }}/'
+
+regulation:
+  max_retries: 5
+  find_time: '10m'
+  ban_time: '30m'
+
+storage:
+  local:
+    path: '/data/db.sqlite3'
+
+notifier:
+  filesystem:
+    filename: '/data/notification.txt'
