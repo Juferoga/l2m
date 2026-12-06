@@ -1,0 +1,66 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.board {
+  border: 1px solid #0e0e0e;
+  background: var(--mat-sys-surface);
+}
+
+.board-head {
+  padding: 16px 20px 8px;
+}
+
+.board-head .eyebrow {
+  margin: 0;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+}
+
+td {
+  white-space: nowrap;
+}
+
+.owner {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 400 13px var(--mg-mono);
+}
+
+.id {
+  color: inherit;
+  font: 500 13px var(--mg-mono);
+}
+
+.empty {
+  padding: 16px 20px;
+}
+
+mat-paginator {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+mat-button-toggle-group {
+  max-width: 100%;
+  overflow-x: auto;
+}

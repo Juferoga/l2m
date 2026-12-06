@@ -1,0 +1,82 @@
+<div class="page">
+  <header class="head">
+    <div>
+      <p class="eyebrow">Administración</p>
+      <h1>Usuarios</h1>
+    </div>
+    <div class="head-actions">
+      <label class="search">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input type="search" name="q" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Buscar por correo o nombre" aria-label="Buscar usuarios" autocomplete="off" />
+      </label>
+      <button matButton="outlined" type="button" (click)="users.reload()"><mat-icon>refresh</mat-icon>Recargar</button>
+    </div>
+  </header>
+
+  @if (error(); as current) {
+    <div class="alert" [class.offline]="current.kind === 'offline'" role="alert"><mat-icon aria-hidden="true">cloud_off</mat-icon>{{ current.message }}</div>
+  }
+
+  @if (failure(); as current) {
+    <div class="alert" role="alert"><mat-icon aria-hidden="true">block</mat-icon>{{ current.message }}</div>
+  }
+
+  <section class="board" aria-labelledby="users-title">
+    <header class="board-head">
+      <p class="eyebrow" id="users-title">{{ total() }} {{ total() === 1 ? 'usuario' : 'usuarios' }}</p>
+    </header>
+    @if (users.isLoading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando usuarios" />
+    }
+    <div class="scroll">
+      <table mat-table [dataSource]="rows()" [trackBy]="byEmail">
+        <caption class="sr-only">Usuarios de la plataforma y su rol</caption>
+        <ng-container matColumnDef="user">
+          <th mat-header-cell *matHeaderCellDef>Usuario</th>
+          <td mat-cell *matCellDef="let user">
+            <span class="who">
+              <span class="name">
+                {{ user.displayName || user.email }}
+                @if (user.email.toLowerCase() === me()) {
+                  <span class="tag">tú</span>
+                }
+                @if (user.pinned) {
+                  <span class="tag" title="Administrador fijo por configuración">fijo</span>
+                }
+              </span>
+              @if (user.displayName) {
+                <span class="email">{{ user.email }}</span>
+              }
+            </span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="role">
+          <th mat-header-cell *matHeaderCellDef>Rol</th>
+          <td mat-cell *matCellDef="let user">
+            <select class="role" [disabled]="user.pinned || saving().has(user.email)" (change)="changeRole(user, $any($event.target).value)" [attr.aria-label]="'Rol de ' + user.email">
+              @for (role of roles; track role) {
+                <option [value]="role" [selected]="role === user.role">{{ roleLabels[role] }}</option>
+              }
+            </select>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="createdAt">
+          <th mat-header-cell *matHeaderCellDef>Alta</th>
+          <td mat-cell *matCellDef="let user" [title]="user.createdAt">{{ formatDate(user.createdAt) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="lastSeenAt">
+          <th mat-header-cell *matHeaderCellDef>Último ingreso</th>
+          <td mat-cell *matCellDef="let user" [title]="user.lastSeenAt ?? ''">{{ user.lastSeenAt ? formatDate(user.lastSeenAt) : '—' }}</td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let user; columns: columns" class="row" [class.saving]="saving().has(user.email)"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="columns.length">
+            {{ users.isLoading() ? 'Cargando…' : error() ? 'Sin datos' : search() ? 'Ningún usuario coincide con la búsqueda.' : 'No hay usuarios.' }}
+          </td>
+        </tr>
+      </table>
+    </div>
+    <mat-paginator [length]="total()" [pageIndex]="pageIndex()" [pageSize]="pageSize()" [pageSizeOptions]="pageSizes" (page)="paginate($event)" aria-label="Paginación de usuarios" />
+  </section>
+</div>

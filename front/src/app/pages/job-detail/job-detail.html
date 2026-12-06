@@ -1,0 +1,167 @@
+<div class="page">
+  <header class="head">
+    <div class="title">
+      <p class="eyebrow">Detalle · <span class="job-id">{{ id() }}</span></p>
+      <h1>
+        @if (job(); as current) {
+          {{ label(current.request.sourceLanguage) }} → {{ label(current.request.targetLanguage) }}
+        } @else {
+          Migración
+        }
+      </h1>
+    </div>
+    <a matButton="outlined" routerLink="/historial"><mat-icon>arrow_back</mat-icon>Historial</a>
+  </header>
+
+  @if (resource.isLoading() && !job()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando migración" />
+  }
+
+  @if (error(); as current) {
+    <div class="alert" [class.offline]="current.kind === 'offline'" role="alert">
+      <mat-icon aria-hidden="true">{{ current.kind === 'offline' ? 'cloud_off' : 'error' }}</mat-icon>{{ current.message }}
+      @if (current.kind === 'not-found') {
+        <a routerLink="/historial">Volver al historial</a>
+      }
+    </div>
+  }
+
+  @if (job(); as current) {
+    <dl class="facts" aria-live="polite">
+      <div class="fact">
+        <dt>Estado</dt>
+        <dd><span class="status" [class]="current.status">{{ statusLabel(current.status) }}</span></dd>
+      </div>
+      <div class="fact">
+        <dt>Origen → destino</dt>
+        <dd>{{ label(current.request.sourceLanguage) }} → {{ label(current.request.targetLanguage) }}</dd>
+      </div>
+      <div class="fact">
+        <dt>Archivo</dt>
+        <dd>{{ current.request.fileName ?? '—' }}</dd>
+      </div>
+      @if (current.owner) {
+        <div class="fact">
+          <dt>Dueño</dt>
+          <dd [title]="current.owner">{{ current.owner }}</dd>
+        </div>
+      }
+      <div class="fact">
+        <dt>Creado</dt>
+        <dd>{{ formatDate(current.createdAt) }}</dd>
+      </div>
+      <div class="fact">
+        <dt>Tiempo</dt>
+        <dd>{{ formatMs(current.metrics?.totalMs) }}</dd>
+      </div>
+      <div class="fact">
+        <dt>Caché</dt>
+        <dd>{{ current.cacheHit ? 'Sí' : 'No' }}</dd>
+      </div>
+      @if (current.result) {
+        <div class="fact">
+          <dt>Motor</dt>
+          <dd>{{ current.result.engineVersion }}</dd>
+        </div>
+      }
+      @if (current.traceId) {
+        <div class="fact grow">
+          <dt>Trace</dt>
+          <dd class="mono" [title]="current.traceId">{{ current.traceId }}</dd>
+        </div>
+      }
+    </dl>
+
+    @if (current.error) {
+      <div class="alert" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ current.error }}</div>
+    }
+
+    <section class="workbench" aria-label="Código fuente y resultado">
+      <div class="pane">
+        <header class="pane-head">
+          <span class="lang">{{ label(current.request.sourceLanguage) }}</span>
+          <span class="file-name">{{ current.request.fileName ?? 'entrada' }}</span>
+          <span class="meta">
+            {{ current.request.lines }} líneas
+            @if (tracedLines()) {
+              · <span class="traced">{{ tracedLines() }} trazadas</span>
+            }
+          </span>
+        </header>
+        <mg-code-editor
+          #sourceEditor
+          class="editor"
+          [value]="current.sourceCode ?? ''"
+          [language]="current.request.sourceLanguage"
+          [readonly]="true"
+          [trace]="trace()"
+          [label]="'Código fuente ' + label(current.request.sourceLanguage)"
+        />
+      </div>
+
+      <div class="pane">
+        <header class="pane-head">
+          <span class="lang">{{ label(current.request.targetLanguage) }}</span>
+          <span class="file-name">{{ current.result?.fileName ?? 'sin resultado' }}</span>
+          <span class="tools">
+            <button type="button" class="tool" (click)="copy()" [disabled]="!current.result" aria-label="Copiar código generado" matTooltip="Copiar">
+              <mat-icon>content_copy</mat-icon>
+            </button>
+            <button type="button" class="tool" (click)="download()" [disabled]="!current.result" aria-label="Descargar código generado" matTooltip="Descargar">
+              <mat-icon>download</mat-icon>
+            </button>
+          </span>
+        </header>
+        <mg-code-editor
+          class="editor"
+          [value]="current.result?.code ?? ''"
+          [language]="current.request.targetLanguage"
+          [readonly]="true"
+          [label]="'Código generado ' + label(current.request.targetLanguage)"
+          hint="Sin salida todavía."
+        />
+      </div>
+
+      <footer class="statusbar">
+        @if (running()) {
+          <mat-progress-bar mode="indeterminate" aria-label="Migración en curso" />
+        }
+        <p class="status-line">
+          <span class="status" [class]="current.status">{{ statusLabel(current.status) }}</span>
+          @for (item of phases(); track item.phase) {
+            <span class="phase">{{ phaseLabel(item.phase) }} <span class="phase-ms">{{ formatMs(item.ms) }}</span></span>
+          } @empty {
+            <span>{{ current.cacheHit ? 'Resultado servido desde caché' : 'Sin fases registradas' }}</span>
+          }
+        </p>
+      </footer>
+    </section>
+    <p class="sr-only" aria-live="polite">{{ traceNote() }}</p>
+
+    <section class="block" aria-labelledby="report-title">
+      <p class="eyebrow" id="report-title">Reporte</p>
+      <mg-report-panel [job]="current" (lineSelected)="goToLine($event)" />
+    </section>
+
+    @if (current.events?.length) {
+      <section class="block" aria-labelledby="events-title">
+        <p class="eyebrow" id="events-title">Eventos · {{ current.events?.length }}</p>
+        <ol class="events">
+          @for (event of current.events ?? []; track $index) {
+            <li>
+              <span class="when">{{ formatDate(event.ts) }}</span>
+              <span class="status" [class]="event.level">{{ statusLabel(event.level) }}</span>
+              <span class="what">
+                @if (event.phase) {
+                  <strong>{{ phaseLabel(event.phase) }}</strong>
+                }
+                {{ event.message }}
+              </span>
+              <span class="took">{{ event.durationMs != null ? formatMs(event.durationMs) : '' }}</span>
+            </li>
+          }
+        </ol>
+      </section>
+    }
+  }
+</div>

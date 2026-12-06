@@ -1,0 +1,136 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { makeJob } from '../../core/testing';
+import { backoffDelay } from '../../core/polling';
+import { Migrate } from './migrate';
+
+describe('Migrate', () => {
+  let fixture: ComponentFixture<Migrate>;
+  let component: Migrate;
+  let http: HttpTestingController;
+  let element: HTMLElement;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(Migrate);
+    component = fixture.componentInstance;
+    element = fixture.nativeElement;
+    fixture.detectChanges();
+    http.expectOne('/api/samples').flush([{ id: 'valida', sourceLanguage: 'delphi', title: 'Valida', code: 'begin end.' }]);
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
+
+  it('blocks empty code without calling the API', async () => {
+    component.submit();
+    await fixture.whenStable();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('vacío');
+    http.expectNone('/api/migrations');
+  });
+
+  it('blocks code over the line limit and disables the button', async () => {
+    component.code.set(Array.from({ length: 5001 }, () => 'X').join('\n'));
+    await fixture.whenStable();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('5001 líneas');
+    expect(element.querySelector<HTMLButtonElement>('button.run')?.disabled).toBe(true);
+  });
+
+  it('loads a sample and switches the source language', () => {
+    component.loadSample({ id: 'valida', sourceLanguage: 'delphi', title: 'Valida', code: 'begin end.' });
+    expect(component.source()).toBe('delphi');
+    expect(component.code()).toBe('begin end.');
+  });
+
+  it('submits, polls until done and renders the result', async () => {
+    vi.useFakeTimers();
+    component.code.set('IF A > 0\nEND-IF');
+    component.target.set('python');
+    component.submit();
+    const post = http.expectOne('/api/migrations');
+    expect(post.request.body).toEqual({ sourceLanguage: 'cobol', targetLanguage: 'python', code: 'IF A > 0\nEND-IF' });
+    post.flush(makeJob({}, 'queued'), { status: 202, statusText: 'Accepted' });
+    expect(component.phase()).toBe('polling');
+
+    vi.advanceTimersByTime(backoffDelay(0));
+    http.expectOne('/api/migrations/20261204-1a2b3c4d5e6f7a8b').flush(makeJob({}, 'running'));
+    expect(component.job()?.status).toBe('running');
+
+    vi.advanceTimersByTime(backoffDelay(1));
+    http.expectOne('/api/migrations/20261204-1a2b3c4d5e6f7a8b').flush(makeJob({ cacheHit: true }));
+    expect(component.phase()).toBe('done');
+    expect(component.output()).toContain('if (amount > 0)');
+    expect(component.outputFileName()).toBe('Valida.java');
+    expect(component.statusLine()).toContain('desde caché');
+
+    vi.advanceTimersByTime(60_000);
+    http.expectNone('/api/migrations/20261204-1a2b3c4d5e6f7a8b');
+    vi.useRealTimers();
+    await fixture.whenStable();
+    expect(element.querySelector('[role="status"]')?.textContent).toContain('Completada');
+  });
+
+  it('skips polling when the API answers from cache', () => {
+    component.code.set('IF A > 0\nEND-IF');
+    component.submit();
+    http.expectOne('/api/migrations').flush(makeJob({ cacheHit: true }), { status: 202, statusText: 'Accepted' });
+    expect(component.phase()).toBe('done');
+  });
+
+  it('shows a friendly message when the API is down', async () => {
+    component.code.set('DISPLAY "X".');
+    component.submit();
+    http.expectOne('/api/migrations').flush(null, { status: 502, statusText: 'Bad Gateway' });
+    await fixture.whenStable();
+    expect(component.phase()).toBe('failed');
+    expect(element.querySelector('.alert.offline')?.textContent).toContain('API no disponible');
+  });
+
+  it('shows API validation details on 400', async () => {
+    component.code.set('DISPLAY "X".');
+    component.submit();
+    http
+      .expectOne('/api/migrations')
+      .flush({ error: 'validation', message: 'Entrada inválida', details: ['targetLanguage: no soportado'] }, { status: 400, statusText: 'Bad Request' });
+    await fixture.whenStable();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('targetLanguage: no soportado');
+  });
+
+  it('submits with Ctrl+Enter', () => {
+    component.code.set('DISPLAY "X".');
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+    http.expectOne('/api/migrations').flush(makeJob());
+    expect(component.phase()).toBe('done');
+  });
+
+  it('sends a valid idempotency key and a new one on every submit', () => {
+    component.code.set('DISPLAY "X".');
+    component.submit();
+    const first = http.expectOne('/api/migrations');
+    const key = first.request.headers.get('Idempotency-Key');
+    expect(key).toMatch(/^[A-Za-z0-9._:-]{1,128}$/);
+    first.flush({ error: 'idempotency_key_reused', message: 'x', details: [] }, { status: 422, statusText: 'Unprocessable Entity' });
+    expect(component.error()?.kind).toBe('conflict');
+
+    component.submit();
+    const second = http.expectOne('/api/migrations');
+    expect(second.request.headers.get('Idempotency-Key')).not.toBe(key);
+    second.flush(makeJob());
+  });
+
+  it('jumps to a reported line in the input editor', async () => {
+    component.code.set('A\nB\nC');
+    component.job.set(makeJob());
+    await fixture.whenStable();
+    const lineButton = [...element.querySelectorAll<HTMLButtonElement>('.rule .line-link')].find((button) => button.textContent?.trim() === '2');
+    lineButton!.click();
+    await fixture.whenStable();
+    expect(element.querySelector('mg-code-editor .cm-flash-line')?.textContent).toBe('B');
+  });
+});

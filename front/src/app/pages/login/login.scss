@@ -1,0 +1,120 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 100vh;
+  background: #ffffff;
+}
+
+.brand-panel {
+  position: relative;
+  view-transition-name: backdrop;
+  flex: 1 1 460px;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0 var(--mg-gutter) 48px;
+  overflow: hidden;
+  background: #0e0e0e;
+  color: #ffffff;
+}
+
+.bar,
+.pitch {
+  position: relative;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  min-height: var(--mg-bar);
+}
+
+.pitch {
+  max-width: 400px;
+}
+
+.pitch-title {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.pitch-text {
+  margin: 12px 0 0;
+  color: #cfcfcf;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.form-panel {
+  flex: 1 1 440px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px var(--mg-gutter);
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: 100%;
+  max-width: 400px;
+}
+
+h1 {
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+header p {
+  margin: 12px 0 0;
+  line-height: 1.5;
+}
+
+.google {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid #0e0e0e;
+  border-radius: 2px;
+  background: #0e0e0e;
+  color: #ffffff;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.google svg {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border-radius: 2px;
+  background: #ffffff;
+}
+
+.google:hover {
+  background: #2a2a2a;
+}
+
+.google:focus-visible {
+  outline: 2px solid #0e0e0e;
+  outline-offset: 2px;
+}
+
+.foot {
+  margin: 0;
+  font-size: 13px;
+}
+
+.foot a {
+  color: inherit;
+}

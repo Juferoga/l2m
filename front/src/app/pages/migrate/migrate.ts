@@ -1,0 +1,228 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
+import { Subscription, switchMap, of } from 'rxjs';
+import { Analytics } from '../../core/analytics';
+import { Api, newIdempotencyKey } from '../../core/api';
+import { type UiError, describeError } from '../../core/errors';
+import { Favicon } from '../../core/favicon';
+import {
+  type Job,
+  type Sample,
+  SOURCE_LANGUAGES,
+  type SourceLanguage,
+  TARGET_LANGUAGES,
+  type TargetLanguage,
+  isTerminal,
+  languageLabel,
+  statusLabel,
+} from '../../core/models';
+import { pollJob } from '../../core/polling';
+import { Telemetry } from '../../core/telemetry';
+import { MAX_CODE_BYTES, MAX_CODE_LINES, codeStats, formatBytes, validateRequest } from '../../core/validation';
+import { CodeEditor } from '../../shared/code-editor';
+import { type TraceSource, injectRuleHref, injectTraceTrack } from '../../shared/editor-trace';
+import { downloadText, formatMs } from '../../shared/format';
+import { MIGRATE_MODES, ModeSwitch } from '../../shared/mode-switch';
+import { ReportPanel } from '../../shared/report-panel';
+import { buildTraceIndex } from '../../shared/trace';
+
+export type RunPhase = 'idle' | 'submitting' | 'polling' | 'done' | 'failed';
+
+@Component({
+  selector: 'mg-migrate',
+  imports: [
+    FormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatProgressBarModule,
+    MatTooltipModule,
+    CodeEditor,
+    ModeSwitch,
+    ReportPanel,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './migrate.html',
+  styleUrl: './migrate.scss',
+  host: { '(keydown)': 'onKeydown($event)' },
+})
+export class Migrate {
+  private readonly api = inject(Api);
+  private readonly telemetry = inject(Telemetry);
+  private readonly analytics = inject(Analytics);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
+  private run?: Subscription;
+
+  protected readonly modes = MIGRATE_MODES;
+  protected readonly sources = SOURCE_LANGUAGES;
+  protected readonly targets = TARGET_LANGUAGES;
+  protected readonly maxBytes = MAX_CODE_BYTES;
+  protected readonly maxLines = MAX_CODE_LINES;
+  protected readonly label = languageLabel;
+  protected readonly statusLabel = statusLabel;
+  protected readonly formatBytes = formatBytes;
+
+  readonly source = signal<SourceLanguage>('cobol');
+  readonly target = signal<TargetLanguage>('java');
+  readonly code = signal('');
+  readonly fileName = signal('');
+  readonly attempted = signal(false);
+  readonly job = signal<Job | null>(null);
+  private readonly submitted = signal('');
+  private readonly ruleHref = injectRuleHref();
+  private readonly traceTrack = injectTraceTrack();
+  readonly phase = signal<RunPhase>('idle');
+  readonly error = signal<UiError | null>(null);
+
+  protected readonly samples = this.api.samples();
+  protected readonly sampleList = computed<Sample[]>(() => (this.samples.hasValue() ? this.samples.value() : []));
+  protected readonly inputEditor = viewChild.required<CodeEditor>('inputEditor');
+
+  readonly stats = computed(() => codeStats(this.code()));
+  readonly validationErrors = computed(() => {
+    const errors = validateRequest({ code: this.code(), fileName: this.fileName() });
+    return this.attempted() ? errors : errors.filter((message) => !message.startsWith('El código está vacío'));
+  });
+  readonly overLimit = computed(() => this.stats().bytes > MAX_CODE_BYTES || this.stats().lines > MAX_CODE_LINES);
+  readonly busy = computed(() => this.phase() === 'submitting' || this.phase() === 'polling');
+  readonly output = computed(() => this.job()?.result?.code ?? '');
+  readonly outputLanguage = computed<TargetLanguage>(() => this.job()?.request?.targetLanguage ?? this.target());
+  readonly outputFileName = computed(() => this.job()?.result?.fileName ?? null);
+  protected readonly trace = computed<TraceSource | null>(() => {
+    const report = this.job()?.result?.report;
+    return report && this.code() === this.submitted() ? { index: buildTraceIndex(report), ruleHref: this.ruleHref, track: this.traceTrack } : null;
+  });
+
+  readonly statusLine = computed(() => {
+    const job = this.job();
+    const phase = this.phase();
+    if (phase === 'submitting') return 'Enviando…';
+    if (!job) return phase === 'failed' ? 'No se pudo migrar' : 'Listo para migrar';
+    const parts = [`Trabajo ${job.id}`];
+    if (job.metrics?.totalMs !== undefined && isTerminal(job.status)) parts.push(formatMs(job.metrics.totalMs));
+    parts.push(job.cacheHit ? 'desde caché' : 'procesada');
+    if (job.status === 'failed' && job.error) parts.push(job.error);
+    return parts.join(' · ');
+  });
+
+  constructor() {
+    const favicon = inject(Favicon);
+    effect(() => {
+      const phase = this.phase();
+      favicon.set(phase === 'submitting' || phase === 'polling' ? 'busy' : phase === 'done' || phase === 'failed' ? phase : 'idle');
+    });
+    this.destroyRef.onDestroy(() => {
+      this.run?.unsubscribe();
+      favicon.set('idle');
+    });
+  }
+
+  setSource(value: SourceLanguage): void {
+    this.source.set(value);
+  }
+
+  loadSample(sample: Sample): void {
+    this.source.set(sample.sourceLanguage);
+    this.code.set(sample.code);
+    this.fileName.set('');
+    this.attempted.set(false);
+    this.telemetry.track('sample_loaded');
+    this.analytics.event(`ejemplo/archivo/${sample.sourceLanguage}`);
+  }
+
+  submit(): void {
+    if (this.busy()) return;
+    this.attempted.set(true);
+    const errors = validateRequest({ code: this.code(), fileName: this.fileName() });
+    if (errors.length) {
+      this.error.set(null);
+      return;
+    }
+    const fileName = this.fileName().trim();
+    this.run?.unsubscribe();
+    this.error.set(null);
+    this.job.set(null);
+    this.submitted.set(this.code());
+    this.phase.set('submitting');
+    this.telemetry.track('migrate_submit');
+    this.analytics.event(`migrar/enviar/${this.source()}-${this.target()}`);
+    const finish = this.telemetry.stopwatch('migrate');
+    this.run = this.api
+      .create(
+        {
+          sourceLanguage: this.source(),
+          targetLanguage: this.target(),
+          code: this.code(),
+          ...(fileName ? { fileName } : {}),
+        },
+        newIdempotencyKey(),
+      )
+      .pipe(
+        switchMap((created) => {
+          this.job.set(created);
+          if (isTerminal(created.status) && (created.result || created.status === 'failed')) return of(created);
+          this.phase.set('polling');
+          return pollJob(() => this.api.get(created.id));
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (job) => {
+          this.job.set(job);
+          if (!isTerminal(job.status)) return;
+          this.phase.set(job.status === 'done' ? 'done' : 'failed');
+          finish(job.status);
+          this.analytics.event(`migrar/terminado/${job.status === 'done' ? 'done' : 'failed'}`);
+          if (job.cacheHit) this.analytics.event('migrar/cache');
+        },
+        error: (error: unknown) => {
+          this.error.set(describeError(error));
+          this.phase.set('failed');
+        },
+      });
+  }
+
+  goToLine(line: number): void {
+    this.inputEditor().highlightLine(line);
+    if (this.trace()?.index.has(line)) this.traceTrack('abrir');
+  }
+
+  async copyOutput(): Promise<void> {
+    const text = this.output();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      this.snackBar.open('Código copiado al portapapeles', 'OK', { duration: 2500 });
+      this.telemetry.track('copy_output');
+      this.analytics.event('copiar-resultado');
+    } catch {
+      this.snackBar.open('No se pudo copiar: el navegador bloqueó el portapapeles', 'OK', {
+        duration: 4000,
+      });
+    }
+  }
+
+  downloadOutput(): void {
+    const name = this.outputFileName();
+    if (!name || !this.output()) return;
+    downloadText(name, this.output());
+    this.telemetry.track('download_output');
+    this.analytics.event('descargar/archivo');
+  }
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    this.submit();
+  }
+}

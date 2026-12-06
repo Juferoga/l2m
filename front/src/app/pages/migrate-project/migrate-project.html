@@ -1,0 +1,150 @@
+<div class="page">
+  <header class="head">
+    <div>
+      <p class="eyebrow">Migración</p>
+      <h1>Nuevo proyecto</h1>
+    </div>
+    <div class="head-actions">
+      <mg-mode-switch [links]="modes" label="Tipo de migración" />
+      <button matButton="outlined" type="button" [matMenuTriggerFor]="samplesMenu">
+        <mat-icon>menu_book</mat-icon>
+        Ejemplos
+      </button>
+      <mat-menu #samplesMenu="matMenu" class="mg-samples-menu">
+        @if (samples.isLoading()) {
+          <button mat-menu-item disabled>Cargando…</button>
+        } @else if (samples.error()) {
+          <button mat-menu-item disabled>Ejemplos no disponibles</button>
+        } @else {
+          @if (ownSamples().length) {
+            <div role="group" aria-labelledby="own-samples">
+              <p class="menu-group" id="own-samples">Ejemplos propios</p>
+              @for (option of ownSamples(); track option.id) {
+                <button mat-menu-item type="button" (click)="selectSample(option)">
+                  <span>{{ option.title }}</span>
+                </button>
+              }
+            </div>
+          }
+          @if (repoSamples().length) {
+            <div role="group" aria-labelledby="repo-samples" aria-describedby="repo-note">
+              <p class="menu-group" id="repo-samples">Repos públicos (fijados por commit)</p>
+              <p class="menu-note" id="repo-note">{{ thirdPartyNote }}</p>
+              @for (option of repoSamples(); track option.id) {
+                @if (option.origen; as origin) {
+                  <button mat-menu-item type="button" class="repo-item" (click)="selectSample(option)">
+                    <span class="repo-title">{{ option.title }}</span>
+                    <span class="repo-meta">
+                      <span class="mono">{{ origin.repo }}&#64;{{ shortCommit(origin.commit) }}</span>
+                      <span class="license">{{ origin.licencia }}</span>
+                      <span>{{ countLabel(option) }}</span>
+                    </span>
+                  </button>
+                }
+              }
+            </div>
+          }
+          @if (!sampleList().length) {
+            <button mat-menu-item disabled>No hay ejemplos {{ label(source()) }}</button>
+          }
+        }
+      </mat-menu>
+      <button mat-flat-button class="run" type="button" (click)="submit()" [disabled]="busy()">
+        <mat-icon>{{ busy() ? 'hourglass_top' : 'play_arrow' }}</mat-icon>
+        {{ busy() ? 'Migrando…' : 'Migrar proyecto' }}
+      </button>
+    </div>
+  </header>
+
+  <form class="setup" (ngSubmit)="submit()" aria-label="Opciones del proyecto">
+    <label class="cell">
+      <span class="cell-label">Origen</span>
+      <select name="source" [ngModel]="source()" (ngModelChange)="setSource($event)">
+        @for (option of sources; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <span class="flow" aria-hidden="true"><mat-icon>arrow_forward</mat-icon></span>
+    <label class="cell">
+      <span class="cell-label">Destino</span>
+      <select name="target" [ngModel]="target()" (ngModelChange)="target.set($event)">
+        @for (option of targets; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="cell grow">
+      <span class="cell-label">Nombre del proyecto</span>
+      <input name="projectName" [ngModel]="projectName()" (ngModelChange)="projectName.set($event)" maxlength="60" autocomplete="off" spellcheck="false" [placeholder]="(sample()?.id ?? 'cooperativa') + ' (opcional)'" />
+    </label>
+  </form>
+
+  @if (validationErrors().length) {
+    <div class="alert" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      <ul>
+        @for (message of validationErrors(); track message) {
+          <li>{{ message }}</li>
+        }
+      </ul>
+    </div>
+  }
+  @if (error(); as current) {
+    <div class="alert" [class.offline]="current.kind === 'offline' || current.kind === 'busy'" role="alert">
+      <mat-icon aria-hidden="true">{{ current.kind === 'offline' ? 'cloud_off' : 'error' }}</mat-icon>
+      <div>
+        {{ current.message }}
+        @if (current.details.length) {
+          <ul>
+            @for (detail of current.details; track $index) {
+              <li>{{ detail }}</li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+  }
+
+  @if (sample(); as current) {
+    <section class="sample" aria-labelledby="sample-title">
+      <header class="sample-head">
+        <div>
+          <p class="eyebrow">{{ current.origen ? 'Repo público' : 'Ejemplo' }} · {{ label(current.sourceLanguage) }} · {{ countLabel(current) }}</p>
+          <h2 id="sample-title">{{ current.title }}</h2>
+          @if (current.origen; as origin) {
+            <p class="origin">
+              <a class="mono" [href]="origin.url" target="_blank" rel="noopener">{{ origin.repo }}&#64;{{ shortCommit(origin.commit) }} ↗</a>
+              <span class="license">{{ origin.licencia }}</span>
+              <span class="mono">{{ origin.ruta }}</span>
+            </p>
+            <p class="note">{{ thirdPartyNote }}</p>
+          }
+        </div>
+        <button matButton="outlined" type="button" (click)="sample.set(null)" [disabled]="busy()"><mat-icon>close</mat-icon>Quitar</button>
+      </header>
+      <mg-file-browser [files]="current.files" label="Archivos del ejemplo" />
+    </section>
+  } @else {
+    <mg-drop-zone [file]="file()" (fileChange)="setFile($event)" [hint]="hint()" [disabled]="busy()" />
+  }
+
+  <footer class="statusbar run-status">
+    @if (busy()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Migración del proyecto en curso" />
+    }
+    <p role="status" aria-live="polite" class="status-line">
+      <span class="status" [class]="project()?.status ?? phase()">{{ statusLabel(project()?.status ?? phase()) }}</span>
+      <span>{{ statusLine() }}</span>
+      @if (project(); as current) {
+        @if (phase() === 'done' || phase() === 'failed') {
+          <a [routerLink]="['/historial/proyectos', current.id]">Ver proyecto →</a>
+        }
+      }
+    </p>
+  </footer>
+
+  @if (phase() === 'done') {
+    <mg-project-stats [project]="project()" />
+  }
+</div>

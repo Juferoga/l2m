@@ -1,0 +1,73 @@
+<header class="bar">
+  <mg-brand />
+  <a class="ghost" routerLink="/ingresar">Ingresar</a>
+</header>
+
+<main class="content">
+  <p class="eyebrow">Privacidad</p>
+  <h1>Qué medimos y qué no</h1>
+  <p class="lead">Medimos para saber qué partes de la herramienta se usan y si responden rápido. Nunca medimos quién eres ni el código que migras.</p>
+
+  <section class="control" aria-labelledby="estado">
+    <div>
+      <h2 id="estado">Medición de uso en este navegador</h2>
+      <p class="state" [attr.data-state]="blocker() ?? 'active'" role="status">
+        <span class="label">{{ state().label }}</span>
+        {{ state().text }}
+      </p>
+    </div>
+    <label class="switch">
+      <input type="checkbox" role="switch" [checked]="optOut()" (change)="toggle($event)" />
+      <span class="track" aria-hidden="true"></span>
+      <span>No medirme</span>
+    </label>
+    @if (overridden() && !optOut()) {
+      <p class="note">Puedes activar "No medirme" igual: queda guardado por si luego apagas esa opción del navegador.</p>
+    }
+  </section>
+
+  <section class="channels" aria-label="Canales de medición">
+    <article>
+      <span class="tag">canal 1 · uso del producto</span>
+      <h2>GoatCounter</h2>
+      <p>Servicio externo de analítica sin cookies. Recibe:</p>
+      <ul>
+        <li>La pantalla visitada, con una ruta genérica: <code>/historial/:id</code>, nunca el id real.</li>
+        <li>Acciones de una lista cerrada: enviar una migración, cargar un ejemplo, descargar, copiar, abrir la trazabilidad, ver una regla.</li>
+        <li>Ingreso, salida y el rol con el que entras, una vez por sesión y sin tu correo.</li>
+        <li>Pares de lenguajes (por ejemplo <code>cobol-java</code>) y el código de error de la API cuando algo falla.</li>
+        <li>Navegador, sistema, tamaño de pantalla y país aproximado. GoatCounter no guarda tu IP.</li>
+      </ul>
+      <p class="foot-note">Se apaga con "No medirme", con Do Not Track o con Global Privacy Control.</p>
+    </article>
+    <article>
+      <span class="tag">canal 2 · salud técnica</span>
+      <h2>Telemetría propia</h2>
+      <p>Va a nuestros servidores y alimenta los tableros de operación. Recibe:</p>
+      <ul>
+        <li>Tiempos de carga de la página y de respuesta de la API.</li>
+        <li>Cuánto tarda una migración desde que la envías hasta que termina.</li>
+        <li>Errores del navegador agrupados por tipo, sin mensaje ni detalle.</li>
+        <li>Reintentos de envío. Todo en contadores y promedios, sin identificar a nadie.</li>
+      </ul>
+      <p class="foot-note">Sigue activa aunque elijas no medirte, porque sirve para mantener el servicio en pie y no lleva datos personales.</p>
+    </article>
+  </section>
+
+  <section class="never" aria-labelledby="nunca">
+    <h2 id="nunca">Lo que nunca sale de tu sesión</h2>
+    <ul>
+      <li>Correo, nombre o rol asociado a una persona</li>
+      <li>Código fuente o código generado</li>
+      <li>Nombres de archivos, proyectos o reglas buscadas</li>
+      <li>Ids de trabajos y proyectos</li>
+      <li>Texto de los errores</li>
+      <li>Cookies de seguimiento</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>Legacy2Modern · plataforma interna de modernización</span>
+  <a routerLink="/">Volver al inicio</a>
+</footer>
