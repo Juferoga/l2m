@@ -1,0 +1,254 @@
+{
+  "title": "l2m",
+  "interval": 60,
+  "rules": [
+    {
+      "uid": "l2m-api-5xx",
+      "title": "API: 5xx sobre el 1 %",
+      "condition": "C",
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "__PROM_UID__",
+          "model": {
+            "refId": "A",
+            "expr": "sum by (deployment_environment) (rate(http_server_requests_seconds_count{job=\"l2m-api\",status=~\"5..\"}[5m])) / clamp_min(sum by (deployment_environment) (rate(http_server_requests_seconds_count{job=\"l2m-api\",uri!~\"/health|/q/.*\"}[5m])), 1e-9)",
+            "instant": true,
+            "range": false,
+            "intervalMs": 60000,
+            "maxDataPoints": 43200
+          }
+        },
+        {
+          "refId": "C",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "A",
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            },
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0.01
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "2m",
+      "isPaused": false,
+      "labels": {
+        "servicio": "l2m",
+        "severidad": "critica"
+      },
+      "annotations": {
+        "summary": "El API responde 5xx en más del 1 % de las peticiones",
+        "description": "Proporción de 5xx en 5 minutos en {{ $labels.deployment_environment }}: {{ humanizePercentage $values.A.Value }}. Revisar el panel de errores y los logs del API."
+      }
+    },
+    {
+      "uid": "l2m-outbox-atascado",
+      "title": "Outbox: evento pendiente con más de 5 minutos",
+      "condition": "C",
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "__PROM_UID__",
+          "model": {
+            "refId": "A",
+            "expr": "max by (deployment_environment) (migrador_outbox_oldest_seconds{job=\"l2m-api\"})",
+            "instant": true,
+            "range": false,
+            "intervalMs": 60000,
+            "maxDataPoints": 43200
+          }
+        },
+        {
+          "refId": "C",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "A",
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            },
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    300
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "1m",
+      "isPaused": false,
+      "labels": {
+        "servicio": "l2m",
+        "severidad": "critica"
+      },
+      "annotations": {
+        "summary": "El outbox no publica en Valkey",
+        "description": "El evento pendiente más viejo tiene {{ humanizeDuration $values.A.Value }} en {{ $labels.deployment_environment }}. Revisar Valkey y migrador_outbox_errors_total."
+      }
+    },
+    {
+      "uid": "l2m-caido",
+      "title": "Servicio caído (up == 0)",
+      "condition": "C",
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "__PROM_UID__",
+          "model": {
+            "refId": "A",
+            "expr": "min by (job, deployment_environment) (up{job=~\"l2m-api|l2m-worker\"})",
+            "instant": true,
+            "range": false,
+            "intervalMs": 60000,
+            "maxDataPoints": 43200
+          }
+        },
+        {
+          "refId": "C",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "A",
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            },
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "lt",
+                  "params": [
+                    1
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "noDataState": "Alerting",
+      "execErrState": "Error",
+      "for": "2m",
+      "isPaused": false,
+      "labels": {
+        "servicio": "l2m",
+        "severidad": "critica"
+      },
+      "annotations": {
+        "summary": "Prometheus no puede leer las métricas de {{ $labels.job }}",
+        "description": "{{ $labels.job }} no responde al scrape en {{ $labels.deployment_environment }}. Sin datos también alerta: puede ser Alloy caído."
+      }
+    },
+    {
+      "uid": "l2m-dlq",
+      "title": "DLQ con mensajes",
+      "condition": "C",
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 600,
+            "to": 0
+          },
+          "datasourceUid": "__PROM_UID__",
+          "model": {
+            "refId": "A",
+            "expr": "max by (deployment_environment) (migrador_dlq_depth{job=\"l2m-worker\"})",
+            "instant": true,
+            "range": false,
+            "intervalMs": 60000,
+            "maxDataPoints": 43200
+          }
+        },
+        {
+          "refId": "C",
+          "relativeTimeRange": {
+            "from": 0,
+            "to": 0
+          },
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "A",
+            "datasource": {
+              "type": "__expr__",
+              "uid": "__expr__"
+            },
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    0
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "noDataState": "OK",
+      "execErrState": "Error",
+      "for": "0s",
+      "isPaused": false,
+      "labels": {
+        "servicio": "l2m",
+        "severidad": "advertencia"
+      },
+      "annotations": {
+        "summary": "Hay trabajos en la DLQ",
+        "description": "migrador:jobs:dlq tiene {{ $values.A.Value }} mensajes en {{ $labels.deployment_environment }}. Revisar el motivo y borrar o reencolar."
+      }
+    }
+  ]
+}
