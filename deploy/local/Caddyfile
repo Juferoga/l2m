@@ -1,0 +1,61 @@
+{
+	admin off
+	auto_https off
+}
+
+:4180 {
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		X-Robots-Tag "noindex, nofollow, noarchive, nosnippet"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	encode zstd gzip
+
+	request_header -Remote-*
+	request_header -X-Auth-Request-*
+	request_header -X-Forwarded-User
+	request_header -X-Forwarded-Email
+	request_header -X-Forwarded-Preferred-Username
+	request_header -X-Forwarded-Groups
+
+	@publico path /favicon.ico /favicon.svg
+	handle @publico {
+		reverse_proxy front:8080
+	}
+
+	handle /oauth2/* {
+		reverse_proxy oauth2-proxy:4180 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle {
+		forward_auth oauth2-proxy:4180 {
+			uri /oauth2/auth
+			header_up X-Real-IP {remote_host}
+			copy_headers X-Auth-Request-Email>Remote-User X-Auth-Request-Preferred-Username>Remote-Name
+
+			@unauthorized status 401
+			handle_response @unauthorized {
+				@api {
+					path /api /api/*
+					not path /api/docs /api/docs/*
+				}
+				handle @api {
+					header Content-Type application/json
+					header Cache-Control no-store
+					respond `{"error":"unauthenticated","message":"Inicia sesion para usar el API","details":[]}` 401
+				}
+				handle {
+					header Cache-Control no-store
+					redir * /oauth2/start?rd={http.request.uri.path} 302
+				}
+			}
+		}
+
+		reverse_proxy front:8080
+	}
+}
