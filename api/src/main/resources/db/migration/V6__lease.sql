@@ -1,0 +1,9 @@
+ALTER TABLE migration_job
+    ADD COLUMN lease_owner VARCHAR(100) NULL,
+    ADD COLUMN lease_until DATETIME(3) NULL,
+    ADD COLUMN runs INT NOT NULL DEFAULT 0;
+
+ALTER TABLE project_job
+    ADD COLUMN lease_owner VARCHAR(100) NULL,
+    ADD COLUMN lease_until DATETIME(3) NULL,
+    ADD COLUMN runs INT NOT NULL DEFAULT 0;
