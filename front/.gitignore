@@ -1,0 +1,13 @@
+/dist
+/tmp
+/out-tsc
+/node_modules
+/coverage
+/.angular/cache
+npm-debug.log
+.idea/
+.vscode/
+.DS_Store
+
+*storybook.log
+storybook-static
