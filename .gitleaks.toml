@@ -1,0 +1,14 @@
+title = "l2m"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Opciones de JVM en la documentación"
+regexTarget = "line"
+regexes = ['''MaxRAMPercentage=\d+''']
+
+[[allowlists]]
+description = "Claves de proyecto de SonarCloud"
+regexTarget = "line"
+regexes = ['''sonar\.projectKey=Juferoga_l2m-[a-z]+''']

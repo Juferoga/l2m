@@ -1,0 +1,38 @@
+name: Funcionalidad
+description: Propón una mejora o una funcionalidad nueva.
+title: "[Funcionalidad] "
+labels: [funcionalidad]
+body:
+  - type: dropdown
+    id: componente
+    attributes:
+      label: Componente
+      options:
+        - Motor (worker)
+        - API
+        - Front
+        - Herramientas y ejemplos
+        - Observabilidad
+        - Infraestructura y despliegue
+        - Documentación
+    validations:
+      required: true
+  - type: textarea
+    id: problema
+    attributes:
+      label: Problema
+      description: Qué necesidad o limitación motiva el cambio.
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Propuesta
+      description: Qué debería hacer y cómo se vería.
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas
+      description: Otras opciones que consideraste.
