@@ -1,0 +1,27 @@
+{m.marca}
+{d.eyebrow}{#if d.eyebrow_id} · {d.eyebrow_id}{/if}
+
+{d.titulo}
+[{d.estado}]
+
+{d.intro}
+
+{m.proyecto_etiqueta_proyecto}: {d.proyecto}
+{m.proyecto_etiqueta_ruta}: {d.origen} -> {d.destino}
+{#if d.ok}
+{m.proyecto_etiqueta_archivos}: {d.archivos}
+{m.proyecto_etiqueta_sentencias}: {d.sentencias} {m.proyecto_de} {d.sentencias_total}
+{m.proyecto_etiqueta_advertencias}: {d.advertencias}
+{/if}
+
+{d.boton}: {d.url}
+
+--
+{d.pie}
+{m.autor_prefijo} {m.autor_nombre} · {m.autor_usuario}
+{m.autor_rol} - {m.autor_enlace}: {d.autor_url}
+{#for red in d.redes}
+{red.nombre}: {red.url}
+{/for}
+
+{m.pie_firma}
