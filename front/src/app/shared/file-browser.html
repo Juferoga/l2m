@@ -1,0 +1,19 @@
+<aside class="index">
+  <p class="eyebrow count">{{ files().length }} archivos</p>
+  <mg-file-tree class="tree" [paths]="paths()" [selected]="current()?.path ?? null" [entry]="entry()" [label]="label()" (selectFile)="open($event)" />
+</aside>
+
+<section class="workbench" [attr.aria-label]="'Contenido de ' + (current()?.path ?? 'archivo')">
+  <div class="pane">
+    <header class="pane-head">
+      <span class="lang">{{ languageName() }}</span>
+      <span class="file-name" [title]="current()?.path ?? ''">{{ current()?.path ?? 'sin archivo' }}</span>
+      <span class="tools">
+        <button type="button" class="tool" (click)="copy()" [disabled]="!current()?.content" aria-label="Copiar archivo" matTooltip="Copiar">
+          <mat-icon>content_copy</mat-icon>
+        </button>
+      </span>
+    </header>
+    <mg-code-editor class="viewer" [value]="current()?.content ?? ''" [language]="language()" [readonly]="true" [label]="'Archivo ' + (current()?.path ?? '')" hint="Archivo vacío." />
+  </div>
+</section>

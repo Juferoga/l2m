@@ -1,0 +1,38 @@
+@if (layout().nodes.length) {
+  <div class="canvas">
+    <svg role="img" [attr.aria-label]="summary()" [attr.viewBox]="'0 0 ' + layout().width + ' ' + layout().height" [attr.width]="layout().width" [attr.height]="layout().height">
+      <defs>
+        <marker [id]="marker" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M0 0 L8 4 L0 8 z" />
+        </marker>
+      </defs>
+      @for (edge of layout().edges; track edge.from + edge.to + edge.kind) {
+        <path class="edge" [class]="edge.kind" [attr.d]="edge.d" [attr.stroke-dasharray]="dash[edge.kind]" [attr.marker-end]="'url(#' + marker + ')'" />
+      }
+      @for (node of layout().nodes; track node.id) {
+        <g class="node" [class.entry]="node.path === entry()" [class.active]="node.path === selected()" [attr.transform]="'translate(' + node.x + ' ' + node.y + ')'" (click)="openNode.emit(node.path)">
+          <title>{{ node.path }}</title>
+          <rect [attr.width]="width" [attr.height]="height" />
+          <text class="name" x="12" y="20">{{ node.name }}</text>
+          <text class="kind" x="12" y="36">{{ nodeKind[node.kind] }}{{ node.path === entry() ? ' · entrada' : '' }}</text>
+        </g>
+      }
+    </svg>
+  </div>
+  <ul class="legend" aria-hidden="true">
+    @for (kind of kinds(); track kind) {
+      <li>
+        <svg width="32" height="8" viewBox="0 0 32 8"><line x1="0" y1="4" x2="32" y2="4" [attr.stroke-dasharray]="dash[kind]" /></svg>
+        {{ edgeKind[kind] }}
+      </li>
+    }
+    <li><span class="swatch entry"></span>entrada</li>
+  </ul>
+  <ul class="sr-only" aria-label="Relaciones">
+    @for (edge of layout().edges; track edge.from + edge.to + edge.kind) {
+      <li>{{ names().get(edge.from) }} {{ edgeKind[edge.kind] }} {{ names().get(edge.to) }}</li>
+    }
+  </ul>
+} @else {
+  <p class="muted none">Sin dependencias que mostrar.</p>
+}

@@ -1,0 +1,122 @@
+<section class="hero">
+  <mg-shader-backdrop />
+  <header class="bar" [class.solid-bar]="scrolled()">
+    <mg-brand />
+    <nav aria-label="Secciones">
+      <a routerLink="/" fragment="como">Cómo funciona</a>
+      <a routerLink="/" fragment="lenguajes">Lenguajes</a>
+      <a routerLink="/" fragment="traza">Trazabilidad</a>
+    </nav>
+    @if (signedIn()) {
+      <a class="ghost small" [routerLink]="home()">Ir al panel</a>
+    } @else {
+      <a class="ghost small" routerLink="/ingresar">Ingresar</a>
+    }
+  </header>
+  <div class="intro">
+    <div>
+      <h1>Código legado, migrado línea por línea.</h1>
+      <p class="lead">Convierte programas COBOL y Delphi a Java, Node, Python, Go o Rust. Cada línea generada queda enlazada a la que la originó, con su reporte de riesgos.</p>
+      <div class="actions">
+        @if (signedIn()) {
+          <a class="solid" [routerLink]="home()">Ir al panel</a>
+        } @else {
+          <a class="solid" routerLink="/ingresar">Ingresar con Google</a>
+        }
+        <a class="ghost" routerLink="/" fragment="como">Ver cómo funciona</a>
+      </div>
+    </div>
+    <p class="legend" aria-hidden="true">← estructura legada<br />estructura migrada →</p>
+  </div>
+</section>
+
+<section id="como" class="block">
+  <div class="block-head">
+    <h2>Cómo funciona</h2>
+    <p>Un recorrido fijo de cuatro fases. Cada una deja registro, duración y eventos en el detalle de la migración. Funciona con un archivo suelto o con un proyecto completo en .zip, resolviendo COPY, CALL y uses entre módulos.</p>
+  </div>
+  <ol class="grid">
+    @for (step of steps; track step.tag) {
+      <li>
+        <span class="tag">{{ step.tag }}</span>
+        <h3>{{ step.title }}</h3>
+        <p>{{ step.text }}</p>
+      </li>
+    }
+  </ol>
+</section>
+
+<section id="lenguajes" class="block dark">
+  <div class="block-head">
+    <h2>Lenguajes</h2>
+    <p>Cualquier origen hacia cualquier destino, con las mismas reglas versionadas.</p>
+  </div>
+  <div class="langs">
+    <div>
+      <span class="tag">origen</span>
+      <ul>
+        @for (lang of sources; track lang.value) {
+          <li>{{ lang.label }}</li>
+        }
+      </ul>
+    </div>
+    <div>
+      <span class="tag">destino</span>
+      <ul>
+        @for (lang of targets; track lang.value) {
+          <li>{{ lang.label }}</li>
+        }
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="traza" class="block">
+  <div class="block-head">
+    <h2>Trazabilidad</h2>
+    <p>Nada sale sin explicar de dónde viene.</p>
+  </div>
+  <div class="workbench">
+    <div class="pane">
+      <header class="pane-head">
+        <span class="lang">cobol</span>
+        <span class="file-name">LIQUIDA.cbl</span>
+        <span class="meta hint-pointer">pasa el cursor por las líneas marcadas</span>
+        <span class="meta hint-touch">toca una línea marcada</span>
+      </header>
+      <mg-code-editor #demo class="demo" [value]="demoSource" language="cobol" [readonly]="true" [trace]="demoTrace" label="Ejemplo COBOL con trazabilidad" />
+    </div>
+    <div class="pane">
+      <header class="pane-head">
+        <span class="lang">java</span>
+        <span class="file-name">Liquida.java</span>
+        <span class="meta">generado</span>
+      </header>
+      <mg-code-editor class="demo" [value]="demoOutput" language="java" [readonly]="true" label="Código Java generado del ejemplo" />
+    </div>
+  </div>
+</section>
+
+<section id="autor" class="block dark author">
+  <div>
+    <span class="tag">diseño y desarrollo</span>
+    <h2>Juan Felipe Rodríguez Galindo</h2>
+    <p>Cloud Developer. Ingeniero de Sistemas y especialista en desarrollo de software; construye productos de punta a punta, del diseño a la operación en producción.</p>
+  </div>
+  <ul class="links">
+    @for (link of authorLinks; track link.href) {
+      <li>
+        <a [href]="link.href" target="_blank" rel="noopener">
+          <span class="tag">{{ link.label }}</span>
+          <span>{{ link.handle }} ↗</span>
+        </a>
+      </li>
+    }
+  </ul>
+</section>
+
+<footer class="foot">
+  <span>Legacy2Modern · plataforma interna de modernización</span>
+  <span>Acceso con cuenta de Google</span>
+  <span>Hecho por <a href="https://juferoga.pro/?view=visual" target="_blank" rel="noopener">juferoga</a> · <a routerLink="/privacidad">Privacidad y medición</a></span>
+</footer>

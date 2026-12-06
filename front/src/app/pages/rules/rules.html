@@ -1,0 +1,112 @@
+<div class="page">
+  <header class="head">
+    <div>
+      <p class="eyebrow">
+        Catálogo{{ catalog.hasValue() ? ' · motor ' + catalog.value().engineVersion : '' }} ·
+        <a class="api-docs" href="/api/docs" target="_blank" rel="noopener">API (Swagger) ↗</a>
+      </p>
+      <h1>Reglas</h1>
+    </div>
+    <mat-button-toggle-group [value]="source()" (change)="source.set($event.value)" aria-label="Filtrar por lenguaje de origen" hideSingleSelectionIndicator>
+      <mat-button-toggle [value]="null">Todos</mat-button-toggle>
+      @for (option of sources; track option.value) {
+        <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </header>
+
+  @if (catalog.isLoading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando catálogo" />
+  }
+  @if (error(); as current) {
+    <div class="alert" [class.offline]="current.kind === 'offline'" role="alert"><mat-icon aria-hidden="true">cloud_off</mat-icon>{{ current.message }}</div>
+  }
+
+  <div class="catalog">
+    <aside class="index">
+      <label class="search">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input type="search" name="query" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Buscar regla" aria-label="Buscar regla" autocomplete="off" />
+      </label>
+      <p class="eyebrow count">{{ rules().length }} {{ rules().length === 1 ? 'regla' : 'reglas' }}</p>
+      <ul aria-label="Reglas">
+        @for (rule of rules(); track rule.id) {
+          <li>
+            <button type="button" class="item" [class.active]="rule.id === selected()?.id" [attr.aria-current]="rule.id === selected()?.id ? 'true' : null" (click)="select(rule)">
+              <span class="item-id">
+                {{ rule.id }}
+                @if (rule.projectOnly) {
+                  <span class="tag">proyecto</span>
+                }
+              </span>
+              <span class="item-title">{{ rule.title }}</span>
+            </button>
+          </li>
+        } @empty {
+          <li class="none muted">{{ catalog.isLoading() ? 'Cargando…' : 'Sin resultados.' }}</li>
+        }
+      </ul>
+    </aside>
+
+    @if (selected(); as rule) {
+      <article class="detail" aria-labelledby="rule-title">
+        <p class="eyebrow">{{ rule.id }} · {{ label(rule.sourceLanguage) }}{{ rule.projectOnly ? ' · ejemplo de proyecto' : '' }}</p>
+        <h2 id="rule-title">{{ rule.title }}</h2>
+        <p class="description">{{ rule.description }}</p>
+
+        <div class="targets" role="group" aria-label="Lenguaje destino del ejemplo">
+          @for (option of targets; track option.value) {
+            <button type="button" [class.active]="option.value === target()" [attr.aria-pressed]="option.value === target()" (click)="target.set(option.value)">{{ option.label }}</button>
+          }
+        </div>
+
+        <section class="workbench" aria-label="Ejemplo de conversión">
+          <div class="pane">
+            <header class="pane-head">
+              <span class="lang">{{ label(rule.sourceLanguage) }}</span>
+              <span class="file-name">legado</span>
+            </header>
+            <mg-code-editor class="snippet" [value]="rule.example.legacy" [language]="rule.sourceLanguage" [readonly]="true" [label]="'Ejemplo ' + label(rule.sourceLanguage) + ' de ' + rule.id" />
+          </div>
+          <div class="pane">
+            <header class="pane-head">
+              <span class="lang">{{ label(target()) }}</span>
+              <span class="file-name">migrado</span>
+            </header>
+            <mg-code-editor class="snippet" [value]="rule.example[target()] ?? ''" hint="Esta versión del motor no trae ejemplo para este destino." [language]="target()" [readonly]="true" [label]="'Ejemplo ' + label(target()) + ' de ' + rule.id" />
+          </div>
+        </section>
+      </article>
+    } @else if (!catalog.isLoading()) {
+      <article class="detail empty" aria-live="polite">
+        <mat-icon aria-hidden="true">search_off</mat-icon>
+        @if (query().trim(); as term) {
+          <h2>Ninguna regla coincide con «{{ term }}»</h2>
+          <p class="muted">Busca por id, título o descripción, por ejemplo COBOL-MOVE o «ciclo».</p>
+          <button matButton="outlined" type="button" (click)="query.set('')">Limpiar búsqueda</button>
+        } @else {
+          <h2>No hay reglas para este lenguaje</h2>
+        }
+      </article>
+    }
+  </div>
+
+  @if (warnings().length) {
+    <section class="warnings" aria-labelledby="warnings-title">
+      <p class="eyebrow" id="warnings-title">Advertencias posibles · {{ warnings().length }}</p>
+      <dl>
+        @for (warning of warnings(); track warning.sourceLanguage + warning.code) {
+          <div>
+            <dt>
+              {{ warning.code }}
+              @if (warning.severity) {
+                <span class="severity" [class]="warning.severity">{{ statusLabel(warning.severity) }}</span>
+              }
+            </dt>
+            <dd>{{ warning.message }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+  }
+</div>

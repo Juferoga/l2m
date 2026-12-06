@@ -1,0 +1,30 @@
+.name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.id {
+  font-size: 12px;
+}
+
+table {
+  font-size: 13px;
+}
+
+.mat-mdc-header-cell,
+.mat-mdc-cell {
+  padding: 0 7px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.mat-mdc-header-cell:first-child,
+.mat-mdc-cell:first-child {
+  padding-left: 20px;
+}
+
+.mat-mdc-header-cell:last-child,
+.mat-mdc-cell:last-child {
+  padding-right: 20px;
+}

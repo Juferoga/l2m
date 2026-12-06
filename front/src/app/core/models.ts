@@ -1,0 +1,365 @@
+export type SourceLanguage = 'cobol' | 'delphi';
+export type TargetLanguage = 'java' | 'node' | 'python' | 'go' | 'rust';
+export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
+export type Severity = 'info' | 'warning' | 'error';
+export type Phase = 'lex' | 'parse' | 'transform' | 'generate' | 'report';
+export type Scope = 'mine' | 'all';
+export type Role = 'admin' | 'migrador' | 'auditor';
+
+export interface MigrationRequest {
+  sourceLanguage: SourceLanguage;
+  targetLanguage: TargetLanguage;
+  code: string;
+  fileName?: string;
+}
+
+export interface JobRequestInfo {
+  sourceLanguage: SourceLanguage;
+  targetLanguage: TargetLanguage;
+  fileName: string | null;
+  codeSha256: string;
+  lines: number;
+}
+
+export interface JobMetrics {
+  totalMs: number;
+  phasesMs: Partial<Record<Phase, number>>;
+  linesIn: number;
+  linesOut: number;
+  statements: number;
+  statementsTranslated: number;
+  rulesApplied: number;
+  warnings: number;
+  coverage: number;
+}
+
+export interface AppliedRule {
+  id: string;
+  title: string;
+  count: number;
+  lines: number[];
+}
+
+export interface ReportWarning {
+  line: number;
+  code: string;
+  severity: Severity;
+  message: string;
+}
+
+export interface MigrationReport {
+  rulesApplied: AppliedRule[];
+  warnings: ReportWarning[];
+  summary: string;
+}
+
+export interface MigrationResult {
+  engineVersion: string;
+  fileName: string;
+  code: string;
+  report: MigrationReport;
+}
+
+export interface JobEvent {
+  jobId: string;
+  ts: string;
+  phase?: Phase | null;
+  level: string;
+  message: string;
+  durationMs?: number | null;
+}
+
+export interface Job {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  status: JobStatus;
+  request: JobRequestInfo;
+  sourceCode?: string;
+  metrics: Partial<JobMetrics>;
+  result: MigrationResult | null;
+  error: string | null;
+  traceId: string | null;
+  cacheHit: boolean;
+  events?: JobEvent[];
+  owner?: string;
+}
+
+export interface ProjectFile {
+  path: string;
+  content?: string;
+}
+
+export interface ProjectRequestInfo {
+  sourceLanguage: SourceLanguage;
+  targetLanguage: TargetLanguage;
+  projectName: string;
+  files: number;
+  lines: number;
+}
+
+export interface ProjectMetrics {
+  totalMs: number;
+  files: number;
+  linesIn: number;
+  linesOut: number;
+  statements: number;
+  statementsTranslated: number;
+  rulesApplied: number;
+  warnings: number;
+  coverage: number;
+}
+
+export interface ProjectWarning extends ReportWarning {
+  path: string;
+}
+
+export interface ProjectFileReport {
+  path: string;
+  output: string[];
+  statements: number;
+  statementsTranslated: number;
+  coverage: number;
+  rulesApplied: AppliedRule[];
+  warnings: ReportWarning[];
+}
+
+export type GraphNodeKind = 'program' | 'copybook' | 'unit';
+export type GraphEdgeKind = 'call' | 'copy' | 'uses';
+
+export interface GraphNode {
+  id: string;
+  path: string;
+  kind: GraphNodeKind;
+}
+
+export interface GraphEdge {
+  from: string;
+  to: string;
+  kind: GraphEdgeKind;
+}
+
+export interface ProjectGraph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+export interface ProjectReport {
+  perFile: ProjectFileReport[];
+  rulesApplied: AppliedRule[];
+  warnings: ProjectWarning[];
+  graph: ProjectGraph;
+  ignored: string[];
+  summary: string;
+}
+
+export interface ProjectResult {
+  engineVersion: string;
+  files: ProjectFile[];
+  entrypoint: string | null;
+  report: ProjectReport;
+}
+
+export interface ProjectJob {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  status: JobStatus;
+  request: ProjectRequestInfo;
+  metrics: Partial<ProjectMetrics>;
+  result?: ProjectResult | null;
+  error?: string | null;
+  traceId?: string | null;
+  cacheHit: boolean;
+  events?: JobEvent[];
+  owner?: string;
+}
+
+export interface ProjectRequest {
+  sourceLanguage: SourceLanguage;
+  targetLanguage: TargetLanguage;
+  projectName?: string;
+  file?: File;
+  sampleId?: string;
+}
+
+export interface SampleOrigin {
+  repo: string;
+  commit: string;
+  url: string;
+  licencia: string;
+  ruta: string;
+}
+
+export interface ProjectSample {
+  id: string;
+  sourceLanguage: SourceLanguage;
+  title: string;
+  files: { path: string; content: string }[];
+  origen?: SampleOrigin;
+  archivos?: number;
+  lineas?: number;
+}
+
+export const SOURCE_EXTENSIONS: Readonly<Record<SourceLanguage, readonly string[]>> = {
+  cobol: ['.cbl', '.cob', '.cpy', '.cobol'],
+  delphi: ['.pas', '.dpr', '.inc'],
+};
+
+export interface User {
+  email: string;
+  role: Role;
+  displayName?: string;
+  createdAt: string;
+  lastSeenAt?: string;
+  pinned: boolean;
+}
+
+export interface ErrorResponse {
+  error: string;
+  message: string;
+  details: string[];
+}
+
+export interface RuleExample {
+  legacy: string;
+  java: string;
+  node: string;
+  python: string;
+  go: string;
+  rust?: string;
+}
+
+export interface RuleInfo {
+  id: string;
+  sourceLanguage: SourceLanguage;
+  title: string;
+  description: string;
+  example: RuleExample;
+  projectOnly?: boolean;
+}
+
+export interface WarningInfo {
+  code: string;
+  sourceLanguage: SourceLanguage;
+  severity?: Severity;
+  message: string;
+}
+
+export interface RuleCatalog {
+  engineVersion: string;
+  rules: RuleInfo[];
+  warnings: WarningInfo[];
+}
+
+export interface Sample {
+  id: string;
+  sourceLanguage: SourceLanguage;
+  title: string;
+  code: string;
+}
+
+export interface DayCount {
+  day: string;
+  total: number;
+  done: number;
+  failed: number;
+}
+
+export interface MetricsSummary {
+  totals: {
+    jobs: number;
+    done: number;
+    failed: number;
+    cacheHits: number;
+    linesIn: number;
+    linesOut: number;
+    warnings: number;
+    projects?: number;
+    projectsDone?: number;
+    projectsFailed?: number;
+  };
+  durationMs: { p50: number; p95: number; max: number };
+  bySource: Record<string, number>;
+  byTarget: Record<string, number>;
+  byRule: Record<string, number>;
+  byWarning: Record<string, number>;
+  perDay: DayCount[];
+  byTargetProjects?: Record<string, number>;
+}
+
+export interface Health {
+  status: 'ok' | 'degraded';
+  db: string | boolean;
+  cache: string | boolean;
+  workers: number | string;
+}
+
+export interface LanguageOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+export const SOURCE_LANGUAGES: readonly LanguageOption<SourceLanguage>[] = [
+  { value: 'cobol', label: 'COBOL' },
+  { value: 'delphi', label: 'Delphi' },
+];
+
+export const TARGET_LANGUAGES: readonly LanguageOption<TargetLanguage>[] = [
+  { value: 'java', label: 'Java Spring Boot' },
+  { value: 'node', label: 'Node.js' },
+  { value: 'python', label: 'Python' },
+  { value: 'go', label: 'Go' },
+  { value: 'rust', label: 'Rust' },
+];
+
+export const JOB_STATUSES: readonly JobStatus[] = ['queued', 'running', 'done', 'failed'];
+
+const STATUS_LABELS: Readonly<Record<string, string>> = {
+  queued: 'En cola',
+  running: 'En curso',
+  done: 'Completada',
+  failed: 'Fallida',
+  idle: 'Lista',
+  submitting: 'Enviando',
+  polling: 'En curso',
+  error: 'Error',
+  warning: 'Advertencia',
+  warn: 'Advertencia',
+  info: 'Info',
+  debug: 'Detalle',
+};
+
+export function statusLabel(value: string): string {
+  return STATUS_LABELS[value] ?? value;
+}
+
+export function phaseLabel(value: Phase): string {
+  return PHASE_LABELS[value] ?? value;
+}
+
+export const PHASES: readonly Phase[] = ['lex', 'parse', 'transform', 'generate', 'report'];
+
+export const PHASE_LABELS: Record<Phase, string> = {
+  lex: 'Léxico',
+  parse: 'Parseo',
+  transform: 'Transformación',
+  generate: 'Generación',
+  report: 'Reporte',
+};
+
+export function isTerminal(status: JobStatus): boolean {
+  return status === 'done' || status === 'failed';
+}
+
+export function languageLabel(value: string): string {
+  return [...SOURCE_LANGUAGES, ...TARGET_LANGUAGES].find((option) => option.value === value)?.label ?? value;
+}
+
+export function shortLanguageLabel(value: string): string {
+  return languageLabel(value).split(' ')[0];
+}

@@ -1,0 +1,74 @@
+@if (chips().length) {
+  <dl class="stats" aria-label="Métricas de la migración">
+    @for (chip of chips(); track chip.label) {
+      <div class="stat">
+        <dt>{{ chip.label }}</dt>
+        <dd>{{ chip.value }}</dd>
+      </div>
+    }
+  </dl>
+}
+
+<mat-tab-group mat-stretch-tabs="false" class="report-tabs">
+  <mat-tab label="Reporte">
+    <div class="tab-body">
+      @if (report(); as current) {
+        <p class="summary">{{ current.summary }}</p>
+        @if (current.rulesApplied.length) {
+          <ul class="rules" aria-label="Reglas aplicadas">
+            @for (rule of current.rulesApplied; track rule.id) {
+              <li class="rule">
+                <div class="rule-head">
+                  <span class="rule-id">{{ rule.id }}</span>
+                  <span class="rule-title">{{ rule.title }}</span>
+                  <span class="rule-count muted" [attr.aria-label]="'aplicada ' + rule.count + ' veces'">×{{ rule.count }}</span>
+                </div>
+                <div class="rule-lines">
+                  <span class="muted">Líneas:</span>
+                  @for (line of rule.lines; track $index) {
+                    <button type="button" class="line-link" (click)="select(line)" [attr.aria-label]="'Ir a la línea ' + line + ' (' + rule.id + ')'">{{ line }}</button>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">Ninguna regla aplicada.</p>
+        }
+      } @else {
+        <p class="muted">Sin reporte todavía. Ejecuta una migración para verlo aquí.</p>
+      }
+    </div>
+  </mat-tab>
+  <mat-tab [label]="'Advertencias (' + warnings().length + ')'">
+    <div class="tab-body">
+      @if (warnings().length) {
+        <table mat-table [dataSource]="warnings()" class="warnings">
+          <caption class="sr-only">Advertencias de la migración</caption>
+          <ng-container matColumnDef="severity">
+            <th mat-header-cell *matHeaderCellDef>Severidad</th>
+            <td mat-cell *matCellDef="let warning"><span class="status" [class]="warning.severity">{{ statusLabel(warning.severity) }}</span></td>
+          </ng-container>
+          <ng-container matColumnDef="code">
+            <th mat-header-cell *matHeaderCellDef>Código</th>
+            <td mat-cell *matCellDef="let warning">{{ warning.code }}</td>
+          </ng-container>
+          <ng-container matColumnDef="line">
+            <th mat-header-cell *matHeaderCellDef>Línea</th>
+            <td mat-cell *matCellDef="let warning">
+              <button type="button" class="line-link" (click)="$event.stopPropagation(); select(warning.line)" [attr.aria-label]="'Ir a la línea ' + warning.line">{{ warning.line }}</button>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="message">
+            <th mat-header-cell *matHeaderCellDef>Mensaje</th>
+            <td mat-cell *matCellDef="let warning">{{ warning.message }}</td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="warningColumns"></tr>
+          <tr mat-row *matRowDef="let warning; columns: warningColumns" class="clickable-row" (click)="select(warning.line)"></tr>
+        </table>
+      } @else {
+        <p class="muted">{{ report() ? 'Sin advertencias: todo se tradujo.' : 'Sin advertencias que mostrar.' }}</p>
+      }
+    </div>
+  </mat-tab>
+</mat-tab-group>
