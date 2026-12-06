@@ -1,0 +1,14 @@
+services:
+  mysql:
+    profiles: ["mysql-local"]
+
+  api:
+    environment:
+      DB_URL: jdbc:mysql://${MYSQL_HOST:?MYSQL_HOST}:${MYSQL_PORT:-3306}/migrador?sslMode=${MYSQL_SSL_MODE:-REQUIRED}
+    depends_on: !override
+      valkey:
+        condition: service_healthy
+
+  worker:
+    environment:
+      DATABASE_URL: mysql://migrador:${MYSQL_PASSWORD}@${MYSQL_HOST:?MYSQL_HOST}:${MYSQL_PORT:-3306}/migrador?ssl-mode=${MYSQL_SSL_MODE_WORKER:-required}
