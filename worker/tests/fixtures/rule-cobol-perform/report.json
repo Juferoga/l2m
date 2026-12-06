@@ -1,0 +1,302 @@
+{
+  "java": {
+    "fileName": "LegacyProgram.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            7
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            2
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 2,
+          "lines": [
+            1,
+            4
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 1,
+          "lines": [
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            5
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 29,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 5
+    }
+  },
+  "node": {
+    "fileName": "legacy-program.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            7
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            2
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 2,
+          "lines": [
+            1,
+            4
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 1,
+          "lines": [
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            5
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 23,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 5
+    }
+  },
+  "python": {
+    "fileName": "legacy_program.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            7
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            2
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 2,
+          "lines": [
+            1,
+            4
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 1,
+          "lines": [
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            5
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 23,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 5
+    }
+  },
+  "go": {
+    "fileName": "legacy_program.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            7
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            2
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 2,
+          "lines": [
+            1,
+            4
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 1,
+          "lines": [
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            5
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 20,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 5
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            7
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            2
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 2,
+          "lines": [
+            1,
+            4
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 1,
+          "lines": [
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            5
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 32,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 5
+    }
+  }
+}

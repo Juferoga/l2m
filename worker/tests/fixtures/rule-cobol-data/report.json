@@ -1,0 +1,192 @@
+{
+  "java": {
+    "fileName": "LegacyProgram.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 6,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "WS-DONE se expande como comparación sobre WS-FLAG"
+        }
+      ],
+      "summary": "5 de 5 sentencias traducidas, 1 regla, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 6,
+      "linesOut": 22,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 1
+    }
+  },
+  "node": {
+    "fileName": "legacy-program.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 6,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "WS-DONE se expande como comparación sobre WS-FLAG"
+        }
+      ],
+      "summary": "5 de 5 sentencias traducidas, 1 regla, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 6,
+      "linesOut": 15,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 1
+    }
+  },
+  "python": {
+    "fileName": "legacy_program.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 6,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "WS-DONE se expande como comparación sobre WS-FLAG"
+        }
+      ],
+      "summary": "5 de 5 sentencias traducidas, 1 regla, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 6,
+      "linesOut": 18,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 1
+    }
+  },
+  "go": {
+    "fileName": "legacy_program.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 6,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "WS-DONE se expande como comparación sobre WS-FLAG"
+        }
+      ],
+      "summary": "5 de 5 sentencias traducidas, 1 regla, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 6,
+      "linesOut": 9,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 1
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 6,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "WS-DONE se expande como comparación sobre WS-FLAG"
+        }
+      ],
+      "summary": "5 de 5 sentencias traducidas, 1 regla, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 6,
+      "linesOut": 25,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 1
+    }
+  }
+}

@@ -1,0 +1,18 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. GRANDE.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-LARGO   PIC X(100) VALUE "ABC".
+       01 WS-ENORME  PIC X(70000).
+       01 WS-TABLA.
+          05 WS-FILA PIC 9(4) OCCURS 999999999.
+       01 WS-LISTA.
+          05 WS-ITEM PIC 9(4) OCCURS 10.
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           MOVE "XYZ" TO WS-ENORME.
+           MOVE 1 TO WS-FILA (1).
+           MOVE 2 TO WS-ITEM (1).
+           DISPLAY "[" WS-LARGO "]".
+           DISPLAY WS-ITEM (1).
+           STOP RUN.

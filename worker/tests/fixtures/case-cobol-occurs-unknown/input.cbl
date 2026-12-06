@@ -1,0 +1,20 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. TABLAS.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  WS-N              PIC 99 VALUE 3.
+       01  WS-MATRIX.
+           05  WS-ROW OCCURS 3 TIMES.
+               10  WS-CELL   PIC 9(4) OCCURS 4 TIMES.
+       01  WS-LIST.
+           05  WS-VALUE      PIC 9(4) OCCURS 1 TO 10 TIMES DEPENDING ON WS-N.
+       01  WS-TEXT           PIC X(10) VALUE "ABC".
+       01  WS-OUT            PIC X(20).
+       PROCEDURE DIVISION.
+           MOVE 1 TO WS-CELL (1, 2)
+           MOVE 7 TO WS-VALUE (2)
+           ACCEPT WS-TEXT
+           STRING WS-TEXT DELIMITED BY SPACE INTO WS-OUT
+           MOVE WS-TEXT (1:2) TO WS-OUT
+           DISPLAY FUNCTION UPPER-CASE(WS-TEXT) " " WS-VALUE (2)
+           STOP RUN.

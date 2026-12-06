@@ -1,0 +1,262 @@
+{
+  "java": {
+    "fileName": "LegacyProgram.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            6
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 2,
+          "lines": [
+            2,
+            5
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 6,
+      "linesOut": 27,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 4
+    }
+  },
+  "node": {
+    "fileName": "legacy-program.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            6
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 2,
+          "lines": [
+            2,
+            5
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 6,
+      "linesOut": 21,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 4
+    }
+  },
+  "python": {
+    "fileName": "legacy_program.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            6
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 2,
+          "lines": [
+            2,
+            5
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 6,
+      "linesOut": 23,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 4
+    }
+  },
+  "go": {
+    "fileName": "legacy_program.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            6
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 2,
+          "lines": [
+            2,
+            5
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 6,
+      "linesOut": 15,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 4
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            6
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 2,
+          "lines": [
+            2,
+            5
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 6,
+      "linesOut": 27,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 4
+    }
+  }
+}

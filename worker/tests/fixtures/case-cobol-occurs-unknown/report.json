@@ -1,0 +1,512 @@
+{
+  "java": {
+    "fileName": "Tablas.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            15,
+            18
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 4,
+          "lines": [
+            5,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            20
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-STRING",
+          "title": "STRING y UNSTRING a concatenación y separación",
+          "count": 1,
+          "lines": [
+            17
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 7,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS en el grupo WS-ROW se tradujo como arreglos paralelos"
+        },
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-CELL es un arreglo de varias dimensiones"
+        },
+        {
+          "line": 10,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS DEPENDING ON en WS-VALUE: se reservó el tamaño máximo (10)"
+        },
+        {
+          "line": 14,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-CELL es un arreglo de varias dimensiones"
+        },
+        {
+          "line": 16,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "ACCEPT no está soportado; se dejó como TODO"
+        }
+      ],
+      "summary": "9 de 12 sentencias traducidas, 6 reglas, 5 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.75,
+      "warnings": 5,
+      "linesIn": 20,
+      "linesOut": 60,
+      "statements": 12,
+      "statementsTranslated": 9,
+      "rulesApplied": 6
+    }
+  },
+  "node": {
+    "fileName": "tablas.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            15,
+            18
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 4,
+          "lines": [
+            5,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            20
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-STRING",
+          "title": "STRING y UNSTRING a concatenación y separación",
+          "count": 1,
+          "lines": [
+            17
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 7,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS en el grupo WS-ROW se tradujo como arreglos paralelos"
+        },
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-CELL es un arreglo de varias dimensiones"
+        },
+        {
+          "line": 10,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS DEPENDING ON en WS-VALUE: se reservó el tamaño máximo (10)"
+        },
+        {
+          "line": 14,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-CELL es un arreglo de varias dimensiones"
+        },
+        {
+          "line": 16,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "ACCEPT no está soportado; se dejó como TODO"
+        }
+      ],
+      "summary": "9 de 12 sentencias traducidas, 6 reglas, 5 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.75,
+      "warnings": 5,
+      "linesIn": 20,
+      "linesOut": 50,
+      "statements": 12,
+      "statementsTranslated": 9,
+      "rulesApplied": 6
+    }
+  },
+  "python": {
+    "fileName": "tablas.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            15,
+            18
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 4,
+          "lines": [
+            5,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            20
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-STRING",
+          "title": "STRING y UNSTRING a concatenación y separación",
+          "count": 1,
+          "lines": [
+            17
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 7,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS en el grupo WS-ROW se tradujo como arreglos paralelos"
+        },
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-CELL es un arreglo de varias dimensiones"
+        },
+        {
+          "line": 10,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS DEPENDING ON en WS-VALUE: se reservó el tamaño máximo (10)"
+        },
+        {
+          "line": 14,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-CELL es un arreglo de varias dimensiones"
+        },
+        {
+          "line": 16,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "ACCEPT no está soportado; se dejó como TODO"
+        }
+      ],
+      "summary": "9 de 12 sentencias traducidas, 6 reglas, 5 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.75,
+      "warnings": 5,
+      "linesIn": 20,
+      "linesOut": 48,
+      "statements": 12,
+      "statementsTranslated": 9,
+      "rulesApplied": 6
+    }
+  },
+  "go": {
+    "fileName": "tablas.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            15,
+            18
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 4,
+          "lines": [
+            5,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            20
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-STRING",
+          "title": "STRING y UNSTRING a concatenación y separación",
+          "count": 1,
+          "lines": [
+            17
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 7,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS en el grupo WS-ROW se tradujo como arreglos paralelos"
+        },
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-CELL es un arreglo de varias dimensiones"
+        },
+        {
+          "line": 10,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS DEPENDING ON en WS-VALUE: se reservó el tamaño máximo (10)"
+        },
+        {
+          "line": 14,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-CELL es un arreglo de varias dimensiones"
+        },
+        {
+          "line": 16,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "ACCEPT no está soportado; se dejó como TODO"
+        }
+      ],
+      "summary": "9 de 12 sentencias traducidas, 6 reglas, 5 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.75,
+      "warnings": 5,
+      "linesIn": 20,
+      "linesOut": 59,
+      "statements": 12,
+      "statementsTranslated": 9,
+      "rulesApplied": 6
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            15,
+            18
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 4,
+          "lines": [
+            5,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            20
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-STRING",
+          "title": "STRING y UNSTRING a concatenación y separación",
+          "count": 1,
+          "lines": [
+            17
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 7,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS en el grupo WS-ROW se tradujo como arreglos paralelos"
+        },
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-CELL es un arreglo de varias dimensiones"
+        },
+        {
+          "line": 10,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS DEPENDING ON en WS-VALUE: se reservó el tamaño máximo (10)"
+        },
+        {
+          "line": 14,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-CELL es un arreglo de varias dimensiones"
+        },
+        {
+          "line": 16,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "ACCEPT no está soportado; se dejó como TODO"
+        }
+      ],
+      "summary": "9 de 12 sentencias traducidas, 6 reglas, 5 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.75,
+      "warnings": 5,
+      "linesIn": 20,
+      "linesOut": 67,
+      "statements": 12,
+      "statementsTranslated": 9,
+      "rulesApplied": 6
+    }
+  }
+}

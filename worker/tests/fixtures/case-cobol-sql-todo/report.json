@@ -1,0 +1,347 @@
+{
+  "java": {
+    "fileName": "SqlTodo.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            74
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            75
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 8,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: WHENEVER cambia el flujo ante errores SQL; revise SQLCODE después de cada sentencia"
+        },
+        {
+          "line": 9,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: PREPARE es SQL dinámico y no se traduce"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        },
+        {
+          "line": 18,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "WS-NO-DECLARADA no está declarado"
+        }
+      ],
+      "summary": "4 de 8 sentencias traducidas, 3 reglas, 4 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5,
+      "warnings": 4,
+      "linesIn": 75,
+      "linesOut": 91,
+      "statements": 8,
+      "statementsTranslated": 4,
+      "rulesApplied": 3
+    }
+  },
+  "node": {
+    "fileName": "sql-todo.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            74
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            75
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 8,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: WHENEVER cambia el flujo ante errores SQL; revise SQLCODE después de cada sentencia"
+        },
+        {
+          "line": 9,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: PREPARE es SQL dinámico y no se traduce"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        },
+        {
+          "line": 18,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "WS-NO-DECLARADA no está declarado"
+        }
+      ],
+      "summary": "4 de 8 sentencias traducidas, 3 reglas, 4 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5,
+      "warnings": 4,
+      "linesIn": 75,
+      "linesOut": 82,
+      "statements": 8,
+      "statementsTranslated": 4,
+      "rulesApplied": 3
+    }
+  },
+  "python": {
+    "fileName": "sql_todo.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            74
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            75
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 8,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: WHENEVER cambia el flujo ante errores SQL; revise SQLCODE después de cada sentencia"
+        },
+        {
+          "line": 9,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: PREPARE es SQL dinámico y no se traduce"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        },
+        {
+          "line": 18,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "WS-NO-DECLARADA no está declarado"
+        }
+      ],
+      "summary": "4 de 8 sentencias traducidas, 3 reglas, 4 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5,
+      "warnings": 4,
+      "linesIn": 75,
+      "linesOut": 81,
+      "statements": 8,
+      "statementsTranslated": 4,
+      "rulesApplied": 3
+    }
+  },
+  "go": {
+    "fileName": "sql_todo.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            74
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            75
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 8,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: WHENEVER cambia el flujo ante errores SQL; revise SQLCODE después de cada sentencia"
+        },
+        {
+          "line": 9,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: PREPARE es SQL dinámico y no se traduce"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        },
+        {
+          "line": 18,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "WS-NO-DECLARADA no está declarado"
+        }
+      ],
+      "summary": "4 de 8 sentencias traducidas, 3 reglas, 4 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5,
+      "warnings": 4,
+      "linesIn": 75,
+      "linesOut": 90,
+      "statements": 8,
+      "statementsTranslated": 4,
+      "rulesApplied": 3
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            74
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            75
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 8,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: WHENEVER cambia el flujo ante errores SQL; revise SQLCODE después de cada sentencia"
+        },
+        {
+          "line": 9,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: PREPARE es SQL dinámico y no se traduce"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        },
+        {
+          "line": 18,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "WS-NO-DECLARADA no está declarado"
+        }
+      ],
+      "summary": "4 de 8 sentencias traducidas, 3 reglas, 4 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5,
+      "warnings": 4,
+      "linesIn": 75,
+      "linesOut": 95,
+      "statements": 8,
+      "statementsTranslated": 4,
+      "rulesApplied": 3
+    }
+  }
+}

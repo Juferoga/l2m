@@ -1,0 +1,142 @@
+{
+  "java": {
+    "fileName": "LegacyProgram.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 2,
+      "linesOut": 23,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 1
+    }
+  },
+  "node": {
+    "fileName": "legacy-program.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 2,
+      "linesOut": 17,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 1
+    }
+  },
+  "python": {
+    "fileName": "legacy_program.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 2,
+      "linesOut": 19,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 1
+    }
+  },
+  "go": {
+    "fileName": "legacy_program.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 2,
+      "linesOut": 11,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 1
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 2,
+      "linesOut": 26,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 1
+    }
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "java": {
+    "fileName": "LegacyProgram.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "1 de 1 sentencia traducida, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 1,
+      "linesOut": 20,
+      "statements": 1,
+      "statementsTranslated": 1,
+      "rulesApplied": 1
+    }
+  },
+  "node": {
+    "fileName": "legacy-program.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "1 de 1 sentencia traducida, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 1,
+      "linesOut": 14,
+      "statements": 1,
+      "statementsTranslated": 1,
+      "rulesApplied": 1
+    }
+  },
+  "python": {
+    "fileName": "legacy_program.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "1 de 1 sentencia traducida, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 1,
+      "linesOut": 15,
+      "statements": 1,
+      "statementsTranslated": 1,
+      "rulesApplied": 1
+    }
+  },
+  "go": {
+    "fileName": "legacy_program.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "1 de 1 sentencia traducida, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 1,
+      "linesOut": 11,
+      "statements": 1,
+      "statementsTranslated": 1,
+      "rulesApplied": 1
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "1 de 1 sentencia traducida, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 1,
+      "linesOut": 21,
+      "statements": 1,
+      "statementsTranslated": 1,
+      "rulesApplied": 1
+    }
+  }
+}
