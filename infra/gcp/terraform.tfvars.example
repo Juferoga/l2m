@@ -1,0 +1,18 @@
+project_id = "l2m-ejemplo-123456"
+region     = "us-central1"
+zone       = "us-central1-a"
+
+name_prefix  = "l2m"
+machine_type = "e2-standard-2"
+boot_disk_gb = 40
+
+ssh_user            = "migrador"
+ssh_public_key_path = "~/.ssh/id_ed25519.pub"
+
+repo_url      = "https://git.example.com/org/migrador.git"
+repo_ref      = "main"
+migrador_host = "migrador.example.com"
+acme_email    = "admin@example.com"
+
+app_env       = "gcp"
+run_bootstrap = false
