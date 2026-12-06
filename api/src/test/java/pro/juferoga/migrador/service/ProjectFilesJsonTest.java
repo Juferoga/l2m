@@ -1,0 +1,79 @@
+package pro.juferoga.migrador.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import pro.juferoga.migrador.exception.UploadRejectedException;
+import pro.juferoga.migrador.model.ProjectFile;
+
+class ProjectFilesJsonTest {
+
+    @Test
+    void writesCompactSortedArrayWithFixedKeyOrder() {
+        List<ProjectFile> files = List.of(
+                ProjectFile.ignored("README.txt"),
+                ProjectFile.accepted("copy/SOCIO.cpy", "01 SOCIO.\n   05 NOMBRE PIC X(20) VALUE \"Año\".\t\\"),
+                ProjectFile.accepted("COOPMAIN.cbl", "STOP RUN."));
+        assertEquals("[{\"path\":\"COOPMAIN.cbl\",\"content\":\"STOP RUN.\"},"
+                + "{\"path\":\"README.txt\",\"ignored\":true},"
+                + "{\"path\":\"copy/SOCIO.cpy\",\"content\":\"01 SOCIO.\\n   05 NOMBRE PIC X(20) VALUE \\\"Año\\\".\\t\\\\\"}]",
+                ProjectFilesJson.write(files));
+    }
+
+    @Test
+    void isDeterministicRegardlessOfInputOrder() {
+        List<ProjectFile> one = List.of(ProjectFile.accepted("B.cbl", "b"), ProjectFile.accepted("A.cbl", "a"),
+                ProjectFile.ignored("x.txt"));
+        List<ProjectFile> two = List.of(ProjectFile.ignored("x.txt"), ProjectFile.accepted("A.cbl", "a"),
+                ProjectFile.accepted("B.cbl", "b"));
+        assertEquals(ProjectFilesJson.write(one), ProjectFilesJson.write(two));
+        assertEquals("[]", ProjectFilesJson.write(List.of()));
+    }
+
+    @Test
+    void projectCacheKeyHashesPipesAndFilesJsonVerbatim() {
+        String filesJson = ProjectFilesJson.write(List.of(ProjectFile.ignored("README.txt"),
+                ProjectFile.accepted("A.cbl", "X")));
+        assertEquals("[{\"path\":\"A.cbl\",\"content\":\"X\"},{\"path\":\"README.txt\",\"ignored\":true}]", filesJson);
+        assertEquals("migrador:result:project:94c6d26c6752e7c1f176bd85c9bf41cc478c826b505b83579b2f750a4cc65642",
+                CacheKeys.projectResult("3.0.0", "cobol", "java", "demo", filesJson));
+        String base = CacheKeys.projectResult("3.0.0", "cobol", "java", "demo", filesJson);
+        assertNotEquals(base, CacheKeys.projectResult("3.0.0", "cobol", "java", "demo2", filesJson));
+        assertNotEquals(base, CacheKeys.projectResult("3.0.1", "cobol", "java", "demo", filesJson));
+        assertNotEquals(base, CacheKeys.projectResult("3.0.0", "cobol", "go", "demo", filesJson));
+    }
+
+    @Test
+    void projectKeysFollowContract() {
+        assertEquals("migrador:api:project:P20261205-1a2b3c4d:" + Owners.tag("anonymous"),
+                CacheKeys.project("P20261205-1a2b3c4d", "anonymous"));
+        assertEquals("migrador:samples:projects", CacheKeys.PROJECT_SAMPLES);
+    }
+
+    @Test
+    void serializedSizeIsBoundedEvenIfControlCharactersSlipThrough() {
+        List<ProjectFile> files = List.of(ProjectFile.accepted("A.cbl", "\u0001".repeat(1000)));
+        UploadRejectedException error = assertThrows(UploadRejectedException.class,
+                () -> ProjectFilesJson.write(files));
+        assertEquals("zip_files_json_too_large", error.reason());
+        String quotes = ProjectFilesJson.write(List.of(ProjectFile.accepted("A.cbl", "\"\\".repeat(5000))));
+        assertTrue(quotes.length() <= ProjectFilesJson.limit(List.of(ProjectFile.accepted("A.cbl",
+                "\"\\".repeat(5000)))));
+    }
+
+    @Test
+    void limitIsTwiceTheRawSizeCappedAt24Mebibytes() {
+        List<ProjectFile> small = List.of(ProjectFile.accepted("A.cbl", "x".repeat(100)), ProjectFile.ignored("b.txt"));
+        assertEquals(2 + 2 * 32 + 2 * 5 + 2 * 5 + 200, ProjectFilesJson.limit(small));
+        List<ProjectFile> big = new java.util.ArrayList<>();
+        String content = "x".repeat(65_536);
+        for (int i = 0; i < 200; i++) {
+            big.add(ProjectFile.accepted("F" + i + ".cbl", content));
+        }
+        assertEquals(ProjectFilesJson.MAX_CHARS, ProjectFilesJson.limit(big));
+    }
+}
