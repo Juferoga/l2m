@@ -1,0 +1,351 @@
+# Contrato entre componentes
+
+El front solo habla con `/api/*` y `/health`. El API es dueño del esquema (Flyway V1 a V9) y nunca ejecuta el motor. El worker consume la cola, ejecuta el motor y guarda el resultado. MySQL es la fuente de verdad; Valkey es cola y caché.
+
+## Convenciones
+
+- JSON en camelCase. Fechas en UTC, ISO 8601 con milisegundos. Los campos `null` se omiten en todas las respuestas.
+- `sourceLanguage`: `cobol` | `delphi`. `targetLanguage`: `java` | `node` | `python` | `go` | `rust`.
+- `status`: `queued` | `running` | `done` | `failed`. `severity`: `info` | `warning` | `error`.
+- Ids de migración: `YYYYMMDD-<16 hex>` (64 bits de `SecureRandom`). Proyectos: `P` + el mismo formato. Al leer se acepta también el formato viejo de 8 hex. Un id que no cumple `^P?\d{8}-(?:[0-9a-f]{8}|[0-9a-f]{16})$` es 404 sin consultar la base.
+- Cuerpo HTTP máximo: 6 MiB (`HTTP_MAX_BODY_SIZE`; nginx del front con `client_max_body_size 6m` en `/api/`).
+- Rate limit: 30 creaciones por minuto por IP (IPv6 agrupado por /64) y otras 30 por dueño, de modo que rotar IPs no sirve para una misma cuenta. Se aplica por anotación al método, así que cubre variantes de ruta como `/api/projects/` o `//api/projects`. Telemetría: 120 por minuto por IP.
+
+### Cabeceras
+
+| Cabecera | Dirección | Uso |
+| --- | --- | --- |
+| `Remote-User`, `Remote-Name` | proxy → API | Identidad. Solo cuenta si la conexión TCP viene de `HTTP_TRUSTED_PROXIES` |
+| `Idempotency-Key` | cliente → API | Opcional en `POST /api/migrations` y `POST /api/projects`; 1 a 128 caracteres de `[A-Za-z0-9._:-]` |
+| `Idempotent-Replayed: true` | API → cliente | La respuesta es la de una solicitud anterior con la misma llave |
+| `X-Total-Count` | API → cliente | Total filtrado en las listas paginadas |
+| `Retry-After` | API → cliente | En 429 y en 503 `busy`, en segundos |
+| `ETag`, `If-None-Match` | ambos | Detalle de jobs y proyectos terminados; 304 si coincide |
+| `Vary: Remote-User, Cookie` | API → cliente | En toda respuesta que depende del usuario |
+
+CORS permite `GET`, `POST`, `PUT` y `OPTIONS`, acepta `Idempotency-Key` y expone `X-Total-Count` e `Idempotent-Replayed`.
+
+| Respuesta | `Cache-Control` |
+| --- | --- |
+| Detalle terminado, propio | `private, max-age=86400, immutable` |
+| Detalle terminado con `scope=all` | `private, no-cache` (revalida con `ETag`, así una bajada de rol corta el acceso en la siguiente petición) |
+| Detalle en curso, listas, creación | `no-store` |
+| `GET /api/me`, `GET /api/users` | `private, no-store` |
+| `GET /api/metrics/summary` | `private, no-cache` |
+| `GET /api/rules`, `GET /api/samples*` | `public, max-age=60` |
+
+### Errores
+
+Siempre `ErrorResponse { error, message, details[] }`, sin eco del código recibido.
+
+| HTTP | `error` | Cuándo |
+| --- | --- | --- |
+| 400 | `validation_error` | Campo inválido, parámetro fuera de rango, `Idempotency-Key` mal formada (se rechaza antes de leer el cuerpo) |
+| 400 | `invalid_json` | Cuerpo que no es JSON o trae campos extra |
+| 400 | `zip_*`, `sample_not_found` | Proyecto rechazado (ver [Proyectos](#proyectos)) |
+| 401 | `unauthenticated` | `MIGRADOR_AUTH_REQUIRED=true` y no hay identidad de confianza |
+| 403 | `forbidden` | El rol no permite la acción |
+| 404 | `not_found` | No existe o es de otro dueño; ambos casos son indistinguibles |
+| 409 | `idempotency_in_progress` | Otra solicitud con la misma llave no se pudo resolver; reintentar con la misma llave |
+| 409 | `last_admin`, `admin_pinned` | Cambio de rol no permitido (ver [Usuarios](#usuarios-identidad-y-roles)) |
+| 409 | (descarga) | Proyecto que aún no está `done` |
+| 413 | `payload_too_large`, `zip_too_large` | Código de más de 64 KiB o zip de más de 5 MiB |
+| 422 | `idempotency_key_reused` | Misma llave con otra solicitud |
+| 429 | `rate_limited` | Cupo agotado; trae `Retry-After` |
+| 503 | `busy` | Más de 4 subidas de proyecto simultáneas (`PROJECT_UPLOAD_CONCURRENCY`); `Retry-After` de 5 s |
+| 503 | `unavailable` | MySQL caído. Con Valkey caído la creación sigue respondiendo 202: el outbox publica cuando vuelve |
+
+## Migraciones
+
+| Ruta | Respuesta |
+| --- | --- |
+| `POST /api/migrations` | 202 con el `Job` en `queued`, o en `done` con `cacheHit: true` si el resultado ya estaba en caché |
+| `GET /api/migrations?limit&offset&status&scope` | `Job[]` sin `sourceCode` ni `events` |
+| `GET /api/migrations/{id}?scope` | `Job` completo; 404 |
+
+Entrada `MigrationRequest { sourceLanguage, targetLanguage, code, fileName? }`. El API valida y el worker vuelve a validar:
+
+- `code` no vacío, máximo 64 KiB en UTF-8 y 5000 líneas, sin caracteres de control salvo tab, `\n`, `\r` y `\f`, sin bidi (U+202A a U+202E, U+2066 a U+2069).
+- `fileName` opcional, hasta 100 caracteres, `^[A-Za-z0-9._-]+$`.
+
+```json
+{
+  "id": "20261204-1a2b3c4d5e6f7a8b",
+  "createdAt": "...", "updatedAt": "...", "startedAt": "...", "finishedAt": "...",
+  "status": "done",
+  "request": { "sourceLanguage": "cobol", "targetLanguage": "java", "fileName": "VALIDA.cbl", "codeSha256": "...", "lines": 6 },
+  "sourceCode": "IF AMOUNT > 0 ...",
+  "metrics": { "totalMs": 3, "phasesMs": { "lex": 0, "parse": 1, "transform": 1, "generate": 1, "report": 0 },
+               "linesIn": 6, "linesOut": 5, "statements": 3, "statementsTranslated": 3, "rulesApplied": 2, "warnings": 0, "coverage": 1.0 },
+  "result": {
+    "engineVersion": "3.0.5",
+    "fileName": "Valida.java",
+    "code": "...",
+    "report": {
+      "rulesApplied": [ { "id": "COBOL-IF", "title": "IF / ELSE / END-IF a if/else", "count": 1, "lines": [1] } ],
+      "warnings": [ { "line": 7, "code": "COBOL-GOTO", "severity": "warning", "message": "..." } ],
+      "summary": "3 de 3 sentencias traducidas, 2 reglas, 0 advertencias"
+    }
+  },
+  "traceId": "...",
+  "cacheHit": false,
+  "events": [ { "jobId": "...", "ts": "...", "phase": "parse", "level": "info", "message": "...", "durationMs": 1 } ]
+}
+```
+
+- `coverage = statementsTranslated / statements`. Lo no traducido produce un warning y una marca `TODO(legacy2modern): <código> (linea N)` con la sentencia original (hasta 40 líneas o 4 KiB), saneada para que no pueda cerrar el comentario ni inyectar código. En Delphi la marca todavía no lleva la línea de origen.
+- `EXEC SQL` se traduce a consultas parametrizadas; la conexión se inyecta y nunca hay credenciales en el código generado.
+- `phase`: `lex` | `parse` | `transform` | `generate` | `report`. Al guardar el resultado se agrega el evento "Resultado registrado (done|failed)".
+
+### Listas y paginación
+
+`limit` de 1 a 200 (50 por defecto), `offset` de 0 a 100000, `status` opcional. Orden `created_at DESC, id DESC`, así ninguna página repite ni salta filas. El total con el mismo filtro va en `X-Total-Count`; un `offset` más allá del total devuelve `[]`.
+
+`scope=mine` (por defecto) o `scope=all`. `all` solo para `auditor` y `admin`; cada elemento trae entonces `owner`. Aplica a listas, detalle y descarga de migraciones y proyectos.
+
+### Idempotency-Key
+
+La llave vale por dueño y vence a las 24 h. Se guarda en la misma transacción que el job y su outbox. Se compara el sha256 de una forma canónica de la solicitud (lenguajes, `fileName` y `code` normalizado; en proyectos, `projectName`, nombre y sha256 del zip, o `sampleId`).
+
+| Caso | Respuesta |
+| --- | --- |
+| Llave nueva | 202 con el job nuevo |
+| Misma llave, misma solicitud | 202 con el mismo job en su estado actual e `Idempotent-Replayed: true`; no se encola de nuevo |
+| Misma llave, otra solicitud | 422 `idempotency_key_reused` |
+| Dos solicitudes simultáneas | La segunda espera en la clave primaria de MySQL y responde como un reintento. 409 `idempotency_in_progress` solo si no logra ver la fila ganadora |
+
+## Proyectos
+
+| Ruta | Respuesta |
+| --- | --- |
+| `POST /api/projects` | 202 `ProjectJob` sin `result.files[].content` ni eventos |
+| `GET /api/projects?limit&offset&status&scope` | Lista sin `result` |
+| `GET /api/projects/{id}?scope` | `ProjectJob` completo con `events` |
+| `GET /api/projects/{id}/download?scope` | `application/zip`, `Content-Disposition: attachment; filename="<projectName>-<target>.zip"`; 409 si no está `done` |
+| `GET /api/samples/projects` | `[{ id, sourceLanguage, title, files: [{ path, content }] }]` |
+
+Entrada `multipart/form-data`: `sourceLanguage`, `targetLanguage`, `projectName?` (`^[A-Za-z0-9._-]{1,60}$`) y uno de `file` (zip) o `sampleId`. Ambos o ninguno es 400 `validation_error`; un `sampleId` desconocido, 400 `sample_not_found`; el `sourceLanguage` debe coincidir con el del ejemplo. Sin `projectName` se usa el id del ejemplo.
+
+El API valida y extrae el zip en memoria; el worker nunca lo ve y nada del zip se ejecuta.
+
+| Límite | Valor |
+| --- | --- |
+| Zip | 5 MiB, 200 entradas, 20 MiB descomprimido, razón de compresión por entrada 100 (medida contra los bytes realmente consumidos) |
+| Archivo | 64 KiB y 5000 líneas; fuentes aceptadas 8 MiB en total |
+| Rutas | Sin absolutas, `..`, `\`, symlinks ni cifrado; profundidad 8; sin segmentos terminados en punto o espacio ni nombres reservados de Windows; duplicados tras NFC y sin distinguir mayúsculas |
+| Contenido | UTF-8 o Latin-1 (se normaliza a UTF-8); mismos caracteres prohibidos que en migraciones; `0x1A` finales se quitan |
+| `files_json` | 2 × (tamaño crudo + 32 por entrada), techo de 24 MiB |
+| Tiempo en el worker | 30 s por proyecto |
+
+Extensiones: COBOL `.cbl .cob .cpy .cobol`, Delphi `.pas .dpr .inc`. Las demás se ignoran y aparecen en `report.ignored[]`. Se ignoran también directorios ocultos y `__MACOSX`.
+
+Razones de rechazo (`error` y etiqueta `reason` de `migrador_request_rejected_total`): `zip_invalid` (incluye Zip64), `zip_empty`, `zip_too_large`, `zip_uncompressed_too_large`, `zip_too_many_entries`, `zip_file_too_large`, `zip_file_too_many_lines`, `zip_ratio`, `zip_path`, `zip_depth`, `zip_symlink`, `zip_encrypted`, `zip_duplicate`, `zip_control_chars`, `zip_bidi`, `zip_sources_too_large`, `zip_files_json_too_large`.
+
+```json
+{
+  "id": "P20261205-1a2b3c4d5e6f7a8b", "status": "done", "createdAt": "...", "updatedAt": "...", "finishedAt": "...",
+  "request": { "sourceLanguage": "cobol", "targetLanguage": "java", "projectName": "cooperativa", "files": 6, "lines": 420 },
+  "metrics": { "totalMs": 40, "files": 6, "linesIn": 420, "linesOut": 610, "statements": 180, "statementsTranslated": 178,
+               "rulesApplied": 14, "warnings": 2, "coverage": 0.99 },
+  "result": {
+    "engineVersion": "3.0.5",
+    "files": [ { "path": "pom.xml", "content": "..." }, { "path": "src/main/java/app/migrated/Coopmain.java", "content": "..." } ],
+    "entrypoint": "src/main/java/app/migrated/Coopmain.java",
+    "report": {
+      "perFile": [ { "path": "COOPMAIN.cbl", "output": ["src/main/java/app/migrated/Coopmain.java"], "statements": 30,
+                     "statementsTranslated": 30, "coverage": 1.0, "rulesApplied": [], "warnings": [ { "line": 12, "code": "...", "severity": "warning", "message": "..." } ] } ],
+      "rulesApplied": [ { "id": "COBOL-CALL", "title": "...", "count": 3, "lines": [] } ],
+      "warnings": [ { "path": "CIERRE.cbl", "line": 40, "code": "...", "severity": "warning", "message": "..." } ],
+      "graph": {
+        "nodes": [ { "id": "COOPMAIN", "path": "COOPMAIN.cbl", "kind": "program" }, { "id": "SOCIO", "path": "copy/SOCIO.cpy", "kind": "copybook" } ],
+        "edges": [ { "from": "COOPMAIN", "to": "CALCINT", "kind": "call" }, { "from": "CALCINT", "to": "SOCIO", "kind": "copy" } ]
+      },
+      "ignored": [ "README.txt" ],
+      "summary": "6 archivos, 178 de 180 sentencias traducidas, 14 reglas, 2 advertencias"
+    }
+  },
+  "cacheHit": false
+}
+```
+
+- Las métricas de proyecto no traen `phasesMs`.
+- Nodos: `program` | `copybook` | `unit`. Aristas: `call` | `copy` | `uses`.
+- Un `CALL`, `COPY` o `uses` sin destino en el zip produce `COBOL-CALL-MISSING`, `COBOL-COPY-MISSING` o `DELPHI-UNIT-MISSING` y un `TODO`, nunca un error.
+- Esqueleto por destino: Maven con Spring Boot (`pom.xml`, `src/main/java/app/migrated/`), `package.json` ESM con `src/*.js`, `pyproject.toml` con el paquete `app/`, `go.mod` con un paquete por programa, `Cargo.toml` con `src/*.rs`. Todos con un `README.md` de cómo ejecutarlo.
+
+CLI equivalente, sin MySQL ni Valkey: `migrador-worker project --from cobol --to java --dir <carpeta> --out <salida> [--report]`. Solo escribe dentro de `--out`, que debe no existir o estar vacía.
+
+## Catálogo, ejemplos y resumen
+
+| Ruta | Respuesta |
+| --- | --- |
+| `GET /api/rules` | `{ engineVersion, rules: [{ id, sourceLanguage, title, description, projectOnly, example: { legacy, java, node, python, go, rust } }], warnings: [{ code, sourceLanguage, severity, message }] }` |
+| `GET /api/samples` | `[{ id, sourceLanguage, title, code }]` |
+| `GET /api/metrics/summary` | Resumen del dueño sobre sus últimos 1000 jobs |
+
+`projectOnly` es `true` para `COBOL-CALL`, `COBOL-COPYBOOK` y `DELPHI-UNIT`. `COBOL-CALL` también se aplica en archivo suelto: genera un stub que falla al ejecutarse y emite `COBOL-CALL-MISSING`. El catálogo completo está en [Motor y reglas](motor.md).
+
+Resumen: `{ totals{ jobs, done, failed, cacheHits, linesIn, linesOut, warnings, projects, projectsDone, projectsFailed }, durationMs{ p50, p95, max }, bySource{}, byTarget{}, byTargetProjects{}, byRule{}, byWarning{}, perDay[{ day, total, done, failed }] }`. Percentil: índice `ceil(p/100*n)-1` sobre la lista ordenada.
+
+## Usuarios, identidad y roles
+
+La identidad sale solo de `Remote-User` (y `Remote-Name` para el nombre visible) cuando la conexión viene de un proxy de confianza y el valor cumple `^[A-Za-z0-9._@+-]{1,100}$`. En Oracle, Caddy hace `forward_auth` a oauth2-proxy, copia `X-Auth-Request-Email` a `Remote-User` y borra cualquier `Remote-*` o `X-Auth-Request-*` que mande el cliente. El correo se pasa a minúsculas y es el `owner` de lo que el usuario crea. El flujo completo está en [Autenticación](autenticacion.md).
+
+Sin identidad de confianza el usuario es `anonymous`, con el rol de `MIGRADOR_ANONYMOUS_ROLE`, y no se registra. Con `MIGRADOR_AUTH_REQUIRED=true` toda ruta bajo `/api` responde 401; `/health` sigue abierto. Detrás de Caddy, una navegación sin sesión recibe 302 a `/oauth2/start?rd=<ruta>`.
+
+| Rol | Puede |
+| --- | --- |
+| `admin` | Todo lo de `migrador`, `scope=all` y administrar usuarios |
+| `migrador` | Crear migraciones y proyectos y ver lo suyo |
+| `auditor` | Ver lo suyo y, con `scope=all`, todo en solo lectura. No crea |
+
+| Endpoint | `migrador` | `auditor` | `admin` |
+| --- | --- | --- | --- |
+| `GET /api/me` | 200 | 200 | 200 |
+| `POST /api/migrations`, `POST /api/projects` | 202 | 403 | 202 |
+| Listas, detalle y descarga (`scope=mine`) | lo suyo | lo suyo | lo suyo |
+| Listas, detalle y descarga con `scope=all` | 403 | todos | todos |
+| `GET /api/metrics/summary` | lo suyo | lo suyo | lo suyo |
+| `GET /api/users`, `PUT /api/users/{email}/role` | 403 | 403 | 200 |
+| `GET /api/rules`, `GET /api/samples*`, `POST /api/telemetry` | 200 / 204 | 200 / 204 | 200 / 204 |
+
+`anonymous` se comporta según su rol efectivo, o recibe 401 en todo con `MIGRADOR_AUTH_REQUIRED=true`.
+
+Registro automático: la primera petición con identidad inserta el usuario con `MIGRADOR_DEFAULT_ROLE` (`migrador` o `auditor`; con `admin` el API no arranca). Los correos de `ADMIN_EMAILS` quedan `admin` y se promueven si ya existían. `last_seen_at` se escribe como máximo cada `MIGRADOR_TOUCH_INTERVAL` segundos. Cada réplica cachea los roles `MIGRADOR_ROLE_CACHE_TTL` segundos (15 por defecto, máximo 30).
+
+### `GET /api/me`
+
+```json
+{"user":"ana@ejemplo.test","role":"migrador","authenticated":true,"displayName":"Ana"}
+```
+
+En local: `{"user":"anonymous","role":"migrador","authenticated":false}`.
+
+### `GET /api/users`
+
+`limit`, `offset` y `q` (hasta 100 caracteres; busca en correo o nombre sin distinguir mayúsculas). Orden `created_at, email`, total en `X-Total-Count`.
+
+```json
+[ { "email": "ana@ejemplo.test", "role": "migrador", "displayName": "Ana",
+    "createdAt": "...", "lastSeenAt": "...", "pinned": false } ]
+```
+
+`pinned` indica que el correo está en `ADMIN_EMAILS`.
+
+### `PUT /api/users/{email}/role`
+
+Cuerpo `{"role":"admin"|"migrador"|"auditor"}`. Responde 200 con el usuario; el mismo rol que ya tiene también es 200. Deja el log `audit role_changed actor=... user=... from=... to=...`.
+
+| Caso | Respuesta |
+| --- | --- |
+| El usuario nunca entró | 404 `not_found` |
+| `role` ausente, desconocido o campos extra | 400 `validation_error` / `invalid_json` |
+| Quitar `admin` al último admin | 409 `last_admin` (se decide con `SELECT ... FOR UPDATE` sobre los admins) |
+| Bajar a un correo de `ADMIN_EMAILS` | 409 `admin_pinned` |
+
+## Telemetría
+
+`POST /api/telemetry` recibe `{ events: [...] }` con hasta 100 eventos y responde 204. Cada evento es `{ type, name?, page?, route?, value? }`:
+
+- `type`: `event` | `api` | `vital`.
+- `name` y `page` solo se aceptan si están en la lista blanca de `TelemetryService` (eventos de uso, `idempotency_retry`, `idempotency_replay`, `js_error_*`; vitals web más `page_ready`, `migrate_duration_{done,failed}` y `project_duration_{done,failed}`).
+- `route` es una plantilla con método, como `GET /api/migrations` o `PUT /api/users/:email/role`; los ids se reemplazan y nunca viaja un correo.
+
+Termina en `migrador_front_events_total{event,page}`, `migrador_front_api_latency_seconds{route}` y `migrador_front_web_vital{metric,page}` (histograma de 0,001 a 600 000, tope de 512 series).
+
+## Salud
+
+`GET /health` responde `{ status: "ok" | "degraded", db, cache, workers }`. `workers` sale del ZSET `migrador:workers:index`, sin recorrer el keyspace.
+
+## Cola y worker
+
+[![Ciclo de vida de un job: queued, running, done y failed con sus transiciones](diagramas/ciclo-job.svg)](diagramas/ciclo-job.svg)
+
+Fuente editable: [`ciclo-job.drawio`](diagramas/ciclo-job.drawio).
+
+| Etiqueta | Cuándo |
+| --- | --- |
+| POST | `POST`: `job` y `job_outbox` en una transacción |
+| caché | Acierto de caché en el API |
+| lease | `UPDATE` condicional con lease |
+| retoma | Lease vencido: otro worker lo retoma |
+| guarda | Resultado guardado con lease propio |
+| error o DLQ | Error de sintaxis, límite o timeout, o 3 entregas sin lease vigente (DLQ) |
+
+- Outbox: el POST no habla con Valkey. El hilo `migrador-outbox` lee `job_outbox` con `FOR UPDATE SKIP LOCKED` en lotes de 100, hace `XADD migrador:jobs * id <id> [kind project] traceparent <w3c>` y marca la fila. Con Valkey caído reintenta con backoff de 200 ms a 30 s. Un reconciliador vuelve a publicar cada 5 s los jobs cuyo mensaje lleva más de 2 min (`OUTBOX_REDRIVE_AFTER_MS`) y ya no está en el stream. Las filas enviadas se borran a las 24 h.
+- Consumo: grupo `workers`, `XREADGROUP`. El worker toma el job con `UPDATE ... SET status='running', lease_owner=?, lease_until=ahora+LEASE_MS, runs=runs+1 WHERE id=? AND (status='queued' OR (status='running' AND lease_until < ahora))`. Si no cambia ninguna fila, o el job ya terminó, hace `XACK` sin trabajar.
+- Fencing: el resultado solo se guarda `WHERE status='running' AND lease_owner=?`. Un worker que perdió el lease descarta su trabajo.
+- Reclamo: `XAUTOCLAIM` de mensajes inactivos más de 60 s (`CLAIM_IDLE_MS`). `LEASE_MS` vale 45 s y siempre es menor que 3/4 de ese tiempo. Tras 3 entregas el job pasa a `failed` y se copia a `migrador:jobs:dlq`, solo si nadie tiene un lease vigente.
+- Tiempo máximo: 5 s por archivo (`error: "timeout"`), 30 s por proyecto. Los archivos de un proyecto se traducen en paralelo (`PROJECT_FILE_CONCURRENCY`, 4 por defecto) con salida idéntica a la serie.
+- El `traceparent` une el span HTTP del API con `migrador.job` en el worker y sus hijos `migrador.<fase>`.
+
+Por qué cada pieza: [Robustez](robustez.md).
+
+## Caché (Valkey)
+
+| Clave | Escribe | TTL | Contenido |
+| --- | --- | --- | --- |
+| `migrador:result:<sha256>` | worker | 7 días | `{ result, metrics }`. Clave `sha256(engineVersion\|source\|target\|code)` |
+| `migrador:result:project:<sha256>` | worker | 7 días | Igual, con `projectName` y `files_json` en la clave |
+| `migrador:engine:version` | worker al iniciar | sin TTL | Versión vigente, para que el API calcule la clave |
+| `migrador:catalog`, `migrador:samples`, `migrador:samples:projects` | worker al iniciar | sin TTL | Catálogo y ejemplos |
+| `migrador:workers:<id>` y ZSET `migrador:workers:index` | worker cada 10 s | 30 s | Latido `{ id, version, concurrency, startedAt }` |
+| `migrador:api:summary:<tag>` | API | 15 s | Resumen del dueño |
+| `migrador:api:job:<id>:<tag>`, `migrador:api:project:<id>:<tag>` | API | 24 h | Detalle terminado con eventos. Con `scope=all`, `<tag>` es `all` y el cuerpo trae `owner` |
+
+`<tag>` son los primeros 16 hex de `sha256(owner)`. La caché de resultados se comparte entre dueños: el mismo código da el mismo resultado. Si hay acierto al recibir el POST, el API crea el job en `done` sin encolar; si no, el worker vuelve a mirar antes de traducir.
+
+## Correos
+
+- Usuario nuevo: se encola en la misma transacción que el `INSERT` en `app_user`, una fila por cada correo de `ADMIN_EMAILS` salvo el propio. El botón lleva a `https://<DOMAIN>/admin/usuarios`.
+- Proyecto terminado: va al `owner` si es un correo, con origen, destino y, si terminó bien, archivos, sentencias traducidas y warnings. El botón lleva a `https://<DOMAIN>/historial/proyectos/<id>`. El front debe mantener estas dos rutas.
+- Las migraciones de un archivo no mandan correo. El worker no participa: el API detecta los proyectos terminados leyendo `project_job`.
+
+Detalle y plantillas en [Correos](correos.md).
+
+## Modelo de datos
+
+[![Modelo de datos en MySQL: tablas de trabajos, outbox, idempotencia, usuarios y correo con sus llaves y relaciones](diagramas/modelo-datos.svg)](diagramas/modelo-datos.svg)
+
+Fuente editable: [`modelo-datos.drawio`](diagramas/modelo-datos.drawio).
+
+| Tabla | Columnas clave |
+| --- | --- |
+| `migration_job` | `id`, `status`, `source_language`, `target_language`, `file_name`, `code_sha256`, `source_code` MEDIUMTEXT, `metrics_json`, `result_json`, `error`, `trace_id`, `cache_hit`, `owner`, `lease_owner`, `lease_until`, `runs`, fechas. Índices `(created_at)`, `(status, created_at)`, `(owner, created_at)`, `(owner, status, created_at)` |
+| `project_job` | Igual, con `project_name`, `archive_sha256`, `files_json` y `result_json` LONGTEXT |
+| `migration_event` | `job_id`, `ts`, `phase`, `level`, `message` (2000), `duration_ms`. Índice `(job_id, id)` |
+| `job_outbox` | `job_id` único, `kind` (`file` \| `project`), `traceparent`, `available_at`, `attempts`, `publications`, `sent_at`, `stream_id`, `last_error` |
+| `idempotency_key` | PK `(owner, idem_key)`, `request_sha256`, `job_id`, `kind`, `expires_at` |
+| `app_user` | PK `email` (minúsculas, collation binaria), `display_name`, `role`, `last_seen_at`, `updated_by` (`registro`, `ADMIN_EMAILS` o el admin) |
+| `mail_outbox` | `event_key` único, `kind` (`user_registered` \| `project_result`), `ref_id`, `recipient`, `status` (`pending`, `sent`, `skipped`, `dropped`, `failed`), `attempts`, `message_id`, `last_error` |
+| `mail_state` | `projects_since`: desde cuándo se notifican proyectos |
+
+`owner`, `lease_*` y `runs` no salen en el JSON, salvo `owner` con `scope=all`. `result_json` se guarda entero porque siempre se lee y escribe entero.
+
+## Métricas Prometheus
+
+Prefijo `migrador_`.
+
+| Origen | Métricas |
+| --- | --- |
+| API (`/q/metrics`) | `jobs_submitted_total{source,target}`, `cache_requests_total{cache,result}`, `request_rejected_total{reason}`, `outbox_pending`, `outbox_oldest_seconds`, `outbox_published_total`, `outbox_errors_total{cause}`, `outbox_cleaned_total`, `outbox_redriven_total`, `idempotency_expired_total`, `role_changes_total{from,to}`, `users_registered_total{role}`, `mail_sent_total{kind}`, `mail_failed_total{kind,outcome}`, `mail_dropped_total{reason}`, `mail_enqueued_total{kind}`, `mail_pending`, las de telemetría del front y las HTTP de Quarkus |
+| Worker (`:9091/metrics`) | `jobs_total{status,source,target}`, `jobs_in_flight`, `queue_depth`, `dlq_depth`, `job_duration_seconds{status}`, `phase_duration_seconds{phase}`, `rules_applied_total{rule}`, `warnings_total{code}`, `lines_processed_total{direction}`, `coverage_ratio`, `cache_requests_total{cache="result",result}`, `db_operation_duration_seconds{operation}`, `jobs_skipped_total{reason}` |
+
+## Variables del API
+
+| Variable | Defecto | Uso |
+| --- | --- | --- |
+| `MIGRADOR_AUTH_REQUIRED` | `false` (`true` en `deploy/vm`) | 401 sin identidad |
+| `MIGRADOR_DEFAULT_ROLE` | `migrador` | Rol de un usuario nuevo |
+| `MIGRADOR_ANONYMOUS_ROLE` | `migrador` | Rol de `anonymous` sin login obligatorio |
+| `ADMIN_EMAILS` | vacío | Correos que siempre son `admin` |
+| `MIGRADOR_ROLE_CACHE_TTL` | `15` | Segundos de caché de roles |
+| `MIGRADOR_TOUCH_INTERVAL` | `300` | Segundos entre escrituras de `last_seen_at` |
+| `AUDIT_HASH_KEY` | aleatoria en `prod`, fija en `dev` y `test` | Clave del HMAC de correos en la auditoría, mínimo 32 caracteres. Ver [Seguridad](seguridad.md#r13-telemetría-hacia-grafana-cloud) |
+| `HTTP_TRUSTED_PROXIES` | | Origen aceptado para `Remote-User` |
+| `RATE_LIMIT_PER_MINUTE`, `TELEMETRY_RATE_LIMIT_PER_MINUTE` | `30`, `120` | Cupos |
+| `PROJECT_UPLOAD_CONCURRENCY`, `PROJECT_UPLOAD_RETRY_AFTER` | `4`, `5` | Subidas simultáneas |
+| `OUTBOX_REDRIVE_AFTER_MS`, `OUTBOX_RETENTION_HOURS` | `120000`, `24` | Reconciliador y limpieza |
+| `MAILTRAP_API_TOKEN`, `MAIL_ENABLED`, `MAIL_FROM`, `MAIL_DAILY_CAP`, `MAIL_MAX_ATTEMPTS`, `MAIL_PROJECT_LOOKBACK_HOURS`, `MAIL_RETENTION_DAYS`, `MAIL_PREVIEW_DIR`, `DOMAIN` | ver [Correos](correos.md) | Sin token o con `MAIL_ENABLED=false` no se envía nada |
+
+Riesgos y mitigaciones: [Seguridad](seguridad.md).

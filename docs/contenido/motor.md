@@ -1,0 +1,99 @@
+# Motor y reglas
+
+El motor (`worker/src/engine/`) es una función pura en Rust: recibe texto y devuelve código, reglas aplicadas, warnings y cobertura. No compila ni ejecuta la entrada. Por qué AST e IR y no expresiones regulares, los límites y el modo proyecto: [Arquitectura](arquitectura.md). Formato del resultado: [contrato](contrato.md).
+
+[![Pipeline del motor: COBOL y Delphi pasan por lexer y parser, bajan a una IR común, se aplican las reglas y cinco emisores generan Java, Node.js, Python, Go y Rust](diagramas/motor-pipeline.svg)](diagramas/motor-pipeline.svg)
+
+Fuente editable: [`motor-pipeline.drawio`](diagramas/motor-pipeline.drawio).
+
+Dos orígenes bajan a una sola IR y cinco emisores la leen: siete piezas en lugar de diez traductores.
+
+## Reglas
+
+El catálogo vive en `rules.rs`, el worker lo publica en Valkey al arrancar y el front lo muestra en la página Reglas (`GET /api/rules`) con el ejemplo traducido a los cinco destinos.
+
+| Origen | Reglas |
+| --- | --- |
+| COBOL | `COBOL-IF`, `COBOL-DISPLAY` (a logger), `COBOL-MOVE` (MOVE, SET, INITIALIZE), `COBOL-ARITH` (ADD, SUBTRACT, MULTIPLY, DIVIDE, COMPUTE), `COBOL-PERFORM`, `COBOL-EVALUATE`, `COBOL-DATA` (WORKING-STORAGE a campos tipados), `COBOL-PARAGRAPH`, `COBOL-STOP`, `COBOL-CALL`, `COBOL-COPYBOOK` (solo proyecto), `COBOL-FUNCTION` (intrínsecas y modificación de referencia), `COBOL-STRING` (STRING, UNSTRING), `COBOL-SQL` (EXEC SQL a consultas parametrizadas con SQLCODE) |
+| Delphi | `DELPHI-PROGRAM`, `DELPHI-VAR`, `DELPHI-ASSIGN`, `DELPHI-IF`, `DELPHI-LOOP` (for, while, repeat), `DELPHI-WRITELN` (a logger), `DELPHI-CASE`, `DELPHI-ROUTINE`, `DELPHI-STRING`, `DELPHI-UNIT` (solo proyecto) |
+
+En un archivo suelto, `COBOL-CALL` genera un stub que falla al ejecutarse; en un proyecto enlaza el módulo.
+
+## Warnings
+
+| Código | Severidad | Motivo |
+| --- | --- | --- |
+| `COBOL-GOTO`, `DELPHI-GOTO` | warning | Sin equivalente estructurado |
+| `COBOL-REDEFINES` | warning | Memoria compartida entre campos |
+| `COBOL-COPY` | warning | Copybook no disponible en un archivo suelto |
+| `COBOL-CALL-MISSING`, `COBOL-COPY-MISSING`, `DELPHI-UNIT-MISSING` | warning | El programa, copybook o unit no está en el proyecto |
+| `COBOL-EXEC-SQL` | warning | WHENEVER, SQL dinámico, WHERE CURRENT OF o variables host no soportadas |
+| `COBOL-SQL-PARTIAL` | warning | Se ignoró INCLUDE SQLCA, FOR UPDATE o WITH HOLD |
+| `COBOL-FILE-IO` | warning | Requiere capa de archivos |
+| `COBOL-OCCURS` | warning | OCCURS en grupo, anidado o con DEPENDING ON |
+| `COBOL-LEVEL88`, `COBOL-UNDECLARED` | info | Nivel 88 expandido; variable con tipo inferido |
+| `DELPHI-POINTER`, `DELPHI-WITH`, `DELPHI-CLASS`, `DELPHI-VAR-PARAM` | warning | Sin equivalente seguro (en clases: interfaces, genéricos, `class of`, eventos, `is`/`as`, sobrecarga) |
+| `DELPHI-ASM` | error | Ensamblador en línea |
+| `COBOL-UNKNOWN`, `DELPHI-UNKNOWN` | warning | Sentencia no soportada |
+
+Lo que no se traduce no se pierde: queda como `TODO(legacy2modern): <código> (linea N)` con la sentencia original en un comentario (hasta 40 líneas o 4 KiB) y como warning en el reporte.
+
+## Ejemplo del reto
+
+```cobol
+IF AMOUNT > 0
+   DISPLAY "VALID"
+ELSE
+   DISPLAY "INVALID"
+END-IF
+```
+
+```java
+@Component
+public class LegacyProgram implements CommandLineRunner {
+
+    private static final Logger logger = LoggerFactory.getLogger(LegacyProgram.class);
+
+    private int amount;
+
+    @Override
+    public void run(String... args) {
+        if (amount > 0) {
+            logger.info("VALID");
+        } else {
+            logger.info("INVALID");
+        }
+    }
+}
+```
+
+Reporte: 3 de 3 sentencias, `COBOL-IF` en la línea 1 y `COBOL-DISPLAY` en las líneas 2 y 4, cobertura 1.0. Las salidas de los cinco destinos están en `worker/tests/fixtures/sample-cobol-desafio/`.
+
+## Organización del código
+
+Cada archivo largo del motor es una fase completa del compilador (el parser de un origen, la bajada a IR de un origen o el emisor de un destino) y se mantiene en una sola pieza por cohesión: el `impl` de la fase comparte estado y helpers privados, y partirlo por tamaño obligaría a abrir visibilidad sin separar responsabilidades. Solo se sacan a submódulos los bloques que son otra responsabilidad: las cláusulas PICTURE y máscaras de edición (`cobol/lower/picture.rs`), las clases Delphi (`delphi/lower/classes.rs`), el runtime SQL que cada emisor inserta en el código generado (`emit/<destino>/sql.rs`) y el análisis de flujo de Rust (`emit/rust/flujo.rs`). Es la práctica habitual en compiladores de producción, donde una fase ocupa miles de líneas en un archivo:
+
+| Archivo | Proyecto (versión medida) | Líneas |
+| --- | --- | --- |
+| [`compiler/rustc_parse/src/parser/expr.rs`](https://github.com/rust-lang/rust/blob/1.100.1/compiler/rustc_parse/src/parser/expr.rs) | rustc, tag `1.100.1` (`20ddd01`) | 4368 |
+| [`gcc/cp/parser.cc`](https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/gcc/cp/parser.cc) | GCC, tag `releases/gcc-16.2.0` (`78d4ac7`) | 57833 |
+| [`cobc/typeck.c`](https://github.com/OCamlPro/gnucobol/blob/gnucobol-3.2/cobc/typeck.c) | GnuCOBOL, tag `gnucobol-3.2` (`895b37d`, espejo git) | 15301 |
+| [`cobc/parser.y`](https://github.com/OCamlPro/gnucobol/blob/gnucobol-3.2/cobc/parser.y) | GnuCOBOL, tag `gnucobol-3.2` (`895b37d`, espejo git) | 20517 |
+| [`compiler/pexpr.pas`](https://github.com/fpc/FPCSource/blob/release_3_2_4/compiler/pexpr.pas) | Free Pascal, tag `release_3_2_4` (`66940ee`) | 4666 |
+| `engine/cobol/lower.rs` (+ `lower/picture.rs`) | Legacy2Modern | 3601 (+ 218) |
+| `engine/emit/rust.rs` (+ `rust/flujo.rs`, `rust/sql.rs`) | Legacy2Modern | 2776 (+ 389, 144) |
+| `engine/cobol/parser.rs` | Legacy2Modern | 2395 |
+| `engine/delphi/lower.rs` (+ `lower/classes.rs`) | Legacy2Modern | 2273 (+ 973) |
+| `engine/emit/go.rs` (+ `go/sql.rs`) | Legacy2Modern | 2169 (+ 154) |
+| `engine/delphi/parser.rs` | Legacy2Modern | 1988 |
+| `engine/emit/java.rs` (+ `java/sql.rs`) | Legacy2Modern | 1706 (+ 100) |
+| `engine/emit/node.rs` (+ `node/sql.rs`) | Legacy2Modern | 1460 (+ 97) |
+| `engine/emit/python.rs` (+ `python/sql.rs`) | Legacy2Modern | 1386 (+ 106) |
+
+Las cifras externas se midieron con `wc -l` sobre el archivo crudo de cada tag el 2026-12-06.
+
+## Límites
+
+`COPY REPLACING` y `CALL` dinámico no se resuelven. `EXEC CICS` y `EXEC DLI` quedan fuera de alcance. En Delphi quedan fuera interfaces, genéricos, eventos y métodos de clase. El desbordamiento al guardar y `ON SIZE ERROR` sí se modelan.
+
+Cómo se verifica que las reglas funcionan: [Pruebas y calidad](pruebas/index.md).
