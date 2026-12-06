@@ -1,0 +1,230 @@
+name: migrador
+
+x-logs: &logs
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+      labels: com.docker.compose.project,com.docker.compose.service
+
+services:
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4318:4318"
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./observability/local/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/local/alertas.yml:/etc/prometheus/alertas.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-l2m-local-admin}
+    volumes:
+      - ./observability/local/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/local/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+
+  mysql:
+    <<: *logs
+    image: mysql:8.4.13
+    environment:
+      MYSQL_DATABASE: migrador
+      MYSQL_USER: migrador
+      MYSQL_PASSWORD: migrador
+      MYSQL_ROOT_PASSWORD: migrador-root
+    command:
+      - --innodb-buffer-pool-size=256M
+      - --skip-name-resolve
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-umigrador", "-pmigrador"]
+      interval: 5s
+      retries: 20
+
+  valkey:
+    <<: *logs
+    image: valkey/valkey:9.2.1-alpine
+    command: ["valkey-server", "--save", "60", "1", "--appendonly", "yes", "--requirepass", "${VALKEY_PASSWORD:-l2m-local-dev}", "--maxmemory", "${VALKEY_MAXMEMORY:-512mb}", "--maxmemory-policy", "${VALKEY_MAXMEMORY_POLICY:-volatile-lru}"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - valkey-data:/data
+
+  api:
+    <<: *logs
+    build: ./api
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/migrador
+      DB_USER: migrador
+      DB_PASSWORD: migrador
+      VALKEY_URL: redis://:${VALKEY_PASSWORD:-l2m-local-dev}@valkey:6379
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
+      OTEL_SERVICE_NAME: l2m-api
+      APP_ENV: ${L2M_ENVIRONMENT:-local}
+      CORS_ORIGINS: http://localhost:4200,http://localhost:8088,http://localhost:4180
+      HTTP_PROXY_FORWARDING: "true"
+      HTTP_TRUSTED_PROXIES: 172.29.0.10
+      MIGRADOR_AUTH_REQUIRED: ${MIGRADOR_AUTH_REQUIRED:-false}
+      MIGRADOR_DEFAULT_ROLE: ${MIGRADOR_DEFAULT_ROLE:-migrador}
+      MIGRADOR_ANONYMOUS_ROLE: ${MIGRADOR_ANONYMOUS_ROLE:-migrador}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      AUDIT_HASH_KEY: ${AUDIT_HASH_KEY:-l2m-local-dev-audit-key-no-usar-en-prod}
+      MAILTRAP_API_TOKEN: ${MAILTRAP_API_TOKEN:-}
+      MAIL_FROM: ${MAIL_FROM:-Legacy2Modern <no-reply@juferoga.pro>}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_DAILY_CAP: ${MAIL_DAILY_CAP:-100}
+      DOMAIN: ${DOMAIN:-localhost:8088}
+    ports:
+      - "127.0.0.1:${L2M_API_PORT:-8080}:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      valkey:
+        condition: service_started
+    profiles: ["app"]
+
+  worker:
+    <<: *logs
+    build: ./worker
+    environment:
+      DATABASE_URL: mysql://migrador:migrador@mysql:3306/migrador
+      VALKEY_URL: redis://:${VALKEY_PASSWORD:-l2m-local-dev}@valkey:6379
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
+      OTEL_SERVICE_NAME: l2m-worker
+      APP_ENV: ${L2M_ENVIRONMENT:-local}
+    ports:
+      - "127.0.0.1:9091:9091"
+    tmpfs:
+      - /work:uid=10001
+    depends_on:
+      - api
+    profiles: ["app"]
+
+  front:
+    <<: *logs
+    build: ./front
+    networks:
+      default:
+        ipv4_address: 172.29.0.10
+    ports:
+      - "127.0.0.1:8088:8080"
+    depends_on:
+      - api
+    profiles: ["app"]
+
+  oauth2-proxy:
+    <<: *logs
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    command:
+      - --http-address=0.0.0.0:4180
+      - --provider=google
+      - --scope=openid email profile
+      - --email-domain=*
+      - --redirect-url=${L2M_PUBLIC_URL:-http://localhost:4180}/oauth2/callback
+      - --whitelist-domain=${L2M_PUBLIC_HOST:-localhost:4180}
+      - --upstream=static://202
+      - --reverse-proxy
+      - --trusted-proxy-ip=172.29.0.20
+      - --real-client-ip-header=X-Real-IP
+      - --set-xauthrequest
+      - --skip-provider-button
+      - --approval-prompt=auto
+      - --cookie-name=_l2m_auth
+      - --cookie-secure=${L2M_COOKIE_SECURE:-false}
+      - --cookie-httponly
+      - --cookie-samesite=lax
+      - --cookie-expire=8h
+      - --silence-ping-logging
+      - --pass-access-token=false
+    environment:
+      OAUTH2_PROXY_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      OAUTH2_PROXY_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      OAUTH2_PROXY_COOKIE_SECRET: ${OAUTH2_PROXY_COOKIE_SECRET:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      default:
+        ipv4_address: 172.29.0.21
+    profiles: ["auth"]
+
+  caddy:
+    <<: *logs
+    image: caddy:2.10-alpine
+    volumes:
+      - ./deploy/local/Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      default:
+        ipv4_address: 172.29.0.20
+    ports:
+      - "127.0.0.1:${L2M_AUTH_PORT:-4180}:4180"
+    depends_on:
+      - front
+      - oauth2-proxy
+    profiles: ["auth"]
+
+  alloy:
+    <<: *logs
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/alloy-data
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    environment:
+      GRAFANA_OTLP_ENDPOINT: ${GRAFANA_OTLP_ENDPOINT:-}
+      GRAFANA_INSTANCE_ID: ${GRAFANA_INSTANCE_ID:-}
+      GRAFANA_OTLP_TOKEN: ${GRAFANA_OTLP_TOKEN:-}
+      L2M_ENVIRONMENT: ${L2M_ENVIRONMENT:-local}
+      L2M_COMPOSE_PROJECT: ${L2M_COMPOSE_PROJECT:-migrador}
+    user: "0"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./observability/cloud/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - alloy-data:/alloy-data
+    ports:
+      - "127.0.0.1:12345:12345"
+    mem_limit: 256m
+    profiles: ["cloud"]
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24
+          ip_range: 172.29.0.128/25
+          gateway: 172.29.0.1
+
+volumes:
+  mysql-data:
+  valkey-data:
+  alloy-data:
