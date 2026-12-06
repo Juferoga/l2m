@@ -1,0 +1,22 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. MOVIMIEN.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  WS-NOMBRE           PIC X(20) VALUE "SOCIO DE PRUEBA".
+       01  WS-CIUDAD           PIC X(12) VALUE SPACES.
+       01  WS-CODIGO           PIC 9(5) VALUE 42.
+       01  WS-COPIA            PIC 9(5) VALUE ZERO.
+       01  WS-SALDO            PIC 9(7)V99 VALUE 1234.50.
+       01  WS-ESTADO           PIC X VALUE "A".
+       PROCEDURE DIVISION.
+           MOVE "VILLA FICTICIA" TO WS-CIUDAD
+           MOVE WS-CODIGO TO WS-COPIA
+           DISPLAY "NOMBRE: " WS-NOMBRE
+           DISPLAY "CIUDAD: " WS-CIUDAD
+           DISPLAY "CODIGO: " WS-COPIA
+           DISPLAY "SALDO: " WS-SALDO
+           MOVE "I" TO WS-ESTADO
+           IF WS-ESTADO = "I"
+              DISPLAY "ESTADO INACTIVO"
+           END-IF
+           STOP RUN.
