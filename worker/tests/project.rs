@@ -32,6 +32,9 @@ fn sample(id: &str) -> ProjectRequest {
 
 #[test]
 fn embedded_samples_match_the_repository() {
+    if !repo_samples().exists() {
+        return;
+    }
     for sample in PROJECT_SAMPLES {
         for (path, content) in sample.files {
             let original = fs::read_to_string(repo_samples().join(sample.id).join(path))
