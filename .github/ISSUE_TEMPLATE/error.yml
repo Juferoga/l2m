@@ -1,0 +1,49 @@
+name: Error
+description: Reporta algo que no funciona como se espera.
+title: "[Error] "
+labels: [error]
+body:
+  - type: dropdown
+    id: componente
+    attributes:
+      label: Componente
+      options:
+        - Motor (worker)
+        - API
+        - Front
+        - Herramientas y ejemplos
+        - Observabilidad
+        - Infraestructura y despliegue
+        - Documentación
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducir
+      description: Incluye el código de entrada y el lenguaje destino si aplica.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Resultado esperado
+    validations:
+      required: true
+  - type: textarea
+    id: obtenido
+    attributes:
+      label: Resultado obtenido
+      description: Mensajes, reporte de migración o registros relevantes.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión o commit
+      placeholder: v1.0.0
