@@ -1,0 +1,1390 @@
+{
+  "fuente": "Mediciones de make equivalence, tools/corpus, tools/load y tools/chaos. Horas en UTC, redondeadas a la hora.",
+  "equivalenciaArchivos": [
+    {
+      "hora": "2026-12-05T03:00:00Z",
+      "motor": "2.0.0",
+      "equivalentes": 15,
+      "total": 44,
+      "nota": "Primera corrida del arnés diferencial: 11 programas x 4 destinos"
+    },
+    {
+      "hora": "2026-12-05T04:00:00Z",
+      "motor": "2.1.0",
+      "equivalentes": 44,
+      "total": 44,
+      "nota": "7 bugs corregidos: logger de Go, pánico en units Delphi, copybooks con subíndice, decimales, DISPLAY con PIC, MOVE a PIC X, Round/FloatToStr de Delphi"
+    },
+    {
+      "hora": "2026-12-05T04:00:00Z",
+      "motor": "2.1.0+rust",
+      "equivalentes": 59,
+      "total": 60,
+      "nota": "Se agregan Rust como destino y GRANDES.cbl; Go desborda int64 en silencio"
+    },
+    {
+      "hora": "2026-12-05T05:00:00Z",
+      "motor": "3.0.0",
+      "equivalentes": 70,
+      "total": 70,
+      "nota": "Decimales exactos en todos los destinos, ESTRES.cbl (300 operaciones) y TRUNCA.cbl"
+    },
+    {
+      "hora": "2026-12-05T07:00:00Z",
+      "motor": "3.0.1",
+      "equivalentes": 70,
+      "total": 70,
+      "nota": "Correcciones de seguridad"
+    },
+    {
+      "hora": "2026-12-05T08:00:00Z",
+      "motor": "3.0.2",
+      "equivalentes": 70,
+      "total": 70
+    },
+    {
+      "hora": "2026-12-05T10:00:00Z",
+      "motor": "3.0.3",
+      "equivalentes": 80,
+      "total": 80,
+      "nota": "Se agregan INTRINSECAS.cbl y CADENAS.cbl"
+    },
+    {
+      "hora": "2026-12-05T18:00:00Z",
+      "motor": "3.0.4",
+      "equivalentes": 90,
+      "total": 90,
+      "nota": "Se agregan CLASES.pas y POLIMORFISMO.pas"
+    },
+    {
+      "hora": "2026-12-05T19:00:00Z",
+      "motor": "3.0.5",
+      "equivalentes": 90,
+      "total": 90
+    }
+  ],
+  "equivalenciaProyectos": [
+    {
+      "hora": "2026-12-05T04:00:00Z",
+      "motor": "3.0.0-dev",
+      "equivalentes": 8,
+      "total": 10,
+      "nota": "Rust aún no soportado en modo proyecto"
+    },
+    {
+      "hora": "2026-12-05T05:00:00Z",
+      "motor": "3.0.0",
+      "equivalentes": 10,
+      "total": 10
+    },
+    {
+      "hora": "2026-12-05T07:00:00Z",
+      "motor": "3.0.1",
+      "equivalentes": 10,
+      "total": 10
+    },
+    {
+      "hora": "2026-12-05T08:00:00Z",
+      "motor": "3.0.2",
+      "equivalentes": 10,
+      "total": 10
+    },
+    {
+      "hora": "2026-12-05T10:00:00Z",
+      "motor": "3.0.3",
+      "equivalentes": 10,
+      "total": 10
+    },
+    {
+      "hora": "2026-12-05T18:00:00Z",
+      "motor": "3.0.4",
+      "equivalentes": 10,
+      "total": 10
+    }
+  ],
+  "pruebas": [
+    {
+      "hora": "2026-12-04T22:00:00Z",
+      "java": 58,
+      "rust": null,
+      "angular": 49
+    },
+    {
+      "hora": "2026-12-05T03:00:00Z",
+      "java": 58,
+      "rust": 51,
+      "angular": 55
+    },
+    {
+      "hora": "2026-12-05T04:00:00Z",
+      "java": 58,
+      "rust": 54,
+      "angular": 55
+    },
+    {
+      "hora": "2026-12-05T05:00:00Z",
+      "java": 111,
+      "rust": 65,
+      "angular": 69
+    },
+    {
+      "hora": "2026-12-05T06:00:00Z",
+      "java": 162,
+      "rust": 65,
+      "angular": 92
+    },
+    {
+      "hora": "2026-12-05T07:00:00Z",
+      "java": 177,
+      "rust": 72,
+      "angular": 92
+    },
+    {
+      "hora": "2026-12-05T20:00:00Z",
+      "java": 284,
+      "rust": 110,
+      "angular": 116
+    },
+    {
+      "hora": "2026-12-06T18:00:00Z",
+      "java": 294,
+      "rust": 114,
+      "angular": 178
+    },
+    {
+      "hora": "2026-12-07T02:00:00Z",
+      "java": 294,
+      "rust": 121,
+      "angular": 183
+    }
+  ],
+  "seguridad": [
+    {
+      "revision": 1,
+      "hora": "2026-12-05T05:00:00Z",
+      "alta": 2,
+      "media": 4,
+      "baja": 9,
+      "corregidas": "todas salvo CSP del front (pendiente por decisión)",
+      "destacado": "Inyección en Java vía \\u000a en comentarios TODO (demostrada: imprimía PWNED); bomba de COPY de 4,2 GB"
+    },
+    {
+      "revision": 2,
+      "hora": "2026-12-05T06:00:00Z",
+      "alta": 2,
+      "media": 3,
+      "baja": 9,
+      "corregidas": "todas; cacheHit compartido documentado como riesgo aceptado",
+      "destacado": "-(-x) emitido como --x (decrementaba la variable en Java/Node); bomba de COPY a nivel proyecto de 1,1 GB y 133 s"
+    }
+  ],
+  "rendimiento": [
+    {
+      "caso": "Bomba COPY por programa",
+      "antes": {
+        "memoriaMB": 4300,
+        "segundos": 30
+      },
+      "despues": {
+        "memoriaMB": 18,
+        "segundos": 0.05
+      }
+    },
+    {
+      "caso": "Bomba COPY por proyecto (80x70)",
+      "antes": {
+        "memoriaMB": 1100,
+        "segundos": 133
+      },
+      "despues": {
+        "memoriaMB": 132,
+        "segundos": 0.75
+      }
+    },
+    {
+      "caso": "Proyecto sintético 91 archivos",
+      "antes": {
+        "ms": 287
+      },
+      "despues": {
+        "ms": 142
+      },
+      "nota": "PROJECT_FILE_CONCURRENCY=4, salida idéntica"
+    }
+  ],
+  "decimales": [
+    {
+      "caso": "GRANDES.cbl INTERES en Go",
+      "esperado": "121932839509221.16",
+      "obtenido": "000000138817998.98",
+      "motor": "2.1.0+rust",
+      "corregido": "3.0.0"
+    }
+  ],
+  "corpus": [
+    {
+      "motor": "3.0.0",
+      "hora": "2026-12-05T06:00:00Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 40.9,
+          "coberturaMedia": 0.58
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 84.4,
+          "coberturaMedia": 0.8
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100,
+          "coberturaMedia": 0.72
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 60.2,
+          "coberturaMedia": 0.58
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser (tests)",
+          "archivos": 759,
+          "okPct": 44.8,
+          "coberturaMedia": 0.67
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 29.0,
+          "coberturaMedia": 0.12
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 40.7,
+          "coberturaMedia": 0.07
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 40,
+      "proyectosTotal": 52
+    },
+    {
+      "motor": "3.0.1",
+      "hora": "2026-12-05T06:00:00Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 75.0,
+          "coberturaMedia": 0.646
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 90.6,
+          "coberturaMedia": 0.796
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100,
+          "coberturaMedia": 0.866
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 60.2,
+          "coberturaMedia": 0.577
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser (tests)",
+          "archivos": 759,
+          "okPct": 73.3,
+          "coberturaMedia": 0.671
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 29.0,
+          "coberturaMedia": 0.121
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 40.7,
+          "coberturaMedia": 0.07
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "nota": "Nombres END- de usuario, área de secuencia con cualquier carácter y archivos de más de 64 KiB omitidos en modo proyecto"
+    },
+    {
+      "motor": "3.0.2",
+      "hora": "2026-12-05T08:00:00Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 75.0
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 90.6
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 92.6
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser (tests)",
+          "archivos": 759,
+          "okPct": 73.4
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 37.8
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 42.1
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "nota": "SET TO ENTRY, literales X/Z/N, PERFORM UNTIL EXIT y {$IFDEF} de Delphi"
+    },
+    {
+      "motor": "3.0.3-delphi",
+      "hora": "2026-12-05T09:00:00Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 75.0
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 90.6
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 92.6
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser (tests)",
+          "archivos": 759,
+          "okPct": 73.4
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 90.7
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 93.0
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "nota": "Delphi moderno tolerado (atributos, métodos anónimos, reference to, genéricos). ok = reconocido, no traducido: la cobertura media de Delphi baja (horse 0,16→0,10; DMVC 0,10→0,06)"
+    },
+    {
+      "motor": "3.0.3",
+      "hora": "2026-12-05T10:00:00Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 81.8,
+          "coberturaMedia": 0.664
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 93.8,
+          "coberturaMedia": 0.795
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100,
+          "coberturaMedia": 0.867
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 93.8,
+          "coberturaMedia": 0.636
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser (tests)",
+          "archivos": 759,
+          "okPct": 73.8,
+          "coberturaMedia": 0.671
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 90.7
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 93.0
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "reglas": 23,
+      "nota": "COBOL: CALL en archivo suelto, 17 funciones intrínsecas, STRING/UNSTRING, VALUE ALL"
+    },
+    {
+      "motor": "3.0.4",
+      "hora": "2026-12-05T18:00:00Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 81.8,
+          "coberturaMedia": 0.664
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 93.8,
+          "coberturaMedia": 0.795
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100,
+          "coberturaMedia": 0.867
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 93.8,
+          "coberturaMedia": 0.636
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser (tests)",
+          "archivos": 759,
+          "okPct": 73.8,
+          "coberturaMedia": 0.671
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 90.7,
+          "coberturaMedia": 0.145
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 93.0,
+          "coberturaMedia": 0.096
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "reglas": 23,
+      "nota": "Clases Delphi simples traducidas (herencia, virtual/override con despacho real, propiedades). Corrige 12 pánicos de modo proyecto en horse"
+    },
+    {
+      "motor": "3.0.5",
+      "hora": "2026-12-05T19:00:00Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 81.8,
+          "coberturaMedia": 0.666
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 93.8,
+          "coberturaMedia": 0.804
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100,
+          "coberturaMedia": 0.867
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 93.8,
+          "coberturaMedia": 0.636
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser (tests)",
+          "archivos": 759,
+          "okPct": 73.8,
+          "coberturaMedia": 0.676
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 90.7,
+          "coberturaMedia": 0.145
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 93.0,
+          "coberturaMedia": 0.096
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "nota": "EXEC SQL a consultas parametrizadas (SELECT/INSERT/UPDATE/DELETE/cursores); EXEC SQL sin traducir: carddemo 9→3, curso 31→10, proleap 57→35"
+    }
+  ],
+  "robustez": [
+    {
+      "hora": "2026-12-05T17:00:00Z",
+      "prueba": "caos 200 jobs: kill API, worker y Valkey",
+      "perdidos": 0,
+      "procesadosDosVeces": 0,
+      "duplicadosPorCliente": 5,
+      "retomadosPorLease": 2,
+      "nota": "Outbox + lease; duplicados de cliente se cierran con Idempotency-Key"
+    }
+  ],
+  "carga": {
+    "hora": "2026-12-05T19:00:00Z",
+    "herramienta": "k6 v2.4.0 (imagen grafana/k6) en el generador de carga; sistema medido en el servidor de pruebas",
+    "tunel": {
+      "ruta": "generador de carga <- túnel SSH <- máquina local <- servidor de pruebas (127.0.0.1)",
+      "latenciaBaseHealthMs": {
+        "desplegado": {
+          "peticiones": 298,
+          "avgMs": 100.13,
+          "p50": 99.07,
+          "p95": 137.56,
+          "p99": 297.72,
+          "maxMs": 314.72,
+          "servidorMediaMs": 1.388
+        },
+        "desechable": {
+          "peticiones": 199,
+          "avgMs": 199.91,
+          "p50": 183.86,
+          "p95": 307.2,
+          "p99": 319.19,
+          "maxMs": 329.37,
+          "servidorMediaMs": 80.221
+        }
+      },
+      "anchoDeBandaMaxMBs": 3.33
+    },
+    "tempMaxServidorPruebasC": 83.0,
+    "escenarios": {
+      "lectura": {
+        "desplegado": {
+          "vusMax": 50,
+          "rps": 43.74,
+          "peticiones": 5690,
+          "http": {
+            "p50": 913.66,
+            "p95": 1505.68,
+            "p99": 1713.7
+          },
+          "porRuta": {
+            "GET /api/migrations": {
+              "p50": 913.44,
+              "p95": 1496.35,
+              "p99": 1673.23
+            },
+            "GET /api/rules": {
+              "p50": 913.86,
+              "p95": 1517.6,
+              "p99": 1752.25
+            }
+          },
+          "erroresPct": 0,
+          "errores5xxPct": 0,
+          "bajadaMBs": 2.94,
+          "servidorMediaMs": {
+            "GET /api/rules 200": 3.072,
+            "GET /api/migrations 200": 3.379
+          },
+          "contenedoresCpuPromedioPct": {
+            "api": 10.3,
+            "mysql": 3.6,
+            "valkey": 0.3,
+            "worker": 0.0
+          },
+          "servidorPruebasCpuPromedioPct": 4.9,
+          "servidorPruebasCpuMaxPct": 9.7,
+          "servidorPruebasTempMaxC": 73.0,
+          "generadorCargaCpuPromedioPct": 12.6,
+          "generadorCargaCpuMaxPct": 19.3
+        },
+        "desechable": {
+          "vusMax": 50,
+          "rps": 39.53,
+          "peticiones": 5140,
+          "http": {
+            "p50": 1051.83,
+            "p95": 1465.02,
+            "p99": 1624.93
+          },
+          "porRuta": {
+            "GET /api/migrations": {
+              "p50": 1097.07,
+              "p95": 1493.13,
+              "p99": 1630.24
+            },
+            "GET /api/rules": {
+              "p50": 1003.09,
+              "p95": 1429.37,
+              "p99": 1604.39
+            }
+          },
+          "erroresPct": 0,
+          "errores5xxPct": 0,
+          "bajadaMBs": 3.33,
+          "servidorMediaMs": {
+            "GET /api/rules 200": 1.627,
+            "GET /api/migrations 200": 20.014
+          },
+          "contenedoresCpuPromedioPct": {
+            "api": 5.6,
+            "mysql": 36.6,
+            "valkey": 4.1,
+            "worker": 0.0
+          },
+          "servidorPruebasCpuPromedioPct": 9.4,
+          "servidorPruebasCpuMaxPct": 17.0,
+          "servidorPruebasTempMaxC": 76.0,
+          "generadorCargaCpuPromedioPct": 14.4,
+          "generadorCargaCpuMaxPct": 18.6
+        }
+      },
+      "cacheCaliente": {
+        "vus": 20,
+        "rps": 389.3,
+        "post": {
+          "p50": 48.25,
+          "p95": 97.42,
+          "p99": 142.47
+        },
+        "hastaDoneMs": {
+          "p50": 49,
+          "p95": 98,
+          "p99": 143.31
+        },
+        "servidorPostMediaMs": 7.969,
+        "erroresPct": 0,
+        "errores5xxPct": 0,
+        "contenedoresCpuPromedioPct": {
+          "api": 41.2,
+          "mysql": 33.0,
+          "valkey": 3.0,
+          "worker": 0.0
+        },
+        "servidorPruebasCpuPromedioPct": 13.2,
+        "servidorPruebasCpuMaxPct": 19.5,
+        "servidorPruebasTempMaxC": 73.0,
+        "generadorCargaCpuPromedioPct": 25.7,
+        "generadorCargaCpuMaxPct": 39.7
+      },
+      "cacheFria": {
+        "saturada96Vus": [
+          {
+            "concurrenciaWorker": 1,
+            "vus": 96,
+            "trabajosPorSegundo": 46.58,
+            "trabajosPorSegundoCliente": 46.39,
+            "trabajos": 2865,
+            "extremoAExtremoMs": {
+              "p50": 1933,
+              "p95": 3447.0,
+              "p99": 4190.36
+            },
+            "servidorMs": {
+              "p50": 1800.0,
+              "p95": 3340.0,
+              "p99": 4074.0
+            },
+            "rps": 873.82,
+            "erroresPct": 0,
+            "errores5xxPct": 0,
+            "fallidos": 0,
+            "contenedoresCpuPromedioPct": {
+              "api": 35.9,
+              "mysql": 42.5,
+              "valkey": 8.9,
+              "worker": 9.3
+            },
+            "servidorPruebasCpuPromedioPct": 16.0,
+            "servidorPruebasCpuMaxPct": 18.6,
+            "servidorPruebasTempMaxC": 76.0,
+            "generadorCargaCpuPromedioPct": 32.6,
+            "generadorCargaCpuMaxPct": 39.3
+          },
+          {
+            "concurrenciaWorker": 2,
+            "vus": 96,
+            "trabajosPorSegundo": 71.09,
+            "trabajosPorSegundoCliente": 70.74,
+            "trabajos": 4323,
+            "extremoAExtremoMs": {
+              "p50": 1277,
+              "p95": 2085,
+              "p99": 2166
+            },
+            "servidorMs": {
+              "p50": 1156.0,
+              "p95": 1972.0,
+              "p99": 2042.0
+            },
+            "rps": 938.78,
+            "erroresPct": 0,
+            "errores5xxPct": 0,
+            "fallidos": 0,
+            "contenedoresCpuPromedioPct": {
+              "api": 39.1,
+              "mysql": 49.4,
+              "valkey": 10.2,
+              "worker": 12.9
+            },
+            "servidorPruebasCpuPromedioPct": 19.2,
+            "servidorPruebasCpuMaxPct": 23.7,
+            "servidorPruebasTempMaxC": 79.0,
+            "generadorCargaCpuPromedioPct": 34.2,
+            "generadorCargaCpuMaxPct": 39.5
+          },
+          {
+            "concurrenciaWorker": 4,
+            "vus": 96,
+            "trabajosPorSegundo": 116.31,
+            "trabajosPorSegundoCliente": 115.95,
+            "trabajos": 7045,
+            "extremoAExtremoMs": {
+              "p50": 784,
+              "p95": 1255.8,
+              "p99": 1378
+            },
+            "servidorMs": {
+              "p50": 629.0,
+              "p95": 1121.0,
+              "p99": 1233.0
+            },
+            "rps": 820.21,
+            "erroresPct": 0,
+            "errores5xxPct": 0,
+            "fallidos": 0,
+            "contenedoresCpuPromedioPct": {
+              "api": 42.0,
+              "mysql": 64.4,
+              "valkey": 11.6,
+              "worker": 22.9
+            },
+            "servidorPruebasCpuPromedioPct": 21.9,
+            "servidorPruebasCpuMaxPct": 27.4,
+            "servidorPruebasTempMaxC": 80.0,
+            "generadorCargaCpuPromedioPct": 32.4,
+            "generadorCargaCpuMaxPct": 38.7
+          },
+          {
+            "concurrenciaWorker": 8,
+            "vus": 96,
+            "trabajosPorSegundo": 195.53,
+            "trabajosPorSegundoCliente": 194.52,
+            "trabajos": 11760,
+            "extremoAExtremoMs": {
+              "p50": 465,
+              "p95": 760,
+              "p99": 1055.41
+            },
+            "servidorMs": {
+              "p50": 284.0,
+              "p95": 624.0,
+              "p99": 924.0
+            },
+            "rps": 793.46,
+            "erroresPct": 0,
+            "errores5xxPct": 0,
+            "fallidos": 0,
+            "contenedoresCpuPromedioPct": {
+              "api": 51.1,
+              "mysql": 134.9,
+              "valkey": 14.0,
+              "worker": 46.8
+            },
+            "servidorPruebasCpuPromedioPct": 38.2,
+            "servidorPruebasCpuMaxPct": 51.9,
+            "servidorPruebasTempMaxC": 77.0,
+            "generadorCargaCpuPromedioPct": 32.7,
+            "generadorCargaCpuMaxPct": 38.9
+          },
+          {
+            "concurrenciaWorker": 16,
+            "vus": 96,
+            "trabajosPorSegundo": 278.34,
+            "trabajosPorSegundoCliente": 276.05,
+            "trabajos": 16669,
+            "extremoAExtremoMs": {
+              "p50": 328,
+              "p95": 505,
+              "p99": 613.32
+            },
+            "servidorMs": {
+              "p50": 59.0,
+              "p95": 244.0,
+              "p99": 351.0
+            },
+            "rps": 608.0,
+            "erroresPct": 0,
+            "errores5xxPct": 0,
+            "fallidos": 0,
+            "contenedoresCpuPromedioPct": {
+              "api": 52.3,
+              "mysql": 119.7,
+              "valkey": 15.2,
+              "worker": 74.4
+            },
+            "servidorPruebasCpuPromedioPct": 41.4,
+            "servidorPruebasCpuMaxPct": 52.1,
+            "servidorPruebasTempMaxC": 83.0,
+            "generadorCargaCpuPromedioPct": 29.9,
+            "generadorCargaCpuMaxPct": 35.4
+          }
+        ],
+        "moderada24Vus": [
+          {
+            "concurrenciaWorker": 1,
+            "vus": 24,
+            "trabajosPorSegundo": 51.81,
+            "trabajosPorSegundoCliente": 51.63,
+            "trabajos": 3120,
+            "extremoAExtremoMs": {
+              "p50": 464,
+              "p95": 552,
+              "p99": 602
+            },
+            "servidorMs": {
+              "p50": 379.0,
+              "p95": 423.0,
+              "p99": 440.0
+            },
+            "rps": 320.04,
+            "erroresPct": 0,
+            "errores5xxPct": 0,
+            "fallidos": 0,
+            "contenedoresCpuPromedioPct": {
+              "api": 24.2,
+              "mysql": 28.9,
+              "valkey": 2.7,
+              "worker": 9.0
+            },
+            "servidorPruebasCpuPromedioPct": 12.3,
+            "servidorPruebasCpuMaxPct": 14.7,
+            "servidorPruebasTempMaxC": 65.0,
+            "generadorCargaCpuPromedioPct": 17.7,
+            "generadorCargaCpuMaxPct": 21.3
+          },
+          {
+            "concurrenciaWorker": 2,
+            "vus": 24,
+            "trabajosPorSegundo": 74.06,
+            "trabajosPorSegundoCliente": 73.77,
+            "trabajos": 4463,
+            "extremoAExtremoMs": {
+              "p50": 311,
+              "p95": 392.9,
+              "p99": 552
+            },
+            "servidorMs": {
+              "p50": 246.0,
+              "p95": 291.0,
+              "p99": 449.0
+            },
+            "rps": 378.58,
+            "erroresPct": 0,
+            "errores5xxPct": 0,
+            "fallidos": 0,
+            "contenedoresCpuPromedioPct": {
+              "api": 29.3,
+              "mysql": 44.2,
+              "valkey": 6.2,
+              "worker": 15.1
+            },
+            "servidorPruebasCpuPromedioPct": 16.4,
+            "servidorPruebasCpuMaxPct": 23.8,
+            "servidorPruebasTempMaxC": 77.0,
+            "generadorCargaCpuPromedioPct": 21.3,
+            "generadorCargaCpuMaxPct": 36.1
+          },
+          {
+            "concurrenciaWorker": 4,
+            "vus": 24,
+            "trabajosPorSegundo": 115.01,
+            "trabajosPorSegundoCliente": 114.7,
+            "trabajos": 6920,
+            "extremoAExtremoMs": {
+              "p50": 195,
+              "p95": 334,
+              "p99": 410.81
+            },
+            "servidorMs": {
+              "p50": 102.0,
+              "p95": 197.0,
+              "p99": 276.0
+            },
+            "rps": 366.91,
+            "erroresPct": 0,
+            "errores5xxPct": 0,
+            "fallidos": 0,
+            "contenedoresCpuPromedioPct": {
+              "api": 31.9,
+              "mysql": 53.2,
+              "valkey": 6.8,
+              "worker": 22.8
+            },
+            "servidorPruebasCpuPromedioPct": 17.5,
+            "servidorPruebasCpuMaxPct": 23.0,
+            "servidorPruebasTempMaxC": 69.0,
+            "generadorCargaCpuPromedioPct": 20.5,
+            "generadorCargaCpuMaxPct": 23.7
+          },
+          {
+            "concurrenciaWorker": 8,
+            "vus": 24,
+            "trabajosPorSegundo": 153.25,
+            "trabajosPorSegundoCliente": 152.6,
+            "trabajos": 9180,
+            "extremoAExtremoMs": {
+              "p50": 156,
+              "p95": 254.05,
+              "p99": 327
+            },
+            "servidorMs": {
+              "p50": 43.0,
+              "p95": 89.0,
+              "p99": 181.0
+            },
+            "rps": 398.97,
+            "erroresPct": 0,
+            "errores5xxPct": 0,
+            "fallidos": 0,
+            "contenedoresCpuPromedioPct": {
+              "api": 39.8,
+              "mysql": 72.2,
+              "valkey": 16.5,
+              "worker": 38.0
+            },
+            "servidorPruebasCpuPromedioPct": 22.9,
+            "servidorPruebasCpuMaxPct": 30.5,
+            "servidorPruebasTempMaxC": 71.0,
+            "generadorCargaCpuPromedioPct": 22.1,
+            "generadorCargaCpuMaxPct": 25.7
+          }
+        ],
+        "ligera4Vus": {
+          "concurrenciaWorker": 2,
+          "vus": 4,
+          "trabajosPorSegundo": 39.16,
+          "trabajosPorSegundoCliente": 39.03,
+          "trabajos": 2346,
+          "extremoAExtremoMs": {
+            "p50": 119,
+            "p95": 148,
+            "p99": 180.55
+          },
+          "servidorMs": {
+            "p50": 26.0,
+            "p95": 42.0,
+            "p99": 51.0
+          },
+          "rps": 100.31,
+          "erroresPct": 0,
+          "errores5xxPct": 0,
+          "fallidos": 0,
+          "contenedoresCpuPromedioPct": {
+            "api": 10.5,
+            "mysql": 21.1,
+            "valkey": 2.0,
+            "worker": 7.2
+          },
+          "servidorPruebasCpuPromedioPct": 8.7,
+          "servidorPruebasCpuMaxPct": 14.0,
+          "servidorPruebasTempMaxC": 65.0,
+          "generadorCargaCpuPromedioPct": 8.9,
+          "generadorCargaCpuMaxPct": 10.3
+        }
+      },
+      "proyecto": {
+        "cooperativaCobol4Vus": {
+          "vus": 4,
+          "rps": 62.69,
+          "proyectosPorSegundo": 21.27,
+          "extremoAExtremoMs": {
+            "p50": 188,
+            "p95": 216,
+            "p99": 342
+          },
+          "servidorMs": {
+            "p50": 47.0,
+            "p95": 82.0,
+            "p99": 98.0
+          },
+          "httpMs": {
+            "p50": 28.08,
+            "p95": 46.27,
+            "p99": 66.44
+          },
+          "ocupado503": 0,
+          "erroresPct": 0,
+          "errores5xxPct": 0,
+          "fallidos": 0,
+          "servidorPruebasCpuPromedioPct": 9.6,
+          "servidorPruebasCpuMaxPct": 16.8,
+          "servidorPruebasTempMaxC": 69.0,
+          "generadorCargaCpuPromedioPct": 7.3,
+          "generadorCargaCpuMaxPct": 10.2
+        },
+        "cooperativaCobol12Vus": {
+          "vus": 12,
+          "rps": 74.05,
+          "proyectosPorSegundo": 25.93,
+          "extremoAExtremoMs": {
+            "p50": 291,
+            "p95": 484,
+            "p99": 547.34
+          },
+          "servidorMs": {
+            "p50": 99.0,
+            "p95": 262.0,
+            "p99": 327.0
+          },
+          "httpMs": {
+            "p50": 42.71,
+            "p95": 153.56,
+            "p99": 202.94
+          },
+          "ocupado503": 27,
+          "erroresPct": 0,
+          "errores5xxPct": 0,
+          "fallidos": 0,
+          "servidorPruebasCpuPromedioPct": 10.3,
+          "servidorPruebasCpuMaxPct": 17.1,
+          "servidorPruebasTempMaxC": 73.0,
+          "generadorCargaCpuPromedioPct": 7.6,
+          "generadorCargaCpuMaxPct": 9.6
+        }
+      },
+      "rateLimit": {
+        "objetivo": "stack desplegado l2m (30 por minuto por cliente)",
+        "rafaga45": {
+          "aceptadas": 30,
+          "limitadas": 15,
+          "errores5xx": 0
+        },
+        "sostenido20sA1PorSegundo": {
+          "aceptadas": 11,
+          "limitadas": 9
+        },
+        "retryAfterSegundos": 2,
+        "errores5xxPct": 0,
+        "checks": {
+          "ok": 61,
+          "fallos": 0
+        }
+      }
+    },
+    "cacheFriaPorWorkers": {
+      "1": 46.58,
+      "2": 71.09,
+      "4": 116.31,
+      "8": 195.53,
+      "16": 278.34
+    },
+    "correcciones": {
+      "hora": "2026-12-05T20:00:00Z",
+      "medicion": "curl desde el servidor de pruebas a 127.0.0.1:28080 (stack l2m), 200 peticiones, 114000 claves de prueba con TTL en Valkey y 95000 filas de un dueno de prueba en migration_job, borradas al terminar",
+      "health": {
+        "antes": {
+          "metodo": "SCAN MATCH migrador:workers:*",
+          "clavesValkey": 114000,
+          "mediaMs": 79.4,
+          "p50": 80.32,
+          "p95": 90.68,
+          "p99": 107.44
+        },
+        "despues": {
+          "metodo": "ZSET migrador:workers:index (ZRANGEBYSCORE + MGET)",
+          "clavesValkey": 114000,
+          "mediaMs": 3.63,
+          "p50": 3.49,
+          "p95": 5.11,
+          "p99": 5.72
+        },
+        "despuesSinClavesDePrueba": {
+          "mediaMs": 2.66,
+          "p50": 2.53,
+          "p95": 3.54,
+          "p99": 4.13
+        }
+      },
+      "countMigraciones": {
+        "filasDelDueno": 95000,
+        "indice": "idx_migration_job_owner_created (owner, created_at) + id implicito; EXPLAIN: ref, Using index",
+        "migracionNueva": null,
+        "countPorDuenoMs": 11.4,
+        "countPorDuenoYEstadoMs": 17.2,
+        "countTodosLosDuenosMs": 7.6,
+        "cambio": "Page.of omite el COUNT cuando la pagina viene incompleta (total = offset + filas)"
+      },
+      "memoriaValkey": {
+        "maxmemory": "VALKEY_MAXMEMORY, 512mb por defecto (Oracle 384mb)",
+        "politica": "volatile-lru",
+        "colaMaxlen": 100000,
+        "dlqMaxlen": 10000
+      }
+    }
+  },
+  "decisiones": [
+    {
+      "fecha": "2026-12-04",
+      "tema": "Motor",
+      "eleccion": "Lexer, AST, IR y emisores en Rust",
+      "alternativas": [
+        "Reemplazo por regex",
+        "LLM"
+      ],
+      "razon": "Anidamiento, punto COBOL y precedencia; saber qué no se entendió para reportarlo"
+    },
+    {
+      "fecha": "2026-12-04",
+      "tema": "API",
+      "eleccion": "Java 21 con Quarkus",
+      "alternativas": [
+        "Spring Boot",
+        "Go"
+      ],
+      "razon": "Ecosistema Java de quien mantiene COBOL; arranque rápido, Flyway, Micrometer y OpenTelemetry integrados"
+    },
+    {
+      "fecha": "2026-12-04",
+      "tema": "Base de datos",
+      "eleccion": "MySQL 8.4",
+      "alternativas": [
+        "PostgreSQL"
+      ],
+      "razon": "Pocas tablas y SKIP LOCKED para outbox y lease; en Oracle hay MySQL HeatWave administrado gratis y no hay PostgreSQL gratis"
+    },
+    {
+      "fecha": "2026-12-05",
+      "tema": "Cola",
+      "eleccion": "Valkey Streams",
+      "alternativas": [
+        "Amazon SQS"
+      ],
+      "razon": "Costo cero en Oracle; grupos de consumidores y reintentos suficientes para el volumen"
+    },
+    {
+      "fecha": "2026-12-05",
+      "tema": "Consistencia",
+      "eleccion": "Patrón outbox, lease de 45 s e Idempotency-Key",
+      "alternativas": [
+        "Publicar directo a la cola"
+      ],
+      "razon": "Prueba de caos con 0 trabajos perdidos y 0 duplicados"
+    },
+    {
+      "fecha": "2026-12-05",
+      "tema": "Identidad",
+      "eleccion": "oauth2-proxy con Google, registro abierto y roles por admin",
+      "alternativas": [
+        "Authelia con usuarios en archivo",
+        "Lista blanca de correos"
+      ],
+      "razon": "Los evaluadores no comparten su correo por adelantado"
+    },
+    {
+      "fecha": "2026-12-05",
+      "tema": "Nube",
+      "eleccion": "Oracle Always Free",
+      "alternativas": [
+        "AWS con ECS, RDS y ElastiCache"
+      ],
+      "razon": "0 USD al mes frente a unos 260 USD al mes en AWS"
+    },
+    {
+      "fecha": "2026-12-05",
+      "tema": "Acceso a la VM",
+      "eleccion": "OCI Bastion sin puerto 22 público",
+      "alternativas": [
+        "SSH directo"
+      ],
+      "razon": "Sin superficie SSH expuesta a internet"
+    },
+    {
+      "fecha": "2026-12-05",
+      "tema": "Correo",
+      "eleccion": "Mailtrap por outbox, sin píxel de rastreo",
+      "alternativas": [
+        "SMTP propio"
+      ],
+      "razon": "Plan gratis con dominio verificado (DKIM y DMARC); entrega al menos una vez"
+    },
+    {
+      "fecha": "2026-12-05",
+      "tema": "TLS",
+      "eleccion": "Intercambio híbrido X25519MLKEM768",
+      "alternativas": [
+        "Solo X25519"
+      ],
+      "razon": "Tráfico grabado hoy no se descifra con un computador cuántico"
+    },
+    {
+      "fecha": "2026-12-05",
+      "tema": "Observabilidad",
+      "eleccion": "Grafana Alloy hacia Grafana Cloud",
+      "alternativas": [
+        "Prometheus, Jaeger y Grafana en la VM"
+      ],
+      "razon": "Ahorra unos 1,6 GB de RAM en la VM y entra en el plan gratis"
+    },
+    {
+      "fecha": "2026-12-05",
+      "tema": "Publicación",
+      "eleccion": "GitHub con Actions, Pages y GHCR, licencia GPL-2.0-or-later",
+      "alternativas": [
+        "GitLab"
+      ],
+      "razon": "CI, Pages y registro gratis en repos públicos; or-later permite convivir con dependencias Apache-2.0"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Nube de ejecución",
+      "eleccion": "Una sola nube por despliegue, con Terraform para Oracle y GCP",
+      "alternativas": [
+        "Multinube: app en GCP y HeatWave en Oracle",
+        "App activa en las dos nubes"
+      ],
+      "razon": "Separar app y base entre nubes exige VPN (unos 36 USD al mes en GCP), egreso y unos 45 ms por consulta entre Iowa y Phoenix; la base en contenedor no cuesta extra. La multinube se justifica por resiliencia o regulación, no por costo"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Plan B de nube",
+      "eleccion": "GCP e2-standard-2 con crédito de prueba",
+      "alternativas": [
+        "Reintentar Oracle A1 hasta tener capacidad",
+        "Router de la red local hacia el servidor de pruebas",
+        "Túnel temporal sin dominio propio"
+      ],
+      "razon": "Oracle no tuvo capacidad A1 ni E2.1.Micro en Phoenix; GCP crea la VM en minutos, el crédito cubre los 90 días y el dominio propio se mantiene"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Archivos largos del motor",
+      "eleccion": "Separar solo bloques de otra responsabilidad (PIC, SQL, análisis de flujo) y mantener cada fase entera",
+      "alternativas": [
+        "Dejar los archivos como estaban",
+        "Partir por tamaño en archivos de unas 500 líneas"
+      ],
+      "razon": "Cada archivo es una fase completa del compilador y se lee de corrido; partir por tamaño esconde la cohesión. Archivos comparables en compiladores reales: GCC cp/parser.cc 57.833 líneas, GnuCOBOL parser.y 20.517, rustc parser/expr.rs 4.368. Salida generada idéntica byte a byte y equivalencia 90/90 tras el cambio"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Ejemplos con repos públicos",
+      "eleccion": "Catálogo cerrado de 6 proyectos del corpus (IBM zopeneditor, curso COBOL de Open Mainframe Project y delphimvcframework), fijados por commit y verificados por SHA-256 al construir la imagen",
+      "alternativas": [
+        "Permitir pegar cualquier URL de GitHub",
+        "Copiar el código de terceros dentro del repo"
+      ],
+      "razon": "Una URL libre abre SSRF, descargas enormes y contenido arbitrario; la lista fija no descarga nada en ejecución, es reproducible por commit y respeta las licencias (Apache-2.0, MIT, CC-BY-4.0) con atribución sin mezclar código ajeno en el repo. Solo entran proyectos con estado ok en el corpus y dentro de 64 KiB y 5000 líneas; la imagen del worker crece 36 KB comprimida"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Estructura del repositorio",
+      "eleccion": "deploy/vm genérico, observability/local y observability/cloud, MkDocs completo dentro de docs/ y un README corto por carpeta",
+      "alternativas": [
+        "deploy/oracle y configuración de MkDocs en la raíz"
+      ],
+      "razon": "La raíz muestra solo el producto; infra/ crea máquinas en cualquier nube y deploy/ define qué corre dentro, así el despliegue no queda atado a Oracle. Las URL del sitio no cambiaron"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Paquetes del API",
+      "eleccion": "controller/ solo con endpoints y web/ con filtros y anotaciones de límite de tasa",
+      "alternativas": [
+        "Todo en controller/",
+        "Mover también ApiExamples a otro paquete"
+      ],
+      "razon": "Se lee qué expone el API sin mezclar preocupaciones transversales; ApiExamples se queda junto a sus únicos cuatro usuarios para no volver públicas sus constantes. OpenAPI idéntico byte a byte y 294 pruebas iguales"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Destino después del login",
+      "eleccion": "Volver al panel (/migrar) y no a la landing; la landing muestra Ir al panel si hay sesión",
+      "alternativas": [
+        "Volver siempre a /"
+      ],
+      "razon": "Con rd=/ el usuario autenticado caía en la landing pública, que no consulta la sesión, y parecía que el login había fallado"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Recursos públicos tras el login",
+      "eleccion": "Solo /favicon.ico y /favicon.svg pasan sin sesión",
+      "alternativas": [
+        "Todo detrás del login",
+        "Dejar públicos todos los estáticos"
+      ],
+      "razon": "La pestaña muestra la marca antes de autenticarse sin exponer el bundle ni el API; /api/me sigue respondiendo 401 sin sesión"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Licencia y publicación",
+      "eleccion": "GPL-2.0-or-later declarada en LICENSE, pom.xml, Cargo.toml y package.json; hosts y datos personales fuera del repo",
+      "alternativas": [
+        "MIT o Apache-2.0",
+        "Publicar sin licencia"
+      ],
+      "razon": "Convicción del autor: el software mejora cuando es libre y el copyleft garantiza que las mejoras derivadas sigan abiertas. Sin licencia el código no se puede reutilizar legalmente. Una auditoría previa con gitleaks y trufflehog no encontró secretos y los nombres de máquinas pasaron a variables"
+    }
+  ]
+}
