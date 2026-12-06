@@ -1,0 +1,36 @@
+{% extends "main.html" %}
+
+{% block hero %}
+  <section class="l2m-portada">
+    <canvas class="l2m-portada__lienzo" aria-hidden="true"></canvas>
+    <div class="l2m-portada__interior md-grid">
+      <div class="l2m-portada__texto">
+        {{ page.content }}
+      </div>
+      <p class="l2m-portada__leyenda" aria-hidden="true">← estructura legada<br>estructura migrada →</p>
+    </div>
+    <script src="{{ 'assets/javascripts/landing.js' | url }}"></script>
+  </section>
+{% endblock %}
+
+{% block content %}
+  <section class="l2m-accesos" aria-labelledby="l2m-accesos-titulo">
+    <h2 id="l2m-accesos-titulo" class="l2m-eyebrow">Documentación</h2>
+    <ol class="l2m-accesos__lista">
+      {% set ns = namespace(n=0) %}
+      {% for item in nav if item.is_section %}
+        {% set ns.n = ns.n + 1 %}
+        {% set paginas = item.children | selectattr("is_page") | list %}
+        <li class="l2m-acceso">
+          <span class="l2m-acceso__numero">{{ "%02d" | format(ns.n) }}</span>
+          <h3><a href="{{ paginas[0].url | url }}">{{ item.title }}</a></h3>
+          <ul>
+            {% for pagina in paginas %}
+              <li><a href="{{ pagina.url | url }}">{{ pagina.title }}</a></li>
+            {% endfor %}
+          </ul>
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+{% endblock %}
