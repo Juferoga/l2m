@@ -1,0 +1,647 @@
+{
+  "java": {
+    "fileName": "NominaInteres.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            38
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 4,
+          "lines": [
+            24,
+            39,
+            41,
+            47
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 3,
+          "lines": [
+            31,
+            33,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 4,
+          "lines": [
+            27,
+            37,
+            44,
+            45
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 3,
+          "lines": [
+            22,
+            23,
+            43
+          ]
+        },
+        {
+          "id": "COBOL-EVALUATE",
+          "title": "EVALUATE a switch / if-else",
+          "count": 1,
+          "lines": [
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 14,
+          "lines": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 3,
+          "lines": [
+            21,
+            26,
+            42
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            25
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 14,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "CAT-JUNIOR se expande como comparación sobre WS-CATEGORY"
+        },
+        {
+          "line": 15,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "CAT-SENIOR se expande como comparación sobre WS-CATEGORY"
+        }
+      ],
+      "summary": "31 de 31 sentencias traducidas, 9 reglas, 2 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 2,
+      "linesIn": 47,
+      "linesOut": 81,
+      "statements": 31,
+      "statementsTranslated": 31,
+      "rulesApplied": 9
+    }
+  },
+  "node": {
+    "fileName": "nomina-interes.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            38
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 4,
+          "lines": [
+            24,
+            39,
+            41,
+            47
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 3,
+          "lines": [
+            31,
+            33,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 4,
+          "lines": [
+            27,
+            37,
+            44,
+            45
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 3,
+          "lines": [
+            22,
+            23,
+            43
+          ]
+        },
+        {
+          "id": "COBOL-EVALUATE",
+          "title": "EVALUATE a switch / if-else",
+          "count": 1,
+          "lines": [
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 14,
+          "lines": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 3,
+          "lines": [
+            21,
+            26,
+            42
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            25
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 14,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "CAT-JUNIOR se expande como comparación sobre WS-CATEGORY"
+        },
+        {
+          "line": 15,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "CAT-SENIOR se expande como comparación sobre WS-CATEGORY"
+        }
+      ],
+      "summary": "31 de 31 sentencias traducidas, 9 reglas, 2 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 2,
+      "linesIn": 47,
+      "linesOut": 78,
+      "statements": 31,
+      "statementsTranslated": 31,
+      "rulesApplied": 9
+    }
+  },
+  "python": {
+    "fileName": "nomina_interes.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            38
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 4,
+          "lines": [
+            24,
+            39,
+            41,
+            47
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 3,
+          "lines": [
+            31,
+            33,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 4,
+          "lines": [
+            27,
+            37,
+            44,
+            45
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 3,
+          "lines": [
+            22,
+            23,
+            43
+          ]
+        },
+        {
+          "id": "COBOL-EVALUATE",
+          "title": "EVALUATE a switch / if-else",
+          "count": 1,
+          "lines": [
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 14,
+          "lines": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 3,
+          "lines": [
+            21,
+            26,
+            42
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            25
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 14,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "CAT-JUNIOR se expande como comparación sobre WS-CATEGORY"
+        },
+        {
+          "line": 15,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "CAT-SENIOR se expande como comparación sobre WS-CATEGORY"
+        }
+      ],
+      "summary": "31 de 31 sentencias traducidas, 9 reglas, 2 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 2,
+      "linesIn": 47,
+      "linesOut": 72,
+      "statements": 31,
+      "statementsTranslated": 31,
+      "rulesApplied": 9
+    }
+  },
+  "go": {
+    "fileName": "nomina_interes.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            38
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 4,
+          "lines": [
+            24,
+            39,
+            41,
+            47
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 3,
+          "lines": [
+            31,
+            33,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 4,
+          "lines": [
+            27,
+            37,
+            44,
+            45
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 3,
+          "lines": [
+            22,
+            23,
+            43
+          ]
+        },
+        {
+          "id": "COBOL-EVALUATE",
+          "title": "EVALUATE a switch / if-else",
+          "count": 1,
+          "lines": [
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 14,
+          "lines": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 3,
+          "lines": [
+            21,
+            26,
+            42
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            25
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 14,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "CAT-JUNIOR se expande como comparación sobre WS-CATEGORY"
+        },
+        {
+          "line": 15,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "CAT-SENIOR se expande como comparación sobre WS-CATEGORY"
+        }
+      ],
+      "summary": "31 de 31 sentencias traducidas, 9 reglas, 2 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 2,
+      "linesIn": 47,
+      "linesOut": 122,
+      "statements": 31,
+      "statementsTranslated": 31,
+      "rulesApplied": 9
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            38
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 4,
+          "lines": [
+            24,
+            39,
+            41,
+            47
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 3,
+          "lines": [
+            31,
+            33,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 4,
+          "lines": [
+            27,
+            37,
+            44,
+            45
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 3,
+          "lines": [
+            22,
+            23,
+            43
+          ]
+        },
+        {
+          "id": "COBOL-EVALUATE",
+          "title": "EVALUATE a switch / if-else",
+          "count": 1,
+          "lines": [
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 14,
+          "lines": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 3,
+          "lines": [
+            21,
+            26,
+            42
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            25
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 14,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "CAT-JUNIOR se expande como comparación sobre WS-CATEGORY"
+        },
+        {
+          "line": 15,
+          "code": "COBOL-LEVEL88",
+          "severity": "info",
+          "message": "CAT-SENIOR se expande como comparación sobre WS-CATEGORY"
+        }
+      ],
+      "summary": "31 de 31 sentencias traducidas, 9 reglas, 2 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 2,
+      "linesIn": 47,
+      "linesOut": 122,
+      "statements": 31,
+      "statementsTranslated": 31,
+      "rulesApplied": 9
+    }
+  }
+}

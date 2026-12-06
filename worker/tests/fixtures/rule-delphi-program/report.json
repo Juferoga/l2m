@@ -1,0 +1,177 @@
+{
+  "java": {
+    "fileName": "Hello.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "1 de 1 sentencia traducida, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 4,
+      "linesOut": 17,
+      "statements": 1,
+      "statementsTranslated": 1,
+      "rulesApplied": 2
+    }
+  },
+  "node": {
+    "fileName": "hello.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "1 de 1 sentencia traducida, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 4,
+      "linesOut": 11,
+      "statements": 1,
+      "statementsTranslated": 1,
+      "rulesApplied": 2
+    }
+  },
+  "python": {
+    "fileName": "hello.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "1 de 1 sentencia traducida, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 4,
+      "linesOut": 12,
+      "statements": 1,
+      "statementsTranslated": 1,
+      "rulesApplied": 2
+    }
+  },
+  "go": {
+    "fileName": "hello.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "1 de 1 sentencia traducida, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 4,
+      "linesOut": 8,
+      "statements": 1,
+      "statementsTranslated": 1,
+      "rulesApplied": 2
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "1 de 1 sentencia traducida, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 4,
+      "linesOut": 15,
+      "statements": 1,
+      "statementsTranslated": 1,
+      "rulesApplied": 2
+    }
+  }
+}

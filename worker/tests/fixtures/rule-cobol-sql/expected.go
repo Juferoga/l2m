@@ -1,0 +1,186 @@
+package main
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"log"
+	"math/big"
+	"strconv"
+	"strings"
+)
+
+var wsId = 1001
+var wsNombre = "                    "
+var wsSaldo int64
+var sqlcode = 0
+
+var db *sql.DB
+var sqlResult sqlOutcome
+
+func UseDB(conn *sql.DB) {
+	db = conn
+}
+
+func main() {
+	log.SetFlags(0)
+	sqlResult = sqlQuery("SELECT NOMBRE, SALDO FROM CLIENTES WHERE ID = ?", 2, wsId)
+	sqlcode = sqlResult.code
+	if sqlResult.code == 0 {
+		wsNombre = sqlText(sqlResult.row[0], 20)
+		wsSaldo = sqlScaled(sqlResult.row[1], 2)
+	}
+	if sqlcode == 100 {
+		log.Println("NO EXISTE")
+	} else {
+		wsSaldo = fitPic(decAdd(big.NewInt(wsSaldo), big.NewInt(10_00)), 9, true)
+		sqlResult = sqlUpdate("UPDATE CLIENTES SET SALDO = ? WHERE ID = ?", formatScaled(big.NewInt(wsSaldo), 2), wsId)
+		sqlcode = sqlResult.code
+		sqlResult = sqlCommand("COMMIT")
+		sqlcode = sqlResult.code
+	}
+}
+
+func decAdd(left, right *big.Int) *big.Int {
+	return new(big.Int).Add(left, right)
+}
+
+func pow10(exponent int64) *big.Int {
+	return new(big.Int).Exp(big.NewInt(10), big.NewInt(exponent), nil)
+}
+
+func narrow(value *big.Int) int64 {
+	if !value.IsInt64() {
+		panic("desbordamiento decimal: el valor no cabe en int64")
+	}
+	return value.Int64()
+}
+
+func fitPic(value *big.Int, width int64, signed bool) int64 {
+	kept := new(big.Int).Rem(new(big.Int).Abs(value), pow10(width))
+	if signed && value.Sign() < 0 {
+		kept.Neg(kept)
+	}
+	return narrow(kept)
+}
+
+func formatScaled(value *big.Int, scale int) string {
+	sign := ""
+	if value.Sign() < 0 {
+		sign = "-"
+	}
+	text := new(big.Int).Abs(value).String()
+	if len(text) < scale+1 {
+		text = strings.Repeat("0", scale+1-len(text)) + text
+	}
+	if scale == 0 {
+		return sign + text
+	}
+	return sign + text[:len(text)-scale] + "." + text[len(text)-scale:]
+}
+
+type sqlOutcome struct {
+	code  int
+	state string
+	row   []any
+}
+
+func sqlQuery(query string, columns int, args ...any) sqlOutcome {
+	if db == nil {
+		return sqlFailure(errors.New("sin conexión: llame a UseDB"))
+	}
+	row := make([]any, columns)
+	targets := make([]any, columns)
+	for column := range row {
+		targets[column] = &row[column]
+	}
+	err := db.QueryRow(query, args...).Scan(targets...)
+	if errors.Is(err, sql.ErrNoRows) {
+		return sqlOutcome{100, "02000", nil}
+	}
+	if err != nil {
+		return sqlFailure(err)
+	}
+	return sqlOutcome{0, "00000", row}
+}
+
+func sqlUpdate(query string, args ...any) sqlOutcome {
+	if db == nil {
+		return sqlFailure(errors.New("sin conexión: llame a UseDB"))
+	}
+	result, err := db.Exec(query, args...)
+	if err != nil {
+		return sqlFailure(err)
+	}
+	if count, err := result.RowsAffected(); err == nil && count == 0 {
+		return sqlOutcome{100, "02000", nil}
+	}
+	return sqlOutcome{0, "00000", nil}
+}
+
+func sqlCommand(query string) sqlOutcome {
+	if db == nil {
+		return sqlFailure(errors.New("sin conexión: llame a UseDB"))
+	}
+	if _, err := db.Exec(query); err != nil {
+		return sqlFailure(err)
+	}
+	return sqlOutcome{0, "00000", nil}
+}
+
+func sqlFailure(err error) sqlOutcome {
+	log.Printf("Error SQL: %v", err)
+	return sqlOutcome{-1, "HY000", nil}
+}
+
+func sqlString(value any) string {
+	switch typed := value.(type) {
+	case nil:
+		return ""
+	case []byte:
+		return string(typed)
+	case string:
+		return typed
+	case float64:
+		return strconv.FormatFloat(typed, 'f', -1, 64)
+	default:
+		return fmt.Sprint(typed)
+	}
+}
+
+func sqlScaled(value any, scale int) int64 {
+	text := strings.TrimSpace(sqlString(value))
+	negative := strings.HasPrefix(text, "-")
+	text = strings.TrimLeft(text, "+-")
+	whole, fraction, _ := strings.Cut(text, ".")
+	if len(fraction) < scale {
+		fraction += strings.Repeat("0", scale-len(fraction))
+	}
+	digits := whole + fraction[:scale]
+	if digits == "" {
+		return 0
+	}
+	scaled, err := strconv.ParseInt(digits, 10, 64)
+	if err != nil {
+		panic("valor decimal inválido: " + text)
+	}
+	if negative {
+		return -scaled
+	}
+	return scaled
+}
+
+func sqlInt(value any) int {
+	return int(sqlScaled(value, 0))
+}
+
+func sqlText(value any, width int) string {
+	runes := []rune(sqlString(value))
+	if width == 0 {
+		return string(runes)
+	}
+	if len(runes) >= width {
+		return string(runes[:width])
+	}
+	return string(runes) + strings.Repeat(" ", width-len(runes))
+}

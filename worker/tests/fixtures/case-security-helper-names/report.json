@@ -1,0 +1,497 @@
+{
+  "java": {
+    "fileName": "Coll.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            32,
+            37,
+            39
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            27
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 3,
+          "lines": [
+            25,
+            26,
+            28
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 2,
+          "lines": [
+            33,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 18,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 3,
+          "lines": [
+            24,
+            36,
+            38
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            35
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "28 de 28 sentencias traducidas, 7 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 39,
+      "linesOut": 112,
+      "statements": 28,
+      "statementsTranslated": 28,
+      "rulesApplied": 7
+    }
+  },
+  "node": {
+    "fileName": "coll.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            32,
+            37,
+            39
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            27
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 3,
+          "lines": [
+            25,
+            26,
+            28
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 2,
+          "lines": [
+            33,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 18,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 3,
+          "lines": [
+            24,
+            36,
+            38
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            35
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "28 de 28 sentencias traducidas, 7 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 39,
+      "linesOut": 104,
+      "statements": 28,
+      "statementsTranslated": 28,
+      "rulesApplied": 7
+    }
+  },
+  "python": {
+    "fileName": "coll.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            32,
+            37,
+            39
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            27
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 3,
+          "lines": [
+            25,
+            26,
+            28
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 2,
+          "lines": [
+            33,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 18,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 3,
+          "lines": [
+            24,
+            36,
+            38
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            35
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "28 de 28 sentencias traducidas, 7 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 39,
+      "linesOut": 100,
+      "statements": 28,
+      "statementsTranslated": 28,
+      "rulesApplied": 7
+    }
+  },
+  "go": {
+    "fileName": "coll.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            32,
+            37,
+            39
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            27
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 3,
+          "lines": [
+            25,
+            26,
+            28
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 2,
+          "lines": [
+            33,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 18,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 3,
+          "lines": [
+            24,
+            36,
+            38
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            35
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "28 de 28 sentencias traducidas, 7 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 39,
+      "linesOut": 151,
+      "statements": 28,
+      "statementsTranslated": 28,
+      "rulesApplied": 7
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            32,
+            37,
+            39
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            27
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 3,
+          "lines": [
+            25,
+            26,
+            28
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 2,
+          "lines": [
+            33,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 18,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 3,
+          "lines": [
+            24,
+            36,
+            38
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            35
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "28 de 28 sentencias traducidas, 7 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 39,
+      "linesOut": 148,
+      "statements": 28,
+      "statementsTranslated": 28,
+      "rulesApplied": 7
+    }
+  }
+}

@@ -1,0 +1,312 @@
+{
+  "java": {
+    "fileName": "Cuotas.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 1,
+          "lines": [
+            11
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            17,
+            22
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 3,
+          "lines": [
+            13,
+            16,
+            20
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 25,
+      "linesOut": 28,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 5
+    }
+  },
+  "node": {
+    "fileName": "cuotas.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 1,
+          "lines": [
+            11
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            17,
+            22
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 3,
+          "lines": [
+            13,
+            16,
+            20
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 25,
+      "linesOut": 21,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 5
+    }
+  },
+  "python": {
+    "fileName": "cuotas.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 1,
+          "lines": [
+            11
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            17,
+            22
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 3,
+          "lines": [
+            13,
+            16,
+            20
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 25,
+      "linesOut": 24,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 5
+    }
+  },
+  "go": {
+    "fileName": "cuotas.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 1,
+          "lines": [
+            11
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            17,
+            22
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 3,
+          "lines": [
+            13,
+            16,
+            20
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 25,
+      "linesOut": 56,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 5
+    }
+  },
+  "rust": {
+    "fileName": "cuotas.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 1,
+          "lines": [
+            11
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            17,
+            22
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 3,
+          "lines": [
+            13,
+            16,
+            20
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 25,
+      "linesOut": 52,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 5
+    }
+  }
+}

@@ -1,0 +1,582 @@
+{
+  "java": {
+    "fileName": "FueraDeAlcance.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 3,
+          "lines": [
+            8,
+            10,
+            45
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 3,
+          "lines": [
+            21,
+            41,
+            48
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            50
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 5,
+          "lines": [
+            12,
+            16,
+            19,
+            39,
+            51
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 4,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "La declaración interface IFigura no se traduce"
+        },
+        {
+          "line": 13,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "Sumar: la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 14,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "Sumar: la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 15,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "Nuevo: los métodos de clase no se traducen"
+        },
+        {
+          "line": 24,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 29,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 34,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "los métodos de clase no se traducen"
+        },
+        {
+          "line": 49,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        }
+      ],
+      "summary": "8 de 16 sentencias traducidas, 5 reglas, 8 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5,
+      "warnings": 8,
+      "linesIn": 52,
+      "linesOut": 39,
+      "statements": 16,
+      "statementsTranslated": 8,
+      "rulesApplied": 5
+    }
+  },
+  "node": {
+    "fileName": "fuera-de-alcance.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 3,
+          "lines": [
+            8,
+            10,
+            45
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 3,
+          "lines": [
+            21,
+            41,
+            48
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            50
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 5,
+          "lines": [
+            12,
+            16,
+            19,
+            39,
+            51
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 4,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "La declaración interface IFigura no se traduce"
+        },
+        {
+          "line": 13,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "Sumar: la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 14,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "Sumar: la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 15,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "Nuevo: los métodos de clase no se traducen"
+        },
+        {
+          "line": 24,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 29,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 34,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "los métodos de clase no se traducen"
+        },
+        {
+          "line": 49,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        }
+      ],
+      "summary": "8 de 16 sentencias traducidas, 5 reglas, 8 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5,
+      "warnings": 8,
+      "linesIn": 52,
+      "linesOut": 35,
+      "statements": 16,
+      "statementsTranslated": 8,
+      "rulesApplied": 5
+    }
+  },
+  "python": {
+    "fileName": "fuera_de_alcance.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 3,
+          "lines": [
+            8,
+            10,
+            45
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 3,
+          "lines": [
+            21,
+            41,
+            48
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            50
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 5,
+          "lines": [
+            12,
+            16,
+            19,
+            39,
+            51
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 4,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "La declaración interface IFigura no se traduce"
+        },
+        {
+          "line": 13,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "Sumar: la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 14,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "Sumar: la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 15,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "Nuevo: los métodos de clase no se traducen"
+        },
+        {
+          "line": 24,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 29,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 34,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "los métodos de clase no se traducen"
+        },
+        {
+          "line": 49,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        }
+      ],
+      "summary": "8 de 16 sentencias traducidas, 5 reglas, 8 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5,
+      "warnings": 8,
+      "linesIn": 52,
+      "linesOut": 34,
+      "statements": 16,
+      "statementsTranslated": 8,
+      "rulesApplied": 5
+    }
+  },
+  "go": {
+    "fileName": "fuera_de_alcance.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 3,
+          "lines": [
+            8,
+            10,
+            45
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 3,
+          "lines": [
+            21,
+            41,
+            48
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            50
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 5,
+          "lines": [
+            12,
+            16,
+            19,
+            39,
+            51
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 4,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "La declaración interface IFigura no se traduce"
+        },
+        {
+          "line": 13,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "Sumar: la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 14,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "Sumar: la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 15,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "Nuevo: los métodos de clase no se traducen"
+        },
+        {
+          "line": 24,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 29,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 34,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "los métodos de clase no se traducen"
+        },
+        {
+          "line": 49,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        }
+      ],
+      "summary": "8 de 16 sentencias traducidas, 5 reglas, 8 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5,
+      "warnings": 8,
+      "linesIn": 52,
+      "linesOut": 35,
+      "statements": 16,
+      "statementsTranslated": 8,
+      "rulesApplied": 5
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 3,
+          "lines": [
+            8,
+            10,
+            45
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 3,
+          "lines": [
+            21,
+            41,
+            48
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            50
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 5,
+          "lines": [
+            12,
+            16,
+            19,
+            39,
+            51
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 4,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "La declaración interface IFigura no se traduce"
+        },
+        {
+          "line": 13,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "Sumar: la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 14,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "Sumar: la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 15,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "Nuevo: los métodos de clase no se traducen"
+        },
+        {
+          "line": 24,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 29,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        },
+        {
+          "line": 34,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "los métodos de clase no se traducen"
+        },
+        {
+          "line": 49,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "la sobrecarga de métodos no se traduce"
+        }
+      ],
+      "summary": "8 de 16 sentencias traducidas, 5 reglas, 8 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5,
+      "warnings": 8,
+      "linesIn": 52,
+      "linesOut": 53,
+      "statements": 16,
+      "statementsTranslated": 8,
+      "rulesApplied": 5
+    }
+  }
+}

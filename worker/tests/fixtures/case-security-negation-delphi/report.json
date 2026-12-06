@@ -1,0 +1,327 @@
+{
+  "java": {
+    "fileName": "Neg.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 4,
+          "lines": [
+            3,
+            4
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 5,
+          "lines": [
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 2,
+          "lines": [
+            11,
+            13
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "12 de 12 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 14,
+      "linesOut": 30,
+      "statements": 12,
+      "statementsTranslated": 12,
+      "rulesApplied": 5
+    }
+  },
+  "node": {
+    "fileName": "neg.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 4,
+          "lines": [
+            3,
+            4
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 5,
+          "lines": [
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 2,
+          "lines": [
+            11,
+            13
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "12 de 12 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 14,
+      "linesOut": 24,
+      "statements": 12,
+      "statementsTranslated": 12,
+      "rulesApplied": 5
+    }
+  },
+  "python": {
+    "fileName": "neg.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 4,
+          "lines": [
+            3,
+            4
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 5,
+          "lines": [
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 2,
+          "lines": [
+            11,
+            13
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "12 de 12 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 14,
+      "linesOut": 25,
+      "statements": 12,
+      "statementsTranslated": 12,
+      "rulesApplied": 5
+    }
+  },
+  "go": {
+    "fileName": "neg.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 4,
+          "lines": [
+            3,
+            4
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 5,
+          "lines": [
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 2,
+          "lines": [
+            11,
+            13
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "12 de 12 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 14,
+      "linesOut": 21,
+      "statements": 12,
+      "statementsTranslated": 12,
+      "rulesApplied": 5
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 4,
+          "lines": [
+            3,
+            4
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 5,
+          "lines": [
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 2,
+          "lines": [
+            11,
+            13
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "12 de 12 sentencias traducidas, 5 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 14,
+      "linesOut": 33,
+      "statements": 12,
+      "statementsTranslated": 12,
+      "rulesApplied": 5
+    }
+  }
+}

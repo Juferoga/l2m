@@ -1,0 +1,147 @@
+{
+  "java": {
+    "fileName": "LegacyProgram.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 3,
+          "lines": [
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 3,
+      "linesOut": 25,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 1
+    }
+  },
+  "node": {
+    "fileName": "legacy-program.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 3,
+          "lines": [
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 3,
+      "linesOut": 19,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 1
+    }
+  },
+  "python": {
+    "fileName": "legacy_program.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 3,
+          "lines": [
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 3,
+      "linesOut": 21,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 1
+    }
+  },
+  "go": {
+    "fileName": "legacy_program.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 3,
+          "lines": [
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 3,
+      "linesOut": 13,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 1
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 3,
+          "lines": [
+            1,
+            2,
+            3
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 3,
+      "linesOut": 29,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 1
+    }
+  }
+}

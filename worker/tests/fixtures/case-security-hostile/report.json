@@ -1,0 +1,297 @@
+{
+  "java": {
+    "fileName": "Hostil.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            13
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 11,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        }
+      ],
+      "summary": "6 de 8 sentencias traducidas, 3 reglas, 2 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.75,
+      "warnings": 2,
+      "linesIn": 13,
+      "linesOut": 40,
+      "statements": 8,
+      "statementsTranslated": 6,
+      "rulesApplied": 3
+    }
+  },
+  "node": {
+    "fileName": "hostil.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            13
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 11,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        }
+      ],
+      "summary": "6 de 8 sentencias traducidas, 3 reglas, 2 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.75,
+      "warnings": 2,
+      "linesIn": 13,
+      "linesOut": 31,
+      "statements": 8,
+      "statementsTranslated": 6,
+      "rulesApplied": 3
+    }
+  },
+  "python": {
+    "fileName": "hostil.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            13
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 11,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        }
+      ],
+      "summary": "6 de 8 sentencias traducidas, 3 reglas, 2 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.75,
+      "warnings": 2,
+      "linesIn": 13,
+      "linesOut": 30,
+      "statements": 8,
+      "statementsTranslated": 6,
+      "rulesApplied": 3
+    }
+  },
+  "go": {
+    "fileName": "hostil.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            13
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 11,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        }
+      ],
+      "summary": "6 de 8 sentencias traducidas, 3 reglas, 2 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.75,
+      "warnings": 2,
+      "linesIn": 13,
+      "linesOut": 39,
+      "statements": 8,
+      "statementsTranslated": 6,
+      "rulesApplied": 3
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            13
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 11,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-EXEC-SQL",
+          "severity": "warning",
+          "message": "EXEC SQL no se tradujo: SELECT sin INTO no tiene destino en el programa"
+        }
+      ],
+      "summary": "6 de 8 sentencias traducidas, 3 reglas, 2 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.75,
+      "warnings": 2,
+      "linesIn": 13,
+      "linesOut": 41,
+      "statements": 8,
+      "statementsTranslated": 6,
+      "rulesApplied": 3
+    }
+  }
+}

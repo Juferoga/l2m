@@ -1,0 +1,607 @@
+{
+  "java": {
+    "fileName": "CarteraLegado.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            27
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            31,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            30,
+            36
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            10,
+            13,
+            14,
+            17,
+            18,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 2,
+          "lines": [
+            21,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 2,
+          "lines": [
+            33,
+            37
+          ]
+        },
+        {
+          "id": "COBOL-SQL",
+          "title": "EXEC SQL a consultas parametrizadas",
+          "count": 1,
+          "lines": [
+            23
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 9,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "La descripción de archivo (FD) no se traduce"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-COPY",
+          "severity": "warning",
+          "message": "COPY incluye un copybook que no está disponible; no se tradujo"
+        },
+        {
+          "line": 15,
+          "code": "COBOL-REDEFINES",
+          "severity": "warning",
+          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
+        },
+        {
+          "line": 22,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "OPEN opera sobre archivos y no se traduce"
+        },
+        {
+          "line": 28,
+          "code": "COBOL-GOTO",
+          "severity": "warning",
+          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+        },
+        {
+          "line": 32,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "CLOSE opera sobre archivos y no se traduce"
+        }
+      ],
+      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.7,
+      "warnings": 6,
+      "linesIn": 37,
+      "linesOut": 161,
+      "statements": 20,
+      "statementsTranslated": 14,
+      "rulesApplied": 7
+    }
+  },
+  "node": {
+    "fileName": "cartera-legado.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            27
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            31,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            30,
+            36
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            10,
+            13,
+            14,
+            17,
+            18,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 2,
+          "lines": [
+            21,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 2,
+          "lines": [
+            33,
+            37
+          ]
+        },
+        {
+          "id": "COBOL-SQL",
+          "title": "EXEC SQL a consultas parametrizadas",
+          "count": 1,
+          "lines": [
+            23
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 9,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "La descripción de archivo (FD) no se traduce"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-COPY",
+          "severity": "warning",
+          "message": "COPY incluye un copybook que no está disponible; no se tradujo"
+        },
+        {
+          "line": 15,
+          "code": "COBOL-REDEFINES",
+          "severity": "warning",
+          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
+        },
+        {
+          "line": 22,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "OPEN opera sobre archivos y no se traduce"
+        },
+        {
+          "line": 28,
+          "code": "COBOL-GOTO",
+          "severity": "warning",
+          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+        },
+        {
+          "line": 32,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "CLOSE opera sobre archivos y no se traduce"
+        }
+      ],
+      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.7,
+      "warnings": 6,
+      "linesIn": 37,
+      "linesOut": 138,
+      "statements": 20,
+      "statementsTranslated": 14,
+      "rulesApplied": 7
+    }
+  },
+  "python": {
+    "fileName": "cartera_legado.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            27
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            31,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            30,
+            36
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            10,
+            13,
+            14,
+            17,
+            18,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 2,
+          "lines": [
+            21,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 2,
+          "lines": [
+            33,
+            37
+          ]
+        },
+        {
+          "id": "COBOL-SQL",
+          "title": "EXEC SQL a consultas parametrizadas",
+          "count": 1,
+          "lines": [
+            23
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 9,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "La descripción de archivo (FD) no se traduce"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-COPY",
+          "severity": "warning",
+          "message": "COPY incluye un copybook que no está disponible; no se tradujo"
+        },
+        {
+          "line": 15,
+          "code": "COBOL-REDEFINES",
+          "severity": "warning",
+          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
+        },
+        {
+          "line": 22,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "OPEN opera sobre archivos y no se traduce"
+        },
+        {
+          "line": 28,
+          "code": "COBOL-GOTO",
+          "severity": "warning",
+          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+        },
+        {
+          "line": 32,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "CLOSE opera sobre archivos y no se traduce"
+        }
+      ],
+      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.7,
+      "warnings": 6,
+      "linesIn": 37,
+      "linesOut": 148,
+      "statements": 20,
+      "statementsTranslated": 14,
+      "rulesApplied": 7
+    }
+  },
+  "go": {
+    "fileName": "cartera_legado.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            27
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            31,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            30,
+            36
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            10,
+            13,
+            14,
+            17,
+            18,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 2,
+          "lines": [
+            21,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 2,
+          "lines": [
+            33,
+            37
+          ]
+        },
+        {
+          "id": "COBOL-SQL",
+          "title": "EXEC SQL a consultas parametrizadas",
+          "count": 1,
+          "lines": [
+            23
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 9,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "La descripción de archivo (FD) no se traduce"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-COPY",
+          "severity": "warning",
+          "message": "COPY incluye un copybook que no está disponible; no se tradujo"
+        },
+        {
+          "line": 15,
+          "code": "COBOL-REDEFINES",
+          "severity": "warning",
+          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
+        },
+        {
+          "line": 22,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "OPEN opera sobre archivos y no se traduce"
+        },
+        {
+          "line": 28,
+          "code": "COBOL-GOTO",
+          "severity": "warning",
+          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+        },
+        {
+          "line": 32,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "CLOSE opera sobre archivos y no se traduce"
+        }
+      ],
+      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.7,
+      "warnings": 6,
+      "linesIn": 37,
+      "linesOut": 202,
+      "statements": 20,
+      "statementsTranslated": 14,
+      "rulesApplied": 7
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            27
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            31,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            30,
+            36
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            10,
+            13,
+            14,
+            17,
+            18,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 2,
+          "lines": [
+            21,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 2,
+          "lines": [
+            33,
+            37
+          ]
+        },
+        {
+          "id": "COBOL-SQL",
+          "title": "EXEC SQL a consultas parametrizadas",
+          "count": 1,
+          "lines": [
+            23
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 9,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "La descripción de archivo (FD) no se traduce"
+        },
+        {
+          "line": 12,
+          "code": "COBOL-COPY",
+          "severity": "warning",
+          "message": "COPY incluye un copybook que no está disponible; no se tradujo"
+        },
+        {
+          "line": 15,
+          "code": "COBOL-REDEFINES",
+          "severity": "warning",
+          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
+        },
+        {
+          "line": 22,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "OPEN opera sobre archivos y no se traduce"
+        },
+        {
+          "line": 28,
+          "code": "COBOL-GOTO",
+          "severity": "warning",
+          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+        },
+        {
+          "line": 32,
+          "code": "COBOL-FILE-IO",
+          "severity": "warning",
+          "message": "CLOSE opera sobre archivos y no se traduce"
+        }
+      ],
+      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.7,
+      "warnings": 6,
+      "linesIn": 37,
+      "linesOut": 235,
+      "statements": 20,
+      "statementsTranslated": 14,
+      "rulesApplied": 7
+    }
+  }
+}

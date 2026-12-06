@@ -1,0 +1,602 @@
+{
+  "java": {
+    "fileName": "Inventario.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 8,
+          "lines": [
+            9,
+            10,
+            13,
+            14,
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 15,
+          "lines": [
+            21,
+            27,
+            28,
+            29,
+            31,
+            43,
+            44,
+            46,
+            47,
+            48,
+            51,
+            52,
+            53,
+            56,
+            58
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            61
+          ]
+        },
+        {
+          "id": "DELPHI-LOOP",
+          "title": "for / while / repeat a ciclos",
+          "count": 3,
+          "lines": [
+            41,
+            49,
+            55
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 4,
+          "lines": [
+            37,
+            59,
+            62,
+            64
+          ]
+        },
+        {
+          "id": "DELPHI-CASE",
+          "title": "case..of..else a switch",
+          "count": 1,
+          "lines": [
+            26
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 4,
+          "lines": [
+            19,
+            24,
+            35,
+            60
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 2,
+          "lines": [
+            59,
+            62
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "33 de 33 sentencias traducidas, 9 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 65,
+      "linesOut": 79,
+      "statements": 33,
+      "statementsTranslated": 33,
+      "rulesApplied": 9
+    }
+  },
+  "node": {
+    "fileName": "inventario.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 8,
+          "lines": [
+            9,
+            10,
+            13,
+            14,
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 15,
+          "lines": [
+            21,
+            27,
+            28,
+            29,
+            31,
+            43,
+            44,
+            46,
+            47,
+            48,
+            51,
+            52,
+            53,
+            56,
+            58
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            61
+          ]
+        },
+        {
+          "id": "DELPHI-LOOP",
+          "title": "for / while / repeat a ciclos",
+          "count": 3,
+          "lines": [
+            41,
+            49,
+            55
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 4,
+          "lines": [
+            37,
+            59,
+            62,
+            64
+          ]
+        },
+        {
+          "id": "DELPHI-CASE",
+          "title": "case..of..else a switch",
+          "count": 1,
+          "lines": [
+            26
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 4,
+          "lines": [
+            19,
+            24,
+            35,
+            60
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 2,
+          "lines": [
+            59,
+            62
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "33 de 33 sentencias traducidas, 9 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 65,
+      "linesOut": 79,
+      "statements": 33,
+      "statementsTranslated": 33,
+      "rulesApplied": 9
+    }
+  },
+  "python": {
+    "fileName": "inventario.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 8,
+          "lines": [
+            9,
+            10,
+            13,
+            14,
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 15,
+          "lines": [
+            21,
+            27,
+            28,
+            29,
+            31,
+            43,
+            44,
+            46,
+            47,
+            48,
+            51,
+            52,
+            53,
+            56,
+            58
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            61
+          ]
+        },
+        {
+          "id": "DELPHI-LOOP",
+          "title": "for / while / repeat a ciclos",
+          "count": 3,
+          "lines": [
+            41,
+            49,
+            55
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 4,
+          "lines": [
+            37,
+            59,
+            62,
+            64
+          ]
+        },
+        {
+          "id": "DELPHI-CASE",
+          "title": "case..of..else a switch",
+          "count": 1,
+          "lines": [
+            26
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 4,
+          "lines": [
+            19,
+            24,
+            35,
+            60
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 2,
+          "lines": [
+            59,
+            62
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "33 de 33 sentencias traducidas, 9 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 65,
+      "linesOut": 67,
+      "statements": 33,
+      "statementsTranslated": 33,
+      "rulesApplied": 9
+    }
+  },
+  "go": {
+    "fileName": "inventario.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 8,
+          "lines": [
+            9,
+            10,
+            13,
+            14,
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 15,
+          "lines": [
+            21,
+            27,
+            28,
+            29,
+            31,
+            43,
+            44,
+            46,
+            47,
+            48,
+            51,
+            52,
+            53,
+            56,
+            58
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            61
+          ]
+        },
+        {
+          "id": "DELPHI-LOOP",
+          "title": "for / while / repeat a ciclos",
+          "count": 3,
+          "lines": [
+            41,
+            49,
+            55
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 4,
+          "lines": [
+            37,
+            59,
+            62,
+            64
+          ]
+        },
+        {
+          "id": "DELPHI-CASE",
+          "title": "case..of..else a switch",
+          "count": 1,
+          "lines": [
+            26
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 4,
+          "lines": [
+            19,
+            24,
+            35,
+            60
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 2,
+          "lines": [
+            59,
+            62
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "33 de 33 sentencias traducidas, 9 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 65,
+      "linesOut": 115,
+      "statements": 33,
+      "statementsTranslated": 33,
+      "rulesApplied": 9
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 8,
+          "lines": [
+            9,
+            10,
+            13,
+            14,
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 15,
+          "lines": [
+            21,
+            27,
+            28,
+            29,
+            31,
+            43,
+            44,
+            46,
+            47,
+            48,
+            51,
+            52,
+            53,
+            56,
+            58
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 1,
+          "lines": [
+            61
+          ]
+        },
+        {
+          "id": "DELPHI-LOOP",
+          "title": "for / while / repeat a ciclos",
+          "count": 3,
+          "lines": [
+            41,
+            49,
+            55
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 4,
+          "lines": [
+            37,
+            59,
+            62,
+            64
+          ]
+        },
+        {
+          "id": "DELPHI-CASE",
+          "title": "case..of..else a switch",
+          "count": 1,
+          "lines": [
+            26
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 4,
+          "lines": [
+            19,
+            24,
+            35,
+            60
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 2,
+          "lines": [
+            59,
+            62
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "33 de 33 sentencias traducidas, 9 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 65,
+      "linesOut": 117,
+      "statements": 33,
+      "statementsTranslated": 33,
+      "rulesApplied": 9
+    }
+  }
+}

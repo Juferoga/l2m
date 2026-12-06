@@ -1,0 +1,182 @@
+{
+  "java": {
+    "fileName": "LegacyProgram.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            2,
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 5,
+      "linesOut": 23,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 2
+    }
+  },
+  "node": {
+    "fileName": "legacy-program.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            2,
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 5,
+      "linesOut": 17,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 2
+    }
+  },
+  "python": {
+    "fileName": "legacy_program.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            2,
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 5,
+      "linesOut": 17,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 2
+    }
+  },
+  "go": {
+    "fileName": "legacy_program.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            2,
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 5,
+      "linesOut": 14,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 2
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            2,
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "3 de 3 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 5,
+      "linesOut": 23,
+      "statements": 3,
+      "statementsTranslated": 3,
+      "rulesApplied": 2
+    }
+  }
+}

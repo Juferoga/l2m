@@ -1,0 +1,1706 @@
+use std::collections::BTreeSet;
+
+use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
+use super::{
+    Names, Piece, Style, Writer, assign_names, compound_op, is_library, literal_labels, log_pieces,
+    quote, switch_has_break, switch_to_if,
+};
+use crate::engine::ir::{
+    BinOp, Builtin, ClassId, Dispatch, Expr, Label, MethodKind, Part, Picture, Place, Program,
+    ProgramKind, Round, RoutineId, Spec, Sql, SqlAction, Stmt, Type, UNBOUNDED_SCALE, UnOp, Var,
+    VarKind, Visibility, has_cursor, has_sql, negate,
+};
+use crate::engine::names::pascal;
+use crate::engine::transform::fold;
+
+mod sql;
+
+use sql::{SQL_CURSORS, SQL_HELPERS};
+
+pub(crate) fn reserved() -> &'static [&'static str] {
+    static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    WORDS.get_or_init(|| {
+        super::harvest(
+            concat!(include_str!("java.rs"), include_str!("java/sql.rs")),
+            RESERVED,
+            &[
+                "private static BigDecimal ",
+                "private static long ",
+                "private static String ",
+                "private static int ",
+            ],
+            &["imports.insert(\""],
+            '.',
+        )
+    })
+}
+
+pub(crate) const RESERVED: &[&str] = &[
+    "abstract",
+    "assert",
+    "boolean",
+    "break",
+    "byte",
+    "case",
+    "catch",
+    "char",
+    "class",
+    "const",
+    "continue",
+    "default",
+    "do",
+    "double",
+    "else",
+    "enum",
+    "extends",
+    "final",
+    "finally",
+    "float",
+    "for",
+    "goto",
+    "if",
+    "implements",
+    "import",
+    "instanceof",
+    "int",
+    "interface",
+    "long",
+    "native",
+    "new",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "short",
+    "static",
+    "strictfp",
+    "super",
+    "switch",
+    "synchronized",
+    "this",
+    "throw",
+    "throws",
+    "transient",
+    "try",
+    "void",
+    "volatile",
+    "while",
+    "true",
+    "false",
+    "null",
+    "var",
+    "record",
+    "yield",
+    "sealed",
+    "permits",
+    "logger",
+    "args",
+    "String",
+    "Math",
+    "BigDecimal",
+    "RoundingMode",
+    "MathContext",
+    "Locale",
+    "Arrays",
+    "System",
+    "Integer",
+    "Long",
+    "Double",
+    "Object",
+    "main",
+    "equals",
+    "hashCode",
+    "toString",
+    "getClass",
+    "notify",
+    "notifyAll",
+    "wait",
+    "clone",
+    "finalize",
+    "jdbcTemplate",
+    "sqlCursors",
+    "sqlResult",
+    "SqlResult",
+    "sqlQuery",
+    "sqlUpdate",
+    "sqlCommand",
+    "sqlOpen",
+    "sqlFetch",
+    "sqlClose",
+    "sqlFailure",
+    "sqlRow",
+    "sqlDecimal",
+    "sqlInt",
+    "sqlLong",
+    "sqlText",
+];
+
+const P_OR: u8 = 3;
+const P_AND: u8 = 4;
+const P_EQ: u8 = 8;
+const P_REL: u8 = 9;
+const P_ADD: u8 = 11;
+const P_MUL: u8 = 12;
+const P_UNARY: u8 = 14;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Helper {
+    FitPicture,
+    FitInt,
+    FormatFloat,
+    FormatPicture,
+    Sql,
+    SqlCursors,
+}
+
+struct Java<'a> {
+    program: &'a Program,
+    names: Names,
+    imports: BTreeSet<&'static str>,
+    helpers: BTreeSet<Helper>,
+    w: Writer,
+    loops: usize,
+    ctor: bool,
+}
+
+pub fn generate(program: &Program, fragment: bool) -> String {
+    let names = assign_names(
+        program,
+        &Style {
+            snake: false,
+            reserved: reserved(),
+            entry: "run",
+            public_pascal: false,
+        },
+    );
+    let mut generator = Java {
+        program,
+        names,
+        imports: BTreeSet::new(),
+        helpers: BTreeSet::new(),
+        w: Writer::new("    "),
+        loops: 0,
+        ctor: false,
+    };
+    if fragment {
+        generator.members(true);
+        generator.helpers();
+        return generator.w.finish();
+    }
+    generator.w.indent();
+    generator.members(false);
+    generator.helpers();
+    let class = pascal(&program.name);
+    let library = is_library(program) || program.link.called();
+    generator.imports.insert("org.slf4j.Logger");
+    generator.imports.insert("org.slf4j.LoggerFactory");
+    if library {
+        generator
+            .imports
+            .insert("org.springframework.stereotype.Service");
+    } else {
+        generator
+            .imports
+            .insert("org.springframework.boot.CommandLineRunner");
+        generator
+            .imports
+            .insert("org.springframework.stereotype.Component");
+    }
+    let Java { imports, w, .. } = generator;
+    let members = w.finish();
+    let mut out = String::from("package app.migrated;\n\n");
+    for import in &imports {
+        out.push_str(&format!("import {import};\n"));
+    }
+    out.push('\n');
+    if library {
+        out.push_str(&format!("@Service\npublic class {class} {{\n\n"));
+    } else {
+        out.push_str(&format!(
+            "@Component\npublic class {class} implements CommandLineRunner {{\n\n"
+        ));
+    }
+    out.push_str(&format!(
+        "    private static final Logger logger = LoggerFactory.getLogger({class}.class);\n"
+    ));
+    if !members.trim().is_empty() {
+        out.push('\n');
+        out.push_str(&members);
+    }
+    out.push_str("}\n");
+    out
+}
+
+impl Java<'_> {
+    fn ty(&self, expr: &Expr) -> Type {
+        expr.ty(self.program)
+    }
+
+    fn helpers(&mut self) {
+        let helpers: Vec<Helper> = self.helpers.iter().copied().collect();
+        for helper in helpers {
+            self.w.blank();
+            match helper {
+                Helper::Sql => {
+                    for import in [
+                        "java.math.BigDecimal",
+                        "java.math.RoundingMode",
+                        "java.sql.ResultSet",
+                        "java.sql.SQLException",
+                        "org.springframework.dao.DataAccessException",
+                        "org.springframework.dao.EmptyResultDataAccessException",
+                        "org.springframework.dao.IncorrectResultSizeDataAccessException",
+                    ] {
+                        self.imports.insert(import);
+                    }
+                    self.w.source(SQL_HELPERS);
+                }
+                Helper::SqlCursors => {
+                    self.imports.insert("java.util.List");
+                    self.imports.insert("java.util.Iterator");
+                    self.w.source(SQL_CURSORS);
+                }
+                Helper::FitPicture => {
+                    self.imports.insert("java.math.BigDecimal");
+                    self.w.open(
+                        "private static BigDecimal fitPic(BigDecimal value, int digits, boolean signed) {",
+                    );
+                    self.w
+                        .line("BigDecimal kept = value.remainder(BigDecimal.TEN.pow(digits));");
+                    self.w.line("return signed ? kept : kept.abs();");
+                    self.w.close("}");
+                }
+                Helper::FitInt => {
+                    self.w.open(
+                        "private static long fitInt(long value, int digits, boolean signed) {",
+                    );
+                    self.w
+                        .line("long kept = value % (long) Math.pow(10, digits);");
+                    self.w.line("return signed ? kept : Math.abs(kept);");
+                    self.w.close("}");
+                }
+                Helper::FormatFloat => {
+                    self.imports.insert("java.math.BigDecimal");
+                    self.imports.insert("java.math.MathContext");
+                    self.w
+                        .open("private static String formatFloat(double value) {");
+                    self.w.line(
+                        "BigDecimal rounded = new BigDecimal(value).round(new MathContext(15));",
+                    );
+                    self.w
+                        .line("return rounded.stripTrailingZeros().toPlainString();");
+                    self.w.close("}");
+                }
+                Helper::FormatPicture => {
+                    self.imports.insert("java.math.BigDecimal");
+                    self.imports.insert("java.math.RoundingMode");
+                    self.w.open(
+                        "private static String fmtPic(BigDecimal value, int digits, int scale, boolean signed) {",
+                    );
+                    self.w.line("String text = value.abs().setScale(scale, RoundingMode.DOWN).unscaledValue().toString();");
+                    self.w.line("int width = digits + scale;");
+                    self.w
+                        .line("text = \"0\".repeat(Math.max(0, width - text.length())) + text;");
+                    self.w.line("text = text.substring(text.length() - width);");
+                    self.w.open("if (scale > 0) {");
+                    self.w
+                        .line("text = text.substring(0, digits) + \".\" + text.substring(digits);");
+                    self.w.close("}");
+                    self.w.open("if (!signed) {");
+                    self.w.line("return text;");
+                    self.w.close("}");
+                    self.w
+                        .line("return (value.signum() < 0 ? \"-\" : \"+\") + text;");
+                    self.w.close("}");
+                }
+            }
+        }
+    }
+
+    fn type_name(&mut self, ty: &Type) -> String {
+        match ty {
+            Type::Object(class) => self.names.class(*class).to_string(),
+            Type::Int => "int".into(),
+            Type::Long => "long".into(),
+            Type::Decimal(_) => {
+                self.imports.insert("java.math.BigDecimal");
+                "BigDecimal".into()
+            }
+            Type::Float => "double".into(),
+            Type::Str => "String".into(),
+            Type::Bool => "boolean".into(),
+            Type::Array(inner, _) => format!("{}[]", self.type_name(inner)),
+            Type::Unknown => "Object".into(),
+        }
+    }
+
+    fn default_value(&mut self, ty: &Type) -> String {
+        match ty {
+            Type::Object(_) => "null".into(),
+            Type::Int | Type::Long => "0".into(),
+            Type::Decimal(_) => {
+                self.imports.insert("java.math.BigDecimal");
+                "BigDecimal.ZERO".into()
+            }
+            Type::Float => "0.0".into(),
+            Type::Str => "\"\"".into(),
+            Type::Bool => "false".into(),
+            Type::Array(inner, size) => format!("new {}[{size}]", self.type_name(inner)),
+            Type::Unknown => "null".into(),
+        }
+    }
+
+    fn initializer(&mut self, var: &Var) -> String {
+        match &var.init {
+            Some(init) => self.coerce(init, &var.ty, Round::Truncate).print(),
+            None => self.default_value(&var.ty),
+        }
+    }
+
+    fn members(&mut self, fragment: bool) {
+        let program = self.program;
+        super::write_notes(&mut self.w, "//", program);
+        self.w.blank();
+        for id in &program.globals {
+            let var = program.var(*id);
+            if var.kind != VarKind::Const {
+                continue;
+            }
+            let ty = self.type_name(&var.ty);
+            let value = self.initializer(var);
+            self.w.line(format!(
+                "private static final {ty} {} = {value};",
+                self.names.var(*id)
+            ));
+        }
+        self.w.blank();
+        let mut fills = Vec::new();
+        for id in &program.globals {
+            let var = program.var(*id);
+            if var.kind == VarKind::Const {
+                continue;
+            }
+            let ty = self.type_name(&var.ty);
+            let name = self.names.var(*id).to_string();
+            let needs_value = var.init.is_some()
+                || matches!(var.ty, Type::Decimal(_) | Type::Str | Type::Array(..));
+            if needs_value {
+                let value = self.initializer(var);
+                self.w.line(format!("private {ty} {name} = {value};"));
+            } else {
+                self.w.line(format!("private {ty} {name};"));
+            }
+            if let Type::Array(inner, _) = &var.ty
+                && matches!(inner.as_ref(), Type::Str | Type::Decimal(_))
+            {
+                let value = self.default_value(inner);
+                fills.push(format!("Arrays.fill({name}, {value});"));
+            }
+        }
+        if !fills.is_empty() {
+            self.imports.insert("java.util.Arrays");
+            self.w.blank();
+            self.w.open("{");
+            for fill in fills {
+                self.w.line(fill);
+            }
+            self.w.close("}");
+        }
+        self.linked();
+        self.constructor(fragment);
+        if program.link.called() {
+            self.w.blank();
+            let module = program.link.module.clone().unwrap_or_default();
+            let mut params = Vec::new();
+            for param in &program.link.entry_params {
+                let ty = program
+                    .link
+                    .holder(param.holder)
+                    .map(|holder| holder.type_name.clone())
+                    .unwrap_or_else(|| "Object".into());
+                params.push(format!("{ty} {}", param.name));
+            }
+            self.w.open(format!(
+                "public void {}({}) {{",
+                module.entry_name,
+                params.join(", ")
+            ));
+            for param in &program.link.entry_params {
+                let name = self.names.var(param.holder).to_string();
+                self.w.line(format!("this.{name} = {};", param.name));
+            }
+            self.block(&program.entry, None);
+            self.w.close("}");
+        } else if program.kind == ProgramKind::Program {
+            self.w.blank();
+            if fragment {
+                self.block(&program.entry, None);
+            } else {
+                self.w.line("@Override");
+                self.w.open("public void run(String... args) {");
+                self.block(&program.entry, None);
+                self.w.close("}");
+            }
+        }
+        for (position, routine) in program.routines.iter().enumerate() {
+            let id = RoutineId(position);
+            if program.link.is_extern(id) || program.is_method(id) {
+                continue;
+            }
+            self.w.blank();
+            let returns = match &routine.returns {
+                Some(ty) => self.type_name(ty),
+                None => "void".into(),
+            };
+            let visibility = if routine.public { "public" } else { "private" };
+            self.routine(id, &format!("{visibility} {returns}"));
+        }
+        for position in 0..program.classes.len() {
+            self.w.blank();
+            self.class(ClassId(position));
+        }
+    }
+
+    fn routine(&mut self, id: RoutineId, head: &str) {
+        let program = self.program;
+        let routine = program.routine(id);
+        let mut params = Vec::new();
+        for param in &routine.params {
+            let ty = self.type_name(&program.var(*param).ty);
+            params.push(format!("{ty} {}", self.names.var(*param)));
+        }
+        self.w.open(format!(
+            "{head} {}({}) {{",
+            self.names.routine(id),
+            params.join(", ")
+        ));
+        for local in &routine.locals {
+            let var = program.var(*local);
+            let ty = self.type_name(&var.ty);
+            let value = self.initializer(var);
+            self.w
+                .line(format!("{ty} {} = {value};", self.names.var(*local)));
+        }
+        self.block(&routine.body, routine.returns.as_ref());
+        if self.ctor {
+            self.w.line("return this;");
+        }
+        self.w.close("}");
+    }
+
+    fn is_abstract_class(&self, class: ClassId) -> bool {
+        let program = self.program;
+        let chain = program.ancestors(class);
+        let mut latest: Vec<(RoutineId, bool)> = Vec::new();
+        for owner in chain {
+            for id in &program.class(owner).methods {
+                let Some(method) = program.method(*id) else {
+                    continue;
+                };
+                if method.dispatch == Dispatch::Static {
+                    continue;
+                }
+                let root = program.root_method(*id);
+                match latest.iter_mut().find(|(known, _)| *known == root) {
+                    Some(entry) => entry.1 = method.is_abstract,
+                    None => latest.push((root, method.is_abstract)),
+                }
+            }
+        }
+        latest.iter().any(|(_, is_abstract)| *is_abstract)
+    }
+
+    fn visibility(vis: Visibility) -> &'static str {
+        match vis {
+            Visibility::Public => "public",
+            _ => "protected",
+        }
+    }
+
+    fn class(&mut self, class: ClassId) {
+        let program = self.program;
+        let info = program.class(class);
+        let name = self.names.class(class).to_string();
+        let modifier = if self.is_abstract_class(class) {
+            "abstract class"
+        } else {
+            "class"
+        };
+        let extends = match info.base {
+            Some(base) => format!(" extends {}", self.names.class(base)),
+            None => String::new(),
+        };
+        self.w.open(format!("{modifier} {name}{extends} {{"));
+        for (field, vis) in info.fields.iter().zip(&info.field_visibility) {
+            let var = program.var(*field);
+            let ty = self.type_name(&var.ty);
+            let value = self.default_value(&var.ty);
+            self.w.line(format!(
+                "{} {ty} {} = {value};",
+                Self::visibility(*vis),
+                self.names.var(*field)
+            ));
+        }
+        for id in &info.methods {
+            let Some(method) = program.method(*id) else {
+                continue;
+            };
+            self.w.blank();
+            let routine = program.routine(*id);
+            let root = program
+                .method(program.root_method(*id))
+                .map(|m| m.visibility);
+            let vis = match (method.dispatch, root) {
+                (Dispatch::Override, Some(root)) => Self::visibility(root),
+                _ => Self::visibility(method.visibility),
+            };
+            if method.kind == MethodKind::Constructor {
+                let head = format!("{vis} {name}");
+                self.ctor = true;
+                self.routine(*id, &head);
+                self.ctor = false;
+                continue;
+            }
+            let returns = match &routine.returns {
+                Some(ty) => self.type_name(ty),
+                None => "void".into(),
+            };
+            if method.is_abstract {
+                let mut params = Vec::new();
+                for param in &routine.params {
+                    let ty = self.type_name(&program.var(*param).ty);
+                    params.push(format!("{ty} {}", self.names.var(*param)));
+                }
+                self.w.line(format!(
+                    "{vis} abstract {returns} {}({});",
+                    self.names.routine(*id),
+                    params.join(", ")
+                ));
+                continue;
+            }
+            if method.dispatch == Dispatch::Override {
+                self.w.line("@Override");
+            }
+            let modifier = if method.dispatch == Dispatch::Static {
+                "final "
+            } else {
+                ""
+            };
+            self.routine(*id, &format!("{vis} {modifier}{returns}"));
+        }
+        self.w.close("}");
+    }
+
+    fn linked(&mut self) {
+        let program = self.program;
+        let link = &program.link;
+        if !link.active() {
+            return;
+        }
+        if !link.holders.is_empty() {
+            self.w.blank();
+        }
+        for holder in &link.holders {
+            let name = self.names.var(holder.var).to_string();
+            if holder.linkage {
+                self.w.line(format!("private {} {name};", holder.type_name));
+            } else {
+                self.w.line(format!(
+                    "private {} {name} = new {}();",
+                    holder.type_name, holder.type_name
+                ));
+            }
+        }
+        if link.deps.is_empty() {
+            return;
+        }
+        self.w.blank();
+        for dep in &link.deps {
+            self.w
+                .line(format!("private final {} {};", dep.class, dep.instance));
+        }
+    }
+
+    fn constructor(&mut self, fragment: bool) {
+        let program = self.program;
+        let mut params: Vec<(String, String)> = Vec::new();
+        if program.link.active() {
+            for dep in &program.link.deps {
+                params.push((dep.class.clone(), dep.instance.clone()));
+            }
+        }
+        if has_sql(program) {
+            self.helpers.insert(Helper::Sql);
+            self.imports
+                .insert("org.springframework.jdbc.core.JdbcTemplate");
+            self.w.blank();
+            self.w.line("private final JdbcTemplate jdbcTemplate;");
+            if has_cursor(program) {
+                self.helpers.insert(Helper::SqlCursors);
+                self.imports.insert("java.util.HashMap");
+                self.imports.insert("java.util.Iterator");
+                self.imports.insert("java.util.Map");
+                self.w.line(
+                    "private final Map<String, Iterator<Object[]>> sqlCursors = new HashMap<>();",
+                );
+            }
+            self.w
+                .line("private SqlResult sqlResult = new SqlResult(0, \"00000\", null);");
+            params.push(("JdbcTemplate".into(), "jdbcTemplate".into()));
+        }
+        if params.is_empty() || fragment {
+            return;
+        }
+        self.w.blank();
+        let list: Vec<String> = params
+            .iter()
+            .map(|(class, name)| format!("{class} {name}"))
+            .collect();
+        self.w.open(format!(
+            "public {}({}) {{",
+            pascal(&program.name),
+            list.join(", ")
+        ));
+        for (_, name) in &params {
+            self.w.line(format!("this.{name} = {name};"));
+        }
+        self.w.close("}");
+    }
+
+    fn sql(&mut self, sql: &Sql) {
+        let mut args: Vec<String> = Vec::new();
+        if let Some(cursor) = sql.cursor() {
+            args.push(quote(cursor, true));
+        }
+        let name = match &sql.action {
+            SqlAction::Query => "sqlQuery",
+            SqlAction::Update => "sqlUpdate",
+            SqlAction::Commit | SqlAction::Rollback => "sqlCommand",
+            SqlAction::Open(_) => "sqlOpen",
+            SqlAction::Fetch(_) => "sqlFetch",
+            SqlAction::Close(_) => "sqlClose",
+        };
+        if !matches!(sql.action, SqlAction::Fetch(_) | SqlAction::Close(_)) {
+            args.push(quote(&sql.text, true));
+        }
+        for param in &sql.params {
+            args.push(self.expr(param).print());
+        }
+        self.w
+            .line(format!("sqlResult = {name}({});", args.join(", ")));
+        if let Some(place) = &sql.code {
+            let target = self.place(place).print();
+            self.w.line(format!("{target} = sqlResult.code();"));
+        }
+        if let Some(place) = &sql.state {
+            let target = self.place(place).print();
+            self.w.line(format!("{target} = sqlResult.state();"));
+        }
+        if sql.into.is_empty() {
+            return;
+        }
+        self.w.open("if (sqlResult.code() == 0) {");
+        for (column, target) in sql.into.iter().enumerate() {
+            let value = format!("sqlResult.row()[{column}]");
+            let place = self.place(&target.place).print();
+            let converted = match target.place.ty(self.program) {
+                Type::Decimal(scale) => format!("sqlDecimal({value}, {scale})"),
+                Type::Int => format!("sqlInt({value})"),
+                Type::Long => format!("sqlLong({value})"),
+                _ => format!("sqlText({value}, {})", target.width),
+            };
+            match &target.indicator {
+                Some(indicator) => {
+                    let indicator = self.place(indicator).print();
+                    self.w.open(format!("if ({value} == null) {{"));
+                    self.w.line(format!("{indicator} = -1;"));
+                    self.w.close_open("} else {");
+                    self.w.line(format!("{indicator} = 0;"));
+                    self.w.line(format!("{place} = {converted};"));
+                    self.w.close("}");
+                }
+                None => self.w.line(format!("{place} = {converted};")),
+            }
+        }
+        self.w.close("}");
+    }
+
+    fn block(&mut self, body: &[Stmt], ret: Option<&Type>) {
+        for stmt in body {
+            self.stmt(stmt, ret);
+        }
+    }
+
+    fn place(&mut self, place: &Place) -> Code {
+        let name = atom(self.names.var(place.var));
+        match &place.index {
+            Some(idx) => index(name, self.coerce(idx, &Type::Int, Round::Truncate)),
+            None => name,
+        }
+    }
+
+    fn stmt(&mut self, stmt: &Stmt, ret: Option<&Type>) {
+        let program = self.program;
+        match stmt {
+            Stmt::SetField {
+                object,
+                field,
+                value,
+                round,
+            } => {
+                let ty = program.var(*field).ty.clone();
+                let target = prop(self.receiver(object), self.names.var(*field)).print();
+                let value = self.coerce(value, &ty, *round).print();
+                self.w.line(format!("{target} = {value};"));
+            }
+            Stmt::CallMethod {
+                object,
+                routine,
+                args,
+            } => {
+                let codes = self.arguments(*routine, args);
+                let code = method(
+                    self.receiver(object),
+                    self.names.routine(*routine).to_string(),
+                    codes,
+                );
+                self.w.line(format!("{};", code.print()));
+            }
+            Stmt::CallSuper { routine, args } => {
+                let codes = self.arguments(*routine, args);
+                let code = method(
+                    atom("super"),
+                    self.names.routine(*routine).to_string(),
+                    codes,
+                );
+                self.w.line(format!("{};", code.print()));
+            }
+            Stmt::Assign {
+                place,
+                value,
+                round,
+            } => {
+                let target = self.place(place).print();
+                if let Some(picture) = super::store_picture(program, place, value) {
+                    let code = self
+                        .fitted(value, &place.ty(program), *round, picture)
+                        .print();
+                    self.w.line(format!("{target} = {code};"));
+                } else if let Some((op, rhs)) = compound_op(program, place, value, false) {
+                    if *rhs == Expr::Int(1) && op != BinOp::Mul {
+                        let suffix = if op == BinOp::Add { "++" } else { "--" };
+                        self.w.line(format!("{target}{suffix};"));
+                    } else {
+                        let symbol = match op {
+                            BinOp::Add => "+=",
+                            BinOp::Sub => "-=",
+                            _ => "*=",
+                        };
+                        let rhs = self.expr(rhs).print();
+                        self.w.line(format!("{target} {symbol} {rhs};"));
+                    }
+                } else {
+                    let ty = place.ty(program);
+                    let value = self.coerce(value, &ty, *round).print();
+                    self.w.line(format!("{target} = {value};"));
+                }
+            }
+
+            Stmt::Log(parts) => {
+                let line = self.log(parts);
+                self.w.line(line);
+            }
+            Stmt::If {
+                cond,
+                then_body,
+                else_body,
+            } => self.if_chain(cond, then_body, else_body, ret),
+            Stmt::Switch {
+                subject,
+                arms,
+                default,
+            } => {
+                let eligible = subject.as_ref().is_some_and(|subject| {
+                    literal_labels(program, subject, arms, false)
+                        && !switch_has_break(arms, default)
+                });
+                match subject {
+                    Some(subject) if eligible => self.switch(subject, arms, default, ret),
+                    _ => {
+                        let chain = switch_to_if(subject.as_ref(), arms, default);
+                        self.stmt(&chain, ret);
+                    }
+                }
+            }
+            Stmt::While { cond, body } => {
+                let cond = self.expr(cond).print();
+                self.w.open(format!("while ({cond}) {{"));
+                self.looped(body, ret);
+                self.w.close("}");
+            }
+            Stmt::DoUntil { body, until } => {
+                self.w.open("do {");
+                self.looped(body, ret);
+                let cond = self.expr(&negate(until.clone())).print();
+                self.w.close(format!("}} while ({cond});"));
+            }
+            Stmt::For {
+                var,
+                from,
+                to,
+                step,
+                body,
+            } => {
+                let ty = program.var(*var).ty.clone();
+                let name = self.names.var(*var).to_string();
+                let from = self.coerce(from, &ty, Round::Truncate).print();
+                let to = self.coerce(to, &ty, Round::Truncate);
+                let compare = bin(
+                    if *step > 0 { "<=" } else { ">=" },
+                    P_REL,
+                    Assoc::None,
+                    atom(name.clone()),
+                    to,
+                )
+                .print();
+                let increment = match *step {
+                    1 => format!("{name}++"),
+                    -1 => format!("{name}--"),
+                    step if step > 0 => format!("{name} += {step}"),
+                    step => format!("{name} -= {}", step.unsigned_abs()),
+                };
+                self.w
+                    .open(format!("for ({name} = {from}; {compare}; {increment}) {{"));
+                self.looped(body, ret);
+                self.w.close("}");
+            }
+            Stmt::Times { count, body } => {
+                let counter = self.names.fresh("i", self.loops);
+                let count = self.coerce(count, &Type::Int, Round::Truncate).print();
+                self.w.open(format!(
+                    "for (int {counter} = 0; {counter} < {count}; {counter}++) {{"
+                ));
+                self.looped(body, ret);
+                self.w.close("}");
+            }
+            Stmt::Call { routine, args } => {
+                let code = self.call(*routine, args).print();
+                self.w.line(format!("{code};"));
+            }
+            Stmt::Return(None) if self.ctor => self.w.line("return this;"),
+            Stmt::Return(None) => self.w.line("return;"),
+            Stmt::Return(Some(value)) => {
+                let code = match ret {
+                    Some(ty) => self.coerce(value, ty, Round::Truncate),
+                    None => self.expr(value),
+                };
+                self.w.line(format!("return {};", code.print()));
+            }
+            Stmt::Halt => self.w.line("System.exit(0);"),
+            Stmt::Break => self.w.line("break;"),
+            Stmt::Continue => self.w.line("continue;"),
+            Stmt::Todo(todo) => super::write_todo(&mut self.w, "//", todo, None),
+            Stmt::TodoAt(todo, line) => super::write_todo(&mut self.w, "//", todo, Some(*line)),
+            Stmt::Sql(sql) => self.sql(sql),
+            Stmt::Fail(text) => self.w.line(format!(
+                "throw new UnsupportedOperationException({});",
+                quote(text, true)
+            )),
+        }
+    }
+
+    fn looped(&mut self, body: &[Stmt], ret: Option<&Type>) {
+        self.loops += 1;
+        self.block(body, ret);
+        self.loops -= 1;
+    }
+
+    fn if_chain(
+        &mut self,
+        cond: &Expr,
+        then_body: &[Stmt],
+        else_body: &[Stmt],
+        ret: Option<&Type>,
+    ) {
+        let cond = self.expr(cond).print();
+        self.w.open(format!("if ({cond}) {{"));
+        self.block(then_body, ret);
+        let mut rest = else_body;
+        loop {
+            if rest.is_empty() {
+                self.w.close("}");
+                return;
+            }
+            if let [
+                Stmt::If {
+                    cond,
+                    then_body,
+                    else_body,
+                },
+            ] = rest
+            {
+                let cond = self.expr(cond).print();
+                self.w.dedent();
+                self.w.open(format!("}} else if ({cond}) {{"));
+                self.block(then_body, ret);
+                rest = else_body;
+                continue;
+            }
+            self.w.dedent();
+            self.w.open("} else {");
+            self.block(rest, ret);
+            self.w.close("}");
+            return;
+        }
+    }
+
+    fn switch(
+        &mut self,
+        subject: &Expr,
+        arms: &[crate::engine::ir::Arm],
+        default: &Option<Vec<Stmt>>,
+        ret: Option<&Type>,
+    ) {
+        let subject = self.expr(subject).print();
+        self.w.open(format!("switch ({subject}) {{"));
+        for arm in arms {
+            let labels: Vec<String> = arm
+                .labels
+                .iter()
+                .map(|label| match label {
+                    Label::Value(value) => self.expr(value).print(),
+                    _ => String::new(),
+                })
+                .collect();
+            self.case(&format!("case {}", labels.join(", ")), &arm.body, ret);
+        }
+        if let Some(default) = default
+            && !default.is_empty()
+        {
+            self.case("default", default, ret);
+        }
+        self.w.close("}");
+    }
+
+    fn case(&mut self, head: &str, body: &[Stmt], ret: Option<&Type>) {
+        if let [single @ (Stmt::Assign { .. } | Stmt::Log(_) | Stmt::Call { .. })] = body {
+            let start = self.w.len();
+            self.stmt(single, ret);
+            let lines = self.w.take_from(start);
+            let text = lines.join(" ");
+            self.w.line(format!("{head} -> {}", text.trim()));
+            return;
+        }
+        self.w.open(format!("{head} -> {{"));
+        self.block(body, ret);
+        self.w.close("}");
+    }
+
+    fn log(&mut self, parts: &[Expr]) -> String {
+        let program = self.program;
+        let pieces = log_pieces(program, parts);
+        let literal = pieces.iter().any(|piece| {
+            matches!(piece, Piece::Text(text) if text.contains('\\') || text.contains("{}"))
+        });
+        let mut pattern = String::new();
+        let mut args = Vec::new();
+        for piece in &pieces {
+            match piece {
+                Piece::Text(text) if literal => {
+                    pattern.push_str("{}");
+                    args.push(quote(text, true));
+                }
+                Piece::Text(text) => pattern.push_str(text),
+                Piece::Value(expr, spec) => {
+                    pattern.push_str("{}");
+                    let code = match spec {
+                        Spec::Fixed(digits) => self.fixed(expr, *digits),
+                        _ => self.expr(expr),
+                    };
+                    args.push(code.print());
+                }
+            }
+        }
+        let mut all = vec![quote(&pattern, true)];
+        all.extend(args);
+        format!("logger.info({});", all.join(", "))
+    }
+
+    fn fixed(&mut self, expr: &Expr, digits: u32) -> Code {
+        let value = if self.ty(expr).is_integral() {
+            un("(double) ", P_UNARY, self.expr(expr))
+        } else {
+            self.expr(expr)
+        };
+        let locale = self.locale();
+        call(
+            "String.format",
+            vec![locale, atom(quote(&format!("%.{digits}f"), true)), value],
+        )
+    }
+
+    fn locale(&mut self) -> Code {
+        self.imports.insert("java.util.Locale");
+        atom("Locale.ROOT")
+    }
+
+    fn call(&mut self, routine: RoutineId, args: &[Expr]) -> Code {
+        let codes = self.arguments(routine, args);
+        call(self.names.routine(routine).to_string(), codes)
+    }
+
+    fn arguments(&mut self, routine: RoutineId, args: &[Expr]) -> Vec<Code> {
+        let program = self.program;
+        let target = program.routine(routine);
+        let mut codes = Vec::new();
+        for (position, arg) in args.iter().enumerate() {
+            let mut code = match target.params.get(position) {
+                Some(param) => self.coerce(arg, &program.var(*param).ty, Round::Truncate),
+                None => self.expr(arg),
+            };
+            if program.link.by_content(routine, position) {
+                code = method(code, "copy", vec![]);
+            }
+            codes.push(code);
+        }
+        codes
+    }
+
+    fn fitted(&mut self, value: &Expr, ty: &Type, round: Round, picture: Picture) -> Code {
+        let width = picture.digits;
+        let args = |code: Code| {
+            vec![
+                code,
+                atom(width.to_string()),
+                atom(picture.signed.to_string()),
+            ]
+        };
+        if !ty.is_integral() {
+            self.helpers.insert(Helper::FitPicture);
+            let code = self.coerce(value, ty, round);
+            return call("fitPic", args(code));
+        }
+        self.helpers.insert(Helper::FitInt);
+        let mut code = self.coerce(value, &Type::Long, round);
+        if self.ty(value).is_integral() && super::may_exceed(self.program, value, 2.0e9) {
+            code = exact_long(code);
+        }
+        let code = call("fitInt", args(code));
+        if *ty == Type::Int {
+            un("(int) ", P_UNARY, code)
+        } else {
+            code
+        }
+    }
+
+    fn big(&mut self, text: &str) -> Code {
+        self.imports.insert("java.math.BigDecimal");
+        match text {
+            "0" => atom("BigDecimal.ZERO"),
+            "1" => atom("BigDecimal.ONE"),
+            "10" => atom("BigDecimal.TEN"),
+            _ => call("new BigDecimal", vec![atom(quote(text, true))]),
+        }
+    }
+
+    fn dec(&mut self, expr: &Expr) -> Code {
+        self.imports.insert("java.math.BigDecimal");
+        match self.ty(expr) {
+            Type::Decimal(_) => self.expr(expr),
+            Type::Int | Type::Long => match expr {
+                Expr::Int(value) => match value {
+                    0 | 1 | 10 => self.big(&value.to_string()),
+                    _ => call("BigDecimal.valueOf", vec![self.expr(expr)]),
+                },
+                _ => call("BigDecimal.valueOf", vec![self.expr(expr)]),
+            },
+            Type::Float => match expr {
+                Expr::Real(text) => self.big(text),
+                _ => match super::constant_literal(self.program, expr) {
+                    Some(text) => self.big(&text),
+                    None => call("BigDecimal.valueOf", vec![self.expr(expr)]),
+                },
+            },
+            Type::Str => call(
+                "new BigDecimal",
+                vec![method(self.expr(expr), "trim", vec![])],
+            ),
+            _ => self.expr(expr),
+        }
+    }
+
+    fn rounding(&mut self, round: Round) -> Code {
+        self.imports.insert("java.math.RoundingMode");
+        atom(match round {
+            Round::HalfUp => "RoundingMode.HALF_UP",
+            Round::Truncate => "RoundingMode.DOWN",
+        })
+    }
+
+    fn coerce(&mut self, expr: &Expr, to: &Type, round: Round) -> Code {
+        let from = self.ty(expr);
+        match to {
+            Type::Decimal(scale) => {
+                let code = self.dec(expr);
+                let from_scale = match from {
+                    Type::Decimal(value) => value,
+                    Type::Float | Type::Str => UNBOUNDED_SCALE,
+                    _ => 0,
+                };
+                if from_scale > *scale {
+                    let mode = self.rounding(round);
+                    method(code, "setScale", vec![atom(scale.to_string()), mode])
+                } else {
+                    code
+                }
+            }
+            Type::Int | Type::Long => {
+                let int = *to == Type::Int;
+                match from {
+                    Type::Decimal(_) => {
+                        let mut code = self.expr(expr);
+                        if round == Round::HalfUp {
+                            let mode = self.rounding(round);
+                            code = method(code, "setScale", vec![atom("0"), mode]);
+                        }
+                        method(code, if int { "intValue" } else { "longValue" }, vec![])
+                    }
+                    Type::Float => {
+                        let inner = if round == Round::HalfUp {
+                            call("Math.round", vec![self.expr(expr)])
+                        } else {
+                            self.expr(expr)
+                        };
+                        un(if int { "(int) " } else { "(long) " }, P_UNARY, inner)
+                    }
+                    Type::Long if int => un("(int) ", P_UNARY, self.expr(expr)),
+                    Type::Str => call(
+                        if int {
+                            "Integer.parseInt"
+                        } else {
+                            "Long.parseLong"
+                        },
+                        vec![method(self.expr(expr), "trim", vec![])],
+                    ),
+                    _ => self.expr(expr),
+                }
+            }
+            Type::Float => match from {
+                Type::Decimal(_) => method(self.expr(expr), "doubleValue", vec![]),
+                Type::Str => call(
+                    "Double.parseDouble",
+                    vec![method(self.expr(expr), "trim", vec![])],
+                ),
+                _ => self.expr(expr),
+            },
+            Type::Str => self.as_text(expr),
+            _ => self.expr(expr),
+        }
+    }
+
+    fn receiver(&mut self, object: &Expr) -> Code {
+        self.expr(object)
+    }
+
+    fn as_text(&mut self, expr: &Expr) -> Code {
+        match self.ty(expr) {
+            Type::Str => self.expr(expr),
+            Type::Decimal(_) => method(self.expr(expr), "toPlainString", vec![]),
+            Type::Float => {
+                self.helpers.insert(Helper::FormatFloat);
+                call("formatFloat", vec![self.expr(expr)])
+            }
+            _ => call("String.valueOf", vec![self.expr(expr)]),
+        }
+    }
+
+    fn expr(&mut self, expr: &Expr) -> Code {
+        match expr {
+            Expr::SelfRef(_) => atom("this"),
+            Expr::Nil => atom("null"),
+            Expr::Field(object, field) => prop(self.receiver(object), self.names.var(*field)),
+            Expr::New { class, ctor, args } => {
+                let created = call(format!("new {}", self.names.class(*class)), vec![]);
+                let Some(ctor) = ctor else {
+                    return created;
+                };
+                let codes = self.arguments(*ctor, args);
+                let initialized = method(created, self.names.routine(*ctor).to_string(), codes);
+                let owner = self.program.method(*ctor).map(|method| method.class);
+                if owner == Some(*class) {
+                    initialized
+                } else {
+                    Code::Paren(Box::new(call(
+                        format!("({})", self.names.class(*class)),
+                        vec![initialized],
+                    )))
+                }
+            }
+            Expr::Method {
+                object,
+                routine,
+                args,
+            } => {
+                let codes = self.arguments(*routine, args);
+                method(
+                    self.receiver(object),
+                    self.names.routine(*routine).to_string(),
+                    codes,
+                )
+            }
+            Expr::Super { routine, args } => {
+                let codes = self.arguments(*routine, args);
+                method(
+                    atom("super"),
+                    self.names.routine(*routine).to_string(),
+                    codes,
+                )
+            }
+            Expr::Int(value) => {
+                if i32::try_from(*value).is_ok() {
+                    atom(value.to_string())
+                } else {
+                    atom(format!("{value}L"))
+                }
+            }
+            Expr::Dec(text) => self.big(text),
+            Expr::Real(text) => atom(text.clone()),
+            Expr::Str(text) => atom(quote(text, true)),
+            Expr::Bool(value) => atom(value.to_string()),
+            Expr::Var(id) => atom(self.names.var(*id)),
+            Expr::Index(id, idx) => {
+                let base = atom(self.names.var(*id));
+                index(base, self.coerce(idx, &Type::Int, Round::Truncate))
+            }
+            Expr::Unary(UnOp::Neg, inner) => {
+                if matches!(self.ty(inner), Type::Decimal(_)) {
+                    method(self.expr(inner), "negate", vec![])
+                } else {
+                    un("-", P_UNARY, self.expr(inner))
+                }
+            }
+            Expr::Unary(UnOp::Not, inner) => un("!", P_UNARY, self.expr(inner)),
+            Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
+            Expr::Call(id, args) => self.call(*id, args),
+            Expr::Builtin(builtin, args) => self.builtin(*builtin, args),
+            Expr::Format(parts) => self.format(parts),
+        }
+    }
+
+    fn binary(&mut self, op: BinOp, left: &Expr, right: &Expr, whole: &Expr) -> Code {
+        let lt = self.ty(left);
+        let rt = self.ty(right);
+        if op.is_comparison() {
+            let (symbol, prec) = comparison(op);
+            if matches!(lt, Type::Decimal(_)) || matches!(rt, Type::Decimal(_)) {
+                let compared = method(self.dec(left), "compareTo", vec![self.dec(right)]);
+                return bin(symbol, prec, Assoc::None, compared, atom("0"));
+            }
+            if lt == Type::Str || rt == Type::Str {
+                if matches!(op, BinOp::Eq | BinOp::Ne) {
+                    let (receiver, argument) = if matches!(right, Expr::Str(_)) {
+                        (right, left)
+                    } else {
+                        (left, right)
+                    };
+                    let receiver = self.as_text(receiver);
+                    let argument = self.as_text(argument);
+                    let equals = method(receiver, "equals", vec![argument]);
+                    return if op == BinOp::Eq {
+                        equals
+                    } else {
+                        un("!", P_UNARY, equals)
+                    };
+                }
+                let left = self.as_text(left);
+                let right = self.as_text(right);
+                let compared = method(left, "compareTo", vec![right]);
+                return bin(symbol, prec, Assoc::None, compared, atom("0"));
+            }
+            let left = self.expr(left);
+            let right = self.expr(right);
+            return bin(symbol, prec, Assoc::None, left, right);
+        }
+        match op {
+            BinOp::And => {
+                let (l, r) = (self.expr(left), self.expr(right));
+                return bin("&&", P_AND, Assoc::Left, l, r);
+            }
+            BinOp::Or => {
+                let (l, r) = (self.expr(left), self.expr(right));
+                return bin("||", P_OR, Assoc::Left, l, r);
+            }
+            _ => {}
+        }
+        let result = self.ty(whole);
+        if result == Type::Str {
+            let (l, r) = (self.expr(left), self.expr(right));
+            return bin("+", P_ADD, Assoc::Left, l, r);
+        }
+        if matches!(result, Type::Decimal(_)) {
+            return self.decimal_binary(op, left, right);
+        }
+        match op {
+            BinOp::Pow => {
+                let (l, r) = (self.expr(left), self.expr(right));
+                call("Math.pow", vec![l, r])
+            }
+            BinOp::Div if lt.is_integral() && rt.is_integral() => {
+                let l = un("(double) ", P_UNARY, self.expr(left));
+                let r = self.expr(right);
+                bin("/", P_MUL, Assoc::Left, l, r)
+            }
+            BinOp::IntDiv if !(lt.is_integral() && rt.is_integral()) => {
+                let l = self.expr(left);
+                let r = self.expr(right);
+                un("(long) ", P_UNARY, bin("/", P_MUL, Assoc::Left, l, r))
+            }
+            _ => {
+                let (symbol, prec) = match op {
+                    BinOp::Add => ("+", P_ADD),
+                    BinOp::Sub => ("-", P_ADD),
+                    BinOp::Mul => ("*", P_MUL),
+                    BinOp::Mod => ("%", P_MUL),
+                    _ => ("/", P_MUL),
+                };
+                let (l, r) = (self.expr(left), self.expr(right));
+                bin(symbol, prec, Assoc::Left, l, r)
+            }
+        }
+    }
+
+    fn decimal_binary(&mut self, op: BinOp, left: &Expr, right: &Expr) -> Code {
+        let l = self.dec(left);
+        match op {
+            BinOp::Pow => {
+                if let Expr::Int(exponent) = right
+                    && *exponent >= 0
+                {
+                    return method(l, "pow", vec![atom(exponent.to_string())]);
+                }
+                let base = method(l, "doubleValue", vec![]);
+                let exponent = self.coerce(right, &Type::Float, Round::Truncate);
+                call(
+                    "BigDecimal.valueOf",
+                    vec![call("Math.pow", vec![base, exponent])],
+                )
+            }
+            BinOp::Div => {
+                self.imports.insert("java.math.RoundingMode");
+                let scale = super::division_scale(
+                    super::exact_scale(self.program, left),
+                    super::exact_scale(self.program, right),
+                );
+                let r = self.dec(right);
+                method(
+                    l,
+                    "divide",
+                    vec![r, atom(scale.to_string()), atom("RoundingMode.DOWN")],
+                )
+            }
+            _ => {
+                let name = match op {
+                    BinOp::Add => "add",
+                    BinOp::Sub => "subtract",
+                    BinOp::Mul => "multiply",
+                    BinOp::Mod => "remainder",
+                    _ => "divideToIntegralValue",
+                };
+                let r = self.dec(right);
+                method(l, name, vec![r])
+            }
+        }
+    }
+
+    fn extreme(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
+        let name = if builtin == Builtin::Max {
+            "max"
+        } else {
+            "min"
+        };
+        let mut codes: Vec<Code> = args
+            .iter()
+            .map(|arg| self.coerce(arg, &ty, Round::Truncate))
+            .collect();
+        let mut code = codes.remove(0);
+        for next in codes {
+            code = match ty {
+                Type::Decimal(_) => method(code, name, vec![next]),
+                _ => call(format!("Math.{name}"), vec![code, next]),
+            };
+        }
+        code
+    }
+
+    fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if builtin == Builtin::CurrentDate {
+            self.imports.insert("java.time.ZonedDateTime");
+            self.imports.insert("java.time.format.DateTimeFormatter");
+            let pattern = call(
+                "DateTimeFormatter.ofPattern",
+                vec![atom(quote("yyyyMMddHHmmssSSxx", true))],
+            );
+            return method(call("ZonedDateTime.now", vec![]), "format", vec![pattern]);
+        }
+        let Some(first) = args.first() else {
+            return atom("null");
+        };
+        match builtin {
+            Builtin::CurrentDate => atom("null"),
+            Builtin::Max | Builtin::Min => self.extreme(builtin, args),
+            Builtin::TrimStart => method(self.expr(first), "stripLeading", vec![]),
+            Builtin::TrimEnd => method(self.expr(first), "stripTrailing", vec![]),
+            Builtin::Reverse => {
+                let builder = call("new StringBuilder", vec![self.expr(first)]);
+                method(method(builder, "reverse", vec![]), "toString", vec![])
+            }
+            Builtin::Ord => {
+                let code = method(self.expr(first), "charAt", vec![atom("0")]);
+                bin("+", P_ADD, Assoc::Left, code, atom("1"))
+            }
+            Builtin::Char => {
+                let code = self.coerce(first, &Type::Int, Round::Truncate);
+                let code = bin("-", P_ADD, Assoc::Left, code, atom("1"));
+                call("String.valueOf", vec![un("(char) ", P_UNARY, code)])
+            }
+            Builtin::Floor => match self.ty(first) {
+                Type::Decimal(_) => {
+                    self.imports.insert("java.math.RoundingMode");
+                    let floored = method(
+                        self.expr(first),
+                        "setScale",
+                        vec![atom("0"), atom("RoundingMode.FLOOR")],
+                    );
+                    method(floored, "intValue", vec![])
+                }
+                Type::Float => un(
+                    "(int) ",
+                    P_UNARY,
+                    call("Math.floor", vec![self.expr(first)]),
+                ),
+                _ => self.expr(first),
+            },
+            Builtin::ToStr => self.as_text(first),
+            Builtin::ToInt => self.coerce(first, &Type::Int, Round::Truncate),
+            Builtin::ToFloat => self.coerce(first, &Type::Float, Round::Truncate),
+            Builtin::Fixed(digits) => self.fixed(first, digits),
+            Builtin::Length => method(self.expr(first), "length", vec![]),
+            Builtin::Upper => method(self.expr(first), "toUpperCase", vec![]),
+            Builtin::Lower => method(self.expr(first), "toLowerCase", vec![]),
+            Builtin::Trim => method(self.expr(first), "trim", vec![]),
+            Builtin::Abs => match self.ty(first) {
+                Type::Decimal(_) => method(self.expr(first), "abs", vec![]),
+                _ => call("Math.abs", vec![self.expr(first)]),
+            },
+            Builtin::Round => match self.ty(first) {
+                Type::Decimal(_) => {
+                    self.imports.insert("java.math.RoundingMode");
+                    let rounded = method(
+                        self.expr(first),
+                        "setScale",
+                        vec![atom("0"), atom("RoundingMode.HALF_EVEN")],
+                    );
+                    method(rounded, "intValue", vec![])
+                }
+                Type::Float => un("(int) ", P_UNARY, call("Math.rint", vec![self.expr(first)])),
+                _ => self.expr(first),
+            },
+            Builtin::Trunc => self.coerce(first, &Type::Int, Round::Truncate),
+            Builtin::Sqrt => call(
+                "Math.sqrt",
+                vec![self.coerce(first, &Type::Float, Round::Truncate)],
+            ),
+            Builtin::Substr => {
+                let program = self.program;
+                let start = args.get(1).cloned().unwrap_or(Expr::Int(1));
+                let length = args.get(2).cloned().unwrap_or(Expr::Int(0));
+                let begin = fold(program, Expr::binary(BinOp::Sub, start, Expr::Int(1)));
+                let end = fold(program, Expr::binary(BinOp::Add, begin.clone(), length));
+                let begin = self.expr(&begin);
+                let end = self.expr(&end);
+                method(self.expr(first), "substring", vec![begin, end])
+            }
+            Builtin::Pos => {
+                let haystack = args
+                    .get(1)
+                    .map(|arg| self.expr(arg))
+                    .unwrap_or(atom("\"\""));
+                let found = method(haystack, "indexOf", vec![self.expr(first)]);
+                bin("+", P_ADD, Assoc::Left, found, atom("1"))
+            }
+            Builtin::IsNumeric => method(
+                self.as_text(first),
+                "matches",
+                vec![atom(quote("\\d+", true))],
+            ),
+            Builtin::Picture(picture) => {
+                self.helpers.insert(Helper::FormatPicture);
+                let value = self.dec(first);
+                call(
+                    "fmtPic",
+                    vec![
+                        value,
+                        atom(picture.digits.to_string()),
+                        atom(picture.scale.to_string()),
+                        atom(picture.signed.to_string()),
+                    ],
+                )
+            }
+            Builtin::Pad(width) => {
+                let locale = self.locale();
+                call(
+                    "String.format",
+                    vec![
+                        locale,
+                        atom(quote(&format!("%-{width}.{width}s"), true)),
+                        self.expr(first),
+                    ],
+                )
+            }
+        }
+    }
+
+    fn format(&mut self, parts: &[Part]) -> Code {
+        let mut pattern = String::new();
+        let mut args = vec![];
+        for part in parts {
+            match part {
+                Part::Text(text) => pattern.push_str(&text.replace('%', "%%")),
+                Part::Value(expr, spec) => {
+                    let ty = self.ty(expr);
+                    match spec {
+                        Spec::Int if ty.is_integral() => {
+                            pattern.push_str("%d");
+                            args.push(self.expr(expr));
+                        }
+                        Spec::Fixed(digits) => {
+                            pattern.push_str(&format!("%.{digits}f"));
+                            let value = if ty.is_integral() {
+                                un("(double) ", P_UNARY, self.expr(expr))
+                            } else {
+                                self.expr(expr)
+                            };
+                            args.push(value);
+                        }
+                        _ => {
+                            pattern.push_str("%s");
+                            args.push(self.expr(expr));
+                        }
+                    }
+                }
+            }
+        }
+        let mut all = vec![self.locale(), atom(quote(&pattern, true))];
+        all.extend(args);
+        call("String.format", all)
+    }
+}
+
+fn comparison(op: BinOp) -> (&'static str, u8) {
+    match op {
+        BinOp::Eq => ("==", P_EQ),
+        BinOp::Ne => ("!=", P_EQ),
+        BinOp::Lt => ("<", P_REL),
+        BinOp::Le => ("<=", P_REL),
+        BinOp::Gt => (">", P_REL),
+        _ => (">=", P_REL),
+    }
+}
+
+pub fn record(program: &Program, def: &crate::engine::ir::RecordDef) -> String {
+    let names = assign_names(
+        program,
+        &Style {
+            snake: false,
+            reserved: reserved(),
+            entry: "run",
+            public_pascal: false,
+        },
+    );
+    let mut generator = Java {
+        program,
+        names,
+        imports: BTreeSet::new(),
+        helpers: BTreeSet::new(),
+        w: Writer::new("    "),
+        loops: 0,
+        ctor: false,
+    };
+    let class = &def.type_name;
+    generator.w.indent();
+    let mut fills = Vec::new();
+    let mut copies = Vec::new();
+    for id in &def.fields {
+        let var = program.var(*id);
+        let ty = generator.type_name(&var.ty);
+        let name = generator.names.var(*id).to_string();
+        let needs_value =
+            var.init.is_some() || matches!(var.ty, Type::Decimal(_) | Type::Str | Type::Array(..));
+        if needs_value {
+            let value = generator.initializer(var);
+            generator.w.line(format!("public {ty} {name} = {value};"));
+        } else {
+            generator.w.line(format!("public {ty} {name};"));
+        }
+        if let Type::Array(inner, _) = &var.ty {
+            if matches!(inner.as_ref(), Type::Str | Type::Decimal(_)) {
+                let value = generator.default_value(inner);
+                fills.push(format!("Arrays.fill({name}, {value});"));
+            }
+            copies.push(format!("copy.{name} = {name}.clone();"));
+        } else {
+            copies.push(format!("copy.{name} = {name};"));
+        }
+    }
+    generator.w.blank();
+    generator.w.open(format!("public {class}() {{"));
+    if !fills.is_empty() {
+        generator.imports.insert("java.util.Arrays");
+    }
+    for fill in fills {
+        generator.w.line(fill);
+    }
+    generator.w.close("}");
+    generator.w.blank();
+    generator.w.open(format!("public {class} copy() {{"));
+    generator.w.line(format!("{class} copy = new {class}();"));
+    for line in copies {
+        generator.w.line(line);
+    }
+    generator.w.line("return copy;");
+    generator.w.close("}");
+    let Java { imports, w, .. } = generator;
+    let body = w.finish();
+    let mut out = format!("package {};\n\n", def.package);
+    if !imports.is_empty() {
+        for import in &imports {
+            out.push_str(&format!("import {import};\n"));
+        }
+        out.push('\n');
+    }
+    out.push_str(&format!("public class {class} {{\n\n"));
+    out.push_str(&body);
+    out.push_str("}\n");
+    out
+}
+
+fn exact_long(code: Code) -> Code {
+    match code {
+        Code::Bin {
+            op, left, right, ..
+        } if matches!(op, "+" | "-" | "*") => {
+            let name = match op {
+                "+" => "Math.addExact",
+                "-" => "Math.subtractExact",
+                _ => "Math.multiplyExact",
+            };
+            call(name, vec![exact_long(*left), exact_long(*right)])
+        }
+        Code::Paren(inner) => exact_long(*inner),
+        Code::Atom(text) if text.chars().all(|ch| ch.is_ascii_digit()) => atom(format!("{text}L")),
+        Code::Atom(_) | Code::Index(..) | Code::Prop(..) => un("(long) ", P_UNARY, code),
+        other => other,
+    }
+}

@@ -1,0 +1,187 @@
+{
+  "java": {
+    "fileName": "LegacyProgram.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 2,
+      "linesOut": 25,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 2
+    }
+  },
+  "node": {
+    "fileName": "legacy-program.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 2,
+      "linesOut": 18,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 2
+    }
+  },
+  "python": {
+    "fileName": "legacy_program.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 2,
+      "linesOut": 20,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 2
+    }
+  },
+  "go": {
+    "fileName": "legacy_program.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 2,
+      "linesOut": 14,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 2
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 2,
+          "lines": [
+            1,
+            2
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 2,
+      "linesOut": 28,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 2
+    }
+  }
+}

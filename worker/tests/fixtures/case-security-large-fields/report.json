@@ -1,0 +1,432 @@
+{
+  "java": {
+    "fileName": "Grande.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            16,
+            17
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            18
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 6,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "La PIC de WS-ENORME ocupa más de 65535 posiciones"
+        },
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-FILA reserva 999999999 elementos con OCCURS y el máximo es 100000"
+        },
+        {
+          "line": 13,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "La PIC de WS-ENORME ocupa más de 65535 posiciones"
+        },
+        {
+          "line": 14,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-FILA reserva 999999999 elementos con OCCURS y el máximo es 100000"
+        }
+      ],
+      "summary": "6 de 10 sentencias traducidas, 5 reglas, 4 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.6,
+      "warnings": 4,
+      "linesIn": 18,
+      "linesOut": 47,
+      "statements": 10,
+      "statementsTranslated": 6,
+      "rulesApplied": 5
+    }
+  },
+  "node": {
+    "fileName": "grande.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            16,
+            17
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            18
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 6,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "La PIC de WS-ENORME ocupa más de 65535 posiciones"
+        },
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-FILA reserva 999999999 elementos con OCCURS y el máximo es 100000"
+        },
+        {
+          "line": 13,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "La PIC de WS-ENORME ocupa más de 65535 posiciones"
+        },
+        {
+          "line": 14,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-FILA reserva 999999999 elementos con OCCURS y el máximo es 100000"
+        }
+      ],
+      "summary": "6 de 10 sentencias traducidas, 5 reglas, 4 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.6,
+      "warnings": 4,
+      "linesIn": 18,
+      "linesOut": 38,
+      "statements": 10,
+      "statementsTranslated": 6,
+      "rulesApplied": 5
+    }
+  },
+  "python": {
+    "fileName": "grande.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            16,
+            17
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            18
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 6,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "La PIC de WS-ENORME ocupa más de 65535 posiciones"
+        },
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-FILA reserva 999999999 elementos con OCCURS y el máximo es 100000"
+        },
+        {
+          "line": 13,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "La PIC de WS-ENORME ocupa más de 65535 posiciones"
+        },
+        {
+          "line": 14,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-FILA reserva 999999999 elementos con OCCURS y el máximo es 100000"
+        }
+      ],
+      "summary": "6 de 10 sentencias traducidas, 5 reglas, 4 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.6,
+      "warnings": 4,
+      "linesIn": 18,
+      "linesOut": 38,
+      "statements": 10,
+      "statementsTranslated": 6,
+      "rulesApplied": 5
+    }
+  },
+  "go": {
+    "fileName": "grande.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            16,
+            17
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            18
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 6,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "La PIC de WS-ENORME ocupa más de 65535 posiciones"
+        },
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-FILA reserva 999999999 elementos con OCCURS y el máximo es 100000"
+        },
+        {
+          "line": 13,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "La PIC de WS-ENORME ocupa más de 65535 posiciones"
+        },
+        {
+          "line": 14,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-FILA reserva 999999999 elementos con OCCURS y el máximo es 100000"
+        }
+      ],
+      "summary": "6 de 10 sentencias traducidas, 5 reglas, 4 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.6,
+      "warnings": 4,
+      "linesIn": 18,
+      "linesOut": 46,
+      "statements": 10,
+      "statementsTranslated": 6,
+      "rulesApplied": 5
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            16,
+            17
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 2,
+          "lines": [
+            5,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-PARAGRAPH",
+          "title": "Párrafos y secciones a métodos",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            18
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 6,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "La PIC de WS-ENORME ocupa más de 65535 posiciones"
+        },
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-FILA reserva 999999999 elementos con OCCURS y el máximo es 100000"
+        },
+        {
+          "line": 13,
+          "code": "COBOL-UNKNOWN",
+          "severity": "warning",
+          "message": "La PIC de WS-ENORME ocupa más de 65535 posiciones"
+        },
+        {
+          "line": 14,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "WS-FILA reserva 999999999 elementos con OCCURS y el máximo es 100000"
+        }
+      ],
+      "summary": "6 de 10 sentencias traducidas, 5 reglas, 4 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.6,
+      "warnings": 4,
+      "linesIn": 18,
+      "linesOut": 48,
+      "statements": 10,
+      "statementsTranslated": 6,
+      "rulesApplied": 5
+    }
+  }
+}
