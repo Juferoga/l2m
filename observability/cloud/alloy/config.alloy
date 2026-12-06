@@ -1,0 +1,423 @@
+logging {
+  level  = "warn"
+  format = "logfmt"
+}
+
+otelcol.receiver.otlp "apps" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    metrics = [otelcol.processor.memory_limiter.default.input]
+    logs    = [otelcol.processor.memory_limiter.default.input]
+    traces  = [otelcol.processor.filter.ruido.input]
+  }
+}
+
+otelcol.processor.filter "ruido" {
+  error_mode = "ignore"
+
+  traces {
+    span = [
+      `IsRootSpan() and (attributes["db.system"] != nil or attributes["db.system.name"] != nil)`,
+    ]
+  }
+
+  output {
+    traces = [otelcol.processor.memory_limiter.default.input]
+  }
+}
+
+prometheus.scrape "api" {
+  job_name        = "l2m-api"
+  metrics_path    = "/q/metrics"
+  scrape_interval = "60s"
+  scrape_timeout  = "10s"
+  targets         = [{
+    "__address__"            = coalesce(sys.env("L2M_API_METRICS"), "api:8080"),
+    "deployment_environment" = coalesce(sys.env("L2M_ENVIRONMENT"), "local"),
+  }]
+  forward_to = [prometheus.relabel.filtro.receiver]
+}
+
+prometheus.scrape "worker" {
+  job_name        = "l2m-worker"
+  metrics_path    = "/metrics"
+  scrape_interval = "60s"
+  scrape_timeout  = "10s"
+  targets         = [{
+    "__address__"            = coalesce(sys.env("L2M_WORKER_METRICS"), "worker:9091"),
+    "deployment_environment" = coalesce(sys.env("L2M_ENVIRONMENT"), "local"),
+  }]
+  forward_to = [prometheus.relabel.filtro.receiver]
+}
+
+prometheus.relabel "filtro" {
+  rule {
+    source_labels = ["__name__"]
+    regex         = `netty_.*|worker_pool_.*|redis_(pool|queue|processing|reset|current|completed|bytes|connections)_.*|redis_commands_(count_total|duration_seconds_.*)|jvm_buffer_.*|jvm_classes_.*|jvm_gc_concurrent_.*|jvm_gc_(live|max)_data_size_bytes|jvm_memory_usage_after_gc|jvm_info_total|jvm_threads_(daemon|peak|started)_.*|jvm_threads_states_threads|process_files_.*|process_cpu_time_ns_total|system_load_average_1m|system_cpu_count|http_server_bytes_.*|http_server_connections_.*|.*_max`
+    action        = "drop"
+  }
+
+  rule {
+    source_labels = ["__name__", "uri"]
+    regex         = `http_server_requests_seconds_bucket;(/health|/q/.*)`
+    action        = "drop"
+  }
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = `http_server_requests_seconds_bucket|migrador_front_api_latency_seconds_bucket|migrador_front_web_vital_bucket`
+    target_label  = "__tmp_cubeta"
+    replacement   = "descartar"
+    action        = "replace"
+  }
+
+  rule {
+    source_labels = ["__name__", "le"]
+    regex         = `(http_server_requests_seconds|migrador_front_api_latency_seconds)_bucket;(0\.001048576|0\.002097151|0\.004194304|0\.008388607|0\.016777216|0\.033554431|0\.067108864|0\.134217727|0\.268435456|0\.536870911|1\.073741824|2\.147483647|4\.294967296|8\.589934591|10(\.0)?|\+Inf)`
+    target_label  = "__tmp_cubeta"
+    replacement   = ""
+    action        = "replace"
+  }
+
+  rule {
+    source_labels = ["__name__", "le"]
+    regex         = `migrador_front_web_vital_bucket;((0\.001|1|4|16|64|256|511|1024|2047|4096|8191|16384|32767|65536|262144|600000)(\.0)?|\+Inf)`
+    target_label  = "__tmp_cubeta"
+    replacement   = ""
+    action        = "replace"
+  }
+
+  rule {
+    source_labels = ["__tmp_cubeta"]
+    regex         = "descartar"
+    action        = "drop"
+  }
+
+  rule {
+    regex  = "__tmp_cubeta"
+    action = "labeldrop"
+  }
+
+  forward_to = [otelcol.receiver.prometheus.default.receiver]
+}
+
+otelcol.receiver.prometheus "default" {
+  output {
+    metrics = [otelcol.processor.memory_limiter.default.input]
+  }
+}
+
+local.file_match "contenedores" {
+  path_targets = [{"__path__" = "/var/lib/docker/containers/*/*-json.log"}]
+  sync_period  = "15s"
+}
+
+loki.source.file "contenedores" {
+  targets       = local.file_match.contenedores.targets
+  tail_from_end = true
+  forward_to    = [loki.process.contenedores.receiver]
+}
+
+loki.process "contenedores" {
+  stage.json {
+    expressions = {
+      salida  = "log",
+      flujo   = "stream",
+      momento = "time",
+      attrs   = "attrs",
+    }
+  }
+
+  stage.json {
+    source      = "attrs"
+    expressions = {
+      proyecto = `"com.docker.compose.project"`,
+      servicio = `"com.docker.compose.service"`,
+    }
+  }
+
+  stage.template {
+    source   = "propio"
+    template = `{{ $p := "" }}{{ with .proyecto }}{{ $p = . }}{{ end }}{{ if eq $p "` + coalesce(sys.env("L2M_COMPOSE_PROJECT"), "migrador") + `" }}si{{ else }}no{{ end }}`
+  }
+
+  stage.drop {
+    source              = "propio"
+    value               = "no"
+    drop_counter_reason = "contenedor_ajeno"
+  }
+
+  stage.timestamp {
+    source = "momento"
+    format = "RFC3339Nano"
+  }
+
+  stage.template {
+    source   = "service_name"
+    template = "l2m-{{ .servicio }}"
+  }
+
+  stage.output {
+    source = "salida"
+  }
+
+  stage.labels {
+    values = {
+      service_name = "",
+      stream       = "flujo",
+    }
+  }
+
+  stage.match {
+    selector = `{service_name="l2m-api"}`
+
+    stage.multiline {
+      firstline     = `^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}`
+      max_wait_time = "3s"
+      max_lines     = 200
+    }
+  }
+
+  stage.regex {
+    expression = `(?:^|\s)level=(?P<nivel>[A-Za-z]+)`
+  }
+
+  stage.regex {
+    expression = `^\{.*?"level":\s*"(?P<nivel>[A-Za-z]+)"`
+  }
+
+  stage.regex {
+    expression = `^\S+ \d+ \[(?P<nivel>System|Note|Warning|ERROR)\]`
+  }
+
+  stage.regex {
+    expression = `^\d+:[XCSM] \d{2} \w{3} \d{4} [\d:.]+ (?P<nivel>[.*#-]) `
+  }
+
+  stage.regex {
+    expression = `^\d{4}/\d{2}/\d{2} [\d:]+ \[(?P<nivel>[a-z]+)\]`
+  }
+
+  stage.regex {
+    expression = `^\d{4}-\d{2}-\d{2} [\d:,.]+ (?P<nivel>TRACE|DEBUG|INFO|WARNING|WARN|ERROR|FATAL|SEVERE)\s`
+  }
+
+  stage.template {
+    source   = "level"
+    template = `{{ $l := "" }}{{ with .nivel }}{{ $l = ToLower . }}{{ end }}{{ if or (eq $l "error") (eq $l "err") (eq $l "fatal") (eq $l "severe") (eq $l "critical") (eq $l "crit") (eq $l "panic") }}error{{ else if or (eq $l "warn") (eq $l "warning") (eq $l "#") }}warn{{ else if or (eq $l "debug") (eq $l "trace") (eq $l "-") (eq $l ".") }}debug{{ else }}info{{ end }}`
+  }
+
+  stage.labels {
+    values = {
+      level = "",
+    }
+  }
+
+  stage.regex {
+    expression = `traceId=(?P<trace_id>[0-9a-f]{32}) spanId=(?P<span_id>[0-9a-f]{16})`
+  }
+
+  stage.regex {
+    expression = `"trace_id":"(?P<trace_id>[0-9a-f]{32})"`
+  }
+
+  stage.regex {
+    expression = `"span_id":"(?P<span_id>[0-9a-f]{16})"`
+  }
+
+  stage.regex {
+    expression = `"job":"(?P<job_id>\d{8}-[0-9a-f]{16})"`
+  }
+
+  stage.structured_metadata {
+    values = {
+      trace_id = "",
+      span_id  = "",
+      job_id   = "",
+    }
+  }
+
+  stage.match {
+    selector = `{service_name="l2m-worker"} |~ "traducción fallida|proyecto fallido"`
+
+    stage.replace {
+      expression = `"error":"((?:[^"\\]|\\.)*)"`
+      replace    = "[redactado]"
+    }
+  }
+
+  stage.replace {
+    expression = `([A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9.-]+\.[A-Za-z]{2,})`
+    replace    = "[email]"
+  }
+
+  stage.replace {
+    expression = `://([^/\s:@"]*:[^/\s@"]+)@`
+    replace    = "[credenciales]"
+  }
+
+  stage.replace {
+    expression = `(?i)bearer\s+([A-Za-z0-9._~+/=-]+)`
+    replace    = "[token]"
+  }
+
+  stage.replace {
+    expression = `(?i)(?:token|password|passwd|secret|api[_-]?key)["']?\s*[=:]\s*["']?([^\s"'&,;]+)`
+    replace    = "[secreto]"
+  }
+
+  stage.replace {
+    expression = `(glc_[A-Za-z0-9+/=_-]+)`
+    replace    = "[token]"
+  }
+
+  stage.label_drop {
+    values = ["filename"]
+  }
+
+  forward_to = [otelcol.receiver.loki.default.receiver]
+}
+
+otelcol.receiver.loki "default" {
+  output {
+    logs = [otelcol.processor.transform.logs_docker.input]
+  }
+}
+
+otelcol.processor.transform "logs_docker" {
+  error_mode = "ignore"
+
+  log_statements {
+    context    = "log"
+    statements = [
+      `set(attributes["service.name"], attributes["service_name"])`,
+      `delete_key(attributes, "service_name")`,
+      `set(severity_text, attributes["level"]) where attributes["level"] != nil`,
+      `set(severity_number, SEVERITY_NUMBER_DEBUG) where attributes["level"] == "debug"`,
+      `set(severity_number, SEVERITY_NUMBER_INFO) where attributes["level"] == "info"`,
+      `set(severity_number, SEVERITY_NUMBER_WARN) where attributes["level"] == "warn"`,
+      `set(severity_number, SEVERITY_NUMBER_ERROR) where attributes["level"] == "error"`,
+      `set(trace_id.string, attributes["trace_id"]) where attributes["trace_id"] != nil`,
+      `set(span_id.string, attributes["span_id"]) where attributes["span_id"] != nil`,
+      `delete_key(attributes, "trace_id")`,
+      `delete_key(attributes, "span_id")`,
+      `set(attributes["log.iostream"], attributes["stream"]) where attributes["stream"] != nil`,
+      `delete_key(attributes, "stream")`,
+      `delete_key(attributes, "loki.attribute.labels")`,
+    ]
+  }
+
+  output {
+    logs = [otelcol.processor.groupbyattrs.servicio.input]
+  }
+}
+
+otelcol.processor.groupbyattrs "servicio" {
+  keys = ["service.name"]
+
+  output {
+    logs = [otelcol.processor.memory_limiter.default.input]
+  }
+}
+
+otelcol.processor.memory_limiter "default" {
+  check_interval = "1s"
+  limit          = coalesce(sys.env("ALLOY_MEMORY_LIMIT"), "180MiB")
+  spike_limit    = "40MiB"
+
+  output {
+    metrics = [otelcol.processor.transform.privacidad.input]
+    logs    = [otelcol.processor.transform.privacidad.input]
+    traces  = [otelcol.processor.transform.privacidad.input]
+  }
+}
+
+otelcol.processor.transform "privacidad" {
+  error_mode = "ignore"
+
+  metric_statements {
+    context    = "resource"
+    statements = [
+      `set(attributes["deployment.environment"], "` + coalesce(sys.env("L2M_ENVIRONMENT"), "local") + `")`,
+    ]
+  }
+
+  log_statements {
+    context    = "resource"
+    statements = [
+      `set(attributes["deployment.environment"], "` + coalesce(sys.env("L2M_ENVIRONMENT"), "local") + `")`,
+    ]
+  }
+
+  trace_statements {
+    context    = "resource"
+    statements = [
+      `set(attributes["deployment.environment"], "` + coalesce(sys.env("L2M_ENVIRONMENT"), "local") + `")`,
+      `delete_key(attributes, "host.name")`,
+      `delete_key(attributes, "process.command_args")`,
+    ]
+  }
+
+  trace_statements {
+    context    = "span"
+    statements = [
+      `delete_key(attributes, "client.address")`,
+      `delete_key(attributes, "client.port")`,
+      `delete_key(attributes, "http.client_ip")`,
+      `delete_key(attributes, "net.sock.peer.addr")`,
+      `delete_key(attributes, "network.peer.address")`,
+      `delete_key(attributes, "user_agent.original")`,
+      `delete_key(attributes, "http.user_agent")`,
+      `delete_key(attributes, "url.query")`,
+      `delete_key(attributes, "enduser.id")`,
+      `replace_all_patterns(attributes, "value", "[A-Za-z0-9._%+-]+(@|%40)[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "[email]")`,
+      `replace_all_patterns(attributes, "value", "://[^/\\s:@]*:[^/\\s@]+@", "://[credenciales]@")`,
+      `replace_pattern(status.message, "[A-Za-z0-9._%+-]+(@|%40)[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "[email]")`,
+      `set(status.message, "[redactado]") where resource.attributes["service.name"] == "l2m-worker" and status.message != ""`,
+    ]
+  }
+
+  trace_statements {
+    context    = "spanevent"
+    statements = [
+      `replace_all_patterns(attributes, "value", "[A-Za-z0-9._%+-]+(@|%40)[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "[email]")`,
+      `replace_all_patterns(attributes, "value", "://[^/\\s:@]*:[^/\\s@]+@", "://[credenciales]@")`,
+    ]
+  }
+
+  output {
+    metrics = [otelcol.processor.batch.default.input]
+    logs    = [otelcol.processor.batch.default.input]
+    traces  = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  timeout         = "10s"
+  send_batch_size = 2048
+
+  output {
+    metrics = [otelcol.exporter.otlphttp.grafana_cloud.input]
+    logs    = [otelcol.exporter.otlphttp.grafana_cloud.input]
+    traces  = [otelcol.exporter.otlphttp.grafana_cloud.input]
+  }
+}
+
+otelcol.auth.basic "grafana_cloud" {
+  username = sys.env("GRAFANA_INSTANCE_ID")
+  password = sys.env("GRAFANA_OTLP_TOKEN")
+}
+
+otelcol.exporter.otlphttp "grafana_cloud" {
+  client {
+    endpoint = sys.env("GRAFANA_OTLP_ENDPOINT")
+    auth     = otelcol.auth.basic.grafana_cloud.handler
+  }
+}

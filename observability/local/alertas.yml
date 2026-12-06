@@ -1,0 +1,31 @@
+groups:
+  - name: l2m
+    interval: 30s
+    rules:
+      - alert: L2mApi5xx
+        expr: sum(rate(http_server_requests_seconds_count{job="migrador-api",status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job="migrador-api",uri!~"/health|/q/.*"}[5m])), 1e-9) > 0.01
+        for: 2m
+        labels:
+          severidad: critica
+        annotations:
+          summary: El API responde 5xx en más del 1 % de las peticiones
+      - alert: L2mOutboxAtascado
+        expr: max(migrador_outbox_oldest_seconds{job="migrador-api"}) > 300
+        for: 1m
+        labels:
+          severidad: critica
+        annotations:
+          summary: El evento pendiente más viejo del outbox tiene más de 5 minutos
+      - alert: L2mCaido
+        expr: up{job=~"migrador-api|migrador-worker"} == 0
+        for: 2m
+        labels:
+          severidad: critica
+        annotations:
+          summary: "{{ $labels.job }} no responde al scrape"
+      - alert: L2mDlq
+        expr: max(migrador_dlq_depth{job="migrador-worker"}) > 0
+        labels:
+          severidad: advertencia
+        annotations:
+          summary: Hay trabajos en la DLQ
