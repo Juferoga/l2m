@@ -1,0 +1,26 @@
+region              = "us-phoenix-1"
+config_file_profile = "DEFAULT"
+tenancy_ocid        = "ocid1.tenancy.oc1..example"
+compartment_ocid    = "ocid1.compartment.oc1..example"
+
+ssh_public_key                 = "ssh-ed25519 AAAA... usuario@equipo"
+bastion_client_cidr_allow_list = ["203.0.113.10/32"]
+
+repo_url      = "https://git.example.com/org/migrador.git"
+repo_ref      = "main"
+migrador_host = "migrador.example.com"
+acme_email    = "admin@example.com"
+
+availability_domain_index = 0
+ocpus                     = 2
+memory_in_gbs             = 12
+boot_volume_size_in_gbs   = 100
+
+use_heatwave                    = true
+mysql_availability_domain_index = 2
+mysql_admin_username            = "admin"
+mysql_admin_password            = "Cambiar-Esta-Clave-1!"
+
+bucket_name               = "migrador-backups"
+backups_retention_in_days = 30
+zips_retention_in_days    = 7

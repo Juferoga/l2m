@@ -1,0 +1,56 @@
+#cloud-config
+package_update: true
+
+packages:
+  - git
+  - curl
+  - jq
+  - tar
+  - dnf-utils
+  - fail2ban
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/01-hardening.conf
+    permissions: "0600"
+    owner: root:root
+    content: |
+      X11Forwarding no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PubkeyAuthentication yes
+      PermitRootLogin no
+      AllowUsers opc
+      MaxAuthTries 3
+      ClientAliveInterval 300
+      ClientAliveCountMax 2
+  - path: /etc/migrador/bootstrap.env
+    permissions: "0600"
+    owner: root:root
+    content: |
+      REPO_URL=${repo_url}
+      REPO_REF=${repo_ref}
+      MIGRADOR_HOST=${migrador_host}
+      ACME_EMAIL=${acme_email}
+      VERSION=${image_version}
+      USE_HEATWAVE=${use_heatwave}
+      MYSQL_HOST=${mysql_host}
+      MYSQL_ADMIN_USER=${mysql_admin_username}
+      MYSQL_ADMIN_PASSWORD='${mysql_admin_password}'
+      BACKUP_BUCKET=${bucket_name}
+      BACKUP_NAMESPACE=${bucket_namespace}
+
+runcmd:
+  - sshd -t && systemctl reload sshd
+  - systemctl enable --now fail2ban
+  - dnf config-manager --add-repo=https://download.docker.com/linux/centos/docker-ce.repo
+  - dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  - systemctl enable --now docker
+  - usermod -aG docker opc
+  - firewall-cmd --permanent --zone=public --add-service=http
+  - firewall-cmd --permanent --zone=public --add-service=https
+  - firewall-cmd --permanent --zone=public --add-port=443/udp
+  - firewall-cmd --reload
+  - mkdir -p /opt/migrador /home/opc/backups
+  - git clone --depth 1 --branch ${repo_ref} ${repo_url} /opt/migrador/repo
+  - chown -R opc:opc /opt/migrador /home/opc/backups
+  - systemd-run --unit=migrador-bootstrap --property=Type=oneshot --no-block /opt/migrador/repo/deploy/vm/arrancar-vm.sh
