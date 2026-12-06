@@ -1,0 +1,26 @@
+Asunto: Nuevo usuario en Legacy2Modern: Laura Méndez
+
+Legacy2Modern
+Administración
+
+Nuevo usuario registrado
+
+Entró por primera vez con Google y quedó con el rol por defecto. Si no debe tener acceso o necesita otro rol, cámbialo en Usuarios.
+
+Nombre: Laura Méndez
+Correo: laura.mendez@ejemplo.test
+Rol asignado: Migrador
+Fecha de registro: 5 de diciembre de 2026, 12:42 p. m. (hora de Colombia)
+
+Revisar usuarios: https://migrador.ejemplo.test/admin/usuarios
+
+--
+Te llega porque tu cuenta está en ADMIN_EMAILS.
+Hecho por Juan Felipe Rodríguez Galindo · @juferoga
+Cloud Developer - Conoce mi portafolio: https://juferoga.pro/?view=visual
+LinkedIn: https://www.linkedin.com/in/juferoga/
+GitHub: https://github.com/Juferoga
+GitLab: https://gitlab.com/Juferoga
+YouTube: https://www.youtube.com/@juferoga
+
+Legacy2Modern · correo automático, no lo respondas.
