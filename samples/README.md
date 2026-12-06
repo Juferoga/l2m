@@ -1,0 +1,15 @@
+# samples
+
+Programas de ejemplo con su salida esperada en `expected-output.txt`. Los datos son ficticios.
+
+| Carpeta | Qué es |
+| --- | --- |
+| `cooperativa-cobol/` | Proyecto COBOL con copybooks y programas sueltos en `standalone/` |
+| `facturacion-delphi/` | Proyecto Delphi con unidades y programas sueltos en `standalone/` |
+
+```bash
+make -C samples/cooperativa-cobol run
+make equivalence
+```
+
+El primer comando necesita GnuCOBOL; el segundo lo corre todo en el contenedor del runner. Documentación: [pruebas y equivalencia](https://docs.l2m.juferoga.pro/pruebas/).

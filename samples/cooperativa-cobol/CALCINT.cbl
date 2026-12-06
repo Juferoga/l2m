@@ -1,0 +1,24 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. CALCINT.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY PARAMS.
+       01  WS-I                    PIC 9 VALUE ZERO.
+       01  WS-TASA                 PIC 9V9999 VALUE ZERO.
+       01  WS-INTERES-ED           PIC Z,ZZZ,ZZ9.99.
+       LINKAGE SECTION.
+       COPY SOCIO.
+       PROCEDURE DIVISION USING TABLA-SOCIOS.
+       0000-CALCULO.
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > NUM-SOCIOS
+              IF SOC-AHORRO (WS-I) > TOPE-PREFERENTE
+                 MOVE TASA-PREFERENTE TO WS-TASA
+              ELSE
+                 MOVE TASA-MENSUAL TO WS-TASA
+              END-IF
+              COMPUTE SOC-INTERES (WS-I) ROUNDED =
+                  SOC-AHORRO (WS-I) * WS-TASA
+              MOVE SOC-INTERES (WS-I) TO WS-INTERES-ED
+              DISPLAY "INTERES " SOC-ID (WS-I) ": " WS-INTERES-ED
+           END-PERFORM
+           GOBACK.
