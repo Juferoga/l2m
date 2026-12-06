@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "extensiones": {
+    "cobol": [
+      "cbl",
+      "cob",
+      "cobol",
+      "cpy"
+    ],
+    "delphi": [
+      "pas",
+      "dpr",
+      "inc"
+    ]
+  },
+  "repos": [
+    {
+      "nombre": "zopeneditor-sample",
+      "repo": "IBM/zopeneditor-sample",
+      "commit": "8f9835308de6159eb54f226041d5f81a780cb8eb",
+      "licencia": "Apache-2.0",
+      "sha256": "b791f0c55f81020e0d85941935437eaeecea48d82e3772e1e077fc2721c7f6c4"
+    },
+    {
+      "nombre": "cobol-programming-course",
+      "repo": "openmainframeproject/cobol-programming-course",
+      "commit": "780b1c9624e066b9d784a738896e493282c5fbf4",
+      "licencia": "CC-BY-4.0",
+      "sha256": "2812aa03f5d930f674ead9f15b2f26b3eaa409d4ff8318ce12daaf8b30d3c040"
+    },
+    {
+      "nombre": "delphimvcframework",
+      "repo": "danieleteti/delphimvcframework",
+      "commit": "a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d",
+      "licencia": "Apache-2.0",
+      "sha256": "52322eaf14b1632bb5e70fe5cdb69abac133f4a50d618e18639d607b2e0d9378"
+    }
+  ],
+  "proyectos": [
+    {
+      "id": "ibm-zopeneditor-sam",
+      "titulo": "IBM zopeneditor-sample: SAM1 y SAM2 con CALL y copybooks",
+      "lenguaje": "cobol",
+      "repo": "zopeneditor-sample",
+      "proyecto": "sam",
+      "dir": "zopeneditor-sample/sam",
+      "raiz": ".",
+      "incluir": [
+        "COBOL",
+        "COPYBOOK",
+        "COPYLIB"
+      ]
+    },
+    {
+      "id": "ompf-cobol-curso3",
+      "titulo": "Open Mainframe Project, curso COBOL #3: programas con DB2 y retos de depuración",
+      "lenguaje": "cobol",
+      "repo": "cobol-programming-course",
+      "proyecto": "course3",
+      "dir": "cobol-programming-course/course3",
+      "raiz": "COBOL Programming Course #3 - Advanced Topics",
+      "incluir": [
+        "."
+      ]
+    },
+    {
+      "id": "ompf-cobol-curso4",
+      "titulo": "Open Mainframe Project, curso COBOL #4: nómina por empleado y por departamento",
+      "lenguaje": "cobol",
+      "repo": "cobol-programming-course",
+      "proyecto": "course4-labs",
+      "dir": "cobol-programming-course/course4-labs",
+      "raiz": "COBOL Programming Course #4 - Testing/Labs",
+      "incluir": [
+        "."
+      ]
+    },
+    {
+      "id": "dmvc-bloom-filter",
+      "titulo": "DelphiMVCFramework: demostración de filtro de Bloom (consola)",
+      "lenguaje": "delphi",
+      "repo": "delphimvcframework",
+      "proyecto": "samples/bloom_filter",
+      "dir": "delphimvcframework/bloom_filter",
+      "raiz": "samples/bloom_filter",
+      "incluir": [
+        "."
+      ]
+    },
+    {
+      "id": "dmvc-console-colors",
+      "titulo": "DelphiMVCFramework: colores y estilos de consola",
+      "lenguaje": "delphi",
+      "repo": "delphimvcframework",
+      "proyecto": "samples/console_colors",
+      "dir": "delphimvcframework/console_colors",
+      "raiz": "samples/console_colors",
+      "incluir": [
+        "."
+      ]
+    },
+    {
+      "id": "dmvc-articles-crud",
+      "titulo": "DelphiMVCFramework: servidor REST CRUD de artículos (10 units)",
+      "lenguaje": "delphi",
+      "repo": "delphimvcframework",
+      "proyecto": "samples/articles_crud_server",
+      "dir": "delphimvcframework/articles_crud_server",
+      "raiz": "samples/articles_crud_server",
+      "incluir": [
+        "."
+      ]
+    }
+  ]
+}
