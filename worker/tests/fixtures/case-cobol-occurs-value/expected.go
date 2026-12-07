@@ -8,12 +8,30 @@ import (
 
 var wsI = 0
 var wsPendientes = 0
-var wsEstado = func() (items [7]string) { for i := range items { items[i] = "P" }; return }()
-var wsCodigo = func() (items [7]string) { for i := range items { items[i] = "AB  " }; return }()
-var wsCant = func() (items [7]int) { for i := range items { items[i] = 5 }; return }()
-var wsPrecio = func() (items [7]int64) { for i := range items { items[i] = -1_25 }; return }()
+var wsEstado [7]string
+var wsCodigo [7]string
+var wsCant [7]int
+var wsPrecio [7]int64
 var wsNota [7]int
-var wsDigito = func() (items [5]int) { for i := range items { items[i] = 3 }; return }()
+var wsDigito [5]int
+
+func init() {
+	for i := range wsEstado {
+		wsEstado[i] = "P"
+	}
+	for i := range wsCodigo {
+		wsCodigo[i] = "AB  "
+	}
+	for i := range wsCant {
+		wsCant[i] = 5
+	}
+	for i := range wsPrecio {
+		wsPrecio[i] = -1_25
+	}
+	for i := range wsDigito {
+		wsDigito[i] = 3
+	}
+}
 
 func main() {
 	log.SetFlags(0)

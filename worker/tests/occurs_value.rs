@@ -1,5 +1,6 @@
+use migrador_worker::engine::project::{ProjectRequest, translate_project};
 use migrador_worker::engine::{self, Options, Request};
-use migrador_worker::model::{JobResult, SourceLanguage, TargetLanguage};
+use migrador_worker::model::{JobResult, ProjectFile, SourceLanguage, TargetLanguage};
 
 fn run(target: TargetLanguage, code: &str) -> JobResult {
     engine::translate(
@@ -152,5 +153,40 @@ fn initialize_of_the_table_does_not_restore_value() {
             "{target:?}: {notes:?}"
         );
         assert!(result.code.contains("TODO"), "{}", result.code);
+    }
+}
+
+const MAIN: &str = "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. PRINCIPAL.\n       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n       01  WS-SEMANA.\n           05  WS-VENTA OCCURS 3 TIMES.\n               10  WS-ESTADO PIC X VALUE \"P\".\n               10  WS-CANT   PIC 9(3) VALUE 5.\n       PROCEDURE DIVISION.\n           CALL \"CONTAR\" USING WS-SEMANA\n           STOP RUN.\n";
+
+const CALLED: &str = "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. CONTAR.\n       DATA DIVISION.\n       LINKAGE SECTION.\n       01  LK-SEMANA.\n           05  LK-VENTA OCCURS 3 TIMES.\n               10  LK-ESTADO PIC X.\n               10  LK-CANT   PIC 9(3).\n       PROCEDURE DIVISION USING LK-SEMANA.\n           DISPLAY LK-ESTADO(2) LK-CANT(3)\n           GOBACK.\n";
+
+#[test]
+fn value_inside_occurs_fills_every_element_of_a_shared_group() {
+    let request = ProjectRequest {
+        source: SourceLanguage::Cobol,
+        target: TargetLanguage::Go,
+        name: "semana".into(),
+        files: [("PRINCIPAL.cbl", MAIN), ("CONTAR.cbl", CALLED)]
+            .into_iter()
+            .map(|(path, content)| ProjectFile {
+                path: path.into(),
+                content: content.into(),
+            })
+            .collect(),
+        ignored: Vec::new(),
+    };
+    let translation = translate_project(&request, None).expect("proyecto");
+    let code: String = translation
+        .result
+        .files
+        .iter()
+        .map(|file| file.content.as_str())
+        .collect();
+    for fragment in [
+        "record := &",
+        "\tfor i := range record.wsEstado {\n\t\trecord.wsEstado[i] = \"P\"\n\t}\n",
+        "\t\trecord.wsCant[i] = 5\n\t}\n\treturn record\n}\n",
+    ] {
+        assert!(code.contains(fragment), "sin {fragment}:\n{code}");
     }
 }

@@ -313,8 +313,9 @@ impl Go<'_> {
 
     fn declaration(&mut self, keyword: &str, name: &str, var: &Var) -> String {
         let ty = self.type_name(&var.ty);
-        let Some(init) = var.init.as_ref().filter(|_| !matches!(var.ty, Type::Array(..))) else {
-            return format!("{keyword} {name} {ty}");
+        let init = match (&var.init, &var.ty) {
+            (Some(_), Type::Array(..)) | (None, _) => return format!("{keyword} {name} {ty}"),
+            (Some(init), _) => init,
         };
         let natural = matches!(
             (&var.ty, init),
