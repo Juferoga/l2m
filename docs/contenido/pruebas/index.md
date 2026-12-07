@@ -6,13 +6,13 @@ Esta es la única página con cifras. El resto de la documentación enlaza aquí
 
 | Cifra | Valor | Fuente |
 | --- | --- | --- |
-| Versión del motor | 3.0.7 | `worker/Cargo.toml` |
+| Versión del motor | 3.0.8 | `worker/Cargo.toml` |
 | Reglas de migración | 24 (14 COBOL, 10 Delphi) | `RULES` en `worker/src/engine/rules.rs` |
 | Códigos de warning | 22 | `CODES` en el mismo archivo |
 | Destinos | Java, Node, Python, Go y Rust | `worker/src/engine/emit/` |
-| Pruebas | API 294, worker 133, front 183 | `progreso.json`, clave `pruebas` |
-| Casos golden | 46 casos por 5 destinos, más 2 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
-| Equivalencia por archivo | 90/90 (18 programas por 5 destinos) | clave `equivalenciaArchivos` |
+| Pruebas | API 294, worker 135, front 183 | `progreso.json`, clave `pruebas` |
+| Casos golden | 47 casos por 5 destinos, más 2 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
+| Equivalencia por archivo | 95/95 (19 programas por 5 destinos) | clave `equivalenciaArchivos` |
 | Equivalencia por proyecto | 20/20 (4 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
 | Corpus, archivo suelto | 1305 de 1568 archivos sin error (83,2 %), 0 pánicos, 0 timeouts | clave `corpus` |
 | Corpus, proyectos | 47 de 52; los otros 5 superan los límites de tamaño | clave `corpus` |
@@ -85,7 +85,7 @@ Timeouts de 180 s por compilación y 30 s por ejecución. Como `/work/out` desap
 `make equivalence-projects` (`projects.py`) hace lo mismo con los proyectos completos: migra la carpeta con `migrador-worker project`, compila y ejecuta lo generado y lo compara con `expected-output.txt`, que es la salida real del original. En Java, un `main` pequeño crea los beans por constructor e inyecta las dependencias por tipo, como haría Spring.
 
 ```bash
-make equivalence                 # 18 programas por 5 destinos
+make equivalence                 # 19 programas por 5 destinos
 make equivalence ONLY=DESAFIO    # un programa
 make equivalence-projects        # cooperativa-cobol, facturacion-delphi, transferencias-cobol y despacho-cobol
 make -C tools/equivalence shell  # bash dentro del sandbox
@@ -121,6 +121,7 @@ Después vinieron Rust como destino, `GRANDES.cbl` (montos de 17 dígitos), `TRU
 | 3.0.4 | 90/90 | 10/10 | Clases y polimorfismo en Delphi |
 | 3.0.6 | 90/90 | 15/15 | `COPY REPLACING` en modo proyecto (`transferencias-cobol`) |
 | 3.0.7 | 90/90 | 20/20 | `CALL` dinámico en modo proyecto (`despacho-cobol`) |
+| 3.0.8 | 95/95 | 20/20 | Interfaces y clases genéricas en Delphi (`INTERFACES.pas`) |
 
 ### Decimales
 
