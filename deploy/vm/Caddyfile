@@ -143,3 +143,13 @@ Disallow: /
 	}
 	redir {$GRAFANA_REDIRECT_URL:https://grafana.com} 302
 }
+
+{$VIDEO_REDIRECT_HOST:video.localhost} {
+	import tls_{$TLS_PROFILE:acme}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Cache-Control no-store
+		-Server
+	}
+	redir {$VIDEO_REDIRECT_URL:https://github.com/Juferoga/l2m} 302
+}
