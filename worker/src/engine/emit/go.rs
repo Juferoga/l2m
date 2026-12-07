@@ -931,10 +931,9 @@ impl Go<'_> {
         self.w
             .line(format!("sqlResult = {name}({})", args.join(", ")));
         let program = self.program;
-        let outcome = sql_outcome(sql, program, &SQL_SYNTAX, |place| {
-            self.place(place).print_go()
-        });
-        write_sql_outcome(&mut self.w, outcome, &SQL_SYNTAX);
+        let syntax = SqlSyntax::new(SQL_SYNTAX);
+        let outcome = sql_outcome(sql, program, &syntax, |place| self.place(place).print_go());
+        write_sql_outcome(&mut self.w, outcome, &syntax);
     }
 
     fn stmt(&mut self, stmt: &Stmt) {
@@ -1973,7 +1972,7 @@ pub fn records(program: &Program, package: &str, defs: &[crate::engine::ir::Reco
     go_file(package, &imports, &body)
 }
 
-const SQL_SYNTAX: SqlSyntax = SqlSyntax::new([
+const SQL_SYNTAX: [&str; 12] = [
     "sqlResult.row",
     "sqlResult.code",
     "sqlResult.state",
@@ -1986,4 +1985,4 @@ const SQL_SYNTAX: SqlSyntax = SqlSyntax::new([
     "sqlInt({value})",
     "sqlInt({value})",
     "sqlText({value}, {width})",
-]);
+];

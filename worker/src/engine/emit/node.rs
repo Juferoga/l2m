@@ -910,8 +910,9 @@ impl Node<'_> {
         self.w
             .line(format!("sqlResult = {wait}{name}({});", args.join(", ")));
         let program = self.program;
-        let outcome = sql_outcome(sql, program, &SQL_SYNTAX, |place| self.place(place).print());
-        write_sql_outcome(&mut self.w, outcome, &SQL_SYNTAX);
+        let syntax = SqlSyntax::new(SQL_SYNTAX);
+        let outcome = sql_outcome(sql, program, &syntax, |place| self.place(place).print());
+        write_sql_outcome(&mut self.w, outcome, &syntax);
     }
 
     fn args(&mut self, routine: RoutineId, args: &[Expr]) -> Vec<Code> {
@@ -1280,7 +1281,7 @@ pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> Stri
     generator.w.finish().trim_start_matches('\n').to_string()
 }
 
-const SQL_SYNTAX: SqlSyntax = SqlSyntax::new([
+const SQL_SYNTAX: [&str; 12] = [
     "sqlResult.row",
     "sqlResult.code",
     "sqlResult.state",
@@ -1293,4 +1294,4 @@ const SQL_SYNTAX: SqlSyntax = SqlSyntax::new([
     "sqlInt({value})",
     "sqlInt({value})",
     "sqlText({value}, {width})",
-]);
+];

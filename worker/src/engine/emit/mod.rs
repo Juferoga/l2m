@@ -197,7 +197,7 @@ struct SqlSyntax {
 }
 
 impl SqlSyntax {
-    const fn new(
+    fn new(
         [
             row,
             code,

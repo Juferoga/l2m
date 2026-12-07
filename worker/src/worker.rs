@@ -1094,4 +1094,188 @@ mod tests {
         assert_eq!(request.ignored, vec!["notas.txt".to_string()]);
         assert!(project_request(SourceLanguage::Cobol, TargetLanguage::Java, "demo", "{").is_err());
     }
+
+    const WARNED: &str = include_str!("../tests/fixtures/case-cobol-occurs-unknown/input.cbl");
+
+    fn config() -> Config {
+        Config::from_env()
+    }
+
+    fn file_job(source: &str, target: &str) -> Job {
+        Job {
+            id: "job-1".into(),
+            status: JobStatus::Queued,
+            source_language: source.into(),
+            target_language: target.into(),
+            file_name: Some("input.cbl".into()),
+            source_code: WARNED.into(),
+        }
+    }
+
+    fn project_job(files_json: String) -> ProjectJob {
+        ProjectJob {
+            id: "job-2".into(),
+            status: JobStatus::Running,
+            source_language: "cobol".into(),
+            target_language: "python".into(),
+            project_name: "demo".into(),
+            files_json,
+        }
+    }
+
+    fn run_work<T>(prepared: Prepared<T>) -> T {
+        let deadline = Instant::now() + prepared.timeout;
+        (prepared.work)(deadline).expect("traducción")
+    }
+
+    #[test]
+    fn file_kind_translates_and_reports_like_before() {
+        let job = file_job("cobol", "java");
+        let header = FileKind::header(&job);
+        assert_eq!(
+            (header.id, header.status, header.source, header.target),
+            ("job-1", JobStatus::Queued, "cobol", "java")
+        );
+        assert_eq!(
+            FileKind::cache_key(&job, SourceLanguage::Cobol, TargetLanguage::Java),
+            format!("{RESULT_PREFIX}{}", cache_key("cobol", "java", WARNED))
+        );
+        let config = config();
+        let prepared =
+            FileKind::prepare(&job, SourceLanguage::Cobol, TargetLanguage::Java, &config)
+                .expect("prepare");
+        assert_eq!(prepared.lines_in, WARNED.lines().count() as u64);
+        assert_eq!(
+            prepared.announce,
+            format!(
+                "Traducción cobol a java iniciada ({} líneas)",
+                WARNED.lines().count()
+            )
+        );
+        assert_eq!(prepared.timeout, config.job_timeout);
+        let (output, mut metrics, phases) = FileKind::split(run_work(prepared));
+        assert!(!phases.is_empty());
+        let notices = FileKind::notices(&output);
+        assert!(!notices.is_empty());
+        let first = &output.report.warnings[0];
+        assert_eq!(notices[0].code, first.code);
+        assert_eq!(notices[0].severity, first.severity);
+        assert_eq!(
+            notices[0].text,
+            format!("Línea {}: {} {}", first.line, first.code, first.message)
+        );
+        assert_eq!(FileKind::summary(&output), output.report.summary);
+        assert_eq!(
+            FileKind::rules(&output),
+            output.report.rules_applied.as_slice()
+        );
+        *FileKind::total_ms(&mut metrics) = 7;
+        assert_eq!(metrics.total_ms, 7);
+        assert_eq!(
+            FileKind::tally(&metrics),
+            (metrics.lines_in, metrics.lines_out, metrics.coverage)
+        );
+        let cached = FileKind::pack(output.clone(), metrics.clone());
+        let (result, stored) = FileKind::unpack(&cached);
+        assert_eq!(result.code, output.code);
+        assert_eq!(stored.total_ms, 7);
+        let failed = FileKind::failure(3, 9);
+        assert_eq!(
+            (failed.lines_in, failed.total_ms, failed.lines_out),
+            (3, 9, 0)
+        );
+    }
+
+    #[test]
+    fn project_kind_translates_and_reports_like_before() {
+        let files = serde_json::json!([
+            {"path": "A.cbl", "content": WARNED},
+            {"path": "notas.txt", "ignored": true}
+        ])
+        .to_string();
+        let job = project_job(files.clone());
+        let header = ProjectKind::header(&job);
+        assert_eq!(
+            (header.id, header.status, header.source, header.target),
+            ("job-2", JobStatus::Running, "cobol", "python")
+        );
+        assert_eq!(
+            ProjectKind::cache_key(&job, SourceLanguage::Cobol, TargetLanguage::Python),
+            format!(
+                "{PROJECT_RESULT_PREFIX}{}",
+                project_cache_key("cobol", "python", "demo", &files)
+            )
+        );
+        let prepared = ProjectKind::prepare(
+            &job,
+            SourceLanguage::Cobol,
+            TargetLanguage::Python,
+            &config(),
+        )
+        .expect("prepare");
+        assert_eq!(prepared.lines_in, WARNED.lines().count() as u64);
+        assert_eq!(
+            prepared.announce,
+            format!(
+                "Proyecto cobol a python iniciado (1 archivos, 1 ignorados, {} líneas)",
+                WARNED.lines().count()
+            )
+        );
+        assert_eq!(prepared.timeout, project::TIMEOUT);
+        let (output, mut metrics, phases) = ProjectKind::split(run_work(prepared));
+        assert!(!phases.is_empty());
+        let notices = ProjectKind::notices(&output);
+        assert!(!notices.is_empty());
+        let first = &output.report.warnings[0];
+        assert_eq!(notices[0].code, first.code);
+        assert_eq!(
+            notices[0].text,
+            format!(
+                "{}:{}: {} {}",
+                first.path, first.line, first.code, first.message
+            )
+        );
+        assert_eq!(ProjectKind::summary(&output), output.report.summary);
+        assert_eq!(
+            ProjectKind::rules(&output),
+            output.report.rules_applied.as_slice()
+        );
+        *ProjectKind::total_ms(&mut metrics) = 11;
+        assert_eq!(
+            ProjectKind::tally(&metrics),
+            (metrics.lines_in, metrics.lines_out, metrics.coverage)
+        );
+        let cached = ProjectKind::pack(output.clone(), metrics.clone());
+        let (result, stored) = ProjectKind::unpack(&cached);
+        assert_eq!(result.entrypoint, output.entrypoint);
+        assert_eq!(stored.total_ms, 11);
+        let failed = ProjectKind::failure(4, 12);
+        assert_eq!((failed.lines_in, failed.total_ms, failed.files), (4, 12, 0));
+        let broken = project_job("{".into());
+        assert!(
+            ProjectKind::prepare(
+                &broken,
+                SourceLanguage::Cobol,
+                TargetLanguage::Python,
+                &config()
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn kinds_keep_their_names_and_messages() {
+        assert!(matches!(FileKind::TABLE, Table::Job));
+        assert!(matches!(ProjectKind::TABLE, Table::Project));
+        assert_eq!(
+            (FileKind::SPAN, FileKind::CACHE),
+            ("migrador.job", "result")
+        );
+        assert_eq!(
+            (ProjectKind::SPAN, ProjectKind::CACHE),
+            ("migrador.project", "project")
+        );
+        assert_eq!(FileKind::DONE, "traducción terminada");
+        assert_eq!(ProjectKind::FAILED, "proyecto fallido");
+    }
 }

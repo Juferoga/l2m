@@ -354,3 +354,64 @@ pub fn project(args: &[String]) -> (i32, String, String) {
         (0, String::new(), summary)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|arg| arg.to_string()).collect()
+    }
+
+    #[test]
+    fn translate_rejects_bad_arguments_with_usage() {
+        assert_eq!(
+            translate(&args(&["--nada"]), ""),
+            (
+                2,
+                String::new(),
+                format!("argumento desconocido: --nada\n{USAGE}\n")
+            )
+        );
+        assert_eq!(
+            translate(&args(&["--from", "fortran"]), ""),
+            (
+                2,
+                String::new(),
+                format!("--from debe ser cobol o delphi\n{USAGE}\n")
+            )
+        );
+        assert_eq!(
+            translate(&args(&["--from", "cobol", "--to", "c"]), ""),
+            (
+                2,
+                String::new(),
+                format!("--to debe ser java, node, python, go o rust\n{USAGE}\n")
+            )
+        );
+    }
+
+    #[test]
+    fn project_rejects_bad_arguments_with_usage() {
+        assert_eq!(
+            project(&args(&["--nada"])),
+            (
+                2,
+                String::new(),
+                format!("argumento desconocido: --nada\n{USAGE}\n")
+            )
+        );
+        assert_eq!(
+            project(&args(&["--from", "cobol", "--to", "c"])),
+            (
+                2,
+                String::new(),
+                format!("--to no es un destino válido\n{USAGE}\n")
+            )
+        );
+        assert_eq!(
+            project(&args(&["--from", "cobol", "--to", "java"])),
+            (2, String::new(), format!("faltan --dir y --out\n{USAGE}\n"))
+        );
+    }
+}

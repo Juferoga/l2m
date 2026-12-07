@@ -543,8 +543,9 @@ impl Python<'_> {
         }
         self.w.line(format!("sql_result = {call}"));
         let program = self.program;
-        let outcome = sql_outcome(sql, program, &SQL_SYNTAX, |place| self.place(place).print());
-        write_sql_outcome(&mut self.w, outcome, &SQL_SYNTAX);
+        let syntax = SqlSyntax::new(SQL_SYNTAX);
+        let outcome = sql_outcome(sql, program, &syntax, |place| self.place(place).print());
+        write_sql_outcome(&mut self.w, outcome, &syntax);
     }
 
     fn globals(&mut self, body: &[Stmt]) {
@@ -1226,7 +1227,7 @@ pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> Stri
     format!("{header}\n\n{}", body.trim_start_matches('\n'))
 }
 
-const SQL_SYNTAX: SqlSyntax = SqlSyntax::new([
+const SQL_SYNTAX: [&str; 12] = [
     "sql_result.row",
     "sql_result.code",
     "sql_result.state",
@@ -1239,4 +1240,4 @@ const SQL_SYNTAX: SqlSyntax = SqlSyntax::new([
     "sql_int({value})",
     "sql_int({value})",
     "sql_text({value}, {width})",
-]);
+];

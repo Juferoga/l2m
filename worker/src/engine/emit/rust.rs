@@ -1526,8 +1526,9 @@ impl Rust<'_> {
         }
         self.w.line(format!("let sql_result = {call};"));
         let program = self.program;
-        let outcome = sql_outcome(sql, program, &SQL_SYNTAX, |place| self.place(place).print());
-        write_sql_outcome(&mut self.w, outcome, &SQL_SYNTAX);
+        let syntax = SqlSyntax::new(SQL_SYNTAX);
+        let outcome = sql_outcome(sql, program, &syntax, |place| self.place(place).print());
+        write_sql_outcome(&mut self.w, outcome, &syntax);
     }
 
     fn place(&mut self, place: &Place) -> Code {
@@ -2635,7 +2636,7 @@ impl Rust<'_> {
     }
 }
 
-const SQL_SYNTAX: SqlSyntax = SqlSyntax::new([
+const SQL_SYNTAX: [&str; 12] = [
     "sql_result.row",
     "sql_result.code",
     "sql_result.state.clone()",
@@ -2648,4 +2649,4 @@ const SQL_SYNTAX: SqlSyntax = SqlSyntax::new([
     "sql_scaled(&{value}, 0)",
     "sql_scaled(&{value}, 0)",
     "sql_text(&{value}, {width})",
-]);
+];

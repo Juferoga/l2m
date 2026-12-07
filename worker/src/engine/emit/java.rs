@@ -596,8 +596,9 @@ impl Java<'_> {
         self.w
             .line(format!("sqlResult = {name}({});", args.join(", ")));
         let program = self.program;
-        let outcome = sql_outcome(sql, program, &SQL_SYNTAX, |place| self.place(place).print());
-        write_sql_outcome(&mut self.w, outcome, &SQL_SYNTAX);
+        let syntax = SqlSyntax::new(SQL_SYNTAX);
+        let outcome = sql_outcome(sql, program, &syntax, |place| self.place(place).print());
+        write_sql_outcome(&mut self.w, outcome, &syntax);
     }
 
     fn block(&mut self, body: &[Stmt], ret: Option<&Type>) {
@@ -1530,7 +1531,7 @@ fn exact_long(code: Code) -> Code {
     }
 }
 
-const SQL_SYNTAX: SqlSyntax = SqlSyntax::new([
+const SQL_SYNTAX: [&str; 12] = [
     "sqlResult.row()",
     "sqlResult.code()",
     "sqlResult.state()",
@@ -1543,4 +1544,4 @@ const SQL_SYNTAX: SqlSyntax = SqlSyntax::new([
     "sqlInt({value})",
     "sqlLong({value})",
     "sqlText({value}, {width})",
-]);
+];
