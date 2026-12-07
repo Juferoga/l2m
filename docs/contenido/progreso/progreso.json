@@ -1419,12 +1419,12 @@
     {
       "fecha": "2026-12-06",
       "tema": "Actualizaciones de Dependabot",
-      "eleccion": "Probar cada actualización en un stack desechable antes de integrarla; aceptar Grafana 13, Prometheus 3.16, Caddy 2.11 y Jaeger 1.76 y rechazar MySQL 26.10",
+      "eleccion": "Cooldown antes de adoptar versiones nuevas (parches 3 días, menores 7, mayores 30), LTS a mano y cada actualización probada en un stack desechable; MySQL 26.10 rechazado",
       "alternativas": [
-        "Integrar todo lo que proponga Dependabot",
-        "Posponer todas las actualizaciones"
+        "Integrar todo lo que proponga Dependabot al día",
+        "Congelar dependencias hasta después de la entrega"
       ],
-      "razon": "MySQL 26.10 no arranca sobre un volumen de 8.4.13 (Cannot upgrade from 80413 to 261000); funciona pasando por la LTS 9.7 y Flyway solo está verificado hasta 9.4. Dependabot ya no propone saltos mayores de MySQL; el cambio irá planeado para dev y prod juntos"
+      "razon": "Una versión recién publicada aún no tiene reportes ni CVE conocidos; esperar a que madure reduce el riesgo de cadena de suministro, y ante un CVE publicado se parchea sin esperar. Node, Java y TypeScript siguen sus LTS y sus mayores se migran con plan (#82). MySQL 26.10 no arranca sobre un volumen de 8.4.13 (Cannot upgrade from 80413 to 261000) y Flyway solo está verificado hasta 9.4"
     },
     {
       "fecha": "2026-12-06",
