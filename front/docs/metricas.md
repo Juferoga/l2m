@@ -200,7 +200,7 @@ Las pruebas nunca tocan la red: proveen `GOATCOUNTER_SITE` a mano, simulan `wind
 
 ## CSP
 
-Hoy no hay Content-Security-Policy y `nginx.conf` no envía encabezados de seguridad. Cuando se agregue, GoatCounter necesita:
+`nginx.conf` envía la Content-Security-Policy del front ([Seguridad, R7](https://docs.l2m.juferoga.pro/seguridad/#csp-del-front)). Para GoatCounter incluye:
 
 ```
 script-src  'self' https://gc.zgo.at;

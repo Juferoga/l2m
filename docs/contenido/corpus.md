@@ -246,6 +246,6 @@ Cada entrada del catálogo trae, además de `id`, `sourceLanguage`, `title` y `f
 
 Por qué el commit fijo: el código que se muestra y se traduce es exactamente el que se midió en el corpus, el SHA-256 impide que cambie sin que nadie lo note y el resultado es reproducible.
 
-Por qué no se aceptan URLs arbitrarias: descargar lo que pide el usuario convertiría al worker en un cliente HTTP controlado desde afuera (SSRF hacia la red interna o los metadatos de la nube), permitiría tars enormes o bombas de compresión y traería contenido sin licencia revisada. Con la lista fija nada se descarga en tiempo de ejecución.
+Por qué no se aceptan URLs arbitrarias: descargar lo que pide el usuario convertiría al worker en un cliente HTTP controlado desde afuera (SSRF hacia la red interna o los metadatos de la nube), permitiría tars enormes o bombas de compresión y traería contenido sin licencia revisada. Con la lista fija nada se descarga en tiempo de ejecución. El modelo de amenazas, el diseño que haría falta (solo `codeload.github.com`, IP fijada y filtrada, sin redirecciones, topes y licencia) y la decisión de no hacerlo por ahora están en [Seguridad, R14](seguridad.md#r14-urls-de-repos-públicos).
 
 Para cambiar la selección: editar `catalogo` en el manifiesto (solo proyectos que ya den `ok` en el corpus), correr `make -C tools/corpus catalogo` y reconstruir el worker (`docker compose build worker`). Si GitHub cambia el tar de un commit, la construcción falla por el SHA-256; `make catalogo` lo vuelve a fijar después de revisar el cambio.

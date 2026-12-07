@@ -309,11 +309,11 @@ Dos canales separados: GoatCounter para el uso del producto (vistas con rutas no
 - Sin comentarios. El código se explica con nombres claros.
 - Componentes standalone, `OnPush`, signals y `httpResource`.
 - SCSS plano por componente. Lo compartido va en `styles.scss`.
+- Sin `<script>`, manejadores ni `<style>` en línea en `index.html`. Una librería que inserte `<style>` recibe el nonce de `CSP_NONCE`; un dominio externo nuevo entra primero a la CSP de `nginx.conf` y de los Caddyfile.
 - Nombres cortos y consistentes con lo que ya existe.
 
 ## Pendiente
 
 - Trazabilidad desde la salida: necesita que el motor entregue el mapa de líneas generadas a líneas de origen.
 - Documentación completa de la solución y enlace "Documentación" en la landing.
-- CSP: cuando se agregue, GoatCounter necesita `script-src https://gc.zgo.at` y `connect-src`/`img-src https://legacy2modern.goatcounter.com` (detalle en [`docs/metricas.md`](docs/metricas.md#csp)).
 - Enlace a `/privacidad` desde el menú de la cuenta en el shell.

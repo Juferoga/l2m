@@ -1619,6 +1619,16 @@
         "Bloquear toda HIGH y CRITICAL, también sin arreglo"
       ],
       "razon": "Lo que tiene versión corregida se arregla en el mismo PR; lo que no la tiene no depende del repo y solo dejaría el CI rojo, así que queda visible en code scanning sin bloquear"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "URLs de repos públicos",
+      "eleccion": "No se implementa: sigue el catálogo fijo construido en la imagen. Queda documentado el diseño seguro (owner/repo y commit en lugar de URL, solo codeload.github.com con IP fijada y filtrada, sin redirecciones, descargador aparte sin acceso a la red interna, topes de tamaño, archivos y descompresión, licencia SPDX en lista blanca)",
+      "alternativas": [
+        "Aceptar cualquier URL https de GitHub",
+        "Implementar el diseño seguro ahora"
+      ],
+      "razon": "Los límites del motor dejan fuera a la mayoría de los repos reales, la subida de zip ya cubre el caso y un componente con salida a internet agranda la superficie de ataque; la licencia del repo no garantiza la de cada archivo"
     }
   ]
 }
