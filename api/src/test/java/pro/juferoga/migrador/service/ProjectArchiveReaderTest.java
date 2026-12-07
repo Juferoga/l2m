@@ -50,7 +50,52 @@ class ProjectArchiveReaderTest {
         ProjectFile socio = file(archive, "copy/SOCIO.cpy");
         assertTrue(socio.content().contains("VALUE 'Año'"), socio.content());
         assertEquals(CALC, file(archive, "CALCINT.CBL").content());
-        assertNull(file(archive, "README.txt").content());
+        assertTrue(file(archive, "README.txt").data());
+        assertEquals("Proyecto de ejemplo ficticio", file(archive, "README.txt").content());
+        assertNull(file(archive, "utils.pas").content());
+    }
+
+    @Test
+    void textDataFilesAreKeptVerbatimAndTheRestStaysIgnored() {
+        Map<String, byte[]> items = entries();
+        items.put("inventario/src/INVENTARIO.cob", text(MAIN));
+        items.put("inventario/data/movimientos.csv", text("E;A001;10\r\nS;A001;3\n"));
+        items.put("inventario/data/maestro.DAT", text("A001Tornillo   0010\n"));
+        items.put("inventario/data/conf.json", text("{\"a\":\"ñ\"}"));
+        items.put("inventario/data/binario.dat", new byte[] {'A', 0, 1, 2});
+        items.put("inventario/data/latin.txt", "Año".getBytes(StandardCharsets.ISO_8859_1));
+        items.put("inventario/data/bidi.txt", text("a‮b"));
+        items.put("inventario/data/grande.csv", text("x".repeat(ProjectArchiveReader.MAX_DATA_FILE_BYTES + 1)));
+        items.put("inventario/logo.png", new byte[] {(byte) 0x89, 'P', 'N', 'G'});
+
+        ProjectArchive archive = ProjectArchiveReader.read(ZipFixtures.stored(items), "cobol");
+
+        assertEquals(1, archive.accepted());
+        assertEquals("E;A001;10\r\nS;A001;3\n", file(archive, "data/movimientos.csv").content());
+        assertTrue(file(archive, "data/movimientos.csv").data());
+        assertEquals("A001Tornillo   0010\n", file(archive, "data/maestro.DAT").content());
+        assertEquals("{\"a\":\"ñ\"}", file(archive, "data/conf.json").content());
+        for (String ignored : List.of("data/binario.dat", "data/latin.txt", "data/bidi.txt", "data/grande.csv",
+                "logo.png")) {
+            assertNull(file(archive, ignored).content(), ignored);
+            assertFalse(file(archive, ignored).data(), ignored);
+        }
+        assertTrue(archive.ignored().contains("data/movimientos.csv"));
+    }
+
+    @Test
+    void dataFilesStopBeingKeptOnceTheTotalBudgetIsSpent() {
+        Map<String, byte[]> items = entries();
+        items.put("MAIN.cbl", text(MAIN));
+        String chunk = "y".repeat(ProjectArchiveReader.MAX_DATA_FILE_BYTES);
+        int fit = (int) (ProjectArchiveReader.MAX_DATA_BYTES / ProjectArchiveReader.MAX_DATA_FILE_BYTES);
+        for (int i = 0; i <= fit; i++) {
+            items.put("d" + i + ".txt", text(chunk));
+        }
+        ProjectArchive archive = ProjectArchiveReader.read(ZipFixtures.stored(items), "cobol");
+        long kept = archive.files().stream().filter(ProjectFile::data).count();
+        assertEquals(fit, kept);
+        assertNull(file(archive, "d" + fit + ".txt").content());
     }
 
     @Test
