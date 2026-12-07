@@ -149,7 +149,7 @@ Quemar CPU a propósito no se recomienda.
 4. `terraform init` y `terraform plan`. El plan debe crear una sola A1 de 2 OCPU y 12 GB, un `MySQL.Free`, un bucket y nada fuera del cupo. Sin capacidad A1, ver [Problemas conocidos](#problemas-conocidos).
 5. `terraform apply`. HeatWave tarda unos 15 minutos; la VM se crea cuando el endpoint existe.
 6. Registro A de `migrador_host` hacia la salida `public_ip`.
-7. Por el Bastion, `journalctl -u migrador-bootstrap -f`. `arrancar-vm.sh` genera `.env` con `preparar.sh` (toma `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` y `ADMIN_EMAILS` de `bootstrap.env`; ver [autenticación](autenticacion.md)), construye las imágenes, crea la base en HeatWave y levanta el Compose.
+7. Por el Bastion, `journalctl -u migrador-bootstrap -f`. `arrancar-vm.sh` genera `.env` con `preparar.sh` (toma `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` y `ADMIN_EMAILS` de `bootstrap.env`; ver [autenticación](autenticacion.md)), construye las imágenes, crea la base en HeatWave y levanta el Compose. `preparar.sh` también genera `OAUTH2_PROXY_COOKIE_SECRET` y `AUDIT_HASH_KEY` (la clave del HMAC de correos en la auditoría) si faltan en `.env`.
 8. El primer acceso con Google registra la cuenta; los correos de `ADMIN_EMAILS` entran como admin. Con `AUTH_PROVIDER=authelia`, las credenciales quedan en `/opt/migrador/repo/deploy/vm/secrets/credenciales.txt`: guárdalas y borra el archivo.
 9. Con repo privado, cloud-init no puede clonar con `repo_url` simple. Usa un token de solo lectura en la URL o despliega con `desplegar.sh` desde la máquina local (`ORACLE_SSH` apuntando a la sesión del Bastion).
 10. `terraform destroy` borra el bucket solo si está vacío.
