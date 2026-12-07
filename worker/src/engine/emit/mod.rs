@@ -1214,6 +1214,7 @@ pub fn natural_scale(program: &Program, expr: &Expr, want: u32) -> u32 {
         Expr::Builtin(Builtin::Abs, args) if args.len() == 1 => {
             natural_scale(program, &args[0], want)
         }
+        Expr::Builtin(Builtin::NumVal, _) => want.max(DIVISION_SCALE),
         _ => match ty {
             Type::Decimal(scale) if scale < super::ir::UNBOUNDED_SCALE => scale,
             _ => want,
@@ -1260,6 +1261,7 @@ pub fn exact_tree(program: &Program, expr: &Expr) -> bool {
 
 pub const COBOL_DIVISION_DIGITS: u32 = 38;
 pub const FLOAT_SCALE: u32 = 8;
+pub const NUMVAL_SCALE: u32 = 18;
 
 pub fn exact_scale(program: &Program, expr: &Expr) -> u32 {
     let ty = expr.ty(program);
@@ -1291,6 +1293,7 @@ pub fn exact_scale(program: &Program, expr: &Expr) -> u32 {
             None => FLOAT_SCALE,
         },
         Expr::Builtin(Builtin::Abs, args) if args.len() == 1 => exact_scale(program, &args[0]),
+        Expr::Builtin(Builtin::NumVal, _) => NUMVAL_SCALE,
         _ => match ty {
             Type::Decimal(scale) if scale < super::ir::UNBOUNDED_SCALE => scale,
             _ => FLOAT_SCALE,
