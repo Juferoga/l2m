@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Location } from '@angular/common';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { type Navigation, Router, provideRouter } from '@angular/router';
 import { makeProject } from '../../core/testing';
 import { ProjectDetail } from './project-detail';
 
@@ -52,5 +54,50 @@ describe('ProjectDetail', () => {
     const alert = fixture.nativeElement.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('No existe o no pertenece a tu usuario.');
     expect(alert?.querySelector('a')?.getAttribute('href')).toBe('/historial/proyectos');
+  });
+
+  function backButton(element: HTMLElement): HTMLButtonElement {
+    return [...element.querySelectorAll<HTMLButtonElement>('.head-actions button')].find((button) => button.textContent?.includes('Volver'))!;
+  }
+
+  it('goes back to where the user came from', async () => {
+    const router = TestBed.inject(Router);
+    const location = TestBed.inject(Location);
+    Object.defineProperty(router, 'lastSuccessfulNavigation', { get: () => signal({ previousNavigation: {} } as Navigation), configurable: true });
+    const back = vi.spyOn(location, 'back').mockImplementation(() => undefined);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const fixture = await render();
+    http.expectOne('/api/projects/P20261205-1a2b3c4d5e6f7a8b').flush(makeProject());
+    await fixture.whenStable();
+    backButton(fixture.nativeElement).click();
+    expect(back).toHaveBeenCalledOnce();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the project history without previous navigation', async () => {
+    const router = TestBed.inject(Router);
+    const back = vi.spyOn(TestBed.inject(Location), 'back').mockImplementation(() => undefined);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const fixture = await render();
+    http.expectOne('/api/projects/P20261205-1a2b3c4d5e6f7a8b').flush(makeProject());
+    await fixture.whenStable();
+    backButton(fixture.nativeElement).click();
+    expect(navigate).toHaveBeenCalledWith('/historial/proyectos');
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it('downloads the zip with the shared helper', async () => {
+    const fixture = await render();
+    http.expectOne('/api/projects/P20261205-1a2b3c4d5e6f7a8b').flush(makeProject());
+    await fixture.whenStable();
+    const created = vi.fn(() => 'blob:zip');
+    Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() });
+    const download = [...fixture.nativeElement.querySelectorAll('.head-actions button')].find((button: HTMLButtonElement) => button.textContent?.includes('Descargar zip')) as HTMLButtonElement;
+    download.click();
+    http
+      .expectOne('/api/projects/P20261205-1a2b3c4d5e6f7a8b/download')
+      .flush(new Blob(['PK']), { headers: { 'Content-Disposition': 'attachment; filename="cooperativa-java.zip"' } });
+    expect(created).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
   });
 });

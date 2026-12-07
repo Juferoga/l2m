@@ -42,7 +42,7 @@ export class Metrics {
       { label: 'Fallidas', value: formatCount(totals.failed) },
       { label: 'Desde caché', value: `${formatCount(totals.cacheHits)} (${formatPercent(totals.jobs ? totals.cacheHits / totals.jobs : 0)})` },
       { label: 'Líneas origen → destino', value: `${formatCount(totals.linesIn)} → ${formatCount(totals.linesOut)}` },
-      { label: 'Advertencias', value: formatCount(totals.warnings) },
+      { label: 'Pendientes', value: formatCount(totals.warnings) },
     ];
   });
 

@@ -41,7 +41,7 @@ Un traductor con expresiones regulares sirve para el ejemplo del reto y falla co
 
 | Fase | Archivos | Produce |
 | --- | --- | --- |
-| `lex` | `cobol/lexer.rs`, `delphi/lexer.rs` | Tokens con línea y columna; COBOL en formato fijo o fragmento libre |
+| `lex` | `cobol/lexer.rs`, `delphi/lexer.rs` | Tokens con línea y columna; COBOL en formato fijo o libre (lo decide `>>SOURCE FORMAT` si está, si no una heurística); las demás directivas `>>` se ignoran con un warning |
 | `parse` | `cobol/parser.rs`, `delphi/parser.rs` | AST de cada lenguaje |
 | `transform` | `*/lower.rs`, `ir.rs`, `transform.rs`, `rules.rs` | IR común con tipos (entero, decimal con escala, texto, booleano); cada construcción registra su regla o su warning |
 | `generate` | `emit/{java,node,python,go,rust}.rs` | Código del destino con nombres idiomáticos |

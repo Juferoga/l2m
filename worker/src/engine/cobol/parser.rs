@@ -447,6 +447,18 @@ impl<'a> Parser<'a> {
         .then(|| token.text.clone())
     }
 
+    fn next_division(&self) -> Option<usize> {
+        (self.pos..self.toks.len().saturating_sub(1)).find(|&index| {
+            let token = &self.toks[index];
+            token.kind == Kind::Word
+                && matches!(
+                    token.text.as_str(),
+                    "IDENTIFICATION" | "ID" | "ENVIRONMENT" | "DATA" | "PROCEDURE"
+                )
+                && self.toks[index + 1].is_word("DIVISION")
+        })
+    }
+
     fn program(&mut self) -> Res<Program> {
         let mut program = Program::default();
         let mut mode = Mode::Start;
@@ -484,7 +496,23 @@ impl<'a> Parser<'a> {
                                 "WORKING-STORAGE" | "LOCAL-STORAGE" | "LINKAGE" | "FILE"
                             ) && self.peek_at(1).is_some_and(|next| next.is_word("SECTION")))
                     });
-                    mode = if data_start { Mode::Data } else { Mode::Proc };
+                    if data_start {
+                        mode = Mode::Data;
+                    } else if let Some(next) = self.next_division() {
+                        // Texto suelto antes de una división (p. ej. una
+                        // directiva desconocida): se salta hasta la división
+                        // para no tratar todo el archivo como PROCEDURE.
+                        let start = self.pos;
+                        let line = self.toks[start].line;
+                        self.pos = next;
+                        program.issues.push(Issue {
+                            kind: IssueKind::Unknown,
+                            line,
+                            text: self.text(start),
+                        });
+                    } else {
+                        mode = Mode::Proc;
+                    }
                 }
                 Mode::Ident => {
                     if self.eat_word("PROGRAM-ID") {
@@ -2380,6 +2408,36 @@ mod tests {
         }
         code.push_str("DISPLAY 'X'.");
         assert!(matches!(program(&code), Err(EngineError::TooDeep { .. })));
+    }
+
+    #[test]
+    fn skips_stray_text_before_the_first_division() {
+        let parsed = program(
+            "$SET SOURCEFORMAT FREE\nIDENTIFICATION DIVISION.\nPROGRAM-ID. DEMO.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 WS-A PIC 9 VALUE 1.\nPROCEDURE DIVISION.\nMAIN.\n    DISPLAY WS-A.\n    STOP RUN.",
+        )
+        .expect("parse");
+        assert_eq!(parsed.program_id.as_deref(), Some("DEMO"));
+        assert!(parsed.has_data_division);
+        assert_eq!(parsed.items.len(), 1);
+        assert_eq!(parsed.units.len(), 1);
+        assert_eq!(parsed.units[0].name, "MAIN");
+        assert_eq!(parsed.issues.len(), 1);
+        assert_eq!(parsed.issues[0].line, 1);
+        assert!(matches!(parsed.issues[0].kind, IssueKind::Unknown));
+    }
+
+    #[test]
+    fn source_format_directive_does_not_hide_the_data_division() {
+        let parsed = program(
+            ">>SOURCE FORMAT FREE\nIDENTIFICATION DIVISION.\nPROGRAM-ID. DEMO.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 WS-TABLA.\n   05 WS-VAL PIC 9(3) OCCURS 3 TIMES.\n01 WS-FLAG PIC X VALUE 'N'.\n   88 WS-LISTO VALUE 'S'.\nPROCEDURE DIVISION.\nMAIN.\n    STOP RUN.",
+        )
+        .expect("parse");
+        assert!(parsed.issues.is_empty());
+        assert_eq!(parsed.items.len(), 4);
+        assert_eq!(parsed.items[1].occurs, Some(3));
+        assert_eq!(parsed.items[3].level, 88);
+        assert_eq!(parsed.items[3].conditions.len(), 1);
+        assert_eq!(parsed.units.len(), 1);
     }
 
     #[test]
