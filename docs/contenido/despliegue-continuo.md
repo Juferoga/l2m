@@ -95,7 +95,36 @@ Si el paso 8 no se cumple a tiempo:
 
 Un release nuevo, con otros digests, limpia `fallido.env` al desplegarse bien. Para reintentar el mismo release a mano: `sudo rm /var/lib/l2m-cd/fallido.env`.
 
-La reversión solo cambia las tres imágenes. Si un release trae migraciones de base de datos que la versión anterior no entiende, volver atrás no basta; las migraciones deben ser compatibles hacia atrás durante al menos un release.
+### Reversión con migraciones de Flyway
+
+El API corre Flyway al arrancar. Si el release nuevo aplicó una migración antes de fallar la salud, la base queda en una versión que el API anterior no tiene. Con la configuración por omisión de Quarkus, Flyway del API anterior falla al validar (`Detected applied migration not resolved locally: 10`) y el API no arranca. Pasó el 2026-12-07 al volver de 1.1.0 a 1.0.0, con V10 ya aplicada.
+
+Hay dos defensas, en este orden:
+
+1. **El API anterior tolera migraciones futuras.** `quarkus.flyway.ignore-migration-patterns=*:future` en `application.properties` y `QUARKUS_FLYWAY_IGNORE_MIGRATION_PATTERNS: "*:future"` en el servicio `api` del `docker-compose.yml` de la VM. Es configuración de ejecución, así que también aplica a imágenes ya publicadas: la imagen 1.0.0 arranca contra una base con V10 si recibe esa variable (comprobado con MySQL 8.4: Flyway avisa `Schema has a version (10) that is newer than the latest available migration (9)` y sigue). Las versiones aplicadas que faltan en el medio (`missing`) siguen fallando, que es lo correcto.
+2. **Respaldo antes de desplegar y restauración como último recurso.** Antes de descargar las imágenes, `actualizar.sh` lee la versión del esquema (`MAX(installed_rank)` de `flyway_schema_history`) y guarda `mysqldump --single-transaction --add-drop-database --databases migrador` en `/var/lib/l2m-cd/respaldo.sql.gz` (evento `respaldo`). Si la reversión de imágenes tampoco pasa la salud y el esquema cambió desde el respaldo, registra `restaurando_respaldo`, detiene `api` y `worker`, restaura el respaldo, levanta lo anterior y espera la salud otra vez. Si funciona, registra `revertido ... respaldo=restaurado`.
+
+La restauración pierde lo que se escribió en la base durante la ventana del despliegue (hasta `L2M_CD_ESPERA` segundos, dos veces). Por eso va después de intentar la reversión sin tocar la base, y solo si el esquema cambió.
+
+Con `USE_HEATWAVE=true` no hay MySQL en el Compose y no se respalda (`respaldo_omitido`); HeatWave tiene sus propios respaldos. Si `mysqldump` falla, también registra `respaldo_omitido` y despliega igual: la primera defensa sigue activa.
+
+Para que la primera defensa alcance, las migraciones deben ser compatibles hacia atrás durante al menos un release (expandir y después contraer):
+
+- columnas nuevas con `DEFAULT` o que acepten `NULL`, para que el API anterior pueda insertar sin conocerlas;
+- tablas e índices nuevos, sí; renombrar o borrar columnas y tablas, en un release posterior, cuando ninguna versión que pueda volver las use.
+
+V10 (`retain BOOLEAN NOT NULL DEFAULT TRUE` e índices) cumple esa regla.
+
+Las pruebas de `pruebas/correr.sh` cubren: release con migración que falla la salud y vuelve sin restaurar porque el API anterior tolera el esquema, el mismo caso con un API anterior que no lo tolera y se restaura el respaldo, salud fallida sin cambio de esquema que no restaura, MySQL inaccesible que despliega sin respaldo y HeatWave sin respaldo.
+
+Para restaurar el respaldo a mano en la VM:
+
+```
+cd ~/migrador
+docker compose stop api worker
+sudo gzip -dc /var/lib/l2m-cd/respaldo.sql.gz | docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot'
+docker compose up -d api worker
+```
 
 ## Estado y registros
 
@@ -105,6 +134,7 @@ La reversión solo cambia las tres imágenes. Si un release trae migraciones de 
 | `anterior.env` | Lo que corría antes del último despliegue |
 | `fallido.env` | El último release que no pasó el health check |
 | `estado.json` | Fecha, resultado y tag de la última ejecución |
+| `respaldo.sql.gz` | `mysqldump` de la base `migrador` tomado antes del último despliegue |
 
 Cada línea del registro es `clave=valor` y va a journald:
 

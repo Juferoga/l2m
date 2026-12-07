@@ -22,6 +22,7 @@ INTERVALO="${L2M_CD_INTERVALO:-5}"
 ACTUAL="${ESTADO}/actual.env"
 ANTERIOR="${ESTADO}/anterior.env"
 FALLIDO="${ESTADO}/fallido.env"
+RESPALDO="${ESTADO}/respaldo.sql.gz"
 TAG=""
 
 registro() {
@@ -204,6 +205,35 @@ esperar_salud() {
   return 1
 }
 
+mysql_local() {
+  if [ "${USE_HEATWAVE:-false}" = "true" ]; then
+    return 1
+  fi
+  (
+    cd "$DIR_VM"
+    "${compose[@]}" exec -T mysql sh -c "MYSQL_PWD=\"\$MYSQL_ROOT_PASSWORD\" exec $1"
+  )
+}
+
+esquema() {
+  local version
+  version="$(mysql_local "mysql -uroot -N -B -e 'SELECT COALESCE(MAX(installed_rank), 0) FROM migrador.flyway_schema_history'" 2>/dev/null || true)"
+  if [[ "$version" =~ ^[0-9]+$ ]]; then
+    printf '%s' "$version"
+  fi
+}
+
+esquema_antes="$(esquema)"
+if [ -n "$esquema_antes" ] \
+  && mysql_local "mysqldump -uroot --single-transaction --routines --triggers --events --no-tablespaces --set-gtid-purged=OFF --add-drop-database --databases migrador" \
+    2> "${TEMPORAL}/respaldo.log" | gzip > "${RESPALDO}.tmp"; then
+  mv "${RESPALDO}.tmp" "$RESPALDO"
+  registro info respaldo esquema="$esquema_antes" archivo="$RESPALDO"
+else
+  rm -f "${RESPALDO}.tmp" "$RESPALDO"
+  registro warn respaldo_omitido esquema="${esquema_antes:-desconocido}"
+fi
+
 if ! componer "${TEMPORAL}/nuevo.env" pull --quiet; then
   registro error descarga_fallida tag="$TAG"
   terminar error 1
@@ -237,6 +267,16 @@ fi
 if componer "$restaurar" up -d && esperar_salud "$restaurar"; then
   registro warn revertido tag="$TAG" restaurado="$previo"
   terminar revertido 1
+fi
+esquema_despues="$(esquema)"
+if [ -f "$RESPALDO" ] && [ -n "$esquema_despues" ] && [ "$esquema_despues" != "$esquema_antes" ]; then
+  registro warn restaurando_respaldo tag="$TAG" esquema_antes="$esquema_antes" esquema_despues="$esquema_despues"
+  if (cd "$DIR_VM" && "${compose[@]}" stop api worker) > /dev/null 2>&1 \
+    && gzip -dc "$RESPALDO" | mysql_local "mysql -uroot" \
+    && componer "$restaurar" up -d && esperar_salud "$restaurar"; then
+    registro warn revertido tag="$TAG" restaurado="$previo" respaldo=restaurado
+    terminar revertido 1
+  fi
 fi
 registro error reversion_fallida tag="$TAG" restaurado="$previo"
 terminar reversion_fallida 1
