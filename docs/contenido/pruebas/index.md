@@ -53,9 +53,11 @@ Fuente editable: [`pruebas-equivalencia.drawio`](../diagramas/pruebas-equivalenc
 
 ### El runner
 
-`tools/legacy-runner/Dockerfile` construye `legacy2modern/runner:local` en dos etapas. La primera compila el motor con `rust:1.100.1-trixie`; la segunda parte de `debian:trixie-slim` e instala GnuCOBOL 3.2, Free Pascal 3.2, JDK 21, Node, Python, Go y `rustc` desde los paquetes firmados de Debian. Se usa una imagen propia y no imágenes de terceros por tres razones: se confía solo en `debian` y `rust` oficiales, todas las compilaciones comparten locale (`C.UTF-8`) y zona (`UTC`), y las versiones quedan fijadas. La imagen no se publica.
+`tools/legacy-runner/Dockerfile` construye `legacy2modern/runner:local`. Una etapa compila el motor con `rust:1.100.1-trixie`; la final parte de `debian:trixie-slim` e instala GnuCOBOL 3.2, Free Pascal 3.2, JDK 21, Node, Python, Go y `rustc` desde los paquetes firmados de Debian. Se usa una imagen propia y no imágenes de terceros por tres razones: se confía solo en `debian` y `rust` oficiales, todas las compilaciones comparten locale (`C.UTF-8`) y zona (`UTC`), y las versiones quedan fijadas. La imagen no se publica.
 
 La primera etapa compila las dependencias con un proyecto vacío para cachearlas. Después de copiar el código real hace `touch` de los fuentes: `COPY` conserva la fecha del host, Cargo creía que nada había cambiado y dejaba el binario vacío. Una prueba de humo (`migrador-worker version` no vacío) corta la build si pasa de nuevo.
+
+En CI el job `equivalence` construye la imagen con la caché de capas de GitHub Actions (`type=gha`, scope `legacy-runner`) y el job `ignoradas` hace lo mismo con el stage `herramientas` (scope `legacy-runner-ignoradas`). Ahí casi todo el tiempo es bajar capas y compilar el motor: comparar los 19 programas en los cinco destinos tarda unos 30 s y el modo proyecto unos 10 s. Por eso los toolchains de la imagen final van en una capa por paquete grande (JDK, `rustc`, Go y el resto), que BuildKit descarga en paralelo, y `ignoradas` solo exporta a la caché el stage `herramientas`, no la capa de `cargo test` que cambia en cada commit. Partir `equivalence` en una matriz por destino no acorta nada: cada pata tendría que bajar la misma imagen.
 
 ### El sandbox
 
