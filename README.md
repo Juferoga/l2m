@@ -6,11 +6,11 @@ Motor que traduce COBOL y Delphi a Java Spring Boot, Node.js, Python, Go o Rust,
 | --- | --- |
 | Aplicación | https://l2m.juferoga.pro (ingreso con cuenta de Google) |
 | Documentación | https://docs.l2m.juferoga.pro |
-| Video (6 min) | https://video.juferoga.pro |
+| Video (6 y 15 min) | https://video.juferoga.pro |
 | Observabilidad en vivo | https://grafana.juferoga.pro |
-| Versión actual | [v1.1.0](https://github.com/Juferoga/l2m/releases/tag/v1.1.0), imágenes firmadas con cosign y procedencia SLSA |
+| Versión actual | [v1.1.1](https://github.com/Juferoga/l2m/releases/tag/v1.1.1), imágenes firmadas con cosign y procedencia SLSA |
 
-[![Video de presentación](https://img.youtube.com/vi/cAl1CH8A2V8/hqdefault.jpg)](https://video.juferoga.pro)
+[![Video de presentación](https://img.youtube.com/vi/jjEA3y3OE-k/hqdefault.jpg)](https://video.juferoga.pro)
 
 [![CI](https://github.com/Juferoga/l2m/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Juferoga/l2m/actions/workflows/ci.yml?query=branch%3Amain) [![Docs](https://github.com/Juferoga/l2m/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/Juferoga/l2m/actions/workflows/docs.yml) [![Licencia](https://img.shields.io/badge/licencia-GPL--2.0--or--later-blue)](LICENSE)
 
