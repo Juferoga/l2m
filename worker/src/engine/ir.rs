@@ -620,6 +620,8 @@ pub enum Builtin {
     Max,
     Min,
     CurrentDate,
+    NumVal,
+    TestNumVal,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -806,7 +808,9 @@ impl Expr {
                 | Builtin::Length
                 | Builtin::Pos
                 | Builtin::Round
-                | Builtin::Trunc => Type::Int,
+                | Builtin::Trunc
+                | Builtin::TestNumVal => Type::Int,
+                Builtin::NumVal => Type::Decimal(UNBOUNDED_SCALE),
                 Builtin::ToFloat | Builtin::Sqrt => Type::Float,
                 Builtin::IsNumeric => Type::Bool,
                 Builtin::Abs => args

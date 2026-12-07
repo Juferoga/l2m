@@ -3165,7 +3165,8 @@ impl Lower<'_> {
             ("LENGTH", 1) if text => unary(Builtin::Length, lowered),
             ("ORD", 1) if text => unary(Builtin::Ord, lowered),
             ("CHAR", 1) if integral => unary(Builtin::Char, lowered),
-            ("NUMVAL", 1) if text => unary(Builtin::ToFloat, lowered),
+            ("NUMVAL", 1) if text => unary(Builtin::NumVal, lowered),
+            ("TEST-NUMVAL", 1) if text => unary(Builtin::TestNumVal, lowered),
             ("ABS", 1) if numeric => unary(Builtin::Abs, lowered),
             ("SQRT", 1) if numeric => unary(Builtin::Sqrt, lowered),
             ("INTEGER-PART", 1) if numeric => unary(Builtin::Trunc, lowered),
@@ -3195,8 +3196,9 @@ impl Lower<'_> {
             }
             (
                 "CURRENT-DATE" | "UPPER-CASE" | "LOWER-CASE" | "TRIM" | "TRIM LEADING"
-                | "TRIM TRAILING" | "REVERSE" | "LENGTH" | "ORD" | "CHAR" | "NUMVAL" | "ABS"
-                | "SQRT" | "INTEGER-PART" | "INTEGER" | "MAX" | "MIN" | "MOD" | "REM",
+                | "TRIM TRAILING" | "REVERSE" | "LENGTH" | "ORD" | "CHAR" | "NUMVAL"
+                | "TEST-NUMVAL" | "ABS" | "SQRT" | "INTEGER-PART" | "INTEGER" | "MAX" | "MIN"
+                | "MOD" | "REM",
                 _,
             ) => skip(
                 Code::CobolUnknown,
