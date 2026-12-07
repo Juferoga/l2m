@@ -5,7 +5,7 @@ RUN mvn -B -q dependency:go-offline
 COPY src ./src
 RUN mvn -B -q package -DskipTests
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 RUN addgroup -S migrador && adduser -S migrador -G migrador
 WORKDIR /app
 COPY --from=build --chown=migrador:migrador /build/target/quarkus-app/lib/ ./lib/
