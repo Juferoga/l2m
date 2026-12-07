@@ -94,6 +94,6 @@ Las cifras externas se midieron con `wc -l` sobre el archivo crudo de cada tag e
 
 ## Límites
 
-`COPY REPLACING` y `CALL` dinámico no se resuelven. `EXEC CICS` y `EXEC DLI` quedan fuera de alcance; la medición y la decisión están en [Corpus](corpus.md#cics-e-imsdli-evaluación). En Delphi quedan fuera interfaces, genéricos, eventos y métodos de clase. El desbordamiento al guardar y `ON SIZE ERROR` sí se modelan.
+`CALL` dinámico no se resuelve. `COPY REPLACING` se aplica en modo proyecto; la sentencia `REPLACE` no. `EXEC CICS` y `EXEC DLI` quedan fuera de alcance; la medición y la decisión están en [Corpus](corpus.md#cics-e-imsdli-evaluación). En Delphi quedan fuera interfaces, genéricos, eventos y métodos de clase. El desbordamiento al guardar y `ON SIZE ERROR` sí se modelan.
 
 Cómo se verifica que las reglas funcionan: [Pruebas y calidad](pruebas/index.md).

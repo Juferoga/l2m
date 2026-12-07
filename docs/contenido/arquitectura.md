@@ -64,6 +64,7 @@ El API extrae el zip en memoria y guarda `files_json`; el worker nunca ve el zip
 Fuente editable: [`diagramas/arquitectura-modo-proyecto.drawio`](diagramas/arquitectura-modo-proyecto.drawio).
 
 - `COPY X` se expande antes de parsear (recursivo, profundidad 8, con detección de ciclos). Cada grupo `01` de un copybook es un tipo compartido.
+- `COPY X REPLACING` aplica el reemplazo al expandir, sobre el texto del copybook: pseudo-texto (`==A B==`), palabras y literales, `LEADING` y `TRAILING` sobre una palabra, y etiquetas `:TAG:` dentro de nombres y de `PIC` (`:P:-ID`, `X(:N:)`). Los pares se prueban en orden y lo reemplazado no se vuelve a reemplazar. Lo expandido cuenta en el mismo presupuesto que un `COPY` sin `REPLACING` (400 000 tokens por programa y 600 000 por proyecto). Si la cláusula no se reconoce, el copybook se incluye tal cual con un warning.
 - `CALL "PROG" USING A` llama al módulo `PROG` sobre el mismo objeto (`BY REFERENCE`); `BY CONTENT` y `BY VALUE` pasan una copia. El programa que nadie llama es la entrada; en Java los demás son `@Service` inyectados.
 - Cada `unit` de Delphi es un módulo con sus rutinas y constantes públicas. Las units estándar no generan warning.
 - Lo que falta en el zip queda como warning y `TODO`. Un archivo con error de sintaxis no detiene al resto; solo el plazo de 30 s hace fallar el proyecto.
