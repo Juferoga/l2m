@@ -2,6 +2,7 @@ mod cobol;
 mod delphi;
 mod layout;
 mod parallel;
+mod replacing;
 
 pub use parallel::{
     DEFAULT_FILE_CONCURRENCY, MAX_FILE_CONCURRENCY, file_concurrency, set_file_concurrency,

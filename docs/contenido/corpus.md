@@ -90,6 +90,10 @@ Los reproductores se escribieron desde cero (de 6 a 25 líneas, sin código de t
 - `COBOL-STRING`: `STRING` con `DELIMITED BY`, `WITH POINTER` y `ON OVERFLOW`; `UNSTRING` con un delimitador.
 - La modificación de referencia `X(inicio:largo)` se traduce en lectura, también sobre el resultado de una función.
 
+## COBOL: COPY REPLACING
+
+En modo proyecto, `COPY … REPLACING` se aplica al expandir el copybook ([Arquitectura](arquitectura.md#modo-proyecto)). Con el motor 3.0.5 quedaban 403 avisos de reemplazo sin aplicar en los proyectos del corpus; con 3.0.6 quedan 0. Las sentencias traducidas en los proyectos que terminan pasaron de 13 231 a 13 464, y el proyecto `tests` de CobolCraft subió de 0,680 a 0,756 de cobertura. En zopeneditor la cobertura bajó un poco (0,758 a 0,746 en `sam`) porque ahora se reconocen más sentencias de los copybooks reemplazados, no porque se traduzcan menos. Ningún estado cambió: los proyectos de NIST y de `src/` de CobolCraft, que son los que más usan `REPLACING`, siguen fuera por el límite de archivos.
+
 ## Clases Delphi
 
 Se traducen clases simples: herencia simple, secciones de visibilidad, campos, `constructor Create` con `inherited`, `destructor Destroy; override;`, `Free`/`FreeAndNil`, `Self`, `virtual`/`override`/`abstract` con despacho dinámico, propiedades con `read`/`write`, `nil`, `Assigned` e igualdad de referencias.

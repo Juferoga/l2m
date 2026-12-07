@@ -1,0 +1,327 @@
+entrada: src/main.rs
+6 archivos, 58 de 58 sentencias traducidas, 9 reglas, 0 advertencias
+[]
+
+==== Cargo.toml ====
+[package]
+name = "transferencias-cobol"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+==== README.md ====
+# transferencias-cobol
+
+Proyecto generado por Legacy2Modern desde cobol hacia rust.
+
+## Requisitos
+
+Rust 1.85 o superior (edición 2024), sin dependencias.
+
+## Ejecutar
+
+```bash
+cargo run --release
+```
+
+## Módulos
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `APLICAR.cbl` | programa | MOVTO (copy), TASA (copy) |
+| `TRANSFER.cbl` | programa | APLICAR (call), CUENTA (copy), MOSTRAR (copy), MOVTO (copy) |
+| `copy/CUENTA.cpy` | copybook | - |
+| `copy/MOSTRAR.cpy` | copybook | - |
+| `copy/MOVTO.cpy` | copybook | - |
+| `copy/TASA.cpy` | copybook | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== src/aplicar.rs ====
+pub struct Aplicar {
+    ws_comision: i64,
+    ws_minimo: i64,
+    ws_comision_ed: String,
+    movimiento: crate::movto::Movimiento,
+}
+
+impl Aplicar {
+    pub fn new() -> Self {
+        Self {
+            ws_comision: 40,
+            ws_minimo: 1500_00,
+            ws_comision_ed: String::new(),
+            movimiento: crate::movto::Movimiento::new(),
+        }
+    }
+
+    fn run(&mut self) {
+        self.aplicar();
+    }
+
+    pub fn call(&mut self, movimiento_ref: &mut crate::movto::Movimiento) {
+        self.movimiento = movimiento_ref.clone();
+        self.run();
+        *movimiento_ref = self.movimiento.clone();
+    }
+
+    fn editar_ws_comision_ed(valor: i64) -> String {
+        let digitos: String = fmt_pic(i128::from(valor), 5, 2, false);
+        let mut result: String = String::from("");
+        if digitos[0..1].to_string() == "0" {
+            result += " ";
+        } else {
+            result += &digitos[0..1].to_string();
+        }
+        if digitos[0..2].to_string() == "00" {
+            result += " ";
+        } else {
+            result += &digitos[1..2].to_string();
+        }
+        if digitos[0..2].to_string() == "00" {
+            result += " ";
+        } else {
+            result += ",";
+        }
+        if digitos[0..3].to_string() == "000" {
+            result += " ";
+        } else {
+            result += &digitos[2..3].to_string();
+        }
+        if digitos[0..4].to_string() == "0000" {
+            result += " ";
+        } else {
+            result += &digitos[3..4].to_string();
+        }
+        result += &digitos[4..5].to_string();
+        result += ".";
+        result += &digitos[6..7].to_string();
+        result += &digitos[7..8].to_string();
+        result
+    }
+
+    fn aplicar(&mut self) {
+        self.movimiento.mov_comision = fit_pic(round_div(dec_mul(i128::from(self.movimiento.mov_monto), i128::from(self.ws_comision)), 10000), 7, false);
+        if i128::from(self.movimiento.mov_comision) < i128::from(self.ws_minimo) {
+            self.movimiento.mov_comision = self.ws_minimo;
+        }
+        if i128::from(self.movimiento.mov_monto) > 0 {
+            self.movimiento.mov_estado = String::from("APROBADO  ");
+        } else {
+            self.movimiento.mov_estado = String::from("RECHAZADO ");
+        }
+        self.ws_comision_ed = Self::editar_ws_comision_ed(self.movimiento.mov_comision);
+        println!("COMISION {}", self.ws_comision_ed);
+    }
+}
+
+fn dec_mul(left: i128, right: i128) -> i128 {
+    left.checked_mul(right).expect("desbordamiento decimal")
+}
+
+fn round_div(value: i128, divisor: i128) -> i128 {
+    let half = divisor / 2;
+    let biased = if value < 0 {
+        value.checked_sub(half)
+    } else {
+        value.checked_add(half)
+    };
+    biased
+        .and_then(|biased| biased.checked_div(divisor))
+        .expect("desbordamiento decimal o división por cero")
+}
+
+fn narrow(value: i128) -> i64 {
+    i64::try_from(value).expect("desbordamiento decimal: el valor no cabe en i64")
+}
+
+fn fit_pic(value: i128, width: u32, signed: bool) -> i64 {
+    let kept = value % 10i128.pow(width);
+    narrow(if signed { kept } else { kept.abs() })
+}
+
+fn fmt_pic(value: i128, digits: usize, scale: usize, signed: bool) -> String {
+    let width = digits + scale;
+    let text = format!("{:0width$}", value.unsigned_abs());
+    let text = &text[text.len() - width..];
+    let body = if scale > 0 {
+        format!("{}.{}", &text[..digits], &text[digits..])
+    } else {
+        text.to_string()
+    };
+    match (signed, value < 0) {
+        (false, _) => body,
+        (true, true) => format!("-{body}"),
+        (true, false) => format!("+{body}"),
+    }
+}
+
+==== src/main.rs ====
+mod movto;
+mod aplicar;
+
+pub struct Transfer {
+    ori_id: i64,
+    ori_titular: String,
+    ori_saldo: i64,
+    des_id: i64,
+    des_titular: String,
+    des_saldo: i64,
+    ws_saldo_ed: String,
+    movimiento: crate::movto::Movimiento,
+    aplicar: crate::aplicar::Aplicar,
+}
+
+impl Transfer {
+    pub fn new() -> Self {
+        Self {
+            ori_id: 0,
+            ori_titular: String::from("                    "),
+            ori_saldo: 0,
+            des_id: 0,
+            des_titular: String::from("            "),
+            des_saldo: 0,
+            ws_saldo_ed: String::new(),
+            movimiento: crate::movto::Movimiento::new(),
+            aplicar: crate::aplicar::Aplicar::new(),
+        }
+    }
+
+    fn run(&mut self) {
+        self.principal();
+    }
+
+    fn editar_ws_saldo_ed(valor: i64) -> String {
+        let digitos: String = fmt_pic(i128::from(valor), 7, 2, false);
+        let mut result: String = String::from("");
+        if digitos[0..1].to_string() == "0" {
+            result += " ";
+        } else {
+            result += &digitos[0..1].to_string();
+        }
+        if digitos[0..1].to_string() == "0" {
+            result += " ";
+        } else {
+            result += ",";
+        }
+        if digitos[0..2].to_string() == "00" {
+            result += " ";
+        } else {
+            result += &digitos[1..2].to_string();
+        }
+        if digitos[0..3].to_string() == "000" {
+            result += " ";
+        } else {
+            result += &digitos[2..3].to_string();
+        }
+        if digitos[0..4].to_string() == "0000" {
+            result += " ";
+        } else {
+            result += &digitos[3..4].to_string();
+        }
+        if digitos[0..4].to_string() == "0000" {
+            result += " ";
+        } else {
+            result += ",";
+        }
+        if digitos[0..5].to_string() == "00000" {
+            result += " ";
+        } else {
+            result += &digitos[4..5].to_string();
+        }
+        if digitos[0..6].to_string() == "000000" {
+            result += " ";
+        } else {
+            result += &digitos[5..6].to_string();
+        }
+        result += &digitos[6..7].to_string();
+        result += ".";
+        result += &digitos[8..9].to_string();
+        result += &digitos[9..10].to_string();
+        result
+    }
+
+    fn principal(&mut self) {
+        println!("TRANSFERENCIAS FICTICIAS");
+        self.ori_id = 1001;
+        self.ori_titular = String::from("ANA FICTICIA        ");
+        self.ori_saldo = 850000_00;
+        self.des_id = 2002;
+        self.des_titular = String::from("LUIS EJEMPLO");
+        self.des_saldo = 125000_50;
+        println!("[{}] [{}]", self.ori_titular, self.des_titular);
+        self.ws_saldo_ed = Self::editar_ws_saldo_ed(self.ori_saldo);
+        println!("ORIGEN  {}: {}", fmt_pic(i128::from(self.ori_id), 4, 0, false), self.ws_saldo_ed);
+        self.ws_saldo_ed = Self::editar_ws_saldo_ed(self.des_saldo);
+        println!("DESTINO {}: {}", fmt_pic(i128::from(self.des_id), 4, 0, false), self.ws_saldo_ed);
+        self.movimiento.mov_monto = 300000_00;
+        self.aplicar.call(&mut self.movimiento);
+        if self.movimiento.mov_estado == "APROBADO  " {
+            self.ori_saldo = fit_pic(dec_sub(i128::from(self.ori_saldo), dec_add(i128::from(self.movimiento.mov_monto), i128::from(self.movimiento.mov_comision))), 9, false);
+            self.des_saldo = fit_pic(dec_add(i128::from(self.des_saldo), i128::from(self.movimiento.mov_monto)), 9, false);
+        }
+        println!("ESTADO {}", self.movimiento.mov_estado);
+        self.ws_saldo_ed = Self::editar_ws_saldo_ed(self.ori_saldo);
+        println!("ORIGEN  {}: {}", fmt_pic(i128::from(self.ori_id), 4, 0, false), self.ws_saldo_ed);
+        self.ws_saldo_ed = Self::editar_ws_saldo_ed(self.des_saldo);
+        println!("DESTINO {}: {}", fmt_pic(i128::from(self.des_id), 4, 0, false), self.ws_saldo_ed);
+    }
+}
+
+fn main() {
+    Transfer::new().run();
+}
+
+fn dec_add(left: i128, right: i128) -> i128 {
+    left.checked_add(right).expect("desbordamiento decimal")
+}
+
+fn dec_sub(left: i128, right: i128) -> i128 {
+    left.checked_sub(right).expect("desbordamiento decimal")
+}
+
+fn narrow(value: i128) -> i64 {
+    i64::try_from(value).expect("desbordamiento decimal: el valor no cabe en i64")
+}
+
+fn fit_pic(value: i128, width: u32, signed: bool) -> i64 {
+    let kept = value % 10i128.pow(width);
+    narrow(if signed { kept } else { kept.abs() })
+}
+
+fn fmt_pic(value: i128, digits: usize, scale: usize, signed: bool) -> String {
+    let width = digits + scale;
+    let text = format!("{:0width$}", value.unsigned_abs());
+    let text = &text[text.len() - width..];
+    let body = if scale > 0 {
+        format!("{}.{}", &text[..digits], &text[digits..])
+    } else {
+        text.to_string()
+    };
+    match (signed, value < 0) {
+        (false, _) => body,
+        (true, true) => format!("-{body}"),
+        (true, false) => format!("+{body}"),
+    }
+}
+
+==== src/movto.rs ====
+#![allow(dead_code)]
+
+#[derive(Clone)]
+pub struct Movimiento {
+    pub mov_monto: i64,
+    pub mov_comision: i64,
+    pub mov_estado: String,
+}
+
+impl Movimiento {
+    pub fn new() -> Self {
+        Self {
+            mov_monto: 0,
+            mov_comision: 0,
+            mov_estado: String::from("          "),
+        }
+    }
+}
