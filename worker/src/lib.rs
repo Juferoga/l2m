@@ -1,4 +1,3 @@
-// medición temporal de CI (#113), se quita antes de mergear
 pub mod catalog;
 pub mod cli;
 pub mod config;
