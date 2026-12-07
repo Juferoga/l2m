@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use anyhow::Result;
@@ -127,6 +127,7 @@ async fn serve() -> Result<()> {
         );
     }
     let tracer = start_tracing(&config);
+    LazyLock::force(&METRICS);
     let store =
         Store::connect(&config.database_url, (config.concurrency as u32 * 2).max(4)).await?;
     let valkey = Valkey::connect(&config.valkey_url).await?;

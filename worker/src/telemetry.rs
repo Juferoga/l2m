@@ -24,6 +24,7 @@ use tracing_subscriber::layer;
 use tracing_subscriber::registry::LookupSpan;
 
 use crate::config::Config;
+use crate::model::{JobStatus, SourceLanguage, TargetLanguage};
 
 pub struct Metrics {
     pub registry: Registry,
@@ -74,6 +75,18 @@ fn histogram_vec(
     metric
 }
 
+const FINISHED: [JobStatus; 2] = [JobStatus::Done, JobStatus::Failed];
+
+fn prime_jobs(jobs: &IntCounterVec) {
+    for status in FINISHED {
+        for source in SourceLanguage::ALL {
+            for target in TargetLanguage::ALL {
+                jobs.with_label_values(&[status.as_str(), source.as_str(), target.as_str()]);
+            }
+        }
+    }
+}
+
 impl Metrics {
     fn new() -> Self {
         let registry = Registry::new_custom(Some("migrador".into()), None).expect("registry");
@@ -98,13 +111,15 @@ impl Metrics {
         registry
             .register(Box::new(coverage.clone()))
             .expect("register");
+        let jobs = counter_vec(
+            &registry,
+            "jobs_total",
+            "Traducciones terminadas",
+            &["status", "source", "target"],
+        );
+        prime_jobs(&jobs);
         Self {
-            jobs: counter_vec(
-                &registry,
-                "jobs_total",
-                "Traducciones terminadas",
-                &["status", "source", "target"],
-            ),
+            jobs,
             job_duration: histogram_vec(
                 &registry,
                 "job_duration_seconds",
@@ -676,6 +691,40 @@ mod tests {
         assert!(start_logs(&config, false).is_none());
         let provider = start_logs(&config, true).expect("proveedor");
         assert!(provider.shutdown().is_ok());
+    }
+
+    #[test]
+    fn jobs_series_start_at_zero() {
+        let jobs = prometheus::IntCounterVec::new(
+            prometheus::Opts::new("jobs_total", "prueba"),
+            &["status", "source", "target"],
+        )
+        .expect("counter");
+        super::prime_jobs(&jobs);
+        for status in ["done", "failed"] {
+            for source in ["cobol", "delphi"] {
+                for target in ["java", "node", "python", "go", "rust"] {
+                    let series = jobs
+                        .get_metric_with_label_values(&[status, source, target])
+                        .expect("serie");
+                    assert_eq!(series.get(), 0, "{status} {source} {target}");
+                }
+            }
+        }
+        let families = prometheus::core::Collector::collect(&jobs);
+        assert_eq!(families[0].get_metric().len(), 20);
+    }
+
+    #[test]
+    fn metrics_expose_every_jobs_series() {
+        let text = METRICS.render();
+        assert!(text.contains("# TYPE migrador_jobs_total counter"), "{text}");
+        assert!(
+            text.contains(
+                "migrador_jobs_total{source=\"delphi\",status=\"failed\",target=\"rust\"}"
+            ),
+            "{text}"
+        );
     }
 
     #[test]
