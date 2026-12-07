@@ -33,8 +33,8 @@ En un archivo suelto, `COBOL-CALL` genera un stub que falla al ejecutarse; en un
 | `COBOL-EXEC-SQL` | warning | WHENEVER, SQL dinámico, WHERE CURRENT OF o variables host no soportadas |
 | `COBOL-SQL-PARTIAL` | warning | Se ignoró INCLUDE SQLCA, FOR UPDATE o WITH HOLD |
 | `COBOL-FILE-IO` | warning | Requiere capa de archivos |
-| `COBOL-OCCURS` | warning | OCCURS en grupo, anidado o con DEPENDING ON |
-| `COBOL-LEVEL88`, `COBOL-UNDECLARED` | info | Nivel 88 expandido; variable con tipo inferido |
+| `COBOL-OCCURS` | warning | OCCURS en grupo, anidado o con DEPENDING ON; nivel 88 de un elemento de OCCURS usado sin subíndice |
+| `COBOL-LEVEL88`, `COBOL-UNDECLARED` | info | Nivel 88 expandido (con subíndice si cuelga de un elemento de OCCURS); variable con tipo inferido |
 | `DELPHI-POINTER`, `DELPHI-WITH`, `DELPHI-CLASS`, `DELPHI-VAR-PARAM` | warning | Sin equivalente seguro (en clases: varias interfaces, genéricos de la RTL, `class of`, eventos, `is`/`as`, sobrecarga) |
 | `DELPHI-ASM` | error | Ensamblador en línea |
 | `COBOL-UNKNOWN`, `DELPHI-UNKNOWN` | warning | Sentencia no soportada |

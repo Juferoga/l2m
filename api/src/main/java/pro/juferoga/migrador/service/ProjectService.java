@@ -31,6 +31,7 @@ import pro.juferoga.migrador.model.OutboxMessage;
 import pro.juferoga.migrador.model.Page;
 import pro.juferoga.migrador.model.ProjectArchive;
 import pro.juferoga.migrador.model.ProjectDownload;
+import pro.juferoga.migrador.model.ProjectFile;
 import pro.juferoga.migrador.model.ProjectJob;
 import pro.juferoga.migrador.model.ProjectRequest;
 import pro.juferoga.migrador.model.ProjectUpload;
@@ -188,7 +189,7 @@ public class ProjectService {
         return download(repository.findByIdAnyOwner(id));
     }
 
-    private static ProjectDownload download(Optional<ProjectJob> found) {
+    private ProjectDownload download(Optional<ProjectJob> found) {
         ProjectJob job = found.orElseThrow(() -> new NotFoundException("No existe el proyecto"));
         if (!JobStatus.DONE.value().equals(job.status())) {
             throw new ConflictException("El proyecto no esta terminado (estado " + job.status() + ")");
@@ -198,7 +199,8 @@ public class ProjectService {
             throw new ConflictException("El proyecto no tiene archivos generados");
         }
         String fileName = job.request().projectName() + "-" + job.request().targetLanguage() + ".zip";
-        return new ProjectDownload(fileName, ProjectZipWriter.write(files, job.finishedAt()));
+        List<ProjectFile> uploaded = ProjectFilesJson.read(repository.uploadedFiles(job.id()).orElse(null));
+        return new ProjectDownload(fileName, ProjectZipWriter.write(files, uploaded, job.finishedAt()));
     }
 
     static String validate(ProjectUpload upload) {

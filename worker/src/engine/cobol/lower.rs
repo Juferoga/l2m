@@ -3013,7 +3013,7 @@ impl Lower<'_> {
 
     fn reference(&mut self, reference: &ast::Ref) -> R<Expr> {
         if let Some(Sym::Cond { .. }) = self.syms.get(&reference.name) {
-            return self.cond_name(&reference.name);
+            return self.cond_name(reference);
         }
         if let Some(bounds) = &reference.slice {
             let whole = ast::Ref {
@@ -3031,20 +3031,36 @@ impl Lower<'_> {
         })
     }
 
-    fn cond_name(&mut self, name: &str) -> R<Expr> {
+    fn cond_target(&mut self, reference: &ast::Ref, parent: &str) -> R<Place> {
+        let name = &reference.name;
+        if reference.refmod || reference.slice.is_some() {
+            return skip(
+                Code::CobolUnknown,
+                format!("La modificación de referencia sobre la condición {name} no se traduce"),
+            );
+        }
+        let (var, array) = self.field(parent)?;
+        if array && reference.subscripts.is_empty() {
+            return skip(
+                Code::CobolOccurs,
+                format!("La condición {name} depende del arreglo {parent} y no tiene subíndice"),
+            );
+        }
+        let index = self.subscript(reference, array)?;
+        Ok(Place { var, index })
+    }
+
+    fn cond_name(&mut self, reference: &ast::Ref) -> R<Expr> {
+        let name = reference.name.as_str();
         let Some(Sym::Cond { parent, values }) = self.syms.get(name) else {
             return skip(Code::CobolUnknown, format!("{name} no es una condición"));
         };
         let parent = parent.clone();
         let values = values.clone();
-        let (var, array) = self.field(&parent)?;
-        if array {
-            return skip(
-                Code::CobolOccurs,
-                format!("La condición {name} depende del arreglo {parent}"),
-            );
-        }
-        let ty = self.program.var(var).ty.clone();
+        let target = self.cond_target(reference, &parent)?;
+        let var = target.var;
+        let subject = target.as_expr();
+        let ty = target.ty(&self.program);
         let mut result: Option<Expr> = None;
         for (low, high) in values {
             let Some(low) = literal_value(&low, &ty) else {
@@ -3056,12 +3072,12 @@ impl Lower<'_> {
             let cond = match high.and_then(|high| literal_value(&high, &ty)) {
                 Some(high) => Expr::binary(
                     BinOp::And,
-                    Expr::binary(BinOp::Ge, Expr::Var(var), low),
-                    Expr::binary(BinOp::Le, Expr::Var(var), high),
+                    Expr::binary(BinOp::Ge, subject.clone(), low),
+                    Expr::binary(BinOp::Le, subject.clone(), high),
                 ),
                 None => {
                     let low = self.fit(var, low);
-                    Expr::binary(BinOp::Eq, Expr::Var(var), low)
+                    Expr::binary(BinOp::Eq, subject.clone(), low)
                 }
             };
             result = Some(match result {
@@ -3305,7 +3321,7 @@ impl Lower<'_> {
             ast::Expr::Ref(reference)
                 if matches!(self.syms.get(&reference.name), Some(Sym::Cond { .. })) =>
             {
-                self.cond_name(&reference.name)
+                self.cond_name(reference)
             }
             other => {
                 let value = self.expr(other, Ctx::Value)?;
@@ -3652,20 +3668,17 @@ impl Lower<'_> {
                 }
                 let parent = parent.clone();
                 let first = values.first().map(|(low, _)| low.clone());
-                let (var, array) = self.field(&parent)?;
-                if array {
-                    return skip(Code::CobolOccurs, format!("{parent} es un arreglo"));
-                }
-                let ty = self.program.var(var).ty.clone();
+                let place = self.cond_target(target, &parent)?;
+                let ty = place.ty(&self.program);
                 let Some(value) = first.and_then(|low| literal_value(&low, &ty)) else {
                     return skip(
                         Code::CobolUnknown,
                         format!("La condición {} no tiene valor asignable", target.name),
                     );
                 };
-                let value = self.fit(var, value);
+                let value = self.fit(place.var, value);
                 out.push(Stmt::Assign {
-                    place: Place::scalar(var),
+                    place,
                     value,
                     round: Round::Truncate,
                 });

@@ -43,6 +43,10 @@ public final class ProjectArchiveReader {
             "cobol", Set.of("cbl", "cob", "cpy", "cobol"),
             "delphi", Set.of("pas", "dpr", "inc"));
 
+    public static final Set<String> DATA_EXTENSIONS = Set.of("csv", "txt", "dat", "json");
+    public static final int MAX_DATA_FILE_BYTES = 256 * 1024;
+    public static final long MAX_DATA_BYTES = 1024L * 1024;
+
     private static final int EOCD_SIGNATURE = 0x06054b50;
     private static final int CEN_SIGNATURE = 0x02014b50;
     private static final int LOC_SIGNATURE = 0x04034b50;
@@ -91,16 +95,27 @@ public final class ProjectArchiveReader {
         }
         long total = 0;
         long sourceBytes = 0;
+        long dataBytes = 0;
         int lines = 0;
         int accepted = 0;
         List<ProjectFile> files = new ArrayList<>();
         for (Entry entry : kept) {
-            boolean source = extensions.contains(extension(entry.name()));
+            String extension = extension(entry.name());
+            boolean source = extensions.contains(extension);
+            boolean data = !source && DATA_EXTENSIONS.contains(extension);
             long remaining = MAX_TOTAL_BYTES - total;
-            Extracted extracted = extract(zip, entry, source ? MAX_FILE_BYTES : Long.MAX_VALUE, remaining, source);
+            long keepLimit = source ? MAX_FILE_BYTES
+                    : data ? Math.min(MAX_DATA_FILE_BYTES, MAX_DATA_BYTES - dataBytes) : -1;
+            Extracted extracted = extract(zip, entry, source ? MAX_FILE_BYTES : Long.MAX_VALUE, remaining, keepLimit);
             total += extracted.size();
             if (!source) {
-                files.add(ProjectFile.ignored(entry.name()));
+                String text = data ? dataText(extracted.data()) : null;
+                if (text == null) {
+                    files.add(ProjectFile.ignored(entry.name()));
+                } else {
+                    dataBytes += extracted.size();
+                    files.add(ProjectFile.data(entry.name(), text));
+                }
                 continue;
             }
             String content = SourceText.stripTrailingEof(decode(extracted.data()));
@@ -296,7 +311,7 @@ public final class ProjectArchiveReader {
     private record Extracted(byte[] data, long size) {
     }
 
-    private static Extracted extract(byte[] zip, Entry entry, long fileLimit, long totalRemaining, boolean keep) {
+    private static Extracted extract(byte[] zip, Entry entry, long fileLimit, long totalRemaining, long keepLimit) {
         long offset = entry.localOffset();
         if (offset + LOC_SIZE > zip.length || u32(zip, (int) offset) != LOC_SIGNATURE) {
             throw UploadRejectedException.archive("zip_invalid", describe(entry) + ": cabecera local corrupta");
@@ -320,7 +335,7 @@ public final class ProjectArchiveReader {
         if (dataEnd > zip.length) {
             throw UploadRejectedException.archive("zip_invalid", describe(entry) + ": datos fuera de rango");
         }
-        Meter meter = new Meter(entry, fileLimit, totalRemaining, keep);
+        Meter meter = new Meter(entry, fileLimit, totalRemaining, keepLimit);
         if (entry.method() == STORED) {
             if (entry.compressedSize() != entry.size()) {
                 throw UploadRejectedException.archive("zip_invalid", describe(entry) + ": tamanos inconsistentes");
@@ -367,15 +382,17 @@ public final class ProjectArchiveReader {
         private final Entry entry;
         private final long fileLimit;
         private final long totalRemaining;
-        private final ByteArrayOutputStream out;
+        private final long keepLimit;
+        private ByteArrayOutputStream out;
         private final CRC32 crc = new CRC32();
         private long produced;
 
-        private Meter(Entry entry, long fileLimit, long totalRemaining, boolean keep) {
+        private Meter(Entry entry, long fileLimit, long totalRemaining, long keepLimit) {
             this.entry = entry;
             this.fileLimit = fileLimit;
             this.totalRemaining = totalRemaining;
-            this.out = keep ? new ByteArrayOutputStream() : null;
+            this.keepLimit = keepLimit;
+            this.out = keepLimit >= 0 ? new ByteArrayOutputStream() : null;
         }
 
         private void accept(byte[] data, int offset, int length, long consumed) {
@@ -393,10 +410,30 @@ public final class ProjectArchiveReader {
                         describe(entry) + ": supera el maximo de 64 KiB");
             }
             crc.update(data, offset, length);
+            if (out != null && produced > keepLimit) {
+                out = null;
+            }
             if (out != null) {
                 out.write(data, offset, length);
             }
         }
+    }
+
+    static String dataText(byte[] data) {
+        if (data == null) {
+            return null;
+        }
+        String text;
+        try {
+            text = StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(data))
+                    .toString();
+        } catch (CharacterCodingException exception) {
+            return null;
+        }
+        return SourceText.problem(text) == null ? text : null;
     }
 
     static String decode(byte[] data) {
