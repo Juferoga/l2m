@@ -5,7 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use migrador_worker::model::TargetLanguage;
+use migrador_worker::engine::project::{ProjectRequest, translate_project};
+use migrador_worker::model::{ProjectFile, SourceLanguage, TargetLanguage};
 
 use common::{JDBC_STUBS, cases, translate};
 
@@ -79,6 +80,101 @@ fn check(command: &mut Command, label: &str, failures: &mut Vec<String>) {
         )),
         Err(error) => failures.push(format!("{label}: {error}")),
     }
+}
+
+fn gofmt(dir: &Path, label: &str, failures: &mut Vec<String>) {
+    match Command::new("gofmt").arg("-l").arg(dir).output() {
+        Ok(output) if output.status.success() && output.stdout.is_empty() => {}
+        Ok(output) => failures.push(format!(
+            "{label}: gofmt -l\n{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        )),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => failures.push(format!("{label}: gofmt: {error}")),
+    }
+}
+
+fn project_files(dir: &Path, base: &Path, out: &mut Vec<ProjectFile>) {
+    let mut entries: Vec<PathBuf> = fs::read_dir(dir)
+        .expect("carpeta")
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .collect();
+    entries.sort();
+    for path in entries {
+        let relative = path
+            .strip_prefix(base)
+            .expect("ruta")
+            .to_string_lossy()
+            .replace('\\', "/");
+        if path.is_dir() {
+            if relative != "standalone" {
+                project_files(&path, base, out);
+            }
+            continue;
+        }
+        if matches!(relative.as_str(), "Makefile" | "expected-output.txt") {
+            continue;
+        }
+        out.push(ProjectFile {
+            path: relative,
+            content: fs::read_to_string(&path).expect("fuente"),
+        });
+    }
+}
+
+#[test]
+#[ignore]
+fn generated_go_projects_pass_gofmt() {
+    if Command::new("gofmt").arg("-l").arg(".").output().is_err() {
+        eprintln!("gofmt no instalado, se omitió");
+        return;
+    }
+    let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../samples");
+    let mut projects: Vec<PathBuf> = fs::read_dir(&samples)
+        .expect("samples")
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.join("expected-output.txt").exists())
+        .collect();
+    projects.sort();
+    assert!(!projects.is_empty());
+    let root = std::env::temp_dir().join(format!("migrador-gofmt-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let mut failures = Vec::new();
+    for project in projects {
+        let name = project
+            .file_name()
+            .expect("nombre")
+            .to_string_lossy()
+            .into_owned();
+        let mut files = Vec::new();
+        project_files(&project, &project, &mut files);
+        let source = if files.iter().any(|file| file.path.ends_with(".pas")) {
+            SourceLanguage::Delphi
+        } else {
+            SourceLanguage::Cobol
+        };
+        let request = ProjectRequest {
+            source,
+            target: TargetLanguage::Go,
+            name: name.clone(),
+            files,
+            ignored: Vec::new(),
+        };
+        let translation = translate_project(&request, None).expect("proyecto");
+        let dir = root.join(&name);
+        for file in translation
+            .result
+            .files
+            .iter()
+            .filter(|file| file.path.ends_with(".go"))
+        {
+            write(&dir.join(&file.path), &file.content);
+        }
+        gofmt(&dir, &name, &mut failures);
+    }
+    let _ = fs::remove_dir_all(&root);
+    assert!(failures.is_empty(), "gofmt:\n{}", failures.join("\n"));
 }
 
 fn write(path: &Path, content: &str) {
@@ -161,6 +257,7 @@ fn generated_code_compiles() {
                             &label,
                             &mut failures,
                         );
+                        gofmt(module, &label, &mut failures);
                         counts[3] += 1;
                     }
                 }
