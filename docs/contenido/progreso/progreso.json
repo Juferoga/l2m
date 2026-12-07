@@ -1385,6 +1385,76 @@
         "Publicar sin licencia"
       ],
       "razon": "Convicción del autor: el software mejora cuando es libre y el copyleft garantiza que las mejoras derivadas sigan abiertas. Sin licencia el código no se puede reutilizar legalmente. Una auditoría previa con gitleaks y trufflehog no encontró secretos y los nombres de máquinas pasaron a variables"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Flujo de ramas",
+      "eleccion": "Git flow: una rama feature/* por componente con PR hacia develop, release/1.0.0 hacia main y tag v1.0.0; main y develop protegidas con el check ci-ok",
+      "alternativas": [
+        "Trunk-based con PR directo a main",
+        "Publicar todo en un solo commit"
+      ],
+      "razon": "Cada componente entra con su PR, su CI y los issues que cierra, y la protección impide integrar con el CI en rojo. La historia se publicó por componente con fechas reales; el proceso completo está en esta página"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "CI en un monorepo",
+      "eleccion": "Un job por componente que corre solo si cambió su carpeta (paths-filter) y un job ci-ok que resume todo y es el único check obligatorio",
+      "alternativas": [
+        "Correr todo en cada PR",
+        "Un workflow por componente"
+      ],
+      "razon": "Los PR por componente quedan en verde aunque los demás no hayan llegado, y en main y develop corre todo. El CI atrapó dos dependencias entre carpetas en el PR del motor (pruebas que leían samples/ y tools/), que se corrigieron en el mismo PR"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Calidad con SonarCloud",
+      "eleccion": "Tres proyectos públicos (API, motor, front) analizados desde el CI con cobertura, más triage explícito de falsos positivos",
+      "alternativas": [
+        "Análisis automático de SonarCloud sin cobertura",
+        "SonarQube local solamente"
+      ],
+      "razon": "Cada componente tiene su quality gate y su badge. Se corrigieron los hallazgos reales (credencial por defecto en el motor, SecureRandom reutilizable, regex sin retroceso) y se marcaron con justificación 7 SQL con parámetros y 8 records con arreglos; el motor analiza Rust de forma nativa"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Actualizaciones de Dependabot",
+      "eleccion": "Probar cada actualización en un stack desechable antes de integrarla; aceptar Grafana 13, Prometheus 3.16, Caddy 2.11 y Jaeger 1.76 y rechazar MySQL 26.10",
+      "alternativas": [
+        "Integrar todo lo que proponga Dependabot",
+        "Posponer todas las actualizaciones"
+      ],
+      "razon": "MySQL 26.10 no arranca sobre un volumen de 8.4.13 (Cannot upgrade from 80413 to 261000); funciona pasando por la LTS 9.7 y Flyway solo está verificado hasta 9.4. Dependabot ya no propone saltos mayores de MySQL; el cambio irá planeado para dev y prod juntos"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Dominio de la documentación",
+      "eleccion": "docs.l2m.juferoga.pro con GitHub Pages y dominio propio",
+      "alternativas": [
+        "juferoga.pro/l2m/ (exige que el sitio de usuario sea el portafolio)",
+        "Servir los docs desde la VM"
+      ],
+      "razon": "Pages solo sirve proyectos bajo el dominio del sitio de usuario; un subdominio propio no depende del portafolio ni de la VM. El registro DNS se creó después de configurar Pages para no dejar un CNAME reclamable"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Observabilidad para terceros",
+      "eleccion": "Copia pública de solo lectura del dashboard en Grafana Cloud, sin variables ni paneles de logs y trazas",
+      "alternativas": [
+        "Dashboard completo detrás de login",
+        "Capturas estáticas en los docs"
+      ],
+      "razon": "Cualquiera ve métricas en vivo sin cuenta; los logs y trazas pueden contener identidades y atributos de las peticiones, por eso quedan solo en el dashboard privado"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Despliegue continuo",
+      "eleccion": "Diseño para v1.1.0: la VM consulta el último release, verifica la firma keyless de cosign con la identidad exacta del workflow, despliega por digest y revierte si el health check falla",
+      "alternativas": [
+        "Workflow que entra por SSH a la VM con credenciales de la nube",
+        "Desplegar por tag mutable (latest o vX)"
+      ],
+      "razon": "Un tag se puede reasignar y suplantar una imagen; el digest es inmutable y la firma liga la imagen al workflow del repo desde un tag protegido. Con pull, GitHub no guarda credenciales de la nube"
     }
   ]
 }
