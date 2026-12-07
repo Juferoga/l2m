@@ -245,7 +245,7 @@ services:
   grafana:
     <<: *hardening
     profiles: ["observabilidad-local"]
-    image: grafana/grafana:11.3.1
+    image: grafana/grafana:13.3.2
     environment:
       GF_SERVER_ROOT_URL: https://${MIGRADOR_HOST}/grafana/
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
