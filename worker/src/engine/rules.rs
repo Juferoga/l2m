@@ -511,8 +511,6 @@ impl Tracker {
         dropped.1 += 1;
     }
 
-    /// Marca como bloqueante el pendiente `code` de la línea `line`: el
-    /// código generado no se comporta igual al original hasta resolverlo.
     pub fn escalate(&mut self, code: &str, line: usize, reason: &str) {
         for warning in &mut self.warnings {
             if warning.line == line as u64

@@ -35,7 +35,6 @@ function sortValue(project: ProjectJob, column: string): string | number {
     case 'coverage':
       return project.metrics?.coverage ?? -1;
     case 'warnings':
-      // Los bloqueantes pesan más que cualquier cantidad de pendientes informativos.
       return (project.metrics?.blocking ?? 0) * 1_000_000 + (project.metrics?.warnings ?? 0);
     case 'totalMs':
       return project.metrics?.totalMs ?? -1;

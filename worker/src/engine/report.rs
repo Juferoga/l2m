@@ -18,7 +18,6 @@ pub fn coverage(translated: u64, statements: u64) -> f64 {
     (ratio * 10_000.0).round() / 10_000.0
 }
 
-/// Pendientes que cambian el flujo de control del programa.
 pub fn blocking<'a>(severities: impl IntoIterator<Item = &'a Severity>) -> u64 {
     severities
         .into_iter()
@@ -26,7 +25,6 @@ pub fn blocking<'a>(severities: impl IntoIterator<Item = &'a Severity>) -> u64 {
         .count() as u64
 }
 
-/// Cola del resumen cuando hay pendientes bloqueantes; vacía si no hay.
 pub fn blocking_note(count: u64) -> String {
     if count == 0 {
         return String::new();

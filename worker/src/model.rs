@@ -97,8 +97,6 @@ pub enum Severity {
     Info,
     Warning,
     Error,
-    /// Pendiente que cambia el flujo de control: el código generado no se
-    /// comporta igual al original hasta que se resuelva.
     Blocking,
 }
 

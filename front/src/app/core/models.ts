@@ -30,7 +30,6 @@ export interface JobMetrics {
   statementsTranslated: number;
   rulesApplied: number;
   warnings: number;
-  /** Pendientes bloqueantes; no viene en los reportes anteriores al motor 3.0.9. */
   blocking?: number;
   coverage: number;
 }
@@ -111,7 +110,6 @@ export interface ProjectMetrics {
   statementsTranslated: number;
   rulesApplied: number;
   warnings: number;
-  /** Pendientes bloqueantes; no viene en los reportes anteriores al motor 3.0.9. */
   blocking?: number;
   coverage: number;
 }
@@ -339,7 +337,6 @@ const STATUS_LABELS: Readonly<Record<string, string>> = {
   debug: 'Detalle',
 };
 
-/** Pendientes que cambian el flujo de control del programa migrado. */
 export function blockingCount(warnings: readonly Pick<ReportWarning, 'severity'>[] | null | undefined): number {
   return (warnings ?? []).filter((warning) => warning.severity === 'blocking').length;
 }

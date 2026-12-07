@@ -31,7 +31,6 @@ function sortValue(job: Job, column: string): string | number {
     case 'coverage':
       return job.metrics?.coverage ?? -1;
     case 'warnings':
-      // Los bloqueantes pesan más que cualquier cantidad de pendientes informativos.
       return (job.metrics?.blocking ?? 0) * 1_000_000 + (job.metrics?.warnings ?? 0);
     case 'totalMs':
       return job.metrics?.totalMs ?? -1;

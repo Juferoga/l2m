@@ -1,11 +1,3 @@
-//! Pendientes bloqueantes: los TODO que cambian el flujo de control.
-//!
-//! Un pendiente informativo deja una sentencia sin traducir, pero el resto del
-//! programa sigue el mismo camino que el original. Uno bloqueante no: un IF de
-//! guarda con EXIT PARAGRAPH que queda como TODO deja pasar datos que el
-//! original descartaba, y un ciclo cuyo único avance quedó en un TODO no
-//! termina. Este módulo los detecta y los marca en el reporte.
-
 use std::collections::{BTreeSet, HashMap};
 
 use super::Sym;
@@ -20,8 +12,6 @@ pub(super) const UNKNOWN_REASON: &str = "una división o declaración que no se 
 
 pub(super) const LOOP_REASON: &str = "es el único avance del ciclo que lo contiene; sin traducirlo, el ciclo no termina o no repite como el original";
 
-/// La primera sentencia que corta el flujo dentro de `stmt` (ella incluida),
-/// con el nombre COBOL que se muestra en el reporte.
 pub(super) fn control_flow(stmt: &ast::Stmt) -> Option<&'static str> {
     find(stmt, false)
 }
@@ -38,8 +28,6 @@ fn find(stmt: &ast::Stmt, in_perform: bool) -> Option<&'static str> {
             ExitKind::Paragraph => Some("EXIT PARAGRAPH"),
             ExitKind::Section => Some("EXIT SECTION"),
             ExitKind::Program => Some("EXIT PROGRAM"),
-            // EXIT PERFORM dentro de un PERFORM en línea que también quedó en
-            // el TODO solo sale de ese PERFORM.
             ExitKind::Perform | ExitKind::Cycle if !in_perform => Some("EXIT PERFORM"),
             _ => None,
         },
@@ -64,8 +52,6 @@ fn first_word(text: &str) -> String {
         .to_ascii_uppercase()
 }
 
-/// Busca un salto en el texto de una sentencia que no se pudo analizar,
-/// sin mirar dentro de los literales.
 fn scan(text: &str) -> Option<&'static str> {
     let mut plain = String::with_capacity(text.len());
     let mut quote = None;
@@ -103,9 +89,6 @@ fn scan(text: &str) -> Option<&'static str> {
     None
 }
 
-/// Marca como bloqueantes los TODO que eran el único avance de un ciclo
-/// `PERFORM UNTIL`: dentro del ciclo (o de los párrafos que invoca) nada
-/// traducido cambia las variables de la condición ni sale de él.
 pub(super) fn loops(program: &Program, syms: &HashMap<String, Sym>, tracker: &mut Tracker) {
     let mut bodies: Vec<&[Stmt]> = vec![&program.entry];
     bodies.extend(
@@ -197,7 +180,6 @@ fn check(
     }
 }
 
-/// `name` aparece como palabra COBOL completa en `text`.
 fn mentions(text: &str, name: &str) -> bool {
     let word = |ch: char| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_';
     text.match_indices(name).any(|(start, _)| {
@@ -211,7 +193,6 @@ struct Walk<'a> {
     program: &'a Program,
     vars: &'a BTreeSet<VarId>,
     seen: BTreeSet<RoutineId>,
-    /// Algo traducido cambia la condición o sale del ciclo.
     advances: bool,
     todos: Vec<(&'static str, usize, &'a str)>,
 }
@@ -222,9 +203,6 @@ impl<'a> Walk<'a> {
             .any(|arg| self.vars.iter().any(|var| arg.mentions(*var)))
     }
 
-    /// `depth` cuenta los ciclos anidados (un `break` solo sale del más
-    /// interno); `direct` es falso dentro de un párrafo invocado, donde un
-    /// `return` vuelve al ciclo en vez de salir de él.
     fn block(&mut self, stmts: &'a [Stmt], depth: usize, direct: bool) {
         for stmt in stmts {
             if self.advances {

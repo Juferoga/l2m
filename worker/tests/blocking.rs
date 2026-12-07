@@ -1,6 +1,3 @@
-//! Pendientes bloqueantes (#135): los TODO que cambian el flujo de control se
-//! marcan con severidad `blocking`, separados de los informativos.
-
 use migrador_worker::engine::{Options, Request, translate};
 use migrador_worker::model::{Severity, SourceLanguage, TargetLanguage, Warning};
 
