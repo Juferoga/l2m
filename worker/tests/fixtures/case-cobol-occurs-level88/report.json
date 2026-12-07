@@ -9,9 +9,9 @@
           "title": "IF / ELSE / END-IF a if/else",
           "count": 3,
           "lines": [
-            79,
-            84,
-            104
+            78,
+            83,
+            103
           ]
         },
         {
@@ -19,19 +19,19 @@
           "title": "DISPLAY a logger",
           "count": 13,
           "lines": [
-            102,
-            112,
-            118,
-            126,
-            128,
-            130,
+            101,
+            111,
+            117,
+            125,
+            127,
+            129,
+            132,
             133,
             134,
             135,
             136,
             137,
-            138,
-            139
+            138
           ]
         },
         {
@@ -39,6 +39,7 @@
           "title": "MOVE / SET / INITIALIZE a asignación",
           "count": 37,
           "lines": [
+            41,
             42,
             43,
             44,
@@ -68,14 +69,13 @@
             68,
             69,
             70,
-            71,
+            73,
             74,
-            75,
-            80,
-            85,
-            92,
-            110,
-            116
+            79,
+            84,
+            91,
+            109,
+            115
           ]
         },
         {
@@ -83,14 +83,14 @@
           "title": "Aritmética COBOL a expresiones",
           "count": 8,
           "lines": [
-            89,
-            98,
-            100,
+            88,
+            97,
+            99,
+            104,
             105,
-            106,
-            109,
-            111,
-            117
+            108,
+            110,
+            116
           ]
         },
         {
@@ -98,15 +98,15 @@
           "title": "PERFORM a llamadas y ciclos",
           "count": 9,
           "lines": [
+            32,
             33,
-            34,
-            36,
-            38,
-            72,
-            81,
-            86,
-            93,
-            122
+            35,
+            37,
+            71,
+            80,
+            85,
+            92,
+            121
           ]
         },
         {
@@ -114,8 +114,8 @@
           "title": "EVALUATE a switch / if-else",
           "count": 2,
           "lines": [
-            96,
-            124
+            95,
+            123
           ]
         },
         {
@@ -123,8 +123,9 @@
           "title": "WORKING-STORAGE a campos tipados",
           "count": 23,
           "lines": [
+            5,
             6,
-            7,
+            9,
             10,
             11,
             12,
@@ -144,8 +145,7 @@
             26,
             27,
             28,
-            29,
-            30
+            29
           ]
         },
         {
@@ -153,14 +153,14 @@
           "title": "Párrafos y secciones a métodos",
           "count": 8,
           "lines": [
-            32,
-            41,
-            78,
-            82,
-            87,
-            94,
-            115,
-            121
+            31,
+            40,
+            77,
+            81,
+            86,
+            93,
+            114,
+            120
           ]
         },
         {
@@ -168,7 +168,7 @@
           "title": "STOP RUN / GOBACK a return o salida",
           "count": 1,
           "lines": [
-            39
+            38
           ]
         },
         {
@@ -176,49 +176,49 @@
           "title": "Funciones intrínsecas a funciones del destino",
           "count": 1,
           "lines": [
-            118
+            117
           ]
         }
       ],
       "warnings": [
         {
-          "line": 9,
+          "line": 8,
           "code": "COBOL-OCCURS",
           "severity": "warning",
           "message": "OCCURS en el grupo WS-PEDIDO se tradujo como arreglos paralelos"
         },
         {
-          "line": 12,
+          "line": 11,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "CANAL-WEB se expande como comparación sobre WS-CANAL"
         },
         {
-          "line": 13,
+          "line": 12,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "CANAL-TIENDA se expande como comparación sobre WS-CANAL"
         },
         {
-          "line": 15,
+          "line": 14,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PRIORIDAD-ALTA se expande como comparación sobre WS-PRIORIDAD"
         },
         {
-          "line": 20,
+          "line": 19,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-PENDIENTE se expande como comparación sobre WS-ESTADO"
         },
         {
-          "line": 21,
+          "line": 20,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-OK se expande como comparación sobre WS-ESTADO"
         },
         {
-          "line": 22,
+          "line": 21,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-MALO se expande como comparación sobre WS-ESTADO"
@@ -229,7 +229,7 @@
     "metrics": {
       "coverage": 1.0,
       "warnings": 7,
-      "linesIn": 139,
+      "linesIn": 138,
       "linesOut": 175,
       "statements": 99,
       "statementsTranslated": 99,
@@ -246,9 +246,9 @@
           "title": "IF / ELSE / END-IF a if/else",
           "count": 3,
           "lines": [
-            79,
-            84,
-            104
+            78,
+            83,
+            103
           ]
         },
         {
@@ -256,19 +256,19 @@
           "title": "DISPLAY a logger",
           "count": 13,
           "lines": [
-            102,
-            112,
-            118,
-            126,
-            128,
-            130,
+            101,
+            111,
+            117,
+            125,
+            127,
+            129,
+            132,
             133,
             134,
             135,
             136,
             137,
-            138,
-            139
+            138
           ]
         },
         {
@@ -276,6 +276,7 @@
           "title": "MOVE / SET / INITIALIZE a asignación",
           "count": 37,
           "lines": [
+            41,
             42,
             43,
             44,
@@ -305,14 +306,13 @@
             68,
             69,
             70,
-            71,
+            73,
             74,
-            75,
-            80,
-            85,
-            92,
-            110,
-            116
+            79,
+            84,
+            91,
+            109,
+            115
           ]
         },
         {
@@ -320,14 +320,14 @@
           "title": "Aritmética COBOL a expresiones",
           "count": 8,
           "lines": [
-            89,
-            98,
-            100,
+            88,
+            97,
+            99,
+            104,
             105,
-            106,
-            109,
-            111,
-            117
+            108,
+            110,
+            116
           ]
         },
         {
@@ -335,15 +335,15 @@
           "title": "PERFORM a llamadas y ciclos",
           "count": 9,
           "lines": [
+            32,
             33,
-            34,
-            36,
-            38,
-            72,
-            81,
-            86,
-            93,
-            122
+            35,
+            37,
+            71,
+            80,
+            85,
+            92,
+            121
           ]
         },
         {
@@ -351,8 +351,8 @@
           "title": "EVALUATE a switch / if-else",
           "count": 2,
           "lines": [
-            96,
-            124
+            95,
+            123
           ]
         },
         {
@@ -360,8 +360,9 @@
           "title": "WORKING-STORAGE a campos tipados",
           "count": 23,
           "lines": [
+            5,
             6,
-            7,
+            9,
             10,
             11,
             12,
@@ -381,8 +382,7 @@
             26,
             27,
             28,
-            29,
-            30
+            29
           ]
         },
         {
@@ -390,14 +390,14 @@
           "title": "Párrafos y secciones a métodos",
           "count": 8,
           "lines": [
-            32,
-            41,
-            78,
-            82,
-            87,
-            94,
-            115,
-            121
+            31,
+            40,
+            77,
+            81,
+            86,
+            93,
+            114,
+            120
           ]
         },
         {
@@ -405,7 +405,7 @@
           "title": "STOP RUN / GOBACK a return o salida",
           "count": 1,
           "lines": [
-            39
+            38
           ]
         },
         {
@@ -413,49 +413,49 @@
           "title": "Funciones intrínsecas a funciones del destino",
           "count": 1,
           "lines": [
-            118
+            117
           ]
         }
       ],
       "warnings": [
         {
-          "line": 9,
+          "line": 8,
           "code": "COBOL-OCCURS",
           "severity": "warning",
           "message": "OCCURS en el grupo WS-PEDIDO se tradujo como arreglos paralelos"
         },
         {
-          "line": 12,
+          "line": 11,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "CANAL-WEB se expande como comparación sobre WS-CANAL"
         },
         {
-          "line": 13,
+          "line": 12,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "CANAL-TIENDA se expande como comparación sobre WS-CANAL"
         },
         {
-          "line": 15,
+          "line": 14,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PRIORIDAD-ALTA se expande como comparación sobre WS-PRIORIDAD"
         },
         {
-          "line": 20,
+          "line": 19,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-PENDIENTE se expande como comparación sobre WS-ESTADO"
         },
         {
-          "line": 21,
+          "line": 20,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-OK se expande como comparación sobre WS-ESTADO"
         },
         {
-          "line": 22,
+          "line": 21,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-MALO se expande como comparación sobre WS-ESTADO"
@@ -466,7 +466,7 @@
     "metrics": {
       "coverage": 1.0,
       "warnings": 7,
-      "linesIn": 139,
+      "linesIn": 138,
       "linesOut": 153,
       "statements": 99,
       "statementsTranslated": 99,
@@ -483,9 +483,9 @@
           "title": "IF / ELSE / END-IF a if/else",
           "count": 3,
           "lines": [
-            79,
-            84,
-            104
+            78,
+            83,
+            103
           ]
         },
         {
@@ -493,19 +493,19 @@
           "title": "DISPLAY a logger",
           "count": 13,
           "lines": [
-            102,
-            112,
-            118,
-            126,
-            128,
-            130,
+            101,
+            111,
+            117,
+            125,
+            127,
+            129,
+            132,
             133,
             134,
             135,
             136,
             137,
-            138,
-            139
+            138
           ]
         },
         {
@@ -513,6 +513,7 @@
           "title": "MOVE / SET / INITIALIZE a asignación",
           "count": 37,
           "lines": [
+            41,
             42,
             43,
             44,
@@ -542,14 +543,13 @@
             68,
             69,
             70,
-            71,
+            73,
             74,
-            75,
-            80,
-            85,
-            92,
-            110,
-            116
+            79,
+            84,
+            91,
+            109,
+            115
           ]
         },
         {
@@ -557,14 +557,14 @@
           "title": "Aritmética COBOL a expresiones",
           "count": 8,
           "lines": [
-            89,
-            98,
-            100,
+            88,
+            97,
+            99,
+            104,
             105,
-            106,
-            109,
-            111,
-            117
+            108,
+            110,
+            116
           ]
         },
         {
@@ -572,15 +572,15 @@
           "title": "PERFORM a llamadas y ciclos",
           "count": 9,
           "lines": [
+            32,
             33,
-            34,
-            36,
-            38,
-            72,
-            81,
-            86,
-            93,
-            122
+            35,
+            37,
+            71,
+            80,
+            85,
+            92,
+            121
           ]
         },
         {
@@ -588,8 +588,8 @@
           "title": "EVALUATE a switch / if-else",
           "count": 2,
           "lines": [
-            96,
-            124
+            95,
+            123
           ]
         },
         {
@@ -597,8 +597,9 @@
           "title": "WORKING-STORAGE a campos tipados",
           "count": 23,
           "lines": [
+            5,
             6,
-            7,
+            9,
             10,
             11,
             12,
@@ -618,8 +619,7 @@
             26,
             27,
             28,
-            29,
-            30
+            29
           ]
         },
         {
@@ -627,14 +627,14 @@
           "title": "Párrafos y secciones a métodos",
           "count": 8,
           "lines": [
-            32,
-            41,
-            78,
-            82,
-            87,
-            94,
-            115,
-            121
+            31,
+            40,
+            77,
+            81,
+            86,
+            93,
+            114,
+            120
           ]
         },
         {
@@ -642,7 +642,7 @@
           "title": "STOP RUN / GOBACK a return o salida",
           "count": 1,
           "lines": [
-            39
+            38
           ]
         },
         {
@@ -650,49 +650,49 @@
           "title": "Funciones intrínsecas a funciones del destino",
           "count": 1,
           "lines": [
-            118
+            117
           ]
         }
       ],
       "warnings": [
         {
-          "line": 9,
+          "line": 8,
           "code": "COBOL-OCCURS",
           "severity": "warning",
           "message": "OCCURS en el grupo WS-PEDIDO se tradujo como arreglos paralelos"
         },
         {
-          "line": 12,
+          "line": 11,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "CANAL-WEB se expande como comparación sobre WS-CANAL"
         },
         {
-          "line": 13,
+          "line": 12,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "CANAL-TIENDA se expande como comparación sobre WS-CANAL"
         },
         {
-          "line": 15,
+          "line": 14,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PRIORIDAD-ALTA se expande como comparación sobre WS-PRIORIDAD"
         },
         {
-          "line": 20,
+          "line": 19,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-PENDIENTE se expande como comparación sobre WS-ESTADO"
         },
         {
-          "line": 21,
+          "line": 20,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-OK se expande como comparación sobre WS-ESTADO"
         },
         {
-          "line": 22,
+          "line": 21,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-MALO se expande como comparación sobre WS-ESTADO"
@@ -703,7 +703,7 @@
     "metrics": {
       "coverage": 1.0,
       "warnings": 7,
-      "linesIn": 139,
+      "linesIn": 138,
       "linesOut": 153,
       "statements": 99,
       "statementsTranslated": 99,
@@ -720,9 +720,9 @@
           "title": "IF / ELSE / END-IF a if/else",
           "count": 3,
           "lines": [
-            79,
-            84,
-            104
+            78,
+            83,
+            103
           ]
         },
         {
@@ -730,19 +730,19 @@
           "title": "DISPLAY a logger",
           "count": 13,
           "lines": [
-            102,
-            112,
-            118,
-            126,
-            128,
-            130,
+            101,
+            111,
+            117,
+            125,
+            127,
+            129,
+            132,
             133,
             134,
             135,
             136,
             137,
-            138,
-            139
+            138
           ]
         },
         {
@@ -750,6 +750,7 @@
           "title": "MOVE / SET / INITIALIZE a asignación",
           "count": 37,
           "lines": [
+            41,
             42,
             43,
             44,
@@ -779,14 +780,13 @@
             68,
             69,
             70,
-            71,
+            73,
             74,
-            75,
-            80,
-            85,
-            92,
-            110,
-            116
+            79,
+            84,
+            91,
+            109,
+            115
           ]
         },
         {
@@ -794,14 +794,14 @@
           "title": "Aritmética COBOL a expresiones",
           "count": 8,
           "lines": [
-            89,
-            98,
-            100,
+            88,
+            97,
+            99,
+            104,
             105,
-            106,
-            109,
-            111,
-            117
+            108,
+            110,
+            116
           ]
         },
         {
@@ -809,15 +809,15 @@
           "title": "PERFORM a llamadas y ciclos",
           "count": 9,
           "lines": [
+            32,
             33,
-            34,
-            36,
-            38,
-            72,
-            81,
-            86,
-            93,
-            122
+            35,
+            37,
+            71,
+            80,
+            85,
+            92,
+            121
           ]
         },
         {
@@ -825,8 +825,8 @@
           "title": "EVALUATE a switch / if-else",
           "count": 2,
           "lines": [
-            96,
-            124
+            95,
+            123
           ]
         },
         {
@@ -834,8 +834,9 @@
           "title": "WORKING-STORAGE a campos tipados",
           "count": 23,
           "lines": [
+            5,
             6,
-            7,
+            9,
             10,
             11,
             12,
@@ -855,8 +856,7 @@
             26,
             27,
             28,
-            29,
-            30
+            29
           ]
         },
         {
@@ -864,14 +864,14 @@
           "title": "Párrafos y secciones a métodos",
           "count": 8,
           "lines": [
-            32,
-            41,
-            78,
-            82,
-            87,
-            94,
-            115,
-            121
+            31,
+            40,
+            77,
+            81,
+            86,
+            93,
+            114,
+            120
           ]
         },
         {
@@ -879,7 +879,7 @@
           "title": "STOP RUN / GOBACK a return o salida",
           "count": 1,
           "lines": [
-            39
+            38
           ]
         },
         {
@@ -887,49 +887,49 @@
           "title": "Funciones intrínsecas a funciones del destino",
           "count": 1,
           "lines": [
-            118
+            117
           ]
         }
       ],
       "warnings": [
         {
-          "line": 9,
+          "line": 8,
           "code": "COBOL-OCCURS",
           "severity": "warning",
           "message": "OCCURS en el grupo WS-PEDIDO se tradujo como arreglos paralelos"
         },
         {
-          "line": 12,
+          "line": 11,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "CANAL-WEB se expande como comparación sobre WS-CANAL"
         },
         {
-          "line": 13,
+          "line": 12,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "CANAL-TIENDA se expande como comparación sobre WS-CANAL"
         },
         {
-          "line": 15,
+          "line": 14,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PRIORIDAD-ALTA se expande como comparación sobre WS-PRIORIDAD"
         },
         {
-          "line": 20,
+          "line": 19,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-PENDIENTE se expande como comparación sobre WS-ESTADO"
         },
         {
-          "line": 21,
+          "line": 20,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-OK se expande como comparación sobre WS-ESTADO"
         },
         {
-          "line": 22,
+          "line": 21,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-MALO se expande como comparación sobre WS-ESTADO"
@@ -940,7 +940,7 @@
     "metrics": {
       "coverage": 1.0,
       "warnings": 7,
-      "linesIn": 139,
+      "linesIn": 138,
       "linesOut": 207,
       "statements": 99,
       "statementsTranslated": 99,
@@ -957,9 +957,9 @@
           "title": "IF / ELSE / END-IF a if/else",
           "count": 3,
           "lines": [
-            79,
-            84,
-            104
+            78,
+            83,
+            103
           ]
         },
         {
@@ -967,19 +967,19 @@
           "title": "DISPLAY a logger",
           "count": 13,
           "lines": [
-            102,
-            112,
-            118,
-            126,
-            128,
-            130,
+            101,
+            111,
+            117,
+            125,
+            127,
+            129,
+            132,
             133,
             134,
             135,
             136,
             137,
-            138,
-            139
+            138
           ]
         },
         {
@@ -987,6 +987,7 @@
           "title": "MOVE / SET / INITIALIZE a asignación",
           "count": 37,
           "lines": [
+            41,
             42,
             43,
             44,
@@ -1016,14 +1017,13 @@
             68,
             69,
             70,
-            71,
+            73,
             74,
-            75,
-            80,
-            85,
-            92,
-            110,
-            116
+            79,
+            84,
+            91,
+            109,
+            115
           ]
         },
         {
@@ -1031,14 +1031,14 @@
           "title": "Aritmética COBOL a expresiones",
           "count": 8,
           "lines": [
-            89,
-            98,
-            100,
+            88,
+            97,
+            99,
+            104,
             105,
-            106,
-            109,
-            111,
-            117
+            108,
+            110,
+            116
           ]
         },
         {
@@ -1046,15 +1046,15 @@
           "title": "PERFORM a llamadas y ciclos",
           "count": 9,
           "lines": [
+            32,
             33,
-            34,
-            36,
-            38,
-            72,
-            81,
-            86,
-            93,
-            122
+            35,
+            37,
+            71,
+            80,
+            85,
+            92,
+            121
           ]
         },
         {
@@ -1062,8 +1062,8 @@
           "title": "EVALUATE a switch / if-else",
           "count": 2,
           "lines": [
-            96,
-            124
+            95,
+            123
           ]
         },
         {
@@ -1071,8 +1071,9 @@
           "title": "WORKING-STORAGE a campos tipados",
           "count": 23,
           "lines": [
+            5,
             6,
-            7,
+            9,
             10,
             11,
             12,
@@ -1092,8 +1093,7 @@
             26,
             27,
             28,
-            29,
-            30
+            29
           ]
         },
         {
@@ -1101,14 +1101,14 @@
           "title": "Párrafos y secciones a métodos",
           "count": 8,
           "lines": [
-            32,
-            41,
-            78,
-            82,
-            87,
-            94,
-            115,
-            121
+            31,
+            40,
+            77,
+            81,
+            86,
+            93,
+            114,
+            120
           ]
         },
         {
@@ -1116,7 +1116,7 @@
           "title": "STOP RUN / GOBACK a return o salida",
           "count": 1,
           "lines": [
-            39
+            38
           ]
         },
         {
@@ -1124,49 +1124,49 @@
           "title": "Funciones intrínsecas a funciones del destino",
           "count": 1,
           "lines": [
-            118
+            117
           ]
         }
       ],
       "warnings": [
         {
-          "line": 9,
+          "line": 8,
           "code": "COBOL-OCCURS",
           "severity": "warning",
           "message": "OCCURS en el grupo WS-PEDIDO se tradujo como arreglos paralelos"
         },
         {
-          "line": 12,
+          "line": 11,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "CANAL-WEB se expande como comparación sobre WS-CANAL"
         },
         {
-          "line": 13,
+          "line": 12,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "CANAL-TIENDA se expande como comparación sobre WS-CANAL"
         },
         {
-          "line": 15,
+          "line": 14,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PRIORIDAD-ALTA se expande como comparación sobre WS-PRIORIDAD"
         },
         {
-          "line": 20,
+          "line": 19,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-PENDIENTE se expande como comparación sobre WS-ESTADO"
         },
         {
-          "line": 21,
+          "line": 20,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-OK se expande como comparación sobre WS-ESTADO"
         },
         {
-          "line": 22,
+          "line": 21,
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "PEDIDO-MALO se expande como comparación sobre WS-ESTADO"
@@ -1177,7 +1177,7 @@
     "metrics": {
       "coverage": 1.0,
       "warnings": 7,
-      "linesIn": 139,
+      "linesIn": 138,
       "linesOut": 199,
       "statements": 99,
       "statementsTranslated": 99,
