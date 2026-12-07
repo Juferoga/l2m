@@ -17,7 +17,7 @@ Fuente editable: [`contexto.drawio`](diagramas/contexto.drawio).
 
 1. **Entrada.** Pegas un programa o subes un proyecto. En modo proyecto se resuelven `COPY`, `CALL` y `uses` entre módulos.
 2. **Traducción.** El API encola el trabajo y el worker en Rust lo pasa por el motor: parser, una IR común y un emisor por destino, con reglas versionadas.
-3. **Reporte.** Cada línea generada apunta a su origen, con las reglas aplicadas, los warnings y la cobertura.
+3. **Reporte.** Las reglas aplicadas, los warnings y la cobertura. Cada regla y cada warning señalan las líneas del original donde ocurren, y lo que no se traduce queda en la salida como `TODO(legacy2modern)` con su número de línea. No hay un mapa de cada línea generada a su origen.
 
 ## Probarlo en local
 
