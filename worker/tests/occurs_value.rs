@@ -75,12 +75,13 @@ fn value_inside_occurs_fills_every_element() {
         (
             TargetLanguage::Go,
             &[
-                "var wsEstado = func() (items [7]string) { for i := range items { items[i] = \"P\" }; return }()",
-                "items[i] = \"AB  \"",
-                "var wsCant = func() (items [7]int) { for i := range items { items[i] = 5 }; return }()",
-                "items[i] = -1_25",
-                "var wsNota [7]int",
-                "var wsDigito = func() (items [5]int) { for i := range items { items[i] = 3 }; return }()",
+                "var wsEstado [7]string\n",
+                "func init() {\n\tfor i := range wsEstado {\n\t\twsEstado[i] = \"P\"\n\t}\n",
+                "\t\twsCodigo[i] = \"AB  \"\n",
+                "\t\twsCant[i] = 5\n",
+                "\t\twsPrecio[i] = -1_25\n",
+                "var wsNota [7]int\n",
+                "\t\twsDigito[i] = 3\n\t}\n}\n",
             ],
         ),
         (
