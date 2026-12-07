@@ -1,0 +1,337 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+PRUEBAS="$(pwd)"
+SCRIPT="$(cd .. && pwd)/actualizar.sh"
+IDENTIDAD="https://github.com/Juferoga/l2m/.github/workflows/images.yml@refs/tags"
+total=0
+fallas=0
+
+digest() {
+  printf 'sha256:%s' "$(printf 'ghcr.io/juferoga/l2m-%s:%s' "$1" "$2" | sha256sum | cut -d' ' -f1)"
+}
+
+referencia() {
+  printf 'ghcr.io/juferoga/l2m-%s@%s' "$1" "$(digest "$1" "$2")"
+}
+
+estado_de() {
+  local version="$1" componente
+  printf 'L2M_CD_TAG=v%s\n' "$version"
+  for componente in api worker front; do
+    printf 'L2M_IMAGEN_%s=%s\n' "${componente^^}" "$(referencia "$componente" "$version")"
+  done
+}
+
+firmar() {
+  local componente="$1" version="$2" tag_firma="${3:-v$2}" clase
+  for clase in firma procedencia; do
+    printf '%s %s %s/%s\n' "$clase" "$(referencia "$componente" "$version")" "$IDENTIDAD" "$tag_firma" >> "${FALSO_DIR}/firmas"
+  done
+}
+
+firmar_todo() {
+  local componente
+  for componente in api worker front; do
+    firmar "$componente" "$1"
+  done
+}
+
+publicar() {
+  printf '{"tag_name":"%s","prerelease":false,"draft":false}\n' "$1" > "${FALSO_DIR}/release.json"
+  echo 200 > "${FALSO_DIR}/codigo"
+}
+
+preparar() {
+  BASE="$(mktemp -d)"
+  export FALSO_DIR="${BASE}/falso"
+  export L2M_CD_ESTADO="${BASE}/estado"
+  export L2M_CD_DIR_VM="${BASE}/vm"
+  export BOOTSTRAP_ENV="${BASE}/no-existe.env"
+  export L2M_CD_ESPERA=2
+  export L2M_CD_INTERVALO=1
+  export PATH="${PRUEBAS}/falsos:${ORIGINAL_PATH}"
+  unset L2M_CD_CANAL
+  mkdir -p "$FALSO_DIR" "$L2M_CD_ESTADO" "$L2M_CD_DIR_VM"
+  touch "${FALSO_DIR}/firmas" "${FALSO_DIR}/compose.log" "${FALSO_DIR}/cosign.log" "${FALSO_DIR}/docker.log"
+  printf 'AUTH_PROVIDER=oauth2\nMIGRADOR_HOST=prueba.local\n' > "${L2M_CD_DIR_VM}/.env"
+}
+
+correr() {
+  set +e
+  "$SCRIPT" > "${BASE}/salida.log" 2>&1
+  CODIGO=$?
+  set -e
+}
+
+afirmar() {
+  local descripcion="$1"
+  shift
+  if ! "$@"; then
+    echo "  falla: ${descripcion}"
+    sed 's/^/    | /' "${BASE}/salida.log"
+    touch "${BASE}/fallo"
+  fi
+}
+
+contiene() {
+  grep -q -- "$2" "$1"
+}
+
+no_contiene() {
+  ! grep -q -- "$2" "$1"
+}
+
+iguales() {
+  cmp -s "$1" "$2"
+}
+
+prueba() {
+  local nombre="$1"
+  total=$((total + 1))
+  preparar
+  if ( "$nombre" ) && [ ! -f "${BASE}/fallo" ]; then
+    echo "ok - ${nombre}"
+  else
+    echo "FALLA - ${nombre}"
+    fallas=$((fallas + 1))
+  fi
+  rm -rf "$BASE"
+}
+
+sin_release() {
+  echo '{"message":"Not Found"}' > "${FALSO_DIR}/release.json"
+  echo 404 > "${FALSO_DIR}/codigo"
+  correr
+  afirmar "sale con 0" test "$CODIGO" = 0
+  afirmar "registra sin_release" contiene "${BASE}/salida.log" 'evento=sin_release'
+  afirmar "no crea actual.env" test ! -f "${L2M_CD_ESTADO}/actual.env"
+  afirmar "no toca compose" test ! -s "${FALSO_DIR}/compose.log"
+  afirmar "consulta releases/latest" contiene "${FALSO_DIR}/curl.log" '/repos/Juferoga/l2m/releases/latest$'
+}
+
+github_caido() {
+  publicar v1.1.0
+  touch "${FALSO_DIR}/sin_red"
+  correr
+  afirmar "sale con 1" test "$CODIGO" = 1
+  afirmar "registra github_inaccesible" contiene "${BASE}/salida.log" 'evento=github_inaccesible'
+  afirmar "no toca compose" test ! -s "${FALSO_DIR}/compose.log"
+}
+
+sin_cambios() {
+  publicar v1.1.0
+  firmar_todo 1.1.0
+  estado_de 1.1.0 > "${L2M_CD_ESTADO}/actual.env"
+  correr
+  afirmar "sale con 0" test "$CODIGO" = 0
+  afirmar "registra sin_cambios" contiene "${BASE}/salida.log" 'evento=sin_cambios'
+  afirmar "no llama a cosign" test ! -s "${FALSO_DIR}/cosign.log"
+  afirmar "no toca compose" test ! -s "${FALSO_DIR}/compose.log"
+  afirmar "estado.json sin_cambios" contiene "${L2M_CD_ESTADO}/estado.json" '"resultado": "sin_cambios"'
+}
+
+sin_firma() {
+  publicar v1.0.0
+  correr
+  afirmar "sale con 1" test "$CODIGO" = 1
+  afirmar "registra firma_invalida" contiene "${BASE}/salida.log" 'evento=firma_invalida componente=api'
+  afirmar "registra despliegue_rechazado" contiene "${BASE}/salida.log" 'evento=despliegue_rechazado tag=v1.0.0 rechazos=3'
+  afirmar "no crea actual.env" test ! -f "${L2M_CD_ESTADO}/actual.env"
+  afirmar "no toca compose" test ! -s "${FALSO_DIR}/compose.log"
+}
+
+identidad_de_otro_tag() {
+  publicar v1.1.0
+  firmar api 1.1.0 v1.0.9
+  firmar worker 1.1.0 v1.0.9
+  firmar front 1.1.0 v1.0.9
+  correr
+  afirmar "sale con 1" test "$CODIGO" = 1
+  afirmar "exige la identidad del tag" contiene "${FALSO_DIR}/cosign.log" "${IDENTIDAD}/v1.1.0$"
+  afirmar "rechaza" contiene "${BASE}/salida.log" 'evento=despliegue_rechazado tag=v1.1.0 rechazos=3'
+  afirmar "no toca compose" test ! -s "${FALSO_DIR}/compose.log"
+}
+
+identidad_de_fork() {
+  publicar v1.1.0
+  for componente in api worker front; do
+    printf 'firma %s https://github.com/atacante/l2m/.github/workflows/images.yml@refs/tags/v1.1.0\n' "$(referencia "$componente" 1.1.0)" >> "${FALSO_DIR}/firmas"
+    printf 'procedencia %s https://github.com/atacante/l2m/.github/workflows/images.yml@refs/tags/v1.1.0\n' "$(referencia "$componente" 1.1.0)" >> "${FALSO_DIR}/firmas"
+  done
+  correr
+  afirmar "sale con 1" test "$CODIGO" = 1
+  afirmar "rechaza" contiene "${BASE}/salida.log" 'evento=despliegue_rechazado'
+  afirmar "no toca compose" test ! -s "${FALSO_DIR}/compose.log"
+}
+
+una_de_tres_sin_firma() {
+  publicar v1.1.0
+  estado_de 1.0.9 > "${L2M_CD_ESTADO}/actual.env"
+  cp "${L2M_CD_ESTADO}/actual.env" "${BASE}/esperado.env"
+  firmar api 1.1.0
+  firmar front 1.1.0
+  correr
+  afirmar "sale con 1" test "$CODIGO" = 1
+  afirmar "verifica api" contiene "${BASE}/salida.log" 'evento=verificado componente=api'
+  afirmar "rechaza worker" contiene "${BASE}/salida.log" 'evento=firma_invalida componente=worker'
+  afirmar "rechaza el release" contiene "${BASE}/salida.log" 'rechazos=1'
+  afirmar "actual.env intacto" iguales "${L2M_CD_ESTADO}/actual.env" "${BASE}/esperado.env"
+  afirmar "no toca compose" test ! -s "${FALSO_DIR}/compose.log"
+}
+
+una_de_tres_sin_procedencia() {
+  publicar v1.1.0
+  firmar_todo 1.1.0
+  grep -v "^procedencia $(referencia front 1.1.0) " "${FALSO_DIR}/firmas" > "${FALSO_DIR}/firmas.tmp"
+  mv "${FALSO_DIR}/firmas.tmp" "${FALSO_DIR}/firmas"
+  correr
+  afirmar "sale con 1" test "$CODIGO" = 1
+  afirmar "registra procedencia_invalida" contiene "${BASE}/salida.log" 'evento=procedencia_invalida componente=front'
+  afirmar "no crea actual.env" test ! -f "${L2M_CD_ESTADO}/actual.env"
+  afirmar "no toca compose" test ! -s "${FALSO_DIR}/compose.log"
+}
+
+digest_ausente() {
+  publicar v1.1.0
+  firmar_todo 1.1.0
+  echo 'ghcr.io/juferoga/l2m-worker:1.1.0' > "${FALSO_DIR}/ausentes"
+  correr
+  afirmar "sale con 1" test "$CODIGO" = 1
+  afirmar "registra digest_no_resuelto" contiene "${BASE}/salida.log" 'evento=digest_no_resuelto componente=worker'
+  afirmar "no llama a cosign" test ! -s "${FALSO_DIR}/cosign.log"
+  afirmar "no toca compose" test ! -s "${FALSO_DIR}/compose.log"
+}
+
+tag_invalido() {
+  publicar 'v1.1.0;reboot'
+  correr
+  afirmar "sale con 1" test "$CODIGO" = 1
+  afirmar "registra tag_invalido" contiene "${BASE}/salida.log" 'evento=tag_invalido'
+  afirmar "no resuelve digests" no_contiene "${FALSO_DIR}/docker.log" 'imagetools'
+}
+
+camino_feliz() {
+  publicar v1.1.0
+  firmar_todo 1.1.0
+  estado_de 1.0.9 > "${L2M_CD_ESTADO}/actual.env"
+  cp "${L2M_CD_ESTADO}/actual.env" "${BASE}/anterior.env"
+  estado_de 1.1.0 > "${BASE}/esperado.env"
+  correr
+  afirmar "sale con 0" test "$CODIGO" = 0
+  afirmar "registra desplegado" contiene "${BASE}/salida.log" 'evento=desplegado tag=v1.1.0'
+  afirmar "actual.env con los digests" iguales "${L2M_CD_ESTADO}/actual.env" "${BASE}/esperado.env"
+  afirmar "anterior.env es el estado previo" iguales "${L2M_CD_ESTADO}/anterior.env" "${BASE}/anterior.env"
+  afirmar "pull por digest" contiene "${FALSO_DIR}/compose.log" "^pull $(referencia api 1.1.0) $(referencia worker 1.1.0) $(referencia front 1.1.0)$"
+  afirmar "up por digest" contiene "${FALSO_DIR}/compose.log" "^up $(referencia api 1.1.0) "
+  afirmar "seis verificaciones" test "$(wc -l < "${FALSO_DIR}/cosign.log")" = 6
+  afirmar "solo despliega por digest" no_contiene "${FALSO_DIR}/compose.log" ':1.1.0'
+  afirmar "estado.json desplegado" contiene "${L2M_CD_ESTADO}/estado.json" '"resultado": "desplegado"'
+}
+
+descarga_fallida() {
+  publicar v1.1.0
+  firmar_todo 1.1.0
+  estado_de 1.0.9 > "${L2M_CD_ESTADO}/actual.env"
+  cp "${L2M_CD_ESTADO}/actual.env" "${BASE}/previo.env"
+  touch "${FALSO_DIR}/pull_falla"
+  correr
+  afirmar "sale con 1" test "$CODIGO" = 1
+  afirmar "registra descarga_fallida" contiene "${BASE}/salida.log" 'evento=descarga_fallida tag=v1.1.0'
+  afirmar "actual.env intacto" iguales "${L2M_CD_ESTADO}/actual.env" "${BASE}/previo.env"
+  afirmar "no lo marca como fallido" test ! -f "${L2M_CD_ESTADO}/fallido.env"
+  afirmar "no levanta nada" no_contiene "${FALSO_DIR}/compose.log" '^up '
+}
+
+primer_despliegue() {
+  publicar v1.1.0
+  firmar_todo 1.1.0
+  correr
+  afirmar "sale con 0" test "$CODIGO" = 0
+  afirmar "sin anterior.env" test ! -f "${L2M_CD_ESTADO}/anterior.env"
+  correr
+  afirmar "sale con 0" test "$CODIGO" = 0
+  afirmar "registra sin_cambios" contiene "${BASE}/salida.log" 'evento=sin_cambios'
+}
+
+canal_prerelease() {
+  export L2M_CD_CANAL=prerelease
+  printf '[{"tag_name":"v1.2.0-rc.1","draft":true},{"tag_name":"v1.1.0-rc.1","prerelease":true,"draft":false},{"tag_name":"v1.0.0","draft":false}]\n' > "${FALSO_DIR}/release.json"
+  echo 200 > "${FALSO_DIR}/codigo"
+  firmar_todo 1.1.0-rc.1
+  correr
+  afirmar "sale con 0" test "$CODIGO" = 0
+  afirmar "consulta la lista" contiene "${FALSO_DIR}/curl.log" '/releases?per_page=20$'
+  afirmar "ignora borradores" contiene "${BASE}/salida.log" 'evento=desplegado tag=v1.1.0-rc.1'
+  afirmar "usa el digest del rc" contiene "${L2M_CD_ESTADO}/actual.env" "$(referencia api 1.1.0-rc.1)"
+}
+
+salud_fallida_revierte() {
+  publicar v1.1.0
+  firmar_todo 1.1.0
+  estado_de 1.0.9 > "${L2M_CD_ESTADO}/actual.env"
+  cp "${L2M_CD_ESTADO}/actual.env" "${BASE}/previo.env"
+  cp "${L2M_CD_ESTADO}/actual.env" "${FALSO_DIR}/corriendo.env"
+  referencia api 1.1.0 > "${FALSO_DIR}/enfermas"
+  echo >> "${FALSO_DIR}/enfermas"
+  correr
+  afirmar "sale con 1" test "$CODIGO" = 1
+  afirmar "registra salud_fallida" contiene "${BASE}/salida.log" 'evento=salud_fallida tag=v1.1.0'
+  afirmar "registra revertido" contiene "${BASE}/salida.log" 'evento=revertido tag=v1.1.0 restaurado=v1.0.9'
+  afirmar "actual.env restaurado" iguales "${L2M_CD_ESTADO}/actual.env" "${BASE}/previo.env"
+  afirmar "anterior.env intacto" iguales "${L2M_CD_ESTADO}/anterior.env" "${BASE}/previo.env"
+  afirmar "corre lo anterior" contiene "${FALSO_DIR}/corriendo.env" "$(referencia api 1.0.9)"
+  afirmar "ultimo up es lo anterior" test "$(tail -n 1 "${FALSO_DIR}/compose.log")" = "up $(referencia api 1.0.9) $(referencia worker 1.0.9) $(referencia front 1.0.9)"
+  afirmar "guarda fallido.env" contiene "${L2M_CD_ESTADO}/fallido.env" "$(referencia api 1.1.0)"
+  : > "${FALSO_DIR}/compose.log"
+  correr
+  afirmar "no reintenta el fallido" contiene "${BASE}/salida.log" 'evento=release_fallido_omitido tag=v1.1.0'
+  afirmar "no toca compose" test ! -s "${FALSO_DIR}/compose.log"
+}
+
+salud_fallida_sin_anterior() {
+  publicar v1.1.0
+  firmar_todo 1.1.0
+  referencia api 1.1.0 > "${FALSO_DIR}/enfermas"
+  echo >> "${FALSO_DIR}/enfermas"
+  correr
+  afirmar "sale con 1" test "$CODIGO" = 1
+  afirmar "vuelve a las imagenes locales" contiene "${BASE}/salida.log" 'evento=revertido tag=v1.1.0 restaurado=local'
+  afirmar "sin actual.env" test ! -f "${L2M_CD_ESTADO}/actual.env"
+  afirmar "ultimo up local" test "$(tail -n 1 "${FALSO_DIR}/compose.log")" = "up local local local"
+}
+
+concurrencia() {
+  publicar v1.1.0
+  firmar_todo 1.1.0
+  flock "${L2M_CD_ESTADO}/cd.lock" sleep 3 &
+  local bloqueo=$!
+  sleep 0.5
+  correr
+  wait "$bloqueo"
+  afirmar "sale con 75" test "$CODIGO" = 75
+  afirmar "registra ocupado" contiene "${BASE}/salida.log" 'evento=ocupado'
+  afirmar "no consulta github" test ! -f "${FALSO_DIR}/curl.log"
+  afirmar "no toca compose" test ! -s "${FALSO_DIR}/compose.log"
+}
+
+sin_configuracion() {
+  publicar v1.1.0
+  rm "${L2M_CD_DIR_VM}/.env"
+  correr
+  afirmar "sale con 0" test "$CODIGO" = 0
+  afirmar "registra sin_configuracion" contiene "${BASE}/salida.log" 'evento=sin_configuracion'
+  afirmar "no consulta github" test ! -f "${FALSO_DIR}/curl.log"
+}
+
+ORIGINAL_PATH="$PATH"
+for nombre in sin_release github_caido sin_cambios sin_firma identidad_de_otro_tag identidad_de_fork \
+  una_de_tres_sin_firma una_de_tres_sin_procedencia digest_ausente tag_invalido camino_feliz \
+  descarga_fallida primer_despliegue canal_prerelease salud_fallida_revierte salud_fallida_sin_anterior concurrencia \
+  sin_configuracion; do
+  prueba "$nombre"
+done
+
+echo "${total} pruebas, ${fallas} fallas"
+[ "$fallas" = 0 ]

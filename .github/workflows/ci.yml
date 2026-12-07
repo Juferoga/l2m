@@ -313,6 +313,13 @@ jobs:
         run: docker compose --env-file "$RUNNER_TEMP/ci.env" -f deploy/vm/docker-compose.yml --profile authelia --profile observabilidad-local config -q
       - name: VM compose with HeatWave
         run: docker compose --env-file "$RUNNER_TEMP/ci.env" -f deploy/vm/docker-compose.yml -f deploy/vm/docker-compose.heatwave.yml config -q
+      - name: Shellcheck de CD
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/mnt:ro" -w /mnt \
+            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            deploy/vm/cd/actualizar.sh deploy/vm/cd/instalar.sh deploy/vm/cd/pruebas/correr.sh deploy/vm/cd/pruebas/falsos/*
+      - name: Pruebas de CD
+        run: deploy/vm/cd/pruebas/correr.sh
 
   security:
     name: security

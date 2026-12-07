@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+salida=""
+url=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) salida="$2"; shift 2 ;;
+    -H | -w | --max-time | --proto) shift 2 ;;
+    -*) shift ;;
+    *) url="$1"; shift ;;
+  esac
+done
+printf '%s\n' "$url" >> "${FALSO_DIR}/curl.log"
+if [ -f "${FALSO_DIR}/sin_red" ]; then
+  exit 7
+fi
+cp "${FALSO_DIR}/release.json" "$salida"
+cat "${FALSO_DIR}/codigo"
