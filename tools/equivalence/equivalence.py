@@ -154,6 +154,14 @@ def tail(text, limit=1500):
     return text if len(text) <= limit else "..." + text[-limit:]
 
 
+def stage_data(source, workdir):
+    data = source.with_name(source.stem + ".datos")
+    if data.is_dir():
+        for path in sorted(data.iterdir()):
+            if path.is_file():
+                shutil.copyfile(path, workdir / path.name)
+
+
 def compile_original(source, language, workdir):
     workdir.mkdir(parents=True, exist_ok=True)
     local = workdir / source.name
@@ -168,6 +176,7 @@ def compile_original(source, language, workdir):
     built = run(command, cwd=workdir, timeout=COMPILE_TIMEOUT, merge=True)
     if built["timeout"] or built["code"] != 0 or not binary.exists():
         return {"status": "original_error", "detail": tail(built["stdout"]), "command": " ".join(command)}
+    stage_data(source, workdir)
     executed = run([str(binary)], cwd=workdir)
     if executed["timeout"] or executed["code"] != 0:
         return {"status": "original_error", "detail": tail(executed["stdout"] + executed["stderr"]), "command": " ".join(command)}
@@ -188,7 +197,7 @@ def translate(source_text, language, target, file_name):
         return None, f"salida no es JSON: {error}"
 
 
-def build_and_run(target, file_name, code, workdir):
+def build_and_run(target, file_name, code, workdir, source=None):
     workdir.mkdir(parents=True, exist_ok=True)
     if target == "java":
         sources = []
@@ -238,6 +247,8 @@ def build_and_run(target, file_name, code, workdir):
         return {"status": "timeout", "phase": "compile", "detail": tail(built["stdout"])}
     if built["code"] != 0:
         return {"status": "compile_error", "detail": tail(built["stdout"]), "command": " ".join(compile_command)}
+    if source is not None:
+        stage_data(source, workdir)
     executed = run(run_command, cwd=workdir, merge=True)
     if executed["timeout"]:
         return {"status": "timeout", "phase": "run", "output": executed["stdout"]}
@@ -268,7 +279,7 @@ def check_cell(program, target, scratch, out):
     translated = out / "translated" / program["id"] / target / file_name
     translated.parent.mkdir(parents=True, exist_ok=True)
     translated.write_text(code)
-    outcome = build_and_run(target, file_name, code, scratch / program["id"] / target)
+    outcome = build_and_run(target, file_name, code, scratch / program["id"] / target, source)
     if outcome["status"] != "ran":
         cell.update({k: v for k, v in outcome.items() if k != "output"})
         if "output" in outcome:

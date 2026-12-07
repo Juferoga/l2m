@@ -14,8 +14,11 @@ use crate::engine::ir::{
 use crate::engine::names::{pascal, snake};
 use crate::model::SourceLanguage;
 
+mod archivos;
 mod flujo;
 mod sql;
+
+use archivos::{FILE_HELPERS, RECORD_HELPERS};
 
 use flujo::{Access, analyze_local, routine_access, unreachable, uses_this};
 use sql::SQL_HELPERS;
@@ -40,7 +43,8 @@ const RESERVED: &str = "
     type unsafe use where while abstract become box do final gen macro override priv try
     typeof unsized virtual yield union std core main new run i64 i128 f64 bool str usize
     atoi atof is_numeric round_div narrow dec_add dec_sub dec_mul dec_div dec_rem
-    format_scaled format_float fmt_pic same_object
+    format_scaled format_float fmt_pic same_object CobFile COB_FILES file_path file_status
+    file_failure file_open file_close file_read file_record file_write rec_num rec_digits
 ";
 
 const P_OR: u8 = 1;
@@ -74,6 +78,8 @@ enum Helper {
     FormatFloat,
     SameObject,
     Sql,
+    Files,
+    Records,
 }
 
 const CURRENT_DATE: &str = "fn current_date() -> String {
@@ -1576,6 +1582,8 @@ impl Rust<'_> {
                 Helper::FormatFloat => FORMAT_FLOAT,
                 Helper::SameObject => SAME_OBJECT,
                 Helper::Sql => SQL_HELPERS,
+                Helper::Files => FILE_HELPERS,
+                Helper::Records => RECORD_HELPERS,
             };
             self.w.source(source);
         }
@@ -2771,6 +2779,53 @@ impl Rust<'_> {
                         value,
                         atom(picture.digits.to_string()),
                         atom(picture.scale.to_string()),
+                        atom(picture.signed.to_string()),
+                    ],
+                )
+            }
+            Builtin::FileOpen(mode) => {
+                self.allows.insert("dead_code");
+                let codes = vec![
+                    self.str_arg(first),
+                    self.str_arg(&args[1]),
+                    atom(quote_rust(mode.letter())),
+                    self.expr(&args[2]),
+                    self.expr(&args[3]),
+                ];
+                self.helper_call(Helper::Files, "file_open", codes)
+            }
+            Builtin::FileClose | Builtin::FileRecord | Builtin::FileRead | Builtin::FileWrite => {
+                self.allows.insert("dead_code");
+                let codes = args
+                    .iter()
+                    .map(|arg| match arg.ty(self.program) {
+                        Type::Str => self.str_arg(arg),
+                        Type::Bool => self.expr(arg),
+                        _ => self.coerce(arg, &Type::Long, Round::Truncate),
+                    })
+                    .collect();
+                let name = match builtin {
+                    Builtin::FileClose => "file_close",
+                    Builtin::FileRead => "file_read",
+                    Builtin::FileWrite => "file_write",
+                    _ => "file_record",
+                };
+                self.helper_call(Helper::Files, name, codes)
+            }
+            Builtin::RecordNum(_) => {
+                self.allows.insert("dead_code");
+                let text = self.str_arg(first);
+                self.helper_call(Helper::Records, "rec_num", vec![text])
+            }
+            Builtin::RecordDigits(picture) => {
+                self.allows.insert("dead_code");
+                let value = self.at_scale(first, picture.scale, Round::Truncate);
+                self.helper_call(
+                    Helper::Records,
+                    "rec_digits",
+                    vec![
+                        value,
+                        atom((picture.digits + picture.scale).to_string()),
                         atom(picture.signed.to_string()),
                     ],
                 )

@@ -5,7 +5,7 @@ fn catalog_lists_every_rule_with_five_examples() {
     let value = catalog::catalog();
     assert_eq!(value["engineVersion"], "3.0.9");
     let rules = value["rules"].as_array().expect("rules");
-    assert_eq!(rules.len(), 24);
+    assert_eq!(rules.len(), 25);
     for rule in rules {
         let id = rule["id"].as_str().expect("id");
         let expected = matches!(id, "COBOL-CALL" | "COBOL-COPYBOOK" | "DELPHI-UNIT");

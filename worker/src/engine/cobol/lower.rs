@@ -17,6 +17,7 @@ use crate::model::SourceLanguage;
 
 mod blocking;
 pub(crate) mod dynamic;
+mod files;
 mod picture;
 
 use picture::{
@@ -112,6 +113,9 @@ struct Lower<'a> {
     sqlcode: Option<VarId>,
     sqlstate: Option<VarId>,
     dynamic: BTreeMap<String, Option<BTreeSet<String>>>,
+    files: HashMap<String, files::FileEntry>,
+    record_files: HashMap<String, String>,
+    file_items: Vec<ast::DataItem>,
 }
 
 pub fn lower(
@@ -155,6 +159,9 @@ pub fn lower_with(
         } else {
             BTreeMap::new()
         },
+        files: HashMap::new(),
+        record_files: HashMap::new(),
+        file_items: Vec::new(),
     };
     lower.program.name = name
         .map(str::to_string)
@@ -168,6 +175,7 @@ pub fn lower_with(
         lower.using(ast);
     }
     lower.sql_setup(ast);
+    lower.files_setup(ast);
     lower.implicit(ast)?;
     lower.procedure(ast)?;
     let recognized = ast.program_id.is_some()
@@ -1649,7 +1657,7 @@ impl Lower<'_> {
                 ),
                 IssueKind::FileDescription => (
                     Code::CobolFileIo,
-                    "La descripción de archivo (FD) no se traduce".to_string(),
+                    "SD y RD (archivos de SORT y REPORT WRITER) no se traducen".to_string(),
                 ),
                 IssueKind::ExecSql => match self.data_sql(issue.line, &issue.text) {
                     Ok(()) => continue,
@@ -2702,8 +2710,19 @@ impl Lower<'_> {
             StmtKind::Unstring(unstring) => self.unstring(line, unstring),
             StmtKind::FileIo(verb) => skip(
                 Code::CobolFileIo,
-                format!("{verb} opera sobre archivos y no se traduce"),
+                match verb.as_str() {
+                    "REWRITE" | "DELETE" | "START" => format!(
+                        "{verb} requiere archivos indexados o relativos; solo se traduce E/S secuencial (OPEN, READ, WRITE, CLOSE)"
+                    ),
+                    _ => format!(
+                        "{verb} con esta forma no se traduce (KEY, INVALID KEY, WITH LOCK, END-OF-PAGE, I-O u otra cláusula no soportada)"
+                    ),
+                },
             ),
+            StmtKind::Open(groups) => self.open_files(groups),
+            StmtKind::Close(files) => self.close_files(files),
+            StmtKind::Read(read) => self.read_file(stmt, read),
+            StmtKind::Write(write) => self.write_file(stmt, write),
             StmtKind::Unsupported(word) => {
                 let known = super::parser::is_verb(word.split(' ').next().unwrap_or(""));
                 if !known {

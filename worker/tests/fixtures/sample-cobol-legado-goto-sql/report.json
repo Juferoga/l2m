@@ -75,7 +75,7 @@
           "line": 9,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "La descripción de archivo (FD) no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 12,
@@ -93,7 +93,7 @@
           "line": 22,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "OPEN opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 28,
@@ -105,7 +105,7 @@
           "line": 32,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "CLOSE opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
       "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
@@ -197,7 +197,7 @@
           "line": 9,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "La descripción de archivo (FD) no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 12,
@@ -215,7 +215,7 @@
           "line": 22,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "OPEN opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 28,
@@ -227,7 +227,7 @@
           "line": 32,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "CLOSE opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
       "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
@@ -319,7 +319,7 @@
           "line": 9,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "La descripción de archivo (FD) no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 12,
@@ -337,7 +337,7 @@
           "line": 22,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "OPEN opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 28,
@@ -349,7 +349,7 @@
           "line": 32,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "CLOSE opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
       "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
@@ -441,7 +441,7 @@
           "line": 9,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "La descripción de archivo (FD) no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 12,
@@ -459,7 +459,7 @@
           "line": 22,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "OPEN opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 28,
@@ -471,7 +471,7 @@
           "line": 32,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "CLOSE opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
       "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
@@ -563,7 +563,7 @@
           "line": 9,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "La descripción de archivo (FD) no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 12,
@@ -581,7 +581,7 @@
           "line": 22,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "OPEN opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 28,
@@ -593,7 +593,7 @@
           "line": 32,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "CLOSE opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
       "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"

@@ -14,15 +14,21 @@ use crate::engine::ir::{
 };
 use crate::engine::transform::fold;
 
+mod archivos;
 mod sql;
 
+use archivos::{FILE_HELPERS, RECORD_HELPERS};
 use sql::{SQL_CURSORS, SQL_HELPERS};
 
 pub(crate) fn reserved() -> &'static [&'static str] {
     static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     WORDS.get_or_init(|| {
         super::harvest(
-            concat!(include_str!("python.rs"), include_str!("python/sql.rs")),
+            concat!(
+                include_str!("python.rs"),
+                include_str!("python/sql.rs"),
+                include_str!("python/archivos.rs")
+            ),
             RESERVED,
             &["def "],
             &["imports.insert(\"", "decimals.insert(\""],
@@ -36,7 +42,8 @@ const RESERVED: &str = "
     class continue def del elif else except finally for from global if import in is lambda
     nonlocal not or pass raise return try while with yield match case type print input len
     str int float list dict set sum min max abs round format range id object bool open map
-    filter logger logging sys math Decimal main ROUND_DOWN ROUND_HALF_UP
+    filter logger logging sys math Decimal main ROUND_DOWN ROUND_HALF_UP os cob_files file_path
+    file_status file_open file_close file_read file_record file_write rec_num rec_digits
 ";
 
 const P_OR: u8 = 1;
@@ -64,6 +71,8 @@ struct Python<'a> {
     in_ctor: bool,
     sql: bool,
     cursors: bool,
+    files: bool,
+    records: bool,
 }
 
 fn precision(program: &Program) -> u32 {
@@ -211,6 +220,8 @@ impl<'a> Python<'a> {
             in_ctor: false,
             sql,
             cursors,
+            files: false,
+            records: false,
         }
     }
 }
@@ -221,6 +232,17 @@ impl Python<'_> {
     }
 
     fn helpers(&mut self) {
+        if self.files {
+            self.imports.insert("os");
+            self.imports.insert("sys");
+            self.w.blanks(2);
+            self.w.source(FILE_HELPERS);
+        }
+        if self.records {
+            self.decimals.insert("Decimal");
+            self.w.blanks(2);
+            self.w.source(RECORD_HELPERS);
+        }
         if self.sql {
             self.decimals.insert("Decimal");
             self.decimals.insert("ROUND_DOWN");
@@ -1215,6 +1237,54 @@ impl Python<'_> {
                     args.push(atom("signed=True"));
                 }
                 call("format_pic", args)
+            }
+            Builtin::FileOpen(mode) => {
+                self.files = true;
+                let codes = vec![
+                    self.expr(first),
+                    self.coerce(&args[1], &Type::Str, Round::Truncate),
+                    atom(quote(mode.letter(), false)),
+                    self.expr(&args[2]),
+                    self.expr(&args[3]),
+                ];
+                call("file_open", codes)
+            }
+            Builtin::FileClose | Builtin::FileRecord | Builtin::FileRead | Builtin::FileWrite => {
+                self.files = true;
+                let codes = args
+                    .iter()
+                    .map(|arg| match arg.ty(self.program) {
+                        Type::Str | Type::Bool => self.expr(arg),
+                        _ => self.coerce(arg, &Type::Int, Round::Truncate),
+                    })
+                    .collect();
+                let name = match builtin {
+                    Builtin::FileClose => "file_close",
+                    Builtin::FileRead => "file_read",
+                    Builtin::FileWrite => "file_write",
+                    _ => "file_record",
+                };
+                call(name, codes)
+            }
+            Builtin::RecordNum(picture) => {
+                self.records = true;
+                call(
+                    "rec_num",
+                    vec![self.expr(first), atom(picture.scale.to_string())],
+                )
+            }
+            Builtin::RecordDigits(picture) => {
+                self.records = true;
+                let value = self.expr(first);
+                call(
+                    "rec_digits",
+                    vec![
+                        value,
+                        atom(picture.scale.to_string()),
+                        atom((picture.digits + picture.scale).to_string()),
+                        atom(if picture.signed { "True" } else { "False" }),
+                    ],
+                )
             }
             Builtin::Pad(width) => {
                 let cut = index(self.expr(first), atom(format!(":{width}")));

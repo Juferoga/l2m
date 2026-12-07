@@ -259,10 +259,71 @@ pub enum StmtKind {
     Exec,
     Copy,
     FileIo(String),
+    Open(Vec<(OpenMode, Vec<String>)>),
+    Close(Vec<String>),
+    Read(Read),
+    Write(Write),
     Call(Call),
     StringInto(StringInto),
     Unstring(Unstring),
     Unsupported(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenMode {
+    Input,
+    Output,
+    Extend,
+    InputOutput,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Read {
+    pub file: String,
+    pub into: Option<Ref>,
+    pub at_end: Option<Vec<Stmt>>,
+    pub not_at_end: Option<Vec<Stmt>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Advance {
+    Lines(Expr),
+    Page,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Write {
+    pub record: String,
+    pub from: Option<Expr>,
+    pub advancing: Option<(bool, Advance)>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Assign {
+    Literal(String),
+    Name(String),
+    Device(String),
+}
+
+#[derive(Debug, Clone)]
+pub struct FileSelect {
+    pub name: String,
+    pub optional: bool,
+    pub assign: Option<Assign>,
+    pub organization: Option<String>,
+    pub access: Option<String>,
+    pub status: Option<String>,
+    pub ignored: Vec<String>,
+    pub line: usize,
+    pub text: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct FileDesc {
+    pub name: String,
+    pub records: Vec<String>,
+    pub line: usize,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -338,6 +399,8 @@ pub struct Program {
     pub has_data_division: bool,
     pub items: Vec<DataItem>,
     pub issues: Vec<Issue>,
+    pub selects: Vec<FileSelect>,
+    pub files: Vec<FileDesc>,
     pub leading: Vec<Stmt>,
     pub units: Vec<Unit>,
 }
@@ -365,6 +428,14 @@ impl Stmt {
                 }
                 if let Some(other) = other {
                     out.push(other);
+                }
+            }
+            StmtKind::Read(read) => {
+                if let Some(body) = &read.at_end {
+                    out.push(body);
+                }
+                if let Some(body) = &read.not_at_end {
+                    out.push(body);
                 }
             }
             StmtKind::Compute { handlers, .. }
