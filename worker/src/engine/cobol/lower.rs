@@ -578,8 +578,6 @@ impl Lower<'_> {
                             format!("El valor inicial de {name} no tiene equivalente; se usó el valor por defecto"),
                         );
                     }
-                    // En un arreglo, `init` es el valor de cada elemento: el
-                    // VALUE se replica en todas las ocurrencias.
                     converted.filter(|value| size.is_none() || *value != default_value(&base))
                 }
                 (None, None) => match picture {

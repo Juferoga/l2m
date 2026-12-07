@@ -269,7 +269,6 @@ impl Java<'_> {
         }
     }
 
-    /// Valor con el que se llena cada elemento de un arreglo, si hace falta.
     fn element_fill(&mut self, var: &Var) -> Option<String> {
         let Type::Array(inner, _) = &var.ty else {
             return None;

@@ -314,13 +314,14 @@ impl Python<'_> {
     }
 
     fn initializer(&mut self, var: &Var) -> String {
-        match (&var.init, &var.ty) {
-            (Some(init), Type::Array(inner, size)) => {
-                let value = self.coerce(init, inner, Round::Truncate).print();
-                format!("[{value}] * {size}")
+        let Some(init) = &var.init else {
+            return self.default_value(&var.ty);
+        };
+        match &var.ty {
+            Type::Array(inner, size) => {
+                format!("[{}] * {size}", self.coerce(init, inner, Round::Truncate).print())
             }
-            (Some(init), ty) => self.coerce(init, ty, Round::Truncate).print(),
-            (None, ty) => self.default_value(ty),
+            ty => self.coerce(init, ty, Round::Truncate).print(),
         }
     }
 

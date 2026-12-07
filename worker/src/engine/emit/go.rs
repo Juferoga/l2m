@@ -301,7 +301,6 @@ impl Go<'_> {
         }
     }
 
-    /// Valor inicial ya impreso. En un arreglo se replica en cada elemento.
     fn initial(&mut self, init: &Expr, ty: &Type) -> String {
         match ty {
             Type::Array(inner, _) => {
