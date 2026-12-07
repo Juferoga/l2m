@@ -142,6 +142,19 @@ export class Migrate {
     this.analytics.event(`ejemplo/archivo/${sample.sourceLanguage}`);
   }
 
+  /** Deja el banco de trabajo como recién abierto: entrada, resultado y errores. */
+  clear(): void {
+    if (this.busy()) return;
+    this.run?.unsubscribe();
+    this.code.set('');
+    this.fileName.set('');
+    this.attempted.set(false);
+    this.submitted.set('');
+    this.job.set(null);
+    this.error.set(null);
+    this.phase.set('idle');
+  }
+
   submit(): void {
     if (this.busy()) return;
     this.attempted.set(true);

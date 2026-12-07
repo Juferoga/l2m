@@ -308,6 +308,10 @@ h1 {
   color: var(--mg-code-invalid);
 }
 
+.meta + .tools {
+  margin-left: 0;
+}
+
 .tools {
   display: flex;
   gap: 2px;
