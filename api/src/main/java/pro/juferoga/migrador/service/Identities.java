@@ -44,11 +44,15 @@ public class Identities {
         if (request == null) {
             return resolve(null, null, null);
         }
-        return resolve(Owners.peer(request), request.getHeader(Owners.HEADER), request.getHeader(NAME_HEADER));
+        return identity(owners.of(request), request.getHeader(NAME_HEADER));
     }
 
     public Identity resolve(String peer, String remoteUser, String remoteName) {
-        String email = UserDirectory.normalize(owners.resolve(peer, remoteUser));
+        return identity(owners.resolve(peer, remoteUser), remoteName);
+    }
+
+    private Identity identity(String owner, String remoteName) {
+        String email = UserDirectory.normalize(owner);
         if (Owners.ANONYMOUS.equals(email)) {
             if (required) {
                 throw new UnauthenticatedException();
