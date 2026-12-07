@@ -255,6 +255,8 @@ Las expresiones se validaron contra un Prometheus con las métricas reales. Usan
 
 Acceso corto: Caddy responde en `GRAFANA_REDIRECT_HOST` con un 302 a `GRAFANA_REDIRECT_URL`. En producción `https://grafana.juferoga.pro` abre `l2m-publico`, una copia de solo lectura compartida sin login: los 10 paneles de métricas fijados en el entorno `gcp`, sin variables ni paneles de logs y trazas, para no exponer identidades ni atributos de las peticiones. `importar.sh` la crea y activa el enlace público. Sin esas variables el bloque queda en `grafana.localhost` y no publica nada.
 
+El video de presentación usa el mismo mecanismo: `VIDEO_REDIRECT_HOST` responde con un 302 (sin caché) a `VIDEO_REDIRECT_URL`. En producción `https://video.juferoga.pro` apunta al video vigente; publicar una versión nueva es cambiar esa variable y recrear Caddy, sin tocar los enlaces ya compartidos.
+
 | Panel | Tipo | Fuente | Qué muestra |
 | --- | --- | --- | --- |
 | Migraciones completadas | Stat | `migrador_jobs_total{status="done"}` | Trabajos terminados con éxito en el rango |
