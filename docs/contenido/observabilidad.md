@@ -38,6 +38,30 @@ Alloy cubre las tres señales en un proceso y habla OTLP de forma nativa. En Ora
 
 Para saber de qué contenedor viene cada línea sin preguntarle a Docker, los servicios propios usan `labels: com.docker.compose.project,com.docker.compose.service` en el driver `json-file`. Alloy conserva solo las líneas del proyecto `L2M_COMPOSE_PROJECT` (`l2m` en el servidor de pruebas, `migrador` en Oracle y en local) y descarta las que no traen etiqueta; las cuenta en `loki_process_dropped_lines_total{reason="contenedor_ajeno"}`. Riesgo en [seguridad, R13](seguridad.md#r13-telemetría-hacia-grafana-cloud).
 
+### Logs por OTLP desde el API y el worker
+
+Con `L2M_LOGS_OTLP=true` en el `.env`, el API y el worker mandan sus logs por OTLP a Alloy, junto a las trazas. Alloy deja de leer sus archivos, así que cada línea llega una sola vez. Está apagado por defecto.
+
+| Proceso | Cómo |
+| --- | --- |
+| API | `quarkus.otel.logs.enabled=true` en la compilación; el handler se prende en ejecución con `quarkus.otel.logs.handler.enabled=${L2M_LOGS_OTLP}`. Exporta a `OTEL_EXPORTER_OTLP_ENDPOINT/v1/logs` por `http/protobuf` |
+| worker | Una capa de `tracing` (`telemetry::OtlpLogs`) convierte cada evento en un registro OTel: mensaje como cuerpo, campos como atributos, nivel como severidad y `trace_id`/`span_id` del span `otel`. Ignora los eventos de `opentelemetry`, `reqwest`, `hyper` y `h2` para no exportar sus propios errores |
+| Alloy | `otelcol.processor.transform "logs_otlp"` pone `level` desde la severidad, copia `job` a `job_id` y aplica el mismo enmascarado que a los archivos. En `loki.process` descarta las líneas de `api` y `worker` cuando `L2M_LOGS_OTLP=true` (`loki_process_dropped_lines_total{reason="enviado_por_otlp"}`) |
+
+Las dos copias del interruptor (procesos y Alloy) salen de la misma variable del Compose, así que no hay forma de quedar con los logs duplicados o sin logs. Las líneas siguen saliendo por stdout; `docker logs` funciona igual.
+
+Para el dashboard no cambia nada: `service_name`, `deployment_environment`, `level`, `trace_id` y `job_id` quedan donde estaban. Cambia el cuerpo: en el worker es el mensaje y no el JSON completo, y en el API es el mensaje sin fecha ni categoría (van como atributos `code.*` y `log.logger.namespace`). Las trazas de pila del API llegan como `exception.stacktrace`, no como líneas sueltas.
+
+Activarlo en la VM:
+
+```bash
+L2M_LOGS_OTLP=true
+```
+
+Y `docker compose up -d api worker alloy`. Para volver, `L2M_LOGS_OTLP=false` y el mismo comando. En local, con el perfil `cloud`, hay que apuntar los procesos a Alloy con `OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318`; Jaeger no recibe logs.
+
+El montaje de `/var/lib/docker/containers` sigue: lo necesitan Caddy, MySQL, Valkey, oauth2-proxy y el front, que no hablan OTLP. Quitarlo exige mover esos servicios a otro driver de logs (ver la tabla anterior) y queda abierto en [#52](https://github.com/Juferoga/l2m/issues/52).
+
 ## Señales
 
 | Señal | Origen | Destino | Etiquetas | Para qué |
@@ -325,5 +349,5 @@ jobs:
 
 ## Pendientes
 
-- Logs por OTLP desde los procesos, para quitar el montaje de `/var/lib/docker/containers`.
+- Quitar el montaje de `/var/lib/docker/containers`: el API y el worker ya pueden mandar logs por OTLP; faltan los servicios de terceros.
 - Copiar las trazas a Jaeger en desarrollo con un segundo exportador.
