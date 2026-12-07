@@ -1,0 +1,15 @@
+services:
+  mysql:
+    ports: !reset []
+  valkey:
+    ports: !reset []
+  api:
+    ports: !override
+      - "127.0.0.1:38081-38082:8080"
+    environment:
+      OTEL_SDK_DISABLED: "true"
+networks:
+  default:
+    ipam:
+      config: !override
+        - subnet: 172.31.88.0/24

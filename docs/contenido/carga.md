@@ -45,7 +45,7 @@ Todos los escenarios usan un modelo cerrado: cada usuario virtual (VU) espera su
 | `cache_caliente.js` | `POST` siempre con el mismo código y `GET` del detalle | 20 VUs, 60 s |
 | `cache_fria.js` | `POST` con código único y polling cada 50 ms hasta `done` | VUs y concurrencia variables, 60 s |
 | `proyecto.js` | `POST /api/projects` con `sampleId=cooperativa-cobol`, destino rotando entre los cinco | 4 y 12 VUs |
-| `rate_limit.js` | Ráfaga de 45 `POST`, espera `Retry-After`, luego 20 s a 1 por segundo | 1 VU |
+| `rate_limit.js` | Ráfaga de 45 `POST`, espera `Retry-After`, luego 20 s a 1 por segundo; con `BASES` alterna entre varias réplicas | 1 VU |
 
 ### Umbrales
 
@@ -126,6 +126,35 @@ Contra el stack desplegado. Es un cubo de 30 fichas que se rellena a 0,5 por seg
 | 20 s a 1 por segundo | 20 | 11 | 9 |
 
 Cada 429 trae `Retry-After` y `{ "error": "rate_limited" }`. Todas las peticiones usan la misma `Idempotency-Key`, así que la corrida deja un solo trabajo en el historial.
+
+### Rate limit con dos réplicas
+
+El cupo vive en Valkey, así que dos réplicas del API deben repartir 30 por minuto entre las dos, no 30 cada una. `tools/load/replicas.sh` levanta un stack aparte con `docker compose --scale api=2` (override en `tools/load/replicas/`: puertos 38081 y 38082, otra subred, rate limit por defecto y sin OpenTelemetry), y `rate_limit.js` reparte las peticiones por turnos entre las dos con `BASES=http://127.0.0.1:38081,http://127.0.0.1:38082`. El conteo por réplica sale de la diferencia de `http_server_requests_seconds_count` de cada una.
+
+```bash
+SERVIDOR=<host> tools/load/replicas.sh up
+SERVIDOR=<host> tools/load/replicas.sh correr ratelimit-dos-replicas
+SERVIDOR=<host> tools/load/replicas.sh valkey stop
+SERVIDOR=<host> PETICIONES=70 SOSTENIDO=0 tools/load/replicas.sh correr control-sin-valkey
+SERVIDOR=<host> tools/load/replicas.sh down
+```
+
+Con Valkey, la misma corrida que contra una réplica, dos veces seguidas con resultado idéntico:
+
+| Fase | 202 | 429 |
+| --- | --- | --- |
+| Ráfaga de 45 | 30 | 15 |
+| Tras `Retry-After` | 1 | 0 |
+| 20 s a 1 por segundo | 10 | 10 |
+
+| Réplica | 202 | 429 |
+| --- | --- | --- |
+| :38081 | 15 | 18 |
+| :38082 | 26 | 7 |
+
+En la ráfaga cada réplica aceptó 15: entre las dos agotaron un único cubo de 30. En la fase sostenida el cubo gana una ficha cada 2 s y las peticiones alternan cada segundo, así que todas las fichas caen en la misma réplica y la otra recibe 429 aunque ella sola no gastó nada: la prueba directa de que el cubo es uno. Todos los 429 traen `Retry-After` y cero 5xx. En Valkey queda una sola clave, `migrador:ratelimit:upload:<ip>`.
+
+Control con Valkey detenido, cuando el limitador cae al cubo local de cada réplica: de 71 peticiones se aceptaron 63, 31 y 32 por réplica. Es el cupo multiplicado por el número de réplicas que el cubo compartido evita.
 
 ### Recursos
 

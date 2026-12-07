@@ -30,10 +30,14 @@ export const options = {
 
 http.setResponseCallback(http.expectedStatuses(202, 429));
 
+const BASES = (__ENV.BASES || BASE).split(',');
+let turno = 0;
+
 function enviar(cuerpo, llaveFija) {
-  const res = http.post(`${BASE}/api/migrations`, cuerpo, {
+  const replica = turno++ % BASES.length;
+  const res = http.post(`${BASES[replica]}/api/migrations`, cuerpo, {
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': llaveFija },
-    tags: { name: 'POST /api/migrations' },
+    tags: { name: 'POST /api/migrations', replica: String(replica) },
   });
   resp5xx.add(res.status >= 500);
   if (res.status === 202) {
