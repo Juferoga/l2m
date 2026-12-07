@@ -14,6 +14,10 @@ Cada traducción trae un reporte con las reglas aplicadas, los warnings y la cob
 
 Es una kata personal sobre el reto "Legacy2Modern". Los datos y ejemplos son ficticios. `migrador` es el nombre interno que usan los paquetes y el compose.
 
+## Sobre el historial
+
+El trabajo empezó el viernes 4 de diciembre de 2026, después de la jornada laboral, y hasta el 6 de diciembre se hizo en local, sin repositorio git. Ese día se organizó en commits por componente y se publicó con git flow (`feature/*` → `develop` → `release/*` → `main`); por eso los primeros PR se fusionan con minutos de diferencia: son el trabajo previo, reorganizado. Desde entonces cada cambio entra por un PR con CI. Las mediciones del 4 y el 5 de diciembre (equivalencia, pruebas y corpus) quedan fechadas en [`progreso.json`](docs/contenido/progreso/progreso.json).
+
 ## Mapa del reto
 
 | Parte del reto | Qué se pide | Dónde |
@@ -21,7 +25,7 @@ Es una kata personal sobre el reto "Legacy2Modern". Los datos y ejemplos son fic
 | 1. Motor | COBOL o Delphi a un lenguaje moderno, al menos 5 reglas, reporte | `worker/src/engine/`, en Rust. [Motor y reglas](docs/contenido/motor.md) |
 | 2. Interfaz web | Ingresar código, elegir destino, migrar, ver resultado y reporte | `front/`, en Angular |
 | 3. Arquitectura | Front, API, motor y cómo interactúan | [Arquitectura](docs/contenido/arquitectura.md) y [contrato](docs/contenido/contrato.md) |
-| 4. Despliegue | On-premise y nube | [On-premise](docs/contenido/despliegue-onpremise.md), [AWS](docs/contenido/despliegue-cloud-aws.md), [Oracle Always Free](docs/contenido/despliegue-oracle.md) y [costos](docs/contenido/costos.md) |
+| 4. Despliegue | On-premise y nube | [On-premise](docs/contenido/despliegue-onpremise.md), [Google Cloud](docs/contenido/despliegue-gcp.md) (donde corre producción), [AWS](docs/contenido/despliegue-cloud-aws.md), [Oracle Always Free](docs/contenido/despliegue-oracle.md) (sin capacidad A1 al desplegar), [despliegue continuo](docs/contenido/despliegue-continuo.md) y [costos](docs/contenido/costos.md) |
 | 5. Seguridad | Al menos 3 riesgos y su mitigación | [Seguridad](docs/contenido/seguridad.md) |
 
 Además del reto: una [prueba de equivalencia](docs/contenido/pruebas/index.md#equivalencia) que compila y ejecuta el original con GnuCOBOL o Free Pascal y compara su salida con la de las cinco traducciones, un [corpus](docs/contenido/corpus.md) de código público, [robustez](docs/contenido/robustez.md) ante caídas con outbox y lease, y [carga](docs/contenido/carga.md) medida con k6. Las cifras están en [Pruebas y calidad](docs/contenido/pruebas/index.md#cifras).
@@ -54,7 +58,7 @@ docker compose --profile app up -d --build
 | http://localhost:3000/d/migrador | Grafana |
 | http://localhost:16686 | Jaeger |
 
-Sin `--profile app` solo arranca la infraestructura. Los puertos se publican en `127.0.0.1`. En local no hay login y el correo está apagado salvo que se defina `MAILTRAP_API_TOKEN`.
+Sin `--profile app` solo arranca la infraestructura. Los puertos se publican en `127.0.0.1`. En local no hay login y el correo está apagado: para enviarlo hacen falta `MAIL_ENABLED=true` y `MAILTRAP_API_TOKEN`.
 
 El motor también funciona como CLI:
 
@@ -76,7 +80,9 @@ El sitio se genera con MkDocs desde `docs/` (configuración en `docs/mkdocs.yml`
 | Motor | [motor.md](docs/contenido/motor.md), [corpus.md](docs/contenido/corpus.md) |
 | Calidad | [pruebas/index.md](docs/contenido/pruebas/index.md), [carga.md](docs/contenido/carga.md), [robustez.md](docs/contenido/robustez.md) |
 | Seguridad e identidad | [seguridad.md](docs/contenido/seguridad.md), [autenticacion.md](docs/contenido/autenticacion.md), [correos.md](docs/contenido/correos.md) |
-| Despliegue | [despliegue/index.md](docs/contenido/despliegue/index.md), [costos.md](docs/contenido/costos.md) |
+| Despliegue | [despliegue/index.md](docs/contenido/despliegue/index.md), [despliegue-gcp.md](docs/contenido/despliegue-gcp.md), [despliegue-continuo.md](docs/contenido/despliegue-continuo.md), [costos.md](docs/contenido/costos.md) |
+| Observabilidad | [observabilidad.md](docs/contenido/observabilidad.md) |
+| Historia y cifras | [construccion.md](docs/contenido/construccion.md), [progreso.json](docs/contenido/progreso/progreso.json) |
 
 ## Estructura
 

@@ -6,7 +6,7 @@ Legacy2Modern recibe código de terceros, lo guarda y devuelve código nuevo. La
 
 | Categoría | Amenaza | Mitigación principal | Estado |
 | --- | --- | --- | --- |
-| Suplantación | Usar el sistema sin autorización o como otro usuario | oauth2-proxy con Google delante de todo; el API solo cree `Remote-User` si viene del proxy; roles | Implementado en Oracle; falta en el Terraform de AWS |
+| Suplantación | Usar el sistema sin autorización o como otro usuario | oauth2-proxy con Google delante de todo; el API solo cree `Remote-User` si viene del proxy; roles | Implementado en la VM de Google Cloud (`deploy/vm`), donde corre producción; falta en el Terraform de AWS |
 | Manipulación | Alterar jobs o resultados en la base o la caché | Base y Valkey en red interna, Valkey con contraseña, claves de caché por SHA-256 | Falta ACL por usuario en Valkey |
 | Repudio | No saber quién envió qué | Cada job guarda dueño, `trace_id`, fecha y eventos; cambios de rol auditados | Sin proxy todos son `anonymous` |
 | Fuga de información | Código en errores, logs o caché; leer jobs ajenos (IDOR) | Errores sin eco, logs sin contenido, filtro por dueño en SQL, ids de 64 bits, retención de 30 días | Sin cifrado en reposo on-premise |
@@ -97,7 +97,9 @@ El job `worker` corre `cargo audit` contra la base de RustSec: una vulnerabilida
 
 Todas las credenciales entran por variables de entorno; `.env`, `*.tfstate*` y `secrets/` están ignorados. `deploy/vm/preparar.sh` genera los secretos con `openssl rand` (`umask 077`) y el Compose exige que existan (`${VAR:?}`). En AWS, Secrets Manager con la contraseña de Aurora administrada y rotada, leída solo por el rol de ejecución. Ningún log incluye código ni credenciales.
 
-Pendiente: que el API se niegue a arrancar con las credenciales de desarrollo fuera de local, `gitleaks` en pre-commit y CI, y Vault en on-premise.
+`gitleaks` revisa todo el historial de git en el job `security` del CI (`.github/workflows/ci.yml`, reglas en `.gitleaks.toml`) y falla si encuentra un secreto. En GitHub están activos el secret scanning y su push protection, que rechaza un push con un secreto conocido antes de que entre al historial.
+
+Pendiente: que el API se niegue a arrancar con las credenciales de desarrollo fuera de local, `gitleaks` en pre-commit y Vault en on-premise.
 
 ## R7. XSS en el front
 
@@ -176,7 +178,7 @@ Si aparece abuso: cerrar el registro por dominio o lista de correos, rol por def
 
 Un atacante puede grabar hoy el tráfico TLS y descifrarlo cuando exista un computador cuántico capaz de romper el intercambio con curvas elípticas.
 
-Caddy 2.10 negocia X25519MLKEM768, un intercambio híbrido de X25519 con ML-KEM-768 (FIPS 203): habría que romper los dos. En `deploy/vm/Caddyfile` las curvas están fijadas (`curves x25519mlkem768 x25519`); X25519 queda solo para clientes sin ML-KEM.
+Caddy 2.11 (`caddy:2.11-alpine`) negocia X25519MLKEM768, un intercambio híbrido de X25519 con ML-KEM-768 (FIPS 203): habría que romper los dos. En `deploy/vm/Caddyfile` las curvas están fijadas (`curves x25519mlkem768 x25519`); X25519 queda solo para clientes sin ML-KEM.
 
 ```bash
 make pq-check
@@ -201,7 +203,7 @@ Los [correos](correos.md) llevan datos del usuario: su nombre de Google, su corr
 - El asunto viaja como campo JSON de la API de Mailtrap, no como cabecera SMTP.
 - Los enlaces no llevan datos del usuario; `DOMAIN` se valida al arrancar y el id con `^[A-Za-z0-9-]{1,40}$`.
 - `anonymous` nunca recibe correo, y los logs solo guardan `kind` y un hash de la llave del evento.
-- En Oracle solo el API sale a internet, por la red `egress`.
+- En la VM (`deploy/vm`), el API es el único servicio de la aplicación con salida a internet, por la red `egress`.
 - `MailRendererTest` prueba `<script>`, `"><img onerror>`, `\r\nBcc:` y `U+202E` en nombre y proyecto.
 
 Pendiente: apagar el open tracking de Mailtrap, que inserta un píxel remoto. Un usuario puede llamarse "Soporte Legacy2Modern"; por eso el correo muestra siempre la dirección real.
@@ -212,11 +214,11 @@ Alloy envía métricas, trazas y logs a un tercero. Configuración en [Observabi
 
 Para leer los logs se descartó el socket de Docker: montarlo con `:ro` protege el archivo, no la API que hay detrás, y con él Alloy podría crear un contenedor privilegiado con `/` del host montado. Alloy lee en cambio `/var/lib/docker/containers` en solo lectura, sin poder crear, parar ni inspeccionar contenedores. Corre como uid 0, porque los archivos son de root con permisos 0640, pero con `cap_drop: [ALL]`, `no-new-privileges` y sistema de archivos de solo lectura.
 
-Ese directorio también tiene los logs de otros proyectos y los `config.v2.json` con las variables de entorno, secretos incluidos, de todos los contenedores. Alloy puede leerlos aunque no los envíe; por eso la imagen va fijada por digest y en Oracle no publica puertos. Solo pasan las líneas cuyo `com.docker.compose.project` (opción `labels` del driver) es `L2M_COMPOSE_PROJECT`; el resto se cuenta en `loki_process_dropped_lines_total{reason="contenedor_ajeno"}`. Con `L2M_LOGS_OTLP=true` el API y el worker mandan sus logs por OTLP y Alloy descarta sus archivos ([Logs por OTLP](observabilidad.md#logs-por-otlp-desde-el-api-y-el-worker)); el montaje sigue para los servicios de terceros, así que el riesgo de leer `config.v2.json` no cambia todavía.
+Ese directorio también tiene los logs de otros proyectos y los `config.v2.json` con las variables de entorno, secretos incluidos, de todos los contenedores. Alloy puede leerlos aunque no los envíe; por eso la imagen va fijada por digest y en la VM no publica puertos. Solo pasan las líneas cuyo `com.docker.compose.project` (opción `labels` del driver) es `L2M_COMPOSE_PROJECT`; el resto se cuenta en `loki_process_dropped_lines_total{reason="contenedor_ajeno"}`. Con `L2M_LOGS_OTLP=true` el API y el worker mandan sus logs por OTLP y Alloy descarta sus archivos ([Logs por OTLP](observabilidad.md#logs-por-otlp-desde-el-api-y-el-worker)); el montaje sigue para los servicios de terceros, así que el riesgo de leer `config.v2.json` no cambia todavía.
 
 Antes de exportar, Alloy enmascara correos (también `%40`), credenciales en URL (`://usuario:clave@`), `Bearer`, `token=`, `password=`, `secret=`, `api_key=` y tokens `glc_`. De las trazas borra `client.address`, `user_agent.original`, `url.query`, `enduser.id`, `host.name` y `process.command_args`, y reemplaza el `status.message` de los spans de error del worker, que puede citar identificadores del código migrado; lo mismo hace con el campo `error` de "traducción fallida" y "proyecto fallido" en los logs. El código fuente no viaja: no se registra y el SQL de las trazas va con `?`.
 
-El token de Grafana Cloud vive en `.env` (600) y en el entorno de Alloy, y solo escribe: con él la API de `grafana.com` responde 403. En Oracle, Alloy es el segundo contenedor con salida a internet (red `egress`), junto al API.
+El token de Grafana Cloud vive en `.env` (600) y en el entorno de Alloy, y solo escribe: con él la API de `grafana.com` responde 403. En la VM, Alloy es el segundo contenedor con salida a internet (red `egress`), junto al API.
 
 La auditoría de `UserDirectory` (`user_registered`, `role_changed`) no escribe correos: escribe `email:` y los primeros 12 hex de un HMAC-SHA256 del correo normalizado (minúsculas, sin espacios) con la clave `AUDIT_HASH_KEY` (`AuditHasher`). El mismo correo da siempre el mismo valor, así que los eventos de una cuenta se pueden seguir en Loki, pero sin la clave no se puede probar un diccionario de correos contra el hash. `anonymous` y `ADMIN_EMAILS` quedan tal cual. Para saber a quién corresponde un hash, quien tenga la clave calcula el de un correo concreto y compara. La máscara `[email]` de Alloy sigue como segunda barrera.
 
@@ -252,7 +254,7 @@ Evaluado y no implementado. Hoy el usuario solo elige del [catálogo fijo](corpu
 1. **El usuario no escribe una URL.** Envía `owner/repo` y un commit de 40 hex, validados con `^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$` y `^[0-9a-f]{40}$`. El servidor arma siempre `https://codeload.github.com/<owner>/<repo>/tar.gz/<commit>`: el host, el esquema y el puerto son constantes, así que no hay parser de URL que engañar. Una rama o tag se rechaza; el commit fijo hace el resultado reproducible y cacheable.
 2. **Un descargador aparte.** Un proceso propio, en una red con salida a internet y sin acceso a la red `app`: no alcanza MySQL, Valkey ni el API por la red. El API le pide `(repo, commit)` y recibe el árbol ya validado. El worker sigue sin salida.
 3. **Solo `codeload.github.com`, con la IP fijada.** El descargador resuelve el nombre una vez, descarta la respuesta si alguna IP cae en loopback, privadas RFC 1918, CGNAT `100.64.0.0/10`, link-local `169.254.0.0/16` y `fe80::/10`, ULA `fc00::/7`, `0.0.0.0/8`, multicast, reservadas, `::ffff:0:0/96` o `64:ff9b::/96`, y conecta a esa IP con SNI y `Host` de `codeload.github.com`, verificando el certificado. Mejor aún, exige que la IP esté en los rangos `web` de `https://api.github.com/meta`, cacheados. Sin seguir redirecciones: cualquier `3xx` es error. Sin variables `HTTP_PROXY`. Como segunda barrera, la red del contenedor solo permite salida TCP 443 y bloquea `169.254.169.254`.
-4. **Topes antes de traducir, contando bytes reales.** Conexión 5 s y descarga 30 s en total, con velocidad mínima; 5 MiB comprimidos (si `Content-Length` es mayor, se corta sin leer); gunzip en flujo con 20 MiB descomprimidos y razón máxima de 100; en el tar solo archivos regulares, sin enlaces, dispositivos ni rutas absolutas o con `..`, hasta 8 niveles y 255 caracteres; solo las extensiones del lenguaje de origen, hasta 100 archivos, 64 KiB por archivo y 5000 líneas en total, los mismos límites de una entrada del motor. Las mismas reglas de controles y marcas bidireccionales de [R9](#r9-subida-de-proyectos-en-zip). Lo descargado nunca toca el disco.
+4. **Topes antes de traducir, contando bytes reales.** Conexión 5 s y descarga 30 s en total, con velocidad mínima; 5 MiB comprimidos (si `Content-Length` es mayor, se corta sin leer); gunzip en flujo con 20 MiB descomprimidos y razón máxima de 100; en el tar solo archivos regulares, sin enlaces, dispositivos ni rutas absolutas o con `..`, hasta 8 niveles y 255 caracteres; solo las extensiones del lenguaje de origen, hasta 100 archivos con 64 KiB y 5000 líneas en total, los mismos topes que valida el catálogo (`worker/src/repo_samples.rs`). Las mismas reglas de controles y marcas bidireccionales de [R9](#r9-subida-de-proyectos-en-zip). Lo descargado nunca toca el disco.
 5. **Licencia antes de guardar nada.** `GET https://api.github.com/repos/<owner>/<repo>/license?ref=<commit>` (host también fijo) y un SPDX en lista blanca: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, MPL-2.0, LGPL, GPL-2.0, GPL-3.0, CC-BY-4.0 y similares. `NOASSERTION`, sin licencia o repo privado se rechazan. El job guarda repo, commit y licencia, y la interfaz los muestra como hoy el catálogo.
 6. **Cupo propio.** Bucket aparte en Valkey de pocas descargas por hora por dueño, semáforo de 2 descargas simultáneas y caché por `(repo, commit)` para no volver a bajar lo mismo. Un `GITHUB_TOKEN` sin permisos sube el cupo de la API de 60 a 5000 por hora.
 7. **Pruebas.** Clasificador de IPs con cada codificación y rango, redirecciones rechazadas contra un servidor TLS falso, rebinding con un resolvedor falso, tars armados (bomba, enlaces, `..`, miles de entradas) y licencias fuera de la lista.
@@ -261,7 +263,7 @@ Evaluado y no implementado. Hoy el usuario solo elige del [catálogo fijo](corpu
 
 No se implementa por ahora; el catálogo fijo se queda. Razones:
 
-- Los límites del motor (100 archivos, 64 KiB y 5000 líneas) dejan fuera a la mayoría de los repos reales. Del corpus, solo 6 proyectos cupieron y dieron `ok`; los demás se habrían rechazado después de descargarlos.
+- Un repo descargado tendría los topes de un proyecto del catálogo (100 archivos con 64 KiB y 5000 líneas en total, `worker/src/repo_samples.rs`), que dejan fuera a la mayoría de los repos reales. Del corpus, solo 6 proyectos cupieron y dieron `ok`; los demás se habrían rechazado después de descargarlos. El modo proyecto del motor admite más (200 archivos de hasta 64 KiB y 5000 líneas cada uno y 20 MiB en total, `worker/src/engine/project/mod.rs`), pero esa es la vía de la subida de zip.
 - Hace falta un componente nuevo con salida a internet, que agranda la superficie de ataque, para un caso que la subida de zip ([R9](#r9-subida-de-proyectos-en-zip)) ya cubre: quien tenga el código lo baja y lo sube.
 - La licencia SPDX de GitHub describe el repo, no cada archivo; un repo MIT puede traer carpetas con otra licencia. Hoy esa revisión la hace una persona al armar el catálogo.
 
