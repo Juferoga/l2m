@@ -1,0 +1,14 @@
+{
+	admin off
+	auto_https off
+}
+
+:4180 {
+	handle /oauth2/auth {
+		header X-Auth-Request-Email admin@csp.invalid
+		header X-Auth-Request-Preferred-Username admin
+		respond 202
+	}
+
+	respond 404
+}

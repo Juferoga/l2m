@@ -1,0 +1,65 @@
+services:
+  mysql:
+    ports: !reset []
+  valkey:
+    ports: !reset []
+  api:
+    ports: !reset []
+    environment:
+      HTTP_TRUSTED_PROXIES: 172.31.99.10
+      MIGRADOR_AUTH_REQUIRED: "true"
+      ADMIN_EMAILS: admin@csp.invalid
+      OTEL_SDK_DISABLED: "true"
+  worker:
+    ports: !reset []
+    environment:
+      OTEL_SDK_DISABLED: "true"
+  front:
+    ports: !reset []
+    networks:
+      default:
+        ipv4_address: 172.31.99.10
+  oauth2-proxy:
+    image: caddy:2.11.9-alpine
+    command: !override ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    environment: !reset {}
+    read_only: false
+    volumes:
+      - ./tools/csp/auth-falsa.Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      default:
+        ipv4_address: 172.31.99.21
+  caddy:
+    image: caddy:2.11.9-alpine
+    ports: !override
+      - "127.0.0.1:34180:4180"
+    networks:
+      default:
+        ipv4_address: 172.31.99.20
+  caddy-vm:
+    image: caddy:2.11.9-alpine
+    volumes:
+      - ./deploy/vm/Caddyfile:/etc/caddy/Caddyfile:ro
+    environment:
+      ACME_EMAIL: csp@csp.invalid
+      MIGRADOR_HOST: localhost:8443
+      TLS_PROFILE: internal
+      AUTH_PROVIDER: oauth2
+      OAUTH2_PROXY_UPSTREAM: oauth2-proxy:4180
+      GRAFANA_REDIRECT_HOST: grafana.localhost:8444
+    ports:
+      - "127.0.0.1:38443:8443"
+    networks:
+      default:
+        ipv4_address: 172.31.99.22
+    depends_on:
+      - front
+      - oauth2-proxy
+    profiles: ["auth"]
+networks:
+  default:
+    ipam:
+      config: !override
+        - subnet: 172.31.99.0/24
+          ip_range: 172.31.99.128/25
+          gateway: 172.31.99.1
