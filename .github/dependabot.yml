@@ -1,4 +1,6 @@
 version: 2
+# semver-major/minor/patch-days solo aplica a ecosistemas con semver (npm, maven, cargo);
+# github-actions, docker, docker-compose y terraform usan solo default-days.
 
 updates:
   - package-ecosystem: github-actions
@@ -7,9 +9,6 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-      semver-major-days: 30
-      semver-minor-days: 7
-      semver-patch-days: 3
     groups:
       github-actions-minor-patch:
         update-types: [minor, patch]
@@ -69,9 +68,6 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-      semver-major-days: 30
-      semver-minor-days: 7
-      semver-patch-days: 3
     groups:
       docker-minor-patch:
         update-types: [minor, patch]
@@ -91,9 +87,6 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-      semver-major-days: 30
-      semver-minor-days: 7
-      semver-patch-days: 3
     groups:
       docker-compose-minor-patch:
         update-types: [minor, patch]
@@ -110,9 +103,6 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-      semver-major-days: 30
-      semver-minor-days: 7
-      semver-patch-days: 3
     groups:
       terraform-minor-patch:
         update-types: [minor, patch]
