@@ -16,12 +16,6 @@ import java.util.zip.ZipOutputStream;
 import org.jboss.logging.Logger;
 import pro.juferoga.migrador.model.ProjectFile;
 
-/**
- * Arma el zip descargable. Orden y precedencia: primero el codigo generado; despues los fuentes originales en
- * {@code legacy/} con su ruta original, para comparar; al final los archivos de datos del zip subido, en su ruta
- * original desde la raiz del proyecto, que es donde los busca el programa migrado al correr con el comando del
- * README. Si una ruta ya esta ocupada, gana lo que se escribio antes.
- */
 public final class ProjectZipWriter {
 
     public static final String LEGACY_DIR = "legacy/";

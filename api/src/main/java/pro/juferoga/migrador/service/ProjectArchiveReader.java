@@ -43,12 +43,6 @@ public final class ProjectArchiveReader {
             "cobol", Set.of("cbl", "cob", "cpy", "cobol"),
             "delphi", Set.of("pas", "dpr", "inc"));
 
-    /**
-     * Archivos de datos que acompanan a los fuentes (los que el programa abre con ASSIGN TO, por ejemplo). No se
-     * traducen: se guardan tal cual y se copian en la descarga con su ruta original. Solo texto UTF-8 sin caracteres
-     * de control (salvo tab, salto de linea, retorno y salto de pagina), con un tope por archivo y otro en total. Lo
-     * que no cumple queda como ignorado, igual que antes, sin rechazar el zip.
-     */
     public static final Set<String> DATA_EXTENSIONS = Set.of("csv", "txt", "dat", "json");
     public static final int MAX_DATA_FILE_BYTES = 256 * 1024;
     public static final long MAX_DATA_BYTES = 1024L * 1024;
@@ -317,7 +311,6 @@ public final class ProjectArchiveReader {
     private record Extracted(byte[] data, long size) {
     }
 
-    /** keepLimit: bytes que se guardan en memoria; negativo para no guardar nada; si se supera, data queda null. */
     private static Extracted extract(byte[] zip, Entry entry, long fileLimit, long totalRemaining, long keepLimit) {
         long offset = entry.localOffset();
         if (offset + LOC_SIZE > zip.length || u32(zip, (int) offset) != LOC_SIGNATURE) {

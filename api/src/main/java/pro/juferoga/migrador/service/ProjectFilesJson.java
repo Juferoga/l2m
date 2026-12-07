@@ -64,11 +64,6 @@ public final class ProjectFilesJson {
         return buffer.toString();
     }
 
-    /**
-     * Lee files_json de vuelta: fuentes (contenido sin ignored), datos (ignored con contenido) e ignorados (solo
-     * ruta). Los proyectos guardados antes de copiar datos no tienen ignorados con contenido, asi que solo traen
-     * fuentes. Lo que no tenga la forma esperada se descarta.
-     */
     public static List<ProjectFile> read(JsonNode files) {
         List<ProjectFile> out = new ArrayList<>();
         if (files == null || !files.isArray()) {

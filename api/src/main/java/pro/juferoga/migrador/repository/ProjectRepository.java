@@ -97,7 +97,6 @@ public class ProjectRepository {
         return findOne("id = ?", List.of(id), true);
     }
 
-    /** Archivos del zip subido (files_json). Quien llama ya comprobo que el proyecto existe y es visible. */
     public Optional<JsonNode> uploadedFiles(String id) {
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(
