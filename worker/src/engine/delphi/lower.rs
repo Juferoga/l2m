@@ -428,6 +428,10 @@ impl Lower<'_> {
                 Code::DelphiUnknown,
                 format!("El tipo {text} no está soportado"),
             )),
+            TypeRef::Generic(..) => Err((
+                Code::DelphiUnknown,
+                format!("El tipo {} no está soportado", super::generics::spelled(ty)),
+            )),
         }
     }
 

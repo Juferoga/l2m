@@ -415,6 +415,10 @@ impl Python<'_> {
             let hint = self.type_hint(&program.var(*param).ty);
             params.push(format!("{}: {hint}", self.names.var(*param)));
         }
+        if method.is_some_and(|method| method.is_abstract && program.class(method.class).interface)
+        {
+            self.w.line("@abc.abstractmethod");
+        }
         let returns = match (&routine.returns, method) {
             (Some(ty), _) => format!(" -> {}", self.type_hint(ty)),
             (None, Some(method)) if method.kind == MethodKind::Constructor => {
@@ -461,6 +465,10 @@ impl Python<'_> {
             Some(base) => {
                 let base = self.names.class(base).to_string();
                 self.w.open(format!("class {name}({base}):"));
+            }
+            None if class.interface => {
+                self.imports.insert("abc");
+                self.w.open(format!("class {name}(abc.ABC):"));
             }
             None => self.w.open(format!("class {name}:")),
         }

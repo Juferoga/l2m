@@ -3,6 +3,7 @@ use super::ast::{
     ParamMode, Program, PropDecl, Routine, RoutineKind, SetItem, Stmt, StmtKind, TypeDef, TypeRef,
     UnOp, Vis,
 };
+use super::generics;
 use super::lexer::{Kind, Token};
 use crate::engine::{Budget, EngineError, MAX_DEPTH, MAX_TERMS};
 
@@ -121,6 +122,9 @@ pub fn parse(tokens: &[Token], budget: &Budget) -> Res<Program> {
         noted: Vec::new(),
     };
     let mut program = parser.program()?;
+    if let Some(line) = generics::expand(&mut program) {
+        parser.generics_note(true, line);
+    }
     program.notes = parser.notes;
     Ok(program)
 }
@@ -640,16 +644,12 @@ impl<'a> Parser<'a> {
             let start = self.pos;
             let line = self.line();
             let name = self.ident()?;
-            let mut generic = false;
-            if self.at_sym("<") {
-                self.skip_angles()?;
-                generic = true;
-                self.note(
-                    "generics",
-                    line,
-                    "Tipos genéricos reconocidos pero no traducidos",
-                );
-            }
+            let params = if self.at_sym("<") {
+                self.generic_params()?
+            } else {
+                Vec::new()
+            };
+            let generic = !params.is_empty();
             self.expect_sym("=")?;
             self.eat("type");
             let def = if self.at_sym("(") {
@@ -671,13 +671,17 @@ impl<'a> Parser<'a> {
                     .peek()
                     .map(|token| token.key.clone())
                     .unwrap_or_default();
-                if keyword == "class" && !generic {
-                    self.class_or_structured()?
-                } else {
-                    self.structured()?;
-                    TypeDef::Structured(keyword)
+                match keyword.as_str() {
+                    "class" => self.class_or_structured(params, line)?,
+                    "interface" if !generic => self.interface_or_structured()?,
+                    _ => {
+                        self.generics_note(generic, line);
+                        self.structured()?;
+                        TypeDef::Structured(keyword)
+                    }
                 }
             } else {
+                self.generics_note(generic, line);
                 TypeDef::Alias(self.type_ref()?)
             };
             self.skip_hints();
@@ -692,13 +696,64 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn class_or_structured(&mut self) -> Res<TypeDef> {
+    fn generics_note(&mut self, generic: bool, line: usize) {
+        if generic {
+            self.note(
+                "generics",
+                line,
+                "Tipos genéricos reconocidos pero no traducidos",
+            );
+        }
+    }
+
+    fn generic_params(&mut self) -> Res<Vec<String>> {
+        self.expect_sym("<")?;
+        let mut names = Vec::new();
+        let mut expecting = true;
+        let mut level = 1usize;
+        loop {
+            self.budget.tick()?;
+            let Some(token) = self.peek() else {
+                return Err(self.expected("'>'"));
+            };
+            if token.is("begin") || token.is("end") {
+                return Err(self.expected("'>'"));
+            }
+            self.pos += 1;
+            if token.is_sym("<") {
+                level += 1;
+            } else if token.is_sym(">") {
+                level -= 1;
+                if level == 0 {
+                    return Ok(names);
+                }
+            } else if level == 1 && token.is_sym(":") {
+                expecting = false;
+            } else if level == 1 && token.is_sym(";") {
+                expecting = true;
+            } else if level == 1 && token.is_sym(",") {
+                continue;
+            } else if expecting && level == 1 && token.kind == Kind::Ident {
+                names.push(token.text.clone());
+            }
+        }
+    }
+
+    fn generic_args(&mut self) -> Res<Vec<TypeRef>> {
+        self.expect_sym("<")?;
+        let mut args = vec![self.type_ref()?];
+        while self.eat_sym(",") {
+            args.push(self.type_ref()?);
+        }
+        self.expect_sym(">")?;
+        Ok(args)
+    }
+
+    fn interface_or_structured(&mut self) -> Res<TypeDef> {
         let saved = (self.pos, self.notes.len(), self.noted.len(), self.depth);
-        let forward = self
-            .peek_at(1)
-            .is_some_and(|token| token.is("of") || token.is_sym(";"));
+        let forward = self.peek_at(1).is_some_and(|token| token.is_sym(";"));
         if !forward {
-            match self.class_def() {
+            match self.interface_def() {
                 Ok(def) => return Ok(TypeDef::Class(def)),
                 Err(error @ (EngineError::Timeout | EngineError::TooDeep { .. })) => {
                     return Err(error);
@@ -711,6 +766,77 @@ impl<'a> Parser<'a> {
                 }
             }
         }
+        self.structured()?;
+        Ok(TypeDef::Structured("interface".into()))
+    }
+
+    fn interface_def(&mut self) -> Res<ClassDef> {
+        self.expect("interface")?;
+        let mut base = None;
+        if self.eat_sym("(") {
+            base = Some(self.dotted()?);
+            self.expect_sym(")")?;
+        }
+        if self.at_sym("[") {
+            self.pos += 1;
+            while !self.at_sym("]") && self.peek().is_some() {
+                self.pos += 1;
+            }
+            self.expect_sym("]")?;
+        }
+        let mut members = Vec::new();
+        loop {
+            self.budget.tick()?;
+            if self.eat("end") {
+                break;
+            }
+            if self.at_sym("[") {
+                self.skip_attributes()?;
+                continue;
+            }
+            if self.at("procedure") || self.at("function") {
+                let mut decl = self.method_decl(Vis::Public, false)?;
+                decl.is_virtual = true;
+                decl.is_abstract = true;
+                members.push(Member::Method(decl));
+            } else if self.at("property") {
+                members.push(Member::Property(self.prop_decl()?));
+            } else {
+                return Err(self.expected("un método de la interfaz"));
+            }
+        }
+        Ok(ClassDef {
+            base,
+            interfaces: Vec::new(),
+            members,
+            interface: true,
+            params: Vec::new(),
+        })
+    }
+
+    fn class_or_structured(&mut self, params: Vec<String>, line: usize) -> Res<TypeDef> {
+        let saved = (self.pos, self.notes.len(), self.noted.len(), self.depth);
+        let forward = self
+            .peek_at(1)
+            .is_some_and(|token| token.is("of") || token.is_sym(";"));
+        if !forward {
+            match self.class_def() {
+                Ok(mut def) => {
+                    def.params = params;
+                    return Ok(TypeDef::Class(def));
+                }
+                Err(error @ (EngineError::Timeout | EngineError::TooDeep { .. })) => {
+                    return Err(error);
+                }
+                Err(_) => {
+                    self.pos = saved.0;
+                    self.notes.truncate(saved.1);
+                    self.noted.truncate(saved.2);
+                    self.depth = saved.3;
+                }
+            }
+        }
+        self.generics_note(!params.is_empty(), line);
         self.structured()?;
         Ok(TypeDef::Structured("class".into()))
     }
@@ -734,12 +860,11 @@ impl<'a> Parser<'a> {
             self.pos += 1;
         }
         let mut base = None;
-        let mut extra = 0;
+        let mut interfaces = Vec::new();
         if self.eat_sym("(") {
             base = Some(self.dotted()?);
             while self.eat_sym(",") {
-                self.dotted()?;
-                extra += 1;
+                interfaces.push(self.dotted()?);
             }
             self.expect_sym(")")?;
         }
@@ -747,8 +872,10 @@ impl<'a> Parser<'a> {
         if self.at_sym(";") {
             return Ok(ClassDef {
                 base,
-                extra,
+                interfaces,
                 members,
+                interface: false,
+                params: Vec::new(),
             });
         }
         let mut vis = Vis::Public;
@@ -814,8 +941,10 @@ impl<'a> Parser<'a> {
         }
         Ok(ClassDef {
             base,
-            extra,
+            interfaces,
             members,
+            interface: false,
+            params: Vec::new(),
         })
     }
 
@@ -1115,10 +1244,22 @@ impl<'a> Parser<'a> {
         }
         let mut name = self.ident()?;
         let mut generic = false;
+        let mut args = None;
         loop {
             if self.at_sym("<") {
-                self.skip_angles()?;
-                generic = true;
+                let saved = self.pos;
+                match self.generic_args() {
+                    Ok(parsed) if args.is_none() && !generic => args = Some(parsed),
+                    Ok(_) => generic = true,
+                    Err(error @ (EngineError::Timeout | EngineError::TooDeep { .. })) => {
+                        return Err(error);
+                    }
+                    Err(_) => {
+                        self.pos = saved;
+                        self.skip_angles()?;
+                        generic = true;
+                    }
+                }
             }
             if self.at_sym(".")
                 && self
@@ -1131,8 +1272,11 @@ impl<'a> Parser<'a> {
                 break;
             }
         }
-        if generic {
+        if generic || (args.is_some() && name.contains('.')) {
             return Ok(TypeRef::Unsupported(self.text(start)));
+        }
+        if let Some(args) = args {
+            return Ok(TypeRef::Generic(name, args));
         }
         if self.eat_sym("..") {
             self.expr()?;
@@ -1198,20 +1342,25 @@ impl<'a> Parser<'a> {
         let mut name = self.ident()?;
         let mut qualified = kind == "constructor" || kind == "destructor";
         let mut owners: Vec<String> = Vec::new();
+        let mut generic = Vec::new();
         loop {
+            let mut params = Vec::new();
             if self.at_sym("<") {
-                self.skip_angles()?;
-                self.note(
-                    "generics",
-                    line,
-                    "Tipos genéricos reconocidos pero no traducidos",
-                );
+                params = self.generic_params()?;
+                if !self.at_sym(".") {
+                    self.note(
+                        "generics",
+                        line,
+                        "Tipos genéricos reconocidos pero no traducidos",
+                    );
+                }
             }
             if !self.eat_sym(".") {
                 break;
             }
             qualified = true;
             owners.push(name);
+            generic = params;
             name = self.ident()?;
         }
         let owner = if owners.is_empty() {
@@ -1271,6 +1420,7 @@ impl<'a> Parser<'a> {
                 kind: routine_kind,
                 class_method,
                 qualified,
+                generic: generic.clone(),
                 function,
                 params,
                 returns,
@@ -1288,6 +1438,7 @@ impl<'a> Parser<'a> {
                 kind: routine_kind,
                 class_method,
                 qualified,
+                generic: generic.clone(),
                 function,
                 params,
                 returns,
@@ -1322,6 +1473,7 @@ impl<'a> Parser<'a> {
             kind: routine_kind,
             class_method,
             qualified,
+            generic,
             function,
             params,
             returns,
@@ -1790,13 +1942,30 @@ impl<'a> Parser<'a> {
                 && self.generic_ahead()
             {
                 let line = self.line();
-                self.skip_angles()?;
-                self.note(
-                    "generics",
-                    line,
-                    "Tipos genéricos reconocidos pero no traducidos",
-                );
-                expr = Expr::Name(self.text(start));
+                let saved = self.pos;
+                let parsed = match &expr {
+                    Expr::Name(name) => match self.generic_args() {
+                        Ok(args) => Some(TypeRef::Generic(name.clone(), args)),
+                        Err(error @ (EngineError::Timeout | EngineError::TooDeep { .. })) => {
+                            return Err(error);
+                        }
+                        Err(_) => None,
+                    },
+                    _ => None,
+                };
+                match parsed {
+                    Some(generic) => expr = Expr::Name(generics::spelled(&generic)),
+                    None => {
+                        self.pos = saved;
+                        self.skip_angles()?;
+                        self.note(
+                            "generics",
+                            line,
+                            "Tipos genéricos reconocidos pero no traducidos",
+                        );
+                        expr = Expr::Name(self.text(start));
+                    }
+                }
             } else if self.eat_sym("(") {
                 let args = self.args(")")?;
                 expr = Expr::Call(Box::new(expr), args);

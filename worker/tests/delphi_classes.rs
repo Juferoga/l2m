@@ -98,12 +98,83 @@ fn inheritance_uses_embedding_and_interface_in_go() {
 }
 
 #[test]
+fn interfaces_are_native_in_java() {
+    let code = "program Q;
+type
+  IFoo = interface
+    procedure Hacer;
+  end;
+  TFoo = class(TInterfacedObject, IFoo)
+  public
+    procedure Hacer;
+  end;
+procedure TFoo.Hacer;
+begin
+  WriteLn(1);
+end;
+var
+  F: IFoo;
+begin
+  F := TFoo.Create;
+  F.Hacer;
+end.
+";
+    let translation = run(code, TargetLanguage::Java);
+    let code = translation.result.code;
+    assert!(code.contains("interface IFoo {"), "{code}");
+    assert!(code.contains("class Foo implements IFoo"), "{code}");
+    assert!(translation.result.report.warnings.is_empty(), "{code}");
+}
+
+#[test]
+fn generic_classes_are_instantiated() {
+    let code = "program Q;
+type
+  TCaja<T> = class
+  public
+    Valor: T;
+    function Leer: T;
+  end;
+function TCaja<T>.Leer: T;
+begin
+  Result := Valor;
+end;
+var
+  C: TCaja<Integer>;
+begin
+  C := TCaja<Integer>.Create;
+  C.Valor := 7;
+  WriteLn(C.Leer);
+end.
+";
+    let translation = run(code, TargetLanguage::Java);
+    let code = translation.result.code;
+    assert!(code.contains("class CajaInteger"), "{code}");
+    assert!(code.contains("int leer()"), "{code}");
+    assert!(translation.result.report.warnings.is_empty(), "{code}");
+}
+
+#[test]
 fn unsupported_class_features_are_reported() {
     let code = "program Q;
 type
   IFoo = interface
     procedure Hacer;
   end;
+  IBar = interface
+    procedure Otro;
+  end;
+  TFoo = class(TInterfacedObject, IFoo, IBar)
+  public
+    procedure Hacer;
+    procedure Otro;
+  end;
+procedure TFoo.Hacer;
+begin
+end;
+procedure TFoo.Otro;
+begin
+end;
 begin
   WriteLn(1);
 end.

@@ -1,13 +1,20 @@
+import abc
 import logging
 
 logger = logging.getLogger(__name__)
 
-# TODO(legacy2modern): DELPHI-CLASS IFigura = interface function Area : Integer; end;
 # TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N : Integer);
 # TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N, M : Integer);
 # TODO(legacy2modern): DELPHI-CLASS class function TContador.Nuevo : TContador;
 
 c = None
+
+
+class IFigura(abc.ABC):
+    @abc.abstractmethod
+    def area(self) -> int:
+        result = 0
+        raise NotImplementedError
 
 
 class Contador:
