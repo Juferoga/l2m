@@ -64,7 +64,7 @@ class ProjectArchiveReaderTest {
         items.put("inventario/data/conf.json", text("{\"a\":\"ñ\"}"));
         items.put("inventario/data/binario.dat", new byte[] {'A', 0, 1, 2});
         items.put("inventario/data/latin.txt", "Año".getBytes(StandardCharsets.ISO_8859_1));
-        items.put("inventario/data/bidi.txt", text("a‮b"));
+        items.put("inventario/data/bidi.txt", text("a" + (char) 0x202E + "b"));
         items.put("inventario/data/grande.csv", text("x".repeat(ProjectArchiveReader.MAX_DATA_FILE_BYTES + 1)));
         items.put("inventario/logo.png", new byte[] {(byte) 0x89, 'P', 'N', 'G'});
 
