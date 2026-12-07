@@ -166,6 +166,11 @@ jobs:
         run: cargo fmt --check
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        with:
+          tool: cargo-audit
+      - name: Audit
+        run: cargo audit
       - name: Test with coverage
         run: cargo llvm-cov --locked --lcov --output-path lcov.info
         env:
@@ -321,6 +326,77 @@ jobs:
       - name: Pruebas de CD
         run: deploy/vm/cd/pruebas/correr.sh
 
+  imagen:
+    name: imagen (${{ matrix.component }})
+    needs: cambios
+    if: ${{ (needs.cambios.outputs.api == 'true' && needs.cambios.outputs.api_existe == 'true') || (needs.cambios.outputs.worker == 'true' && needs.cambios.outputs.worker_existe == 'true') || (needs.cambios.outputs.front == 'true' && needs.cambios.outputs.front_existe == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api, worker, front]
+    env:
+      ACTIVO: ${{ needs.cambios.outputs[matrix.component] == 'true' && needs.cambios.outputs[format('{0}_existe', matrix.component)] == 'true' }}
+      TRIVY_IMAGE: aquasec/trivy:0.77.0
+      IMAGEN: l2m-${{ matrix.component }}:ci
+    steps:
+      - if: env.ACTIVO == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.ACTIVO == 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: env.ACTIVO == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.component }}
+          file: ${{ matrix.component }}/Dockerfile
+          platforms: linux/amd64
+          outputs: type=docker,dest=${{ runner.temp }}/imagen.tar
+          tags: ${{ env.IMAGEN }}
+          push: false
+          cache-from: |
+            type=gha,scope=image-${{ matrix.component }}-amd64
+            type=gha,scope=scan-${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=scan-${{ matrix.component }}
+      - name: Trivy
+        id: trivy
+        if: env.ACTIVO == 'true'
+        env:
+          COMPONENTE: ${{ matrix.component }}
+        run: |
+          docker run --rm -v "$RUNNER_TEMP:/w" "$TRIVY_IMAGE" image \
+            --input /w/imagen.tar \
+            --scanners vuln \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --timeout 15m \
+            --format json \
+            --output /w/trivy.json
+          for f in table sarif; do
+            docker run --rm -v "$RUNNER_TEMP:/w" "$TRIVY_IMAGE" convert \
+              --format "$f" --output "/w/trivy.$f" /w/trivy.json
+          done
+          hallazgos=$(jq '[.Results[]?.Vulnerabilities[]?] | length' "$RUNNER_TEMP/trivy.json")
+          {
+            echo "### Trivy l2m-$COMPONENTE: $hallazgos HIGH/CRITICAL con arreglo"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/trivy.table"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$hallazgos" -eq 0 ]
+      - name: Upload SARIF to code scanning
+        if: ${{ !cancelled() && (steps.trivy.outcome == 'success' || steps.trivy.outcome == 'failure') && github.event_name == 'push' && github.event.repository.visibility == 'public' }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: ${{ runner.temp }}/trivy.sarif
+          category: trivy-image-${{ matrix.component }}
+
   security:
     name: security
     runs-on: ubuntu-24.04
@@ -390,7 +466,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [cambios, api, worker, front, equivalence, infra, compose, security]
+    needs: [cambios, api, worker, front, equivalence, infra, compose, imagen, security]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2

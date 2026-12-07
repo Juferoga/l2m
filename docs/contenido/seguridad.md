@@ -86,7 +86,9 @@ Lockfiles versionados (`Cargo.lock`, `package-lock.json` con `npm ci`, BOM de Qu
 
 Las imágenes base de `api/`, `worker/`, `front/` y del runner, y las de terceros del Compose de la VM, van fijadas como `etiqueta@sha256` del índice; Dependabot actualiza etiqueta y digest juntos. Las imágenes publicadas en GHCR llevan SBOM, firma keyless de cosign y procedencia SLSA, y la VM solo despliega por digest lo que verifica con la identidad exacta del workflow y del tag ([Despliegue continuo](despliegue-continuo.md)).
 
-Pendiente: `cargo audit` y Trivy sobre las imágenes construidas en CI.
+Cada PR que toca `api/`, `worker/` o `front/` construye la imagen de ese componente en CI sin publicarla (job `imagen`, amd64, con la caché de `images.yml`) y la escanea con Trivy: falla si hay vulnerabilidades `HIGH` o `CRITICAL` con versión corregida (`--ignore-unfixed`). El resumen del job muestra la tabla y, en `push` a las ramas protegidas, el SARIF sube a code scanning con la categoría `trivy-image-<componente>`. Se eligió bloquear solo lo que tiene arreglo porque lo que no lo tiene no se resuelve con un PR y volvería rojo el CI sin acción posible; eso queda visible en code scanning. Las etapas finales corren `apk upgrade` para recoger los parches de Alpine que todavía no llegaron a la imagen base fijada por digest.
+
+El job `worker` corre `cargo audit` contra la base de RustSec: una vulnerabilidad conocida en `Cargo.lock` lo hace fallar. Los avisos de crates sin mantenimiento (hoy `chrono`, RUSTSEC-2026-0543, sin reemplazo publicado) se muestran pero no bloquean.
 
 ## R6. Secretos
 

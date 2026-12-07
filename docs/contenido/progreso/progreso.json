@@ -1465,6 +1465,16 @@
         "Traducir solo RETURN sin opciones como GOBACK"
       ],
       "razon": "Solo carddemo los usa (240 EXEC CICS y 26 EXEC DLI); traducirlos todos subiría su cobertura media de 0,666 a 0,685 sin cambiar ningún estado, y GnuCOBOL no trae CICS ni IMS, así que la traducción no se podría verificar con la prueba de equivalencia"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Escaneo de imágenes en CI",
+      "eleccion": "Job imagen que construye sin publicar la imagen de cada componente que cambió y la escanea con Trivy, que falla ante HIGH o CRITICAL con versión corregida; SARIF a code scanning en push. cargo audit en el job worker",
+      "alternativas": [
+        "Solo SARIF en code scanning, sin bloquear",
+        "Bloquear toda HIGH y CRITICAL, también sin arreglo"
+      ],
+      "razon": "Lo que tiene versión corregida se arregla en el mismo PR; lo que no la tiene no depende del repo y solo dejaría el CI rojo, así que queda visible en code scanning sin bloquear"
     }
   ]
 }
