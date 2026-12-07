@@ -56,6 +56,7 @@ public class CarteraLegado implements CommandLineRunner {
         }
         if (wsBalance.compareTo(BigDecimal.ZERO) < 0) {
             // TODO(legacy2modern): COBOL-GOTO (linea 28) GO TO ERROR-EXIT
+            //   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
         }
         wsMonthTotal[wsIndex - 1] = fitPic(wsBalance, 7, false);
         logger.info("SALDO CUENTA {}: {}", fmtPic(BigDecimal.valueOf(wsAccountId), 8, 0, false), fmtPic(wsBalance, 9, 2, true));

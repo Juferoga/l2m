@@ -87,6 +87,7 @@ impl Verbos {
     fn sub_para(&self) {
         if self.ws_count > 0 {
             // TODO(legacy2modern): COBOL-GOTO (linea 69) GO TO SUB-EXIT
+            //   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
         }
         println!("SUB");
     }

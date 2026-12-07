@@ -84,7 +84,7 @@
         <span class="meta hint-pointer">pasa el cursor por las líneas marcadas</span>
         <span class="meta hint-touch">toca una línea marcada</span>
       </header>
-      <mg-code-editor #demo class="demo" [value]="demoSource" language="cobol" [readonly]="true" [trace]="demoTrace" label="Ejemplo COBOL con trazabilidad" />
+      <mg-code-editor #demo class="demo" [value]="demoSource" language="cobol" [readonly]="true" [wrap]="true" [trace]="demoTrace" label="Ejemplo COBOL con trazabilidad" />
     </div>
     <div class="pane">
       <header class="pane-head">
@@ -92,7 +92,7 @@
         <span class="file-name">Liquida.java</span>
         <span class="meta">generado</span>
       </header>
-      <mg-code-editor class="demo" [value]="demoOutput" language="java" [readonly]="true" label="Código Java generado del ejemplo" />
+      <mg-code-editor class="demo" [value]="demoOutput" language="java" [readonly]="true" [wrap]="true" label="Código Java generado del ejemplo" />
     </div>
   </div>
 </section>

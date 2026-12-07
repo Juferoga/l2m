@@ -6,12 +6,13 @@ import type { EditorLanguage } from './editor-languages';
 
 @Component({
   imports: [CodeEditor],
-  template: `<mg-code-editor #editor [(value)]="code" [language]="language()" [readonly]="locked()" label="Editor de prueba" (submitted)="submits = submits + 1" />`,
+  template: `<mg-code-editor #editor [(value)]="code" [language]="language()" [readonly]="locked()" [wrap]="wrapped()" label="Editor de prueba" (submitted)="submits = submits + 1" />`,
 })
 class Host {
   readonly code = signal('IF A > 0\n  MOVE 1 TO B\nEND-IF');
   readonly language = signal<EditorLanguage>('cobol');
   readonly locked = signal(false);
+  readonly wrapped = signal(false);
   readonly editor = viewChild.required(CodeEditor);
   submits = 0;
 }
@@ -45,6 +46,17 @@ describe('CodeEditor', () => {
     fixture.componentInstance.locked.set(true);
     await fixture.whenStable();
     expect(fixture.componentInstance.editor().editorView!.state.readOnly).toBe(true);
+  });
+
+  it('wraps long lines only when asked', async () => {
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    const view = fixture.componentInstance.editor().editorView!;
+    expect(view.contentDOM.classList.contains('cm-lineWrapping')).toBe(false);
+
+    fixture.componentInstance.wrapped.set(true);
+    await fixture.whenStable();
+    expect(view.contentDOM.classList.contains('cm-lineWrapping')).toBe(true);
   });
 
   it('highlights a line and ignores out of range lines', async () => {

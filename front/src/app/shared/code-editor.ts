@@ -60,6 +60,7 @@ export class CodeEditor implements OnInit {
   readonly label = input.required<string>();
   readonly hint = input('');
   readonly trace = input<TraceSource | null>(null);
+  readonly wrap = input(false);
   readonly submitted = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -68,6 +69,7 @@ export class CodeEditor implements OnInit {
   private readonly readonlySlot = new Compartment();
   private readonly attributesSlot = new Compartment();
   private readonly traceSlot = new Compartment();
+  private readonly wrapSlot = new Compartment();
   private view?: EditorView;
 
   constructor() {
@@ -79,6 +81,7 @@ export class CodeEditor implements OnInit {
     });
     effect(() => this.reconfigure(this.attributesSlot, this.attributes(this.label())));
     effect(() => this.reconfigure(this.traceSlot, this.traceFor(this.trace())));
+    effect(() => this.reconfigure(this.wrapSlot, this.wrapFor(this.wrap())));
     effect(() => {
       const next = this.value();
       const view = this.view;
@@ -122,6 +125,7 @@ export class CodeEditor implements OnInit {
           this.readonlySlot.of([EditorState.readOnly.of(this.readonly()), EditorView.editable.of(!this.readonly())]),
           this.attributesSlot.of(this.attributes(this.label())),
           this.traceSlot.of(this.traceFor(this.trace())),
+          this.wrapSlot.of(this.wrapFor(this.wrap())),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) this.value.set(update.state.doc.toString());
           }),
@@ -150,6 +154,10 @@ export class CodeEditor implements OnInit {
     });
     if (focus) view.focus();
     return true;
+  }
+
+  private wrapFor(wrap: boolean) {
+    return wrap ? EditorView.lineWrapping : [];
   }
 
   private traceFor(source: TraceSource | null) {

@@ -33,6 +33,7 @@ def main_logic():
         ws_balance = sql_decimal(sql_result.row[0], 2)
     if ws_balance < 0:
         # TODO(legacy2modern): COBOL-GOTO (linea 28) GO TO ERROR-EXIT
+        #   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
         pass
     ws_month_total[ws_index - 1] = fit_pic(ws_balance, 7)
     logger.info("SALDO CUENTA %s: %s", format_pic(ws_account_id, 8, 0), format_pic(ws_balance, 9, 2, signed=True))

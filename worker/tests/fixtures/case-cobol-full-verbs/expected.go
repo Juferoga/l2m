@@ -69,6 +69,7 @@ func mainPara() {
 func subPara() {
 	if wsCount > 0 {
 		// TODO(legacy2modern): COBOL-GOTO (linea 69) GO TO SUB-EXIT
+		//   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
 	}
 	log.Println("SUB")
 }

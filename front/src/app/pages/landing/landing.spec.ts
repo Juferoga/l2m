@@ -50,6 +50,7 @@ describe('Landing', () => {
     const section: HTMLElement = fixture.nativeElement.querySelector('#traza');
 
     expect(section.querySelectorAll('.cm-traced').length).toBe(buildTraceIndex(DEMO_REPORT).size);
+    expect(section.querySelectorAll('.cm-content.cm-lineWrapping').length).toBe(2);
     expect(section.querySelector('.cm-trace')).toBeNull();
 
     reveal(false);
