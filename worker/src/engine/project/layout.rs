@@ -119,6 +119,31 @@ impl Layout {
         }
     }
 
+    fn imported_packages(
+        &self,
+        link: &crate::engine::ir::Link,
+        record_book: &HashMap<String, String>,
+        book_naming: &BTreeMap<String, Naming>,
+        by_key: &HashMap<String, usize>,
+        namings: &[Naming],
+    ) -> BTreeSet<String> {
+        if self.target != TargetLanguage::Go {
+            return BTreeSet::new();
+        }
+        let books = link
+            .holders
+            .iter()
+            .filter_map(|holder| record_book.get(&holder.key))
+            .filter_map(|book| book_naming.get(book))
+            .map(|naming| naming.package.clone());
+        let callees = link
+            .externs
+            .values()
+            .filter_map(|call| by_key.get(&call.module))
+            .map(|index| namings[*index].instance.clone());
+        books.chain(callees).collect()
+    }
+
     fn module_naming(&self, key: &str, entry: bool, used: &mut BTreeSet<String>) -> Naming {
         let base = self.safe(match self.target {
             TargetLanguage::Java => pascal(key),
@@ -377,11 +402,21 @@ impl Layout {
                     }
                 }
             }
-            let mut taken = Vec::new();
+            let packages = self.imported_packages(
+                &program.link,
+                &record_book,
+                &book_naming,
+                &by_key,
+                &namings,
+            );
+            let mut taken: Vec<String> = packages.iter().cloned().collect();
             let mut var_names = BTreeMap::new();
             let mut holders = std::mem::take(&mut program.link.holders);
             for holder in &mut holders {
-                let holder_name = self.variable(&holder.key);
+                let mut holder_name = self.variable(&holder.key);
+                while packages.contains(&holder_name) {
+                    holder_name = format!("{holder_name}Value");
+                }
                 var_names.insert(holder.var, holder_name.clone());
                 for field in &holder.fields {
                     let display = program.vars[field.0].display.clone();

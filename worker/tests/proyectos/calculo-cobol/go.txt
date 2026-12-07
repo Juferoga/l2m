@@ -1,0 +1,264 @@
+entrada: main.go
+4 archivos, 32 de 32 sentencias traducidas, 9 reglas, 0 advertencias
+[]
+
+==== README.md ====
+# calculo-cobol
+
+Proyecto generado por Legacy2Modern desde cobol hacia go.
+
+## Requisitos
+
+Go 1.22 o superior, solo biblioteca estándar.
+
+## Ejecutar
+
+```bash
+go run .
+```
+
+## Archivos de datos
+
+Los archivos de datos de texto que venían en el zip (`.csv`, `.txt`, `.dat` y `.json`, como los que un programa abre con `ASSIGN TO`) se copian con su ruta original desde la raíz de este proyecto: ejecútelo desde esa carpeta para que los encuentre. Los binarios, los que pasen de 256 KiB y lo que supere 1 MiB entre todos no se copian.
+
+## Módulos de origen
+
+Esta tabla es el mapa del código de origen, no del generado. Los fuentes originales (programas, copybooks o units) vienen en `legacy/`, con las mismas rutas del zip subido, para compararlos con el código traducido.
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `CALCULAR.cbl` | programa | CALCULO (copy), DESCUENTO (call), INTERES (call) |
+| `DESCUENTO.cbl` | programa | CALCULO (copy) |
+| `INTERES.cbl` | programa | CALCULO (copy) |
+| `copy/CALCULO.cpy` | copybook | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== calculo/calculo.go ====
+package calculo
+
+type Calculo struct {
+	CalBase int
+	CalPorcentaje int
+	CalResultado int
+}
+
+func NewCalculo() *Calculo {
+	return &Calculo{}
+}
+
+func (r *Calculo) Clone() *Calculo {
+	clone := *r
+	return &clone
+}
+
+==== descuento/descuento.go ====
+package descuento
+
+import (
+	"calculo-cobol/calculo"
+	"math/big"
+)
+
+var calculoValue *calculo.Calculo
+
+func descuento() {
+	calculoValue.CalResultado = int(fitPic(decDiv(decSub(decMul(big.NewInt(int64(calculoValue.CalBase)), pow10(38)), decQuo(big.NewInt(int64(calculoValue.CalBase*calculoValue.CalPorcentaje)), big.NewInt(100), 38)), pow10(38)), 7, true))
+}
+
+func Call(calculoValueRef *calculo.Calculo) {
+	calculoValue = calculoValueRef
+	descuento()
+}
+
+func decSub(left, right *big.Int) *big.Int {
+	return new(big.Int).Sub(left, right)
+}
+
+func decMul(left, right *big.Int) *big.Int {
+	return new(big.Int).Mul(left, right)
+}
+
+func decDiv(left, right *big.Int) *big.Int {
+	if right.Sign() == 0 {
+		panic("división decimal por cero")
+	}
+	return new(big.Int).Quo(left, right)
+}
+
+func decQuo(left, right *big.Int, shift int64) *big.Int {
+	return decDiv(new(big.Int).Mul(left, pow10(shift)), right)
+}
+
+func pow10(exponent int64) *big.Int {
+	return new(big.Int).Exp(big.NewInt(10), big.NewInt(exponent), nil)
+}
+
+func narrow(value *big.Int) int64 {
+	if !value.IsInt64() {
+		panic("desbordamiento decimal: el valor no cabe en int64")
+	}
+	return value.Int64()
+}
+
+func fitPic(value *big.Int, width int64, signed bool) int64 {
+	kept := new(big.Int).Rem(new(big.Int).Abs(value), pow10(width))
+	if signed && value.Sign() < 0 {
+		kept.Neg(kept)
+	}
+	return narrow(kept)
+}
+
+==== go.mod ====
+module calculo-cobol
+
+go 1.22
+
+==== interes/interes.go ====
+package interes
+
+import (
+	"calculo-cobol/calculo"
+	"math/big"
+)
+
+var calculoValue *calculo.Calculo
+
+func interes() {
+	calculoValue.CalResultado = int(fitPic(big.NewInt(int64(calculoValue.CalBase*calculoValue.CalPorcentaje/100)), 7, true))
+}
+
+func Call(calculoValueRef *calculo.Calculo) {
+	calculoValue = calculoValueRef
+	interes()
+}
+
+func pow10(exponent int64) *big.Int {
+	return new(big.Int).Exp(big.NewInt(10), big.NewInt(exponent), nil)
+}
+
+func narrow(value *big.Int) int64 {
+	if !value.IsInt64() {
+		panic("desbordamiento decimal: el valor no cabe en int64")
+	}
+	return value.Int64()
+}
+
+func fitPic(value *big.Int, width int64, signed bool) int64 {
+	kept := new(big.Int).Rem(new(big.Int).Abs(value), pow10(width))
+	if signed && value.Sign() < 0 {
+		kept.Neg(kept)
+	}
+	return narrow(kept)
+}
+
+==== main.go ====
+package main
+
+import (
+	"calculo-cobol/calculo"
+	"calculo-cobol/descuento"
+	"calculo-cobol/interes"
+	"log"
+	"math/big"
+	"strings"
+)
+
+var wsI int
+var wsResEd string
+
+var calculoValue = calculo.NewCalculo()
+
+func editarWsResEd(valor int64) string {
+	var digitos string
+	var result string
+	digitos = fmtPic(big.NewInt(valor), 7, 0, false)
+	result = ""
+	if big.NewInt(valor).Cmp(big.NewInt(0)) < 0 {
+		result += "-"
+	} else {
+		result += " "
+	}
+	if digitos[0:1] == "0" {
+		result += " "
+	} else {
+		result += digitos[0:1]
+	}
+	if digitos[0:1] == "0" {
+		result += " "
+	} else {
+		result += ","
+	}
+	if digitos[0:2] == "00" {
+		result += " "
+	} else {
+		result += digitos[1:2]
+	}
+	if digitos[0:3] == "000" {
+		result += " "
+	} else {
+		result += digitos[2:3]
+	}
+	if digitos[0:4] == "0000" {
+		result += " "
+	} else {
+		result += digitos[3:4]
+	}
+	if digitos[0:4] == "0000" {
+		result += " "
+	} else {
+		result += ","
+	}
+	if digitos[0:5] == "00000" {
+		result += " "
+	} else {
+		result += digitos[4:5]
+	}
+	if digitos[0:6] == "000000" {
+		result += " "
+	} else {
+		result += digitos[5:6]
+	}
+	result += digitos[6:7]
+	return result
+}
+
+func principal() {
+	log.Println("CALCULO FICTICIO")
+	calculoValue.CalPorcentaje = 12
+	for wsI = 1; wsI <= 3; wsI++ {
+		calculoValue.CalBase = wsI * 1500
+		interes.Call(calculoValue)
+		wsResEd = editarWsResEd(int64(calculoValue.CalResultado))
+		log.Printf("INTERES   %s%s", fmtPic(big.NewInt(int64(wsI)), 1, 0, false), wsResEd)
+		descuento.Call(calculoValue)
+		wsResEd = editarWsResEd(int64(calculoValue.CalResultado))
+		log.Printf("DESCUENTO %s%s", fmtPic(big.NewInt(int64(wsI)), 1, 0, false), wsResEd)
+	}
+	log.Println("FIN DEL CALCULO")
+}
+
+func main() {
+	log.SetFlags(0)
+	principal()
+}
+
+func fmtPic(value *big.Int, digits, scale int, signed bool) string {
+	sign := "+"
+	if value.Sign() < 0 {
+		sign = "-"
+	}
+	width := digits + scale
+	text := new(big.Int).Abs(value).String()
+	if len(text) < width {
+		text = strings.Repeat("0", width-len(text)) + text
+	}
+	text = text[len(text)-width:]
+	if scale > 0 {
+		text = text[:digits] + "." + text[digits:]
+	}
+	if signed {
+		return sign + text
+	}
+	return text
+}
