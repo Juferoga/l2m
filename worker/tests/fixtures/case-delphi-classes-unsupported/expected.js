@@ -2,12 +2,18 @@ import { pathToFileURL } from "node:url";
 
 const logger = console;
 
-// TODO(legacy2modern): DELPHI-CLASS IFigura = interface function Area : Integer; end;
 // TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N : Integer);
 // TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N, M : Integer);
 // TODO(legacy2modern): DELPHI-CLASS class function TContador.Nuevo : TContador;
 
 let c = null;
+
+class IFigura {
+
+  area() {
+    throw new Error("método abstracto sin implementación");
+  }
+}
 
 class Contador {
   constructor() {

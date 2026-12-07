@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Cuotas.java",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -63,7 +63,7 @@
   },
   "node": {
     "fileName": "cuotas.mjs",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -125,7 +125,7 @@
   },
   "python": {
     "fileName": "cuotas.py",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -187,7 +187,7 @@
   },
   "go": {
     "fileName": "cuotas.go",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -249,7 +249,7 @@
   },
   "rust": {
     "fileName": "cuotas.rs",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {

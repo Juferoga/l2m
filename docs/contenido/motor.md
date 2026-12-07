@@ -33,7 +33,7 @@ En un archivo suelto, `COBOL-CALL` genera un stub que falla al ejecutarse; en un
 | `COBOL-FILE-IO` | warning | Requiere capa de archivos |
 | `COBOL-OCCURS` | warning | OCCURS en grupo, anidado o con DEPENDING ON |
 | `COBOL-LEVEL88`, `COBOL-UNDECLARED` | info | Nivel 88 expandido; variable con tipo inferido |
-| `DELPHI-POINTER`, `DELPHI-WITH`, `DELPHI-CLASS`, `DELPHI-VAR-PARAM` | warning | Sin equivalente seguro (en clases: interfaces, genéricos, `class of`, eventos, `is`/`as`, sobrecarga) |
+| `DELPHI-POINTER`, `DELPHI-WITH`, `DELPHI-CLASS`, `DELPHI-VAR-PARAM` | warning | Sin equivalente seguro (en clases: varias interfaces, genéricos de la RTL, `class of`, eventos, `is`/`as`, sobrecarga) |
 | `DELPHI-ASM` | error | Ensamblador en línea |
 | `COBOL-UNKNOWN`, `DELPHI-UNKNOWN` | warning | Sentencia no soportada |
 
@@ -95,6 +95,6 @@ Las cifras externas se midieron con `wc -l` sobre el archivo crudo de cada tag e
 
 ## Límites
 
-`CALL` dinámico se resuelve solo en modo proyecto. `COPY REPLACING` se aplica en modo proyecto; la sentencia `REPLACE` no. `EXEC CICS` y `EXEC DLI` quedan fuera de alcance; la medición y la decisión están en [Corpus](corpus.md#cics-e-imsdli-evaluación). En Delphi quedan fuera interfaces, genéricos, eventos y métodos de clase. El desbordamiento al guardar y `ON SIZE ERROR` sí se modelan.
+`CALL` dinámico se resuelve solo en modo proyecto. `COPY REPLACING` se aplica en modo proyecto; la sentencia `REPLACE` no. `EXEC CICS` y `EXEC DLI` quedan fuera de alcance; la medición y la decisión están en [Corpus](corpus.md#cics-e-imsdli-evaluación). En Delphi se traducen interfaces con una sola por clase y clases genéricas propias del programa ([Corpus](corpus.md#interfaces-y-genéricos)); quedan fuera las clases con varias interfaces, los genéricos de la RTL, los métodos genéricos, los eventos y los métodos de clase. El desbordamiento al guardar y `ON SIZE ERROR` sí se modelan.
 
 Cómo se verifica que las reglas funcionan: [Pruebas y calidad](pruebas/index.md).

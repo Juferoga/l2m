@@ -1,6 +1,7 @@
 #[derive(Debug, Clone, PartialEq)]
 pub enum TypeRef {
     Named(String),
+    Generic(String, Vec<TypeRef>),
     Array {
         low: Expr,
         high: Expr,
@@ -73,8 +74,10 @@ pub enum Member {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ClassDef {
     pub base: Option<String>,
-    pub extra: usize,
+    pub interfaces: Vec<String>,
     pub members: Vec<Member>,
+    pub interface: bool,
+    pub params: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -139,6 +142,7 @@ pub struct Routine {
     pub kind: RoutineKind,
     pub class_method: bool,
     pub qualified: bool,
+    pub generic: Vec<String>,
     pub function: bool,
     pub params: Vec<Param>,
     pub returns: Option<TypeRef>,

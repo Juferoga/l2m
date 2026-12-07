@@ -2,15 +2,26 @@ package main
 
 import "log"
 
-// TODO(legacy2modern): DELPHI-CLASS IFigura = interface function Area : Integer; end;
 // TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N : Integer);
 // TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N, M : Integer);
 // TODO(legacy2modern): DELPHI-CLASS class function TContador.Nuevo : TContador;
 
 var c *Contador
 
+type IFiguraVirtual interface {
+	area() int
+}
+
+type IFigura struct {
+	vtIFigura IFiguraVirtual
+}
+
 type Contador struct {
 	valor int
+}
+
+func (self *IFigura) area() int {
+	panic("método abstracto invocado")
 }
 
 func (self *Contador) create(inicial int) {

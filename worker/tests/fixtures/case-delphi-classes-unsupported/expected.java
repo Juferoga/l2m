@@ -10,7 +10,6 @@ public class FueraDeAlcance implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(FueraDeAlcance.class);
 
-    // TODO(legacy2modern): DELPHI-CLASS IFigura = interface function Area : Integer; end;
     // TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N : Integer);
     // TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N, M : Integer);
     // TODO(legacy2modern): DELPHI-CLASS class function TContador.Nuevo : TContador;
@@ -22,6 +21,11 @@ public class FueraDeAlcance implements CommandLineRunner {
         c = new Contador().create(10);
         // TODO(legacy2modern): DELPHI-UNKNOWN C.Sumar(5)
         logger.info("{}", c.valor2());
+    }
+
+    interface IFigura {
+
+        int area();
     }
 
     class Contador {

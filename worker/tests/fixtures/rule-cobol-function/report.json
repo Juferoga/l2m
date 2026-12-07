@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Funciones.java",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -75,7 +75,7 @@
   },
   "node": {
     "fileName": "funciones.mjs",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -149,7 +149,7 @@
   },
   "python": {
     "fileName": "funciones.py",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -223,7 +223,7 @@
   },
   "go": {
     "fileName": "funciones.go",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -297,7 +297,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {

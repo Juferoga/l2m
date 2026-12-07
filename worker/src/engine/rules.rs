@@ -383,7 +383,7 @@ pub const CODES: &[CodeInfo] = &[
         id: "DELPHI-CLASS",
         source: Delphi,
         severity: Severity::Warning,
-        message: "Las clases simples (herencia simple, campos, constructores, destructor, virtual/override, propiedades) se traducen a clases nativas en Java, Node y Python, a struct con embebido e interfaz en Go y a una struct por jerarquía con despacho por etiqueta en Rust; interfaces, genéricos, class of, métodos de clase, eventos, is/as, propiedades indexadas, sobrecarga, records con métodos y métodos que usan variables globales no se traducen",
+        message: "Las clases simples (herencia simple, campos, constructores, destructor, virtual/override, propiedades) se traducen a clases nativas en Java, Node y Python, a struct con embebido e interfaz en Go y a una struct por jerarquía con despacho por etiqueta en Rust; una interfaz por clase se vuelve interface en Java, abc.ABC en Python y raíz abstracta en los demás, y las clases genéricas del programa se instancian por tipo; varias interfaces por clase, genéricos de la RTL, class of, métodos de clase, eventos, is/as, propiedades indexadas, sobrecarga, records con métodos y métodos que usan variables globales no se traducen",
     },
     CodeInfo {
         code: Code::DelphiVarParam,

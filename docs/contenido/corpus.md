@@ -65,7 +65,7 @@ Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, último registr
 | horse | 193 | 90,7 % | 0,15 |
 | delphimvcframework | 359 | 93,0 % | 0,10 |
 
-En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa interfaces, genéricos, eventos y RTTI, que quedan como `TODO`. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
+En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa genéricos de la RTL, interfaces múltiples, eventos y RTTI, que quedan como `TODO`. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
 
 ## Qué encontró
 
@@ -108,7 +108,23 @@ Se traducen clases simples: herencia simple, secciones de visibilidad, campos, `
 
 `inherited` es siempre una llamada estática. El constructor corre sobre un objeto con todos los campos ya inicializados, así que un virtual llamado desde el constructor despacha a la clase real, como en Delphi.
 
-Quedan como `TODO` con `DELPHI-CLASS`: interfaces, genéricos, `class of`, métodos de clase, eventos, `is`/`as`, propiedades indexadas, sobrecarga, records con métodos y métodos que escriben variables globales. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
+### Interfaces y genéricos
+
+Una interfaz (`IFoo = interface … end`, con o sin GUID) se traduce como la raíz abstracta de las clases que la implementan. Una clase la implementa con `class(TInterfacedObject, IFoo)` o `class(IFoo)`; sus métodos que coinciden por nombre pasan a ser `override` públicos. `IInterface`, `IUnknown` e `IInvokable` se ignoran, y `TInterfacedObject` cuenta como `TObject`.
+
+| Destino | Interfaz |
+| --- | --- |
+| Java | `interface IFoo` y `class Foo implements IFoo` |
+| Python | `class IFoo(abc.ABC)` con `@abc.abstractmethod` |
+| Node | Clase base con métodos que lanzan error; JavaScript no tiene interfaces |
+| Go | `struct` raíz más la interfaz nativa `IFooVirtual` que usa el despacho |
+| Rust | La misma `struct` por jerarquía con despacho por etiqueta; no se genera un `trait` |
+
+Una clase genérica (`TCaja<T> = class`) se instancia por cada uso concreto del programa (`TCaja<Integer>` da `CajaInteger`, `TPar<string>` da `ParString`). Se copia la clase y sus métodos con el tipo sustituido; es la monomorfización que hace un compilador. Hay un tope de 64 instancias por archivo. Los genéricos de la RTL (`TList<T>`, `TDictionary<K,V>`), los métodos genéricos (`function Foo<T>`), las restricciones que dependen del tipo y una clase genérica sin usos concretos siguen como `TODO`.
+
+Con el motor 3.0.8 la cobertura de horse pasó de 0,145 a 0,161 y la de DMVCFramework de 0,096 a 0,110; en los proyectos de horse se traducen entre 26 y 38 sentencias más. Los avisos `DELPHI-CLASS` por interfaces bajaron de 285 a 127 (en Java); los que quedan son clases con varias interfaces, que es lo común en esos repos. Ningún estado cambió y no hay pánicos.
+
+Quedan como `TODO` con `DELPHI-CLASS`: una clase que implementa varias interfaces o que hereda de una clase e implementa interfaces, `class of`, métodos de clase, eventos, `is`/`as`, propiedades indexadas, sobrecarga, records con métodos y métodos que escriben variables globales. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
 
 ## SQL embebido
 
