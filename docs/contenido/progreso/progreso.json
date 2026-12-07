@@ -1465,6 +1465,16 @@
         "Traducir solo RETURN sin opciones como GOBACK"
       ],
       "razon": "Solo carddemo los usa (240 EXEC CICS y 26 EXEC DLI); traducirlos todos subiría su cobertura media de 0,666 a 0,685 sin cambiar ningún estado, y GnuCOBOL no trae CICS ni IMS, así que la traducción no se podría verificar con la prueba de equivalencia"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "URLs de repos públicos",
+      "eleccion": "No se implementa: sigue el catálogo fijo construido en la imagen. Queda documentado el diseño seguro (owner/repo y commit en lugar de URL, solo codeload.github.com con IP fijada y filtrada, sin redirecciones, descargador aparte sin acceso a la red interna, topes de tamaño, archivos y descompresión, licencia SPDX en lista blanca)",
+      "alternativas": [
+        "Aceptar cualquier URL https de GitHub",
+        "Implementar el diseño seguro ahora"
+      ],
+      "razon": "Los límites del motor dejan fuera a la mayoría de los repos reales, la subida de zip ya cubre el caso y un componente con salida a internet agranda la superficie de ataque; la licencia del repo no garantiza la de cada archivo"
     }
   ]
 }
