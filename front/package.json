@@ -59,7 +59,7 @@
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
     "storybook": "^11.0.2",
-    "typescript": "~6.0.2",
+    "typescript": "~7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.0.0"
   }
