@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { PendingZip } from '../../core/pending-zip';
 import { makeJob } from '../../core/testing';
 import { backoffDelay } from '../../core/polling';
 import { Migrate } from './migrate';
@@ -189,5 +190,48 @@ describe('Migrate', () => {
     const text = await created.mock.calls[0][0].text();
     expect(text).toContain('## Pendientes por revisar (2)');
     expect(text).toContain('| 3 | COBOL-ALTER | Error | ALTER no soportado |');
+  });
+
+  function fileEvent(type: string, file: File): Event {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', { value: { files: [file], types: ['Files'] } });
+    return event;
+  }
+
+  it('takes a zip dropped on the editor to the project flow instead of pasting it', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    component.source.set('delphi');
+    component.target.set('go');
+    const file = new File(['PK'], 'facturas.zip', { type: 'application/zip' });
+    const editor = element.querySelector('mg-code-editor')!;
+    const reached = vi.fn();
+    editor.addEventListener('drop', reached);
+    const drop = fileEvent('drop', file);
+    editor.dispatchEvent(drop);
+    expect(drop.defaultPrevented).toBe(true);
+    expect(reached).not.toHaveBeenCalled();
+    expect(component.code()).toBe('');
+    expect(navigate).toHaveBeenCalledWith('/migrar/proyecto');
+    expect(TestBed.inject(PendingZip).take()).toEqual({ file, sourceLanguage: 'delphi', targetLanguage: 'go' });
+  });
+
+  it('also catches a zip dropped anywhere on the page, recognized by its type', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const over = fileEvent('dragover', new File(['PK'], 'x.zip'));
+    element.querySelector('.page')!.dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(true);
+    const file = new File(['PK'], 'SIN-EXTENSION', { type: 'application/x-zip-compressed' });
+    element.querySelector('.setup')!.dispatchEvent(fileEvent('drop', file));
+    expect(navigate).toHaveBeenCalledWith('/migrar/proyecto');
+    expect(TestBed.inject(PendingZip).take()?.file).toBe(file);
+  });
+
+  it('leaves other dropped files alone', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const drop = fileEvent('drop', new File(['IF A'], 'VALIDA.cbl', { type: 'text/plain' }));
+    element.querySelector('.setup')!.dispatchEvent(drop);
+    expect(drop.defaultPrevented).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(TestBed.inject(PendingZip).take()).toBeNull();
   });
 });

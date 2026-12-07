@@ -1,8 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import type { ProjectSample } from '../../core/models';
+import { PendingZip } from '../../core/pending-zip';
 import { makeProject } from '../../core/testing';
 import { MigrateProject } from './migrate-project';
 
@@ -139,5 +142,89 @@ describe('MigrateProject samples', () => {
     const request = http.expectOne('/api/projects');
     expect((request.request.body as FormData).get('sampleId')).toBe('ompf-cobol-curso3');
     request.flush(makeProject(), { status: 202, statusText: 'Accepted' });
+  });
+});
+
+function spyDialog(answer: () => string | undefined) {
+  return vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation(() => ({ afterClosed: () => of(answer()) }) as unknown as MatDialogRef<unknown>);
+}
+
+describe('MigrateProject name dialog', () => {
+  let http: HttpTestingController;
+  let open: ReturnType<typeof spyDialog>;
+  let answer: string | undefined;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    answer = undefined;
+    open = spyDialog(() => answer);
+  });
+
+  afterEach(() => http.verify());
+
+  async function render(): Promise<ComponentFixture<MigrateProject>> {
+    const fixture = TestBed.createComponent(MigrateProject);
+    fixture.detectChanges();
+    http.expectOne('/api/samples/projects').flush([]);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  const zip = () => new File(['PK'], 'nomina final.zip', { type: 'application/zip' });
+
+  it('asks for the name when a zip is dropped and keeps the accepted one', async () => {
+    const fixture = await render();
+    const component = fixture.componentInstance;
+    component.sample.set({ id: 'cooperativa-cobol', sourceLanguage: 'cobol', title: 'C', files: [] });
+    answer = 'nomina_2026';
+    const file = zip();
+    component.setFile(file);
+    expect(open).toHaveBeenCalledOnce();
+    expect(open.mock.calls[0][1]).toMatchObject({ data: { fileName: 'nomina final.zip', size: 2 }, panelClass: 'mg-dialog' });
+    expect(component.projectName()).toBe('nomina_2026');
+    expect(component.file()).toBe(file);
+    expect(component.sample()).toBeNull();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('input[name="projectName"]').value).toBe('nomina_2026');
+
+    component.submit();
+    const request = http.expectOne('/api/projects');
+    expect((request.request.body as FormData).get('projectName')).toBe('nomina_2026');
+    request.flush(makeProject(), { status: 202, statusText: 'Accepted' });
+  });
+
+  it('keeps the zip with the default name when the dialog is cancelled', async () => {
+    const fixture = await render();
+    const component = fixture.componentInstance;
+    component.projectName.set('anterior');
+    component.setFile(zip());
+    expect(component.projectName()).toBe('');
+    expect(component.file()?.name).toBe('nomina final.zip');
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('input[name="projectName"]').placeholder).toBe('nomina-final (opcional)');
+    expect(fixture.nativeElement.querySelector('.setup button.run').disabled).toBe(false);
+  });
+
+  it('skips the dialog for a file that is not a valid zip and shows why', async () => {
+    const fixture = await render();
+    fixture.componentInstance.setFile(new File(['x'], 'notas.txt'));
+    await fixture.whenStable();
+    expect(open).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('no es un .zip');
+  });
+
+  it('picks up a zip dropped on the single-file page, with its languages and the dialog', async () => {
+    const file = zip();
+    TestBed.inject(PendingZip).put({ file, sourceLanguage: 'delphi', targetLanguage: 'rust' });
+    answer = 'facturas';
+    const fixture = await render();
+    const component = fixture.componentInstance;
+    expect(component.file()).toBe(file);
+    expect(component.source()).toBe('delphi');
+    expect(component.target()).toBe('rust');
+    expect(open).toHaveBeenCalledOnce();
+    expect(component.projectName()).toBe('facturas');
+    expect(TestBed.inject(PendingZip).take()).toBeNull();
   });
 });

@@ -42,6 +42,20 @@ describe('Api', () => {
     project.flush(makeProject({}, 'queued'), { status: 202, statusText: 'Accepted' });
   });
 
+  it('remigrates a project with the new target, its key and the scope only when asked', () => {
+    let id = '';
+    api.remigrateProject('P20261205-1a2b3c4d5e6f7a8b', 'node', 'again-key').subscribe((job) => (id = job.id));
+    const mine = http.expectOne('/api/projects/P20261205-1a2b3c4d5e6f7a8b/remigrate');
+    expect(mine.request.method).toBe('POST');
+    expect(mine.request.body).toEqual({ targetLanguage: 'node' });
+    expect(mine.request.headers.get(IDEMPOTENCY_HEADER)).toBe('again-key');
+    mine.flush(makeProject({ id: 'P20261205-9c8b7a6d5e4f3a2b' }, 'queued'), { status: 202, statusText: 'Accepted' });
+    expect(id).toBe('P20261205-9c8b7a6d5e4f3a2b');
+
+    api.remigrateProject('P20261205-1a2b3c4d5e6f7a8b', 'go', 'other-key', 'all').subscribe();
+    http.expectOne('/api/projects/P20261205-1a2b3c4d5e6f7a8b/remigrate?scope=all').flush(makeProject({}, 'queued'), { status: 202, statusText: 'Accepted' });
+  });
+
   it('treats a replayed 202 like a new one', () => {
     let status = '';
     api.create({ sourceLanguage: 'cobol', targetLanguage: 'java', code: 'x' }, 'file-key').subscribe((job) => (status = job.status));

@@ -10,6 +10,22 @@
       </h1>
     </div>
     <div class="head-actions">
+      @if (canMigrate() && project(); as current) {
+        <form class="remigrate" (ngSubmit)="remigrate()" aria-label="Migrar a otro lenguaje">
+          <label class="remigrate-target">
+            <span class="cell-label">Migrar a</span>
+            <select name="remigrateTarget" [ngModel]="remigrateTarget()" (ngModelChange)="remigrateTarget.set($event)" [disabled]="remigrating()">
+              @for (option of otherTargets(); track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+              }
+            </select>
+          </label>
+          <button mat-flat-button type="submit" class="remigrate-run" [disabled]="remigrating() || !remigrateTarget()" [attr.aria-label]="'Migrar ' + current.request.projectName + ' a ' + label(remigrateTarget() ?? '')">
+            <mat-icon>{{ remigrating() ? 'hourglass_top' : 'play_arrow' }}</mat-icon>
+            {{ remigrating() ? 'Creando…' : 'Migrar' }}
+          </button>
+        </form>
+      }
       <button matButton="outlined" type="button" (click)="download()" [disabled]="project()?.status !== 'done' || zip.downloading()">
         <mat-icon>download</mat-icon>
         {{ zip.downloading() ? 'Descargando…' : 'Descargar zip' }}
@@ -38,6 +54,22 @@
     <div class="alert" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ current.message }}</div>
   }
 
+  @if (remigrateError(); as current) {
+    <div class="alert" [class.offline]="current.kind === 'offline' || current.kind === 'busy'" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      <div>
+        {{ current.message }}
+        @if (current.details.length) {
+          <ul>
+            @for (detail of current.details; track $index) {
+              <li>{{ detail }}</li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+  }
+
   @if (project(); as current) {
     <p class="facts">
       <span>{{ current.id }}</span>
@@ -53,6 +85,16 @@
         <span>desde caché</span>
       }
     </p>
+
+    @if (running()) {
+      <footer class="statusbar run-status">
+        <mat-progress-bar mode="indeterminate" aria-label="Migración del proyecto en curso" />
+        <p role="status" aria-live="polite" class="status-line">
+          <span class="status" [class]="current.status">{{ statusLabel(current.status) }}</span>
+          <span>Proyecto {{ current.id }} · {{ current.metrics.files ?? current.request.files }} archivos · {{ label(current.request.sourceLanguage) }} → {{ label(current.request.targetLanguage) }}</span>
+        </p>
+      </footer>
+    }
 
     <mg-project-stats [project]="current" />
 

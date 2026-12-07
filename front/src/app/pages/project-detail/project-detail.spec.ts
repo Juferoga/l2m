@@ -4,7 +4,7 @@ import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type Navigation, Router, provideRouter } from '@angular/router';
-import { makeProject } from '../../core/testing';
+import { makeProject, signInAs } from '../../core/testing';
 import { ProjectDetail } from './project-detail';
 
 describe('ProjectDetail', () => {
@@ -99,5 +99,68 @@ describe('ProjectDetail', () => {
       .flush(new Blob(['PK']), { headers: { 'Content-Disposition': 'attachment; filename="cooperativa-java.zip"' } });
     expect(created).toHaveBeenCalledOnce();
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  describe('migrating to another language', () => {
+    const original = 'P20261205-1a2b3c4d5e6f7a8b';
+    const copy = 'P20261205-9c8b7a6d5e4f3a2b';
+
+    it('offers the other targets and opens the new project once created', async () => {
+      await signInAs('migrador');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const fixture = await render();
+      http.expectOne(`/api/projects/${original}`).flush(makeProject());
+      await fixture.whenStable();
+      const element: HTMLElement = fixture.nativeElement;
+      const select = element.querySelector<HTMLSelectElement>('.head-actions .remigrate select')!;
+      expect([...select.options].map((option) => option.value)).toEqual(['node', 'python', 'go', 'rust']);
+      expect(element.querySelector('.remigrate .cell-label')?.textContent).toContain('Migrar a');
+      fixture.componentInstance.remigrateTarget.set('python');
+      await fixture.whenStable();
+      const run = element.querySelector<HTMLButtonElement>('.remigrate-run')!;
+      expect(run.getAttribute('aria-label')).toBe('Migrar cooperativa a Python');
+      run.click();
+      const post = http.expectOne(`/api/projects/${original}/remigrate`);
+      expect(post.request.body).toEqual({ targetLanguage: 'python' });
+      expect(post.request.headers.get('Idempotency-Key')).toMatch(/^[A-Za-z0-9._:-]{1,128}$/);
+      expect(fixture.componentInstance.remigrating()).toBe(true);
+      post.flush(makeProject({ id: copy, request: { ...makeProject().request, targetLanguage: 'python' } }, 'queued'), { status: 202, statusText: 'Accepted' });
+      expect(navigate).toHaveBeenCalledWith(['/historial/proyectos', copy]);
+      expect(fixture.componentInstance.remigrating()).toBe(false);
+    });
+
+    it('shows the progress of a project that is still running', async () => {
+      const fixture = await render(copy);
+      http.expectOne(`/api/projects/${copy}`).flush(makeProject({ id: copy, request: { ...makeProject().request, targetLanguage: 'python' } }, 'running'));
+      await fixture.whenStable();
+      const status: HTMLElement = fixture.nativeElement.querySelector('.run-status');
+      expect(status.querySelector('mat-progress-bar')).not.toBeNull();
+      expect(status.querySelector('[role="status"]')?.textContent).toContain('En curso');
+      expect(status.textContent).toContain('COBOL → Python');
+    });
+
+    it('keeps the scope of an admin and explains a rejection', async () => {
+      await signInAs('admin');
+      const fixture = TestBed.createComponent(ProjectDetail);
+      fixture.componentRef.setInput('id', original);
+      fixture.componentRef.setInput('scope', 'all');
+      fixture.detectChanges();
+      http.expectOne(`/api/projects/${original}?scope=all`).flush(makeProject());
+      await fixture.whenStable();
+      fixture.nativeElement.querySelector('.remigrate-run').click();
+      http
+        .expectOne(`/api/projects/${original}/remigrate?scope=all`)
+        .flush({ error: 'validation_error', message: 'La solicitud no es valida', details: ['targetLanguage: el proyecto ya esta en java; elige otro destino'] }, { status: 400, statusText: 'Bad Request' });
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('ya esta en java');
+    });
+
+    it('is hidden for the read-only auditor', async () => {
+      await signInAs('auditor');
+      const fixture = await render();
+      http.expectOne(`/api/projects/${original}`).flush(makeProject());
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelector('.remigrate')).toBeNull();
+    });
   });
 });
