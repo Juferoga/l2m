@@ -1755,6 +1755,89 @@
         "No explicarlo"
       ],
       "razon": "Los primeros PR se fusionan con minutos de diferencia porque son trabajo previo reorganizado; las mediciones de esos días quedan fechadas en este archivo y desde entonces cada cambio entra por PR con CI"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Release candidate antes de la versión final",
+      "eleccion": "v1.1.0-rc.1 desplegada en producción y, tras verificarla, v1.1.0 final",
+      "alternativas": [
+        "Publicar v1.1.0 directo"
+      ],
+      "razon": "El rc prueba las imágenes firmadas y el despliegue en el entorno real sin comprometer la versión estable"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Despliegue continuo instalado en la VM",
+      "eleccion": "Timer de systemd cada 5 minutos que despliega por digest el último release, verifica las firmas con cosign v3 y vuelve atrás si falla el health check",
+      "alternativas": [
+        "Despliegue manual por SSH",
+        "Push desde GitHub Actions a la VM"
+      ],
+      "razon": "Modelo pull: la VM no expone credenciales a CI y se niega a desplegar imágenes sin firma válida. El 7 de diciembre desplegó v1.1.1 sin intervención; antes de que existieran las imágenes registró digest_no_resuelto y no tocó nada"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Incidente: rollback a v1.0.0 con migraciones aplicadas",
+      "eleccion": "Avanzar a la versión nueva (roll forward) y medir la salud por /q/health/ready del API",
+      "alternativas": [
+        "Restaurar el respaldo de la base"
+      ],
+      "razon": "El criterio de salud esperaba un healthcheck de Docker que el API no tiene; el rollback a v1.0.0 no arrancó porque Flyway V10 ya estaba aplicada. Unos 5 minutos sin servicio. Pendiente en #114: el rollback no deshace migraciones"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Incidente: 403 de CSRF en el login",
+      "eleccion": "/health pública en Caddy",
+      "alternativas": [
+        "Quitar el sondeo de salud de la landing"
+      ],
+      "razon": "La landing pública consultaba /health, que pasaba por /oauth2/start y pisaba la cookie de CSRF del login en curso (#115)"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "ID token y logs por OTLP activos en producción",
+      "eleccion": "L2M_ID_TOKEN=true y L2M_LOGS_OTLP=true, con refresco de cookie a 45 minutos",
+      "alternativas": [
+        "Dejarlos apagados hasta después de la entrega"
+      ],
+      "razon": "El API verifica el token firmado por Google en vez de confiar en un header, y los logs llegan a Grafana Cloud con trace_id"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Redirección estable para el video",
+      "eleccion": "video.juferoga.pro con un 302 en Caddy configurable por variable, como grafana.juferoga.pro",
+      "alternativas": [
+        "Enlace directo de YouTube",
+        "Acortador externo"
+      ],
+      "razon": "El enlace compartido no cambia al publicar otra versión del video, y queda en un dominio propio (#120)"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Hotfix 1.1.1",
+      "eleccion": "serde_json 1.0.157 por RUSTSEC-2026-0649 y 0650, publicados ese día, más el README con tablas y el enlace al video",
+      "alternativas": [
+        "Ignorar los avisos hasta la siguiente versión"
+      ],
+      "razon": "cargo audit bloquea el CI; el worker solo parsea JSON interno, pero el aviso aplica y el arreglo es un cambio de lockfile (#123, #124)"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "CI más rápido",
+      "eleccion": "Pruebas --ignored en un job propio en paralelo, equivalence sin esperar al job worker, toolchains y dependencias de test cacheadas antes del código del motor, y equivalencia también en los PR que cambian el motor",
+      "alternativas": [
+        "Matriz por destino (#113)"
+      ],
+      "razon": "Con caché caliente equivalence tardaba 1,5 min; los ~12 min venían de reinstalar toolchains y correr en serie. Primera medición: 5 m 46 s (#125)"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Dependabot hacia develop",
+      "eleccion": "target-branch: develop en todos los ecosistemas",
+      "alternativas": [
+        "Aceptar PRs contra main"
+      ],
+      "razon": "Con git flow las dependencias entran por develop y llegan a main en un release (#127)"
     }
   ]
 }
