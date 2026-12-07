@@ -499,9 +499,6 @@ impl<'a> Parser<'a> {
                     if data_start {
                         mode = Mode::Data;
                     } else if let Some(next) = self.next_division() {
-                        // Texto suelto antes de una división (p. ej. una
-                        // directiva desconocida): se salta hasta la división
-                        // para no tratar todo el archivo como PROCEDURE.
                         let start = self.pos;
                         let line = self.toks[start].line;
                         self.pos = next;

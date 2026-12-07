@@ -71,9 +71,6 @@ fn is_fixed(lines: &[&str]) -> bool {
     evidence && valid * 10 >= total * 9
 }
 
-/// Devuelve el texto de una directiva de compilador (`>>SOURCE`, `>>SET`,
-/// `>>IF`, `>>DEFINE`…) sin el `>>`, si la línea es una directiva. En formato
-/// fijo la directiva también puede ir después del área de secuencia.
 fn directive(line: &str, fixed: bool) -> Option<String> {
     if let Some(rest) = line.trim_start().strip_prefix(">>") {
         return Some(rest.trim().to_string());
@@ -90,8 +87,6 @@ fn directive(line: &str, fixed: bool) -> Option<String> {
     None
 }
 
-/// Interpreta `>>SOURCE [FORMAT] [IS] FREE|FIXED`: `Some(true)` es formato
-/// fijo, `Some(false)` libre y `None` si la directiva es otra.
 fn source_format(directive: &str) -> Option<bool> {
     let upper = directive.to_ascii_uppercase();
     let mut words = upper
@@ -517,8 +512,6 @@ mod tests {
 
     #[test]
     fn source_directive_overrides_the_format_heuristic() {
-        // Sin la directiva, los números de las columnas 1-6 harían que el
-        // archivo se tomara como formato fijo y se perdiera el texto.
         let code = ">>SOURCE FREE\n000100 DISPLAY 'A'.\n000200 MOVE 1 TO B. *> comentario";
         let tokens = kinds(code);
         assert_eq!(tokens[0], (Kind::Num, "000100".into()));
