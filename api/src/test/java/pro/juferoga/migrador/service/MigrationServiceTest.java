@@ -98,7 +98,7 @@ class MigrationServiceTest {
 
         ArgumentCaptor<Job> stored = ArgumentCaptor.forClass(Job.class);
         ArgumentCaptor<OutboxMessage> message = ArgumentCaptor.forClass(OutboxMessage.class);
-        verify(repository).insert(stored.capture(), eq(OWNER), anyList(), message.capture(), isNull());
+        verify(repository).insert(stored.capture(), eq(OWNER), eq(true), anyList(), message.capture(), isNull());
         assertEquals(CODE, stored.getValue().sourceCode());
         assertEquals(OutboxMessage.file(job.id(), null), message.getValue());
         verify(outbox).wake();
@@ -121,7 +121,7 @@ class MigrationServiceTest {
         assertEquals(3, job.metrics().get("totalMs").asInt());
         assertEquals(job.createdAt(), job.finishedAt());
         assertNull(job.sourceCode());
-        verify(repository).insert(any(Job.class), eq(OWNER), anyList(), isNull(), isNull());
+        verify(repository).insert(any(Job.class), eq(OWNER), eq(true), anyList(), isNull(), isNull());
         verify(cache).delete(CacheKeys.SUMMARY);
         verify(cache).delete(CacheKeys.summary(OWNER));
         verifyNoInteractions(outbox);
@@ -133,7 +133,7 @@ class MigrationServiceTest {
         when(cache.get(eq("result"), anyString())).thenReturn(Optional.of("{\"result\":"));
         Job job = migrations.create(new MigrationRequest("cobol", "python", CODE, null), OWNER);
         assertEquals("queued", job.status());
-        verify(repository).insert(any(Job.class), eq(OWNER), anyList(), eq(OutboxMessage.file(job.id(), null)), isNull());
+        verify(repository).insert(any(Job.class), eq(OWNER), eq(true), anyList(), eq(OutboxMessage.file(job.id(), null)), isNull());
         verify(outbox).wake();
     }
 
@@ -150,16 +150,24 @@ class MigrationServiceTest {
         when(cache.peek(CacheKeys.ENGINE_VERSION)).thenReturn(Optional.empty());
         Job job = migrations.create(new MigrationRequest("cobol", "java", CODE, null), OWNER);
         assertEquals("queued", job.status());
-        verify(repository).insert(any(Job.class), eq(OWNER), anyList(), eq(OutboxMessage.file(job.id(), null)), isNull());
+        verify(repository).insert(any(Job.class), eq(OWNER), eq(true), anyList(), eq(OutboxMessage.file(job.id(), null)), isNull());
         verify(outbox).wake();
         verifyNoMoreInteractions(outbox);
+    }
+
+    @Test
+    void retainFalseIsStoredWithTheJob() {
+        when(cache.peek(CacheKeys.ENGINE_VERSION)).thenReturn(Optional.empty());
+        Job job = migrations.create(new MigrationRequest("cobol", "java", CODE, null, false), OWNER);
+        verify(repository).insert(any(Job.class), eq(OWNER), eq(false), anyList(),
+                eq(OutboxMessage.file(job.id(), null)), isNull());
     }
 
     @Test
     void failedInsertDoesNotWakeThePublisher() {
         when(cache.peek(CacheKeys.ENGINE_VERSION)).thenReturn(Optional.empty());
         doThrow(new DataAccessException("x", new java.sql.SQLException("outbox"))).when(repository)
-                .insert(any(Job.class), anyString(), anyList(), any(OutboxMessage.class), isNull());
+                .insert(any(Job.class), anyString(), eq(true), anyList(), any(OutboxMessage.class), isNull());
         assertThrows(DataAccessException.class,
                 () -> migrations.create(new MigrationRequest("cobol", "java", CODE, null), OWNER));
         verifyNoInteractions(outbox);

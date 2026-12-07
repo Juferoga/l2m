@@ -120,7 +120,8 @@ class ProjectServiceTest {
         ArgumentCaptor<String> filesJson = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> sha = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<List<JobEvent>> initial = listCaptor();
-        verify(repository).insert(any(ProjectJob.class), eq(OWNER), sha.capture(), filesJson.capture(), initial.capture(),
+        verify(repository).insert(any(ProjectJob.class), eq(OWNER), sha.capture(), filesJson.capture(), eq(true),
+                initial.capture(),
                 eq(OutboxMessage.project(job.id(), null)), isNull());
         assertEquals(Hashing.sha256Hex(archive), sha.getValue());
         assertEquals("[{\"path\":\"CALCINT.cbl\",\"content\":\"" + CALC.replace("\n", "\\n") + "\"},"
@@ -153,7 +154,7 @@ class ProjectServiceTest {
         assertEquals("README.txt", job.result().at("/report/ignored/0").asText());
 
         ArgumentCaptor<ProjectJob> stored = ArgumentCaptor.forClass(ProjectJob.class);
-        verify(repository).insert(stored.capture(), eq(OWNER), anyString(), eq(filesJson), anyList(), isNull(), isNull());
+        verify(repository).insert(stored.capture(), eq(OWNER), anyString(), eq(filesJson), eq(true), anyList(), isNull(), isNull());
         assertEquals("module demo", stored.getValue().result().at("/files/0/content").asText());
         verifyNoInteractions(outbox);
     }
@@ -199,9 +200,21 @@ class ProjectServiceTest {
         when(cache.peek(CacheKeys.ENGINE_VERSION)).thenReturn(Optional.empty());
         ProjectJob job = projects.create(new ProjectUpload("cobol", "java", null, "a.zip", archive()), OWNER);
         assertEquals("queued", job.status());
-        verify(repository).insert(any(ProjectJob.class), eq(OWNER), anyString(), anyString(), anyList(),
+        verify(repository).insert(any(ProjectJob.class), eq(OWNER), anyString(), anyString(), eq(true), anyList(),
                 eq(OutboxMessage.project(job.id(), null)), isNull());
         verify(outbox).wake();
+    }
+
+    @Test
+    void retainFalseIsStoredAndOtherValuesAreRejected() {
+        when(cache.peek(CacheKeys.ENGINE_VERSION)).thenReturn(Optional.empty());
+        ProjectJob job = projects.create(new ProjectUpload("cobol", "java", null, "a.zip", archive(), null, "false"),
+                OWNER);
+        verify(repository).insert(any(ProjectJob.class), eq(OWNER), anyString(), anyString(), eq(false), anyList(),
+                eq(OutboxMessage.project(job.id(), null)), isNull());
+        InvalidRequestException error = assertThrows(InvalidRequestException.class, () -> projects.create(
+                new ProjectUpload("cobol", "java", null, "a.zip", archive(), null, "quizas"), OWNER));
+        assertEquals(List.of("retain: debe ser true | false"), error.details());
     }
 
     @Test
@@ -318,7 +331,7 @@ class ProjectServiceTest {
         assertEquals("cooperativa-cobol", job.request().projectName());
         assertEquals(2, job.request().files());
         ArgumentCaptor<String> filesJson = ArgumentCaptor.forClass(String.class);
-        verify(repository).insert(any(ProjectJob.class), eq(OWNER), anyString(), filesJson.capture(), anyList(),
+        verify(repository).insert(any(ProjectJob.class), eq(OWNER), anyString(), filesJson.capture(), eq(true), anyList(),
                 eq(OutboxMessage.project(job.id(), null)), isNull());
         assertTrue(filesJson.getValue().contains("\"path\":\"copy/SOCIO.cpy\""));
         verify(outbox).wake();

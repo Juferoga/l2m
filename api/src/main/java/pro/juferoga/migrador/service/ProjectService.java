@@ -12,6 +12,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.jboss.logging.Logger;
@@ -48,6 +49,7 @@ public class ProjectService {
     private static final Pattern PROJECT_ID = Pattern.compile(JobIdGenerator.PROJECT_ID_PATTERN);
     private static final Pattern PROJECT_NAME = Pattern.compile("^[A-Za-z0-9._-]{1,60}$");
     private static final Pattern SAMPLE_ID = Pattern.compile("^[A-Za-z0-9._-]{1,60}$");
+    private static final Set<String> RETAIN_VALUES = Set.of("true", "false");
 
     private final ProjectRepository repository;
     private final CatalogService catalog;
@@ -118,13 +120,13 @@ public class ProjectService {
         if (cached.isPresent()) {
             job = new ProjectJob(id, now, now, now, now, JobStatus.DONE.value(), info, cached.get().metrics(),
                     cached.get().result(), null, traceId, true, null);
-            repository.insert(job, owner, archiveSha256, filesJson, List.of(new JobEvent(id, now, null, "info",
-                    "Resultado servido desde la cache del motor", 0)), null, claim);
+            repository.insert(job, owner, archiveSha256, filesJson, upload.kept(), List.of(new JobEvent(id, now,
+                    null, "info", "Resultado servido desde la cache del motor", 0)), null, claim);
         } else {
             job = new ProjectJob(id, now, now, null, null, JobStatus.QUEUED.value(), info,
                     initialMetrics(archive), null, null, traceId, false, null);
-            repository.insert(job, owner, archiveSha256, filesJson, List.of(new JobEvent(id, now, null, "info",
-                    "Proyecto encolado (" + upload.sourceLanguage() + " -> " + upload.targetLanguage() + ", "
+            repository.insert(job, owner, archiveSha256, filesJson, upload.kept(), List.of(new JobEvent(id, now,
+                    null, "info", "Proyecto encolado (" + upload.sourceLanguage() + " -> " + upload.targetLanguage() + ", "
                             + archive.accepted() + " archivos)",
                     null)), OutboxMessage.project(id, TraceContext.currentTraceparent().orElse(null)), claim);
             outbox.wake();
@@ -223,6 +225,9 @@ public class ProjectService {
             details.add("file y sampleId: envia solo uno de los dos");
         } else if (hasSample && !SAMPLE_ID.matcher(sampleId).matches()) {
             details.add("sampleId: de 1 a 60 caracteres, solo letras, numeros, punto, guion y guion bajo");
+        }
+        if (upload.retain() != null && !RETAIN_VALUES.contains(upload.retain().strip())) {
+            details.add("retain: debe ser true | false");
         }
         if (!details.isEmpty()) {
             throw new InvalidRequestException("La solicitud no es valida", details);

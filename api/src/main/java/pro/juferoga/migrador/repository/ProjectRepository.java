@@ -39,11 +39,12 @@ public class ProjectRepository {
         this.mapper = mapper;
     }
 
-    public void insert(ProjectJob job, String owner, String archiveSha256, String filesJson,
+    public void insert(ProjectJob job, String owner, String archiveSha256, String filesJson, boolean retain,
             List<JobEvent> events, OutboxMessage outbox, IdempotencyRecord idempotency) {
         String sql = "INSERT INTO project_job (id, created_at, updated_at, started_at, finished_at, status, "
                 + "source_language, target_language, project_name, archive_sha256, files_json, metrics_json, "
-                + "result_json, error, trace_id, cache_hit, owner) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "result_json, error, trace_id, cache_hit, owner, retain) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection connection = dataSource.getConnection()) {
             connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             connection.setAutoCommit(false);
@@ -69,6 +70,7 @@ public class ProjectRepository {
                 statement.setString(15, job.traceId());
                 statement.setBoolean(16, job.cacheHit());
                 statement.setString(17, owner);
+                statement.setBoolean(18, retain);
                 statement.executeUpdate();
                 for (JobEvent event : events) {
                     insertEvent(connection, event);

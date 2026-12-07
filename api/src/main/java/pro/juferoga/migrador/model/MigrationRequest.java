@@ -1,4 +1,16 @@
 package pro.juferoga.migrador.model;
 
-public record MigrationRequest(String sourceLanguage, String targetLanguage, String code, String fileName) {
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+public record MigrationRequest(String sourceLanguage, String targetLanguage, String code, String fileName,
+        @Schema(description = "false: se borra al pasar la ventana corta de retención", defaultValue = "true")
+        Boolean retain) {
+
+    public MigrationRequest(String sourceLanguage, String targetLanguage, String code, String fileName) {
+        this(sourceLanguage, targetLanguage, code, fileName, null);
+    }
+
+    public boolean kept() {
+        return !Boolean.FALSE.equals(retain);
+    }
 }

@@ -24,7 +24,7 @@ public final class H2Database {
                 + "source_code CLOB NOT NULL, metrics_json CLOB NOT NULL, result_json CLOB, error CLOB, "
                 + "trace_id VARCHAR(32), cache_hit BOOLEAN DEFAULT FALSE NOT NULL, "
                 + "owner VARCHAR(100) DEFAULT 'anonymous' NOT NULL, lease_owner VARCHAR(100), "
-                + "lease_until TIMESTAMP(3), runs INT DEFAULT 0 NOT NULL)",
+                + "lease_until TIMESTAMP(3), runs INT DEFAULT 0 NOT NULL, retain BOOLEAN DEFAULT TRUE NOT NULL)",
         "CREATE TABLE project_job (id VARCHAR(40) PRIMARY KEY, created_at TIMESTAMP(3) NOT NULL, "
                 + "updated_at TIMESTAMP(3) NOT NULL, started_at TIMESTAMP(3), finished_at TIMESTAMP(3), "
                 + "status VARCHAR(16) NOT NULL, source_language VARCHAR(16) NOT NULL, "
@@ -32,7 +32,7 @@ public final class H2Database {
                 + "archive_sha256 CHAR(64) NOT NULL, files_json CLOB NOT NULL, metrics_json CLOB NOT NULL, "
                 + "result_json CLOB, error CLOB, trace_id VARCHAR(32), cache_hit BOOLEAN DEFAULT FALSE NOT NULL, "
                 + "owner VARCHAR(100) DEFAULT 'anonymous' NOT NULL, lease_owner VARCHAR(100), "
-                + "lease_until TIMESTAMP(3), runs INT DEFAULT 0 NOT NULL)",
+                + "lease_until TIMESTAMP(3), runs INT DEFAULT 0 NOT NULL, retain BOOLEAN DEFAULT TRUE NOT NULL)",
         "CREATE TABLE migration_event (id BIGINT AUTO_INCREMENT PRIMARY KEY, job_id VARCHAR(40) NOT NULL, "
                 + "ts TIMESTAMP(3) NOT NULL, phase VARCHAR(16), level VARCHAR(8) NOT NULL, "
                 + "message VARCHAR(2000) NOT NULL, duration_ms INT)",
