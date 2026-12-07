@@ -184,8 +184,8 @@ fn value_inside_occurs_fills_every_element_of_a_shared_group() {
         .collect();
     for fragment in [
         "record := &",
-        "\tfor i := range record.wsEstado {\n\t\trecord.wsEstado[i] = \"P\"\n\t}\n",
-        "\t\trecord.wsCant[i] = 5\n\t}\n\treturn record\n}\n",
+        "\tfor i := range record.WsEstado {\n\t\trecord.WsEstado[i] = \"P\"\n\t}\n",
+        "\t\trecord.WsCant[i] = 5\n\t}\n\treturn record\n}\n",
     ] {
         assert!(code.contains(fragment), "sin {fragment}:\n{code}");
     }
