@@ -70,14 +70,15 @@ Pendiente: si alguien pone una red entera en `HTTP_TRUSTED_PROXIES`, cualquier c
 ## R4. Denegación de servicio
 
 - Rate limit en `POST /api/migrations` y `POST /api/projects`, con cupo compartido: token bucket de 30 por minuto por IP y por dueño, 429 con `Retry-After`. El filtro se ata al método con `@NameBinding`, no comparando la ruta como texto, así `/api/projects/`, `;x=1` o `//api/projects` también pasan por él.
-- La tabla de clientes tiene tope de 10 000 con desalojo LRU, para que rotar IPs no vacíe el cupo de todos. IPv6 se agrupa por /64.
+- El cupo vive en Valkey y lo comparten todas las réplicas: un script Lua lee, recarga y descuenta el bucket de forma atómica en `migrador:ratelimit:{upload|telemetry}:{cliente}`, con TTL de un minuto. Si Valkey no responde, el limitador falla abierto hacia un bucket local por réplica y no reintenta Valkey durante 5 s; cada decisión local suma `migrador_ratelimit_fallback_total{scope}`. Se eligió fallar abierto porque Valkey caído no debe tumbar las subidas (el outbox ya las acepta sin él) y el cupo local sigue frenando ráfagas, aunque multiplicado por el número de réplicas mientras dure la caída. `RateLimiterValkeyTest` comprueba dos réplicas contra un Valkey real cuando hay `TEST_VALKEY_URL`.
+- La tabla local de clientes tiene tope de 10 000 con desalojo LRU, para que rotar IPs no vacíe el cupo de todos. IPv6 se agrupa por /64.
 - Timeout cooperativo en el motor y `tokio::time::timeout` alrededor. Tras 3 entregas el job va a `failed` y a la DLQ; `XAUTOCLAIM` reclama mensajes de workers caídos a los 60 s.
 - `POST /api/telemetry` tiene su propio cupo (120 por minuto) y cardinalidad cerrada: nombres y rutas en lista blanca, rutas normalizadas, tope de 256 series y 100 eventos por lote. Antes cada nombre nuevo creaba un histograma y podía llevar el heap a OOM.
 - Las subidas de proyecto pasan por un semáforo de 4 (`PROJECT_UPLOAD_CONCURRENCY`); sin cupo, 503 `busy` con `Retry-After`.
 - Contenedores con límites de memoria, `pids_limit` y `cap_drop`. Valkey usa `volatile-lru`, que nunca expulsa la cola.
 - En AWS, WAF con límite por IP real y escalado de workers por profundidad de cola.
 
-Pendiente: el semáforo se toma después de leer el cuerpo, así que un rechazo ya gastó hasta 6 MiB por un momento. El rate limit está en memoria y es por réplica. Detrás de CloudFront y ALB, que agregan a `X-Forwarded-For`, la primera dirección se puede falsificar; lo compensa el WAF. Lo correcto sería un rate limit compartido en Valkey.
+Pendiente: el semáforo se toma después de leer el cuerpo, así que un rechazo ya gastó hasta 6 MiB por un momento. Detrás de CloudFront y ALB, que agregan a `X-Forwarded-For`, la primera dirección se puede falsificar; lo compensa el WAF. Con Valkey caído el cupo vuelve a ser por réplica.
 
 ## R5. Cadena de suministro
 
@@ -130,7 +131,7 @@ El login no es una frontera de seguridad: con registro abierto, autenticado solo
 - Sesión de 8 h, scopes mínimos, `--trusted-proxy-ip` y `--whitelist-domain`.
 - `last_seen_at` se escribe como máximo cada 5 minutos y la caché de roles tiene tope de 10 000.
 
-Si aparece abuso: cerrar el registro por dominio o lista de correos, rol por defecto `auditor`, cupo diario por dueño y rate limit compartido. Hoy una cuenta se bloquea bajándola a `auditor`.
+Si aparece abuso: cerrar el registro por dominio o lista de correos, rol por defecto `auditor`, y cupo diario por dueño. Hoy una cuenta se bloquea bajándola a `auditor`.
 
 ## R11. Tráfico cifrado hoy, descifrado mañana
 

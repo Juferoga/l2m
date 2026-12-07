@@ -87,7 +87,7 @@ Tablas y columnas en el [contrato](contrato.md#modelo-de-datos).
 
 ## Escalabilidad
 
-- El API no guarda estado salvo el rate limiter y la caché de roles, que son por réplica. Varias réplicas publican el outbox a la vez gracias a `SKIP LOCKED`.
+- El API no guarda estado salvo la caché de roles, que es por réplica. El rate limit se comparte en Valkey y solo cae a un cupo local por réplica si Valkey no responde. Varias réplicas publican el outbox a la vez gracias a `SKIP LOCKED`.
 - Los workers comparten el grupo `workers` y Valkey reparte cada mensaje a uno. En AWS escalan por mensajes en cola por tarea (`infra/terraform/ecs.tf`).
 - La caché de resultados usa `sha256(versión del motor | origen | destino | código)`: un acierto es correcto por construcción y no hay que invalidar nada. El API mira antes de encolar y el worker antes de traducir.
 - Los jobs terminados son inmutables: 24 h en Valkey y `immutable` con `ETag` hacia el navegador.
