@@ -49,10 +49,6 @@
           }
         }
       </mat-menu>
-      <button mat-flat-button class="run" type="button" (click)="submit()" [disabled]="busy()">
-        <mat-icon>{{ busy() ? 'hourglass_top' : 'play_arrow' }}</mat-icon>
-        {{ busy() ? 'Migrando…' : 'Migrar proyecto' }}
-      </button>
     </div>
   </header>
 
@@ -78,6 +74,12 @@
       <span class="cell-label">Nombre del proyecto</span>
       <input name="projectName" [ngModel]="projectName()" (ngModelChange)="projectName.set($event)" maxlength="60" autocomplete="off" spellcheck="false" [placeholder]="(sample()?.id ?? 'cooperativa') + ' (opcional)'" />
     </label>
+    <div class="cell run-cell">
+      <button mat-flat-button class="run" type="button" (click)="submit()" [disabled]="busy() || !hasInput()">
+        <mat-icon>{{ busy() ? 'hourglass_top' : 'play_arrow' }}</mat-icon>
+        {{ busy() ? 'Migrando…' : 'Migrar proyecto' }}
+      </button>
+    </div>
   </form>
 
   @if (validationErrors().length) {
@@ -104,6 +106,10 @@
         }
       </div>
     </div>
+  }
+
+  @if (zip.error(); as current) {
+    <div class="alert" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ current.message }}</div>
   }
 
   @if (sample(); as current) {
@@ -138,7 +144,15 @@
       <span>{{ statusLine() }}</span>
       @if (project(); as current) {
         @if (phase() === 'done' || phase() === 'failed') {
-          <a [routerLink]="['/historial/proyectos', current.id]">Ver proyecto →</a>
+          <span class="status-actions">
+            @if (current.status === 'done') {
+              <button type="button" class="status-action" (click)="zip.download(current)" [disabled]="zip.downloading()">
+                <mat-icon aria-hidden="true">download</mat-icon>
+                {{ zip.downloading() ? 'Descargando…' : 'Descargar zip' }}
+              </button>
+            }
+            <a [routerLink]="['/historial/proyectos', current.id]">Ver proyecto →</a>
+          </span>
         }
       }
     </p>

@@ -26,10 +26,6 @@
           }
         }
       </mat-menu>
-      <button mat-flat-button class="run" type="button" (click)="submit()" [disabled]="busy() || overLimit()">
-        <mat-icon>{{ busy() ? 'hourglass_top' : 'play_arrow' }}</mat-icon>
-        {{ busy() ? 'Migrando…' : 'Migrar' }}
-      </button>
     </div>
   </header>
 
@@ -56,6 +52,12 @@
       <input name="fileName" [ngModel]="fileName()" (ngModelChange)="fileName.set($event)" maxlength="100" autocomplete="off" spellcheck="false" placeholder="VALIDA.cbl" aria-describedby="file-name-hint" />
       <span class="cell-hint" id="file-name-hint">Nombra lo generado (VALIDA.cbl → Valida.java) y lo identifica en el historial.</span>
     </label>
+    <div class="cell run-cell">
+      <button mat-flat-button class="run" type="button" (click)="submit()" [disabled]="busy() || overLimit() || !hasCode()">
+        <mat-icon>{{ busy() ? 'hourglass_top' : 'play_arrow' }}</mat-icon>
+        {{ busy() ? 'Migrando…' : 'Migrar' }}
+      </button>
+    </div>
   </form>
 
   @if (validationErrors().length) {
@@ -85,7 +87,7 @@
   }
 
   <section class="workbench" aria-label="Editores">
-    <div class="pane">
+    <div class="pane input-pane">
       <header class="pane-head">
         <span class="lang" id="input-title">{{ label(source()) }}</span>
         <span class="file-name">{{ fileName() || 'entrada' }}</span>
@@ -98,9 +100,23 @@
         [language]="source()"
         [trace]="trace()"
         [label]="'Código ' + label(source()) + ' de entrada'"
-        hint="Pega aquí tu programa o carga un ejemplo…"
         (submitted)="submit()"
       />
+      @if (!code()) {
+        <div class="empty-input">
+          <p>Pega tu programa {{ label(source()) }} o carga un ejemplo.</p>
+          <div class="empty-actions">
+            <button type="button" class="empty-action" (click)="pasteInput()">
+              <mat-icon aria-hidden="true">content_paste</mat-icon>
+              Pegar
+            </button>
+            <button type="button" class="empty-action" [matMenuTriggerFor]="samplesMenu">
+              <mat-icon aria-hidden="true">menu_book</mat-icon>
+              Cargar ejemplo
+            </button>
+          </div>
+        </div>
+      }
     </div>
 
     <div class="pane">
@@ -136,7 +152,13 @@
   </section>
 
   <section class="report" aria-labelledby="report-title">
-    <p class="eyebrow" id="report-title">Reporte</p>
+    <header class="report-head">
+      <p class="eyebrow" id="report-title">Reporte</p>
+      <button matButton="outlined" type="button" class="report-download" (click)="downloadReport()" [disabled]="!job()?.result">
+        <mat-icon>download</mat-icon>
+        Descargar reporte
+      </button>
+    </header>
     <mg-report-panel [job]="job()" (lineSelected)="goToLine($event)" />
   </section>
 </div>

@@ -10,7 +10,7 @@ describe('ReportPanel', () => {
       'líneas origen=6',
       'líneas destino=5',
       'reglas=2',
-      'advertencias=1',
+      'pendientes=1',
       'tiempo=3 ms',
     ]);
     expect(metricChips(null)).toEqual([]);
@@ -23,7 +23,8 @@ describe('ReportPanel', () => {
 
   it('renders rules with clickable line numbers', async () => {
     const fixture = TestBed.createComponent(ReportPanel);
-    fixture.componentRef.setInput('job', makeJob());
+    const job = makeJob();
+    fixture.componentRef.setInput('job', makeJob({ result: { ...job.result!, report: { ...job.result!.report, warnings: [] } } }));
     await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;
     const selected: number[] = [];
@@ -38,7 +39,20 @@ describe('ReportPanel', () => {
     expect([...lineButtons].map((button) => button.textContent?.trim())).toEqual(['1', '4']);
     lineButtons[1].click();
     expect(selected).toEqual([4]);
-    expect(element.textContent).toContain('Advertencias (2)');
+    expect(element.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('Reporte');
+  });
+
+  it('opens on the pending tab when there is something to review', async () => {
+    const fixture = TestBed.createComponent(ReportPanel);
+    fixture.componentRef.setInput('job', makeJob());
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('Pendientes por revisar (2)');
+    const rows = [...element.querySelectorAll('table.warnings .mat-mdc-row')];
+    expect(rows.map((row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent?.trim()))).toEqual([
+      ['Error', 'COBOL-ALTER', '3', 'ALTER no soportado'],
+      ['Advertencia', 'COBOL-GOTO', '7', 'GO TO sin equivalente directo'],
+    ]);
   });
 
   it('shows an empty state without a job', async () => {

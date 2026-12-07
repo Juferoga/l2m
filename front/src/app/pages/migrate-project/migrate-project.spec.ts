@@ -23,6 +23,35 @@ describe('MigrateProject', () => {
 
   afterEach(() => http.verify());
 
+  it('keeps Migrar proyecto disabled without a zip or sample, inside the setup strip', async () => {
+    const element: HTMLElement = fixture.nativeElement;
+    const run = () => element.querySelector<HTMLButtonElement>('.setup button.run')!;
+    expect(element.querySelector('.head button.run')).toBeNull();
+    expect(run().disabled).toBe(true);
+    component.file.set(new File(['PK'], 'coop.zip', { type: 'application/zip' }));
+    await fixture.whenStable();
+    expect(run().disabled).toBe(false);
+    component.file.set(null);
+    component.sample.set({ id: 'cooperativa-cobol', sourceLanguage: 'cobol', title: 'Cooperativa', files: [{ path: 'A.cbl', content: 'x' }] });
+    await fixture.whenStable();
+    expect(run().disabled).toBe(false);
+  });
+
+  it('offers the zip download next to Ver proyecto when the migration ends', async () => {
+    const element: HTMLElement = fixture.nativeElement;
+    component.file.set(new File(['PK'], 'coop.zip', { type: 'application/zip' }));
+    component.submit();
+    http.expectOne('/api/projects').flush(makeProject(), { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
+    const actions = element.querySelector('.status-actions')!;
+    expect(actions.querySelector('a')?.textContent).toContain('Ver proyecto');
+    const created = vi.fn(() => 'blob:zip');
+    Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() });
+    actions.querySelector<HTMLButtonElement>('button.status-action')!.click();
+    http.expectOne(`/api/projects/${makeProject().id}/download`).flush(new Blob(['PK']));
+    expect(created).toHaveBeenCalledOnce();
+  });
+
   it('sends an idempotency key and a new one on every submit', () => {
     component.file.set(new File(['PK'], 'coop.zip', { type: 'application/zip' }));
     component.submit();

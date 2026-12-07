@@ -12,7 +12,7 @@ export function projectChips(project: ProjectJob | null): MetricChip[] {
     { label: 'líneas', value: `${formatCount(metrics.linesIn ?? project.request.lines)} → ${formatCount(metrics.linesOut)}` },
     { label: 'cobertura', value: formatPercent(metrics.coverage) },
     { label: 'reglas', value: formatCount(metrics.rulesApplied ?? report?.rulesApplied.length) },
-    { label: 'advertencias', value: formatCount(metrics.warnings ?? report?.warnings.length) },
+    { label: 'pendientes', value: formatCount(metrics.warnings ?? report?.warnings.length) },
     { label: 'tiempo', value: formatMs(metrics.totalMs) },
   ];
 }

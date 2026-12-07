@@ -1,24 +1,25 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
-import { RouterLink } from '@angular/router';
-import { Analytics } from '../../core/analytics';
+import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
-import { type UiError, describeError } from '../../core/errors';
+import { describeError } from '../../core/errors';
 import { type ProjectFileReport, SOURCE_EXTENSIONS, isTerminal, languageLabel, phaseLabel, statusLabel } from '../../core/models';
 import { poll } from '../../core/polling';
-import { Telemetry } from '../../core/telemetry';
 import { DependencyGraph } from '../../shared/dependency-graph';
 import { type FileFocus, FileBrowser } from '../../shared/file-browser';
-import { downloadBlob, formatDate, formatMs, formatPercent } from '../../shared/format';
+import { formatDate, formatMs, formatPercent } from '../../shared/format';
+import { injectProjectDownload } from '../../shared/project-download';
 import { ProjectStats } from '../../shared/project-stats';
 import { sortWarnings } from '../../shared/report-panel';
 
 export const PROJECT_REFRESH_MS = 1500;
+
+export const PROJECTS_URL = '/historial/proyectos';
 
 export const PROJECT_TABS = ['Archivos', 'Reporte', 'Dependencias', 'Ignorados', 'Eventos'] as const;
 
@@ -34,8 +35,8 @@ export class ProjectDetail {
   readonly scope = input<string>();
 
   private readonly api = inject(Api);
-  private readonly telemetry = inject(Telemetry);
-  private readonly analytics = inject(Analytics);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
   protected readonly resource = this.api.project(() => this.id(), () => this.scope());
   protected readonly project = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
   protected readonly result = computed(() => this.project()?.result ?? null);
@@ -49,8 +50,7 @@ export class ProjectDetail {
   protected readonly file = signal<string | null>(null);
   protected readonly focus = signal<FileFocus | null>(null);
   protected readonly reportPath = signal<string | null>(null);
-  protected readonly downloading = signal(false);
-  protected readonly downloadError = signal<UiError | null>(null);
+  protected readonly zip = injectProjectDownload();
 
   protected readonly files = computed(() => this.result()?.files ?? []);
   protected readonly perFile = computed(() => this.report()?.perFile ?? []);
@@ -90,20 +90,11 @@ export class ProjectDetail {
 
   protected download(): void {
     const project = this.project();
-    if (!project || this.downloading()) return;
-    this.downloading.set(true);
-    this.downloadError.set(null);
-    this.telemetry.track('project_download');
-    this.analytics.event('descargar/proyecto');
-    this.api.downloadProject(project.id, `${project.request.projectName}-${project.request.targetLanguage}.zip`, this.scope()).subscribe({
-      next: ({ blob, fileName }) => {
-        downloadBlob(fileName, blob);
-        this.downloading.set(false);
-      },
-      error: (error: unknown) => {
-        this.downloadError.set(describeError(error));
-        this.downloading.set(false);
-      },
-    });
+    if (project) this.zip.download(project, this.scope());
+  }
+
+  protected back(): void {
+    if (this.router.lastSuccessfulNavigation()?.previousNavigation) this.location.back();
+    else void this.router.navigateByUrl(PROJECTS_URL);
   }
 }

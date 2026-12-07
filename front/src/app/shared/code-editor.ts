@@ -136,6 +136,10 @@ export class CodeEditor implements OnInit {
     return this.view;
   }
 
+  focus(): void {
+    this.view?.focus();
+  }
+
   highlightLine(line: number, focus = true): boolean {
     const view = this.view;
     if (!view || line < 1 || line > view.state.doc.lines) return false;
