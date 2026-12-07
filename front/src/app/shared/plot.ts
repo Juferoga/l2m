@@ -1,4 +1,6 @@
+import { DOCUMENT } from '@angular/common';
 import {
+  CSP_NONCE,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -23,9 +25,23 @@ export type PlotlyLoader = () => Promise<PlotlyApi>;
 
 export const PLOTLY_LOADER = new InjectionToken<PlotlyLoader>('PLOTLY_LOADER', {
   providedIn: 'root',
-  factory: () => () =>
-    import('plotly.js-basic-dist-min').then((module) => ((module as { default?: unknown }).default ?? module) as PlotlyApi),
+  factory: () => {
+    const document = inject(DOCUMENT);
+    const nonce = inject(CSP_NONCE);
+    return () => {
+      plotlyStyleSheet(document, nonce);
+      return import('plotly.js-basic-dist-min').then((module) => ((module as { default?: unknown }).default ?? module) as PlotlyApi);
+    };
+  },
 });
+
+export function plotlyStyleSheet(document: Document, nonce: string | null): void {
+  if (!nonce || document.getElementById('plotly.js-style-global')) return;
+  const style = document.createElement('style');
+  style.id = 'plotly.js-style-global';
+  style.setAttribute('nonce', nonce);
+  document.head.append(style);
+}
 
 export const PLOT_CONFIG: Partial<Config> = { displaylogo: false, responsive: false, displayModeBar: false };
 
