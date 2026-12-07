@@ -2,18 +2,18 @@ use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
 use std::collections::BTreeSet;
 
 use super::{
-    DIVISION_SCALE, FLOAT_SCALE, Names, Piece, Style, Writer, assign_names, compound_op,
-    concat_parts, constant_literal, division_scale, entry_uses_sql, exact_scale, has_literal_text,
-    is_library, literal_labels, literal_number, literal_scale, log_pieces, may_exceed,
-    natural_scale, power_exponent, power_of_ten, quote, scaled_literal, sql_routines,
-    store_picture, switch_has_break, switch_to_if,
+    DIVISION_SCALE, FLOAT_SCALE, Names, Piece, SqlSyntax, Style, Writer, assign_names,
+    compound_line, compound_op, concat_parts, constant_literal, counted_for, division_scale,
+    entry_uses_sql, exact_scale, format_pieces, global_lines, has_literal_text, holder_lines,
+    indexed, is_library, literal_labels, literal_number, literal_scale, log_pieces, may_exceed,
+    natural_scale, power_exponent, power_of_ten, quote, scaled_literal, sql_head, sql_outcome,
+    sql_routines, store_picture, substr_bounds, switch_has_break, switch_to_if, write_globals,
+    write_holders, write_sql_outcome,
 };
 use crate::engine::ir::{
-    BinOp, Builtin, ClassId, Expr, Label, MethodKind, Part, Picture, Place, Program, ProgramKind,
-    Round, RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, VarKind, has_cursor, has_sql,
-    negate,
+    BinOp, Builtin, ClassId, Expr, Label, MethodKind, Picture, Place, Program, ProgramKind, Round,
+    RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, has_cursor, has_sql, negate,
 };
-use crate::engine::transform::fold;
 
 mod sql;
 
@@ -32,84 +32,15 @@ pub(crate) fn reserved() -> &'static [&'static str] {
     })
 }
 
-pub(crate) const RESERVED: &[&str] = &[
-    "break",
-    "case",
-    "catch",
-    "class",
-    "const",
-    "constructor",
-    "continue",
-    "debugger",
-    "default",
-    "delete",
-    "do",
-    "else",
-    "export",
-    "extends",
-    "false",
-    "finally",
-    "for",
-    "function",
-    "if",
-    "import",
-    "in",
-    "instanceof",
-    "new",
-    "null",
-    "return",
-    "super",
-    "switch",
-    "this",
-    "throw",
-    "true",
-    "try",
-    "typeof",
-    "var",
-    "void",
-    "while",
-    "with",
-    "yield",
-    "let",
-    "static",
-    "enum",
-    "await",
-    "implements",
-    "package",
-    "protected",
-    "interface",
-    "private",
-    "public",
-    "arguments",
-    "eval",
-    "undefined",
-    "NaN",
-    "Infinity",
-    "db",
-    "useDb",
-    "sqlCursors",
-    "sqlResult",
-    "sqlQuery",
-    "sqlUpdate",
-    "sqlCommand",
-    "sqlOpen",
-    "sqlFetch",
-    "sqlClose",
-    "sqlFailure",
-    "sqlScaled",
-    "sqlInt",
-    "sqlText",
-    "logger",
-    "console",
-    "process",
-    "Math",
-    "Number",
-    "String",
-    "Array",
-    "Object",
-    "pathToFileURL",
-    "main",
-];
+const RESERVED: &str = "
+    break case catch class const constructor continue debugger default delete do else export
+    extends false finally for function if import in instanceof new null return super switch
+    this throw true try typeof var void while with yield let static enum await implements
+    package protected interface private public arguments eval undefined NaN Infinity db
+    useDb sqlCursors sqlResult sqlQuery sqlUpdate sqlCommand sqlOpen sqlFetch sqlClose
+    sqlFailure sqlScaled sqlInt sqlText logger console process Math Number String Array
+    Object pathToFileURL main
+";
 
 const P_OR: u8 = 3;
 const P_AND: u8 = 4;
@@ -489,37 +420,20 @@ impl Node<'_> {
 
     fn module(&mut self, fragment: bool) {
         let program = self.program;
-        super::write_notes(&mut self.w, "//", program);
-        self.w.blank();
-        for id in &program.globals {
-            let var = program.var(*id);
-            if var.kind == VarKind::Const {
-                let value = self.initializer(var);
-                self.w
-                    .line(format!("const {} = {value};", self.names.var(*id)));
-            }
-        }
-        self.w.blank();
-        for id in &program.globals {
-            let var = program.var(*id);
-            if var.kind != VarKind::Const {
-                let value = self.initializer(var);
-                self.w
-                    .line(format!("let {} = {value};", self.names.var(*id)));
-            }
-        }
-        if !program.link.holders.is_empty() {
-            self.w.blank();
-        }
-        for holder in &program.link.holders {
-            let name = self.names.var(holder.var).to_string();
+        let globals = global_lines(program, |id, var, constant| {
+            let value = self.initializer(var);
+            let keyword = if constant { "const" } else { "let" };
+            format!("{keyword} {} = {value};", self.names.var(id))
+        });
+        write_globals(&mut self.w, "//", program, globals);
+        let holders = holder_lines(program, &self.names, |name, holder| {
             if holder.linkage {
-                self.w.line(format!("let {name} = null;"));
+                format!("let {name} = null;")
             } else {
-                self.w
-                    .line(format!("let {name} = new {}();", holder.type_name));
+                format!("let {name} = new {}();", holder.type_name)
             }
-        }
+        });
+        write_holders(&mut self.w, holders);
         if has_sql(program) {
             self.helpers.insert(Helper::Sql);
             self.w.blank();
@@ -695,14 +609,6 @@ impl Node<'_> {
         self.loops -= 1;
     }
 
-    fn place(&mut self, place: &Place) -> Code {
-        let name = atom(self.names.var(place.var));
-        match &place.index {
-            Some(idx) => index(name, self.coerce(idx, &Type::Int, Round::Truncate)),
-            None => name,
-        }
-    }
-
     fn stmt(&mut self, stmt: &Stmt) {
         let program = self.program;
         match stmt {
@@ -763,22 +669,14 @@ impl Node<'_> {
                     .filter(|_| *round == Round::Truncate || ty.is_integral())
                     .filter(|(op, _)| !decimal || *op != BinOp::Mul);
                 if let Some((op, rhs)) = compound {
-                    if decimal {
-                        let symbol = if op == BinOp::Add { "+=" } else { "-=" };
-                        let rhs = self.coerce(rhs, &ty, Round::Truncate).print();
-                        self.w.line(format!("{target} {symbol} {rhs};"));
+                    let rhs = if decimal {
+                        Some(self.coerce(rhs, &ty, Round::Truncate).print())
                     } else if *rhs == Expr::Int(1) && op != BinOp::Mul {
-                        let suffix = if op == BinOp::Add { "++" } else { "--" };
-                        self.w.line(format!("{target}{suffix};"));
+                        None
                     } else {
-                        let symbol = match op {
-                            BinOp::Add => "+=",
-                            BinOp::Sub => "-=",
-                            _ => "*=",
-                        };
-                        let rhs = self.expr(rhs).print();
-                        self.w.line(format!("{target} {symbol} {rhs};"));
-                    }
+                        Some(self.expr(rhs).print())
+                    };
+                    self.w.line(compound_line(&target, op, rhs, ";"));
                 } else {
                     let value = self.coerce(value, &ty, *round).print();
                     self.w.line(format!("{target} = {value};"));
@@ -853,22 +751,7 @@ impl Node<'_> {
                 let name = self.names.var(*var).to_string();
                 let from = self.coerce(from, &ty, Round::Truncate).print();
                 let to = self.coerce(to, &ty, Round::Truncate);
-                let compare = bin(
-                    if *step > 0 { "<=" } else { ">=" },
-                    P_REL,
-                    Assoc::None,
-                    atom(name.clone()),
-                    to,
-                )
-                .print();
-                let increment = match *step {
-                    1 => format!("{name}++"),
-                    -1 => format!("{name}--"),
-                    step if step > 0 => format!("{name} += {step}"),
-                    step => format!("{name} -= {}", step.unsigned_abs()),
-                };
-                self.w
-                    .open(format!("for ({name} = {from}; {compare}; {increment}) {{"));
+                self.w.open(counted_for(&name, &from, to, *step, P_REL));
                 self.looped(body);
                 self.w.close("}");
             }
@@ -994,22 +877,17 @@ impl Node<'_> {
         }
     }
 
+    fn place(&mut self, place: &Place) -> Code {
+        let name = atom(self.names.var(place.var));
+        let idx = place.index.as_ref();
+        indexed(
+            name,
+            idx.map(|idx| self.coerce(idx, &Type::Int, Round::Truncate)),
+        )
+    }
+
     fn sql(&mut self, sql: &Sql) {
-        let mut args: Vec<String> = Vec::new();
-        if let Some(cursor) = sql.cursor() {
-            args.push(quote(cursor, false));
-        }
-        let name = match &sql.action {
-            SqlAction::Query => "sqlQuery",
-            SqlAction::Update => "sqlUpdate",
-            SqlAction::Commit | SqlAction::Rollback => "sqlCommand",
-            SqlAction::Open(_) => "sqlOpen",
-            SqlAction::Fetch(_) => "sqlFetch",
-            SqlAction::Close(_) => "sqlClose",
-        };
-        if !matches!(sql.action, SqlAction::Fetch(_) | SqlAction::Close(_)) {
-            args.push(quote(&sql.text, false));
-        }
+        let (name, mut args) = sql_head(sql, false);
         if matches!(
             sql.action,
             SqlAction::Query | SqlAction::Update | SqlAction::Open(_)
@@ -1031,57 +909,13 @@ impl Node<'_> {
         };
         self.w
             .line(format!("sqlResult = {wait}{name}({});", args.join(", ")));
-        if let Some(place) = &sql.code {
-            let target = self.place(place).print();
-            self.w.line(format!("{target} = sqlResult.code;"));
-        }
-        if let Some(place) = &sql.state {
-            let target = self.place(place).print();
-            self.w.line(format!("{target} = sqlResult.state;"));
-        }
-        if sql.into.is_empty() {
-            return;
-        }
-        self.w.open("if (sqlResult.code === 0) {");
-        for (column, target) in sql.into.iter().enumerate() {
-            let value = format!("sqlResult.row[{column}]");
-            let place = self.place(&target.place).print();
-            let converted = match target.place.ty(self.program) {
-                Type::Decimal(scale) => format!("sqlScaled({value}, {scale})"),
-                Type::Int | Type::Long => format!("sqlInt({value})"),
-                _ => format!("sqlText({value}, {})", target.width),
-            };
-            match &target.indicator {
-                Some(indicator) => {
-                    let indicator = self.place(indicator).print();
-                    self.w.open(format!("if ({value} === null) {{"));
-                    self.w.line(format!("{indicator} = -1;"));
-                    self.w.close_open("} else {");
-                    self.w.line(format!("{indicator} = 0;"));
-                    self.w.line(format!("{place} = {converted};"));
-                    self.w.close("}");
-                }
-                None => self.w.line(format!("{place} = {converted};")),
-            }
-        }
-        self.w.close("}");
+        let program = self.program;
+        let outcome = sql_outcome(sql, program, &SQL_SYNTAX, |place| self.place(place).print());
+        write_sql_outcome(&mut self.w, outcome, &SQL_SYNTAX);
     }
 
     fn args(&mut self, routine: RoutineId, args: &[Expr]) -> Vec<Code> {
-        let program = self.program;
-        let target = program.routine(routine);
-        let mut codes = Vec::new();
-        for (position, arg) in args.iter().enumerate() {
-            let mut code = match target.params.get(position) {
-                Some(param) => self.coerce(arg, &program.var(*param).ty, Round::Truncate),
-                None => self.expr(arg),
-            };
-            if program.link.by_content(routine, position) {
-                code = super::code::method(code, "clone", vec![]);
-            }
-            codes.push(code);
-        }
-        codes
+        lowered_args!(self, routine, args, code => method(code, "clone", vec![]))
     }
 
     fn coerce(&mut self, expr: &Expr, to: &Type, round: Round) -> Code {
@@ -1165,16 +999,7 @@ impl Node<'_> {
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
             Expr::Builtin(builtin, args) => self.builtin(*builtin, args),
-            Expr::Format(parts) => {
-                let mut pieces = Vec::new();
-                for part in parts {
-                    match part {
-                        Part::Text(text) => pieces.push(Piece::Text(text.clone())),
-                        Part::Value(value, spec) => pieces.push(Piece::Value(value, *spec)),
-                    }
-                }
-                atom(self.template(&pieces))
-            }
+            Expr::Format(parts) => atom(self.template(&format_pieces(parts))),
         }
     }
 
@@ -1337,11 +1162,7 @@ impl Node<'_> {
             Builtin::Trunc => self.coerce(first, &Type::Int, Round::Truncate),
             Builtin::Sqrt => call("Math.sqrt", vec![self.as_float(first)]),
             Builtin::Substr => {
-                let program = self.program;
-                let start = args.get(1).cloned().unwrap_or(Expr::Int(1));
-                let length = args.get(2).cloned().unwrap_or(Expr::Int(0));
-                let begin = fold(program, Expr::binary(BinOp::Sub, start, Expr::Int(1)));
-                let end = fold(program, Expr::binary(BinOp::Add, begin.clone(), length));
+                let (begin, end) = substr_bounds(self.program, args);
                 let begin = self.expr(&begin);
                 let end = self.expr(&end);
                 method(self.expr(first), "slice", vec![begin, end])
@@ -1458,3 +1279,18 @@ pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> Stri
     generator.helpers();
     generator.w.finish().trim_start_matches('\n').to_string()
 }
+
+const SQL_SYNTAX: SqlSyntax = SqlSyntax::new([
+    "sqlResult.row",
+    "sqlResult.code",
+    "sqlResult.state",
+    "if (sqlResult.code === 0) {",
+    "if ({value} === null) {",
+    "} else {",
+    ";",
+    "}",
+    "sqlScaled({value}, {scale})",
+    "sqlInt({value})",
+    "sqlInt({value})",
+    "sqlText({value}, {width})",
+]);

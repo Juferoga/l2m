@@ -2,16 +2,16 @@ use std::collections::BTreeSet;
 
 use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
 use super::{
-    Names, Piece, Style, Writer, assign_names, compound_op, is_library, literal_labels, log_pieces,
-    quote, switch_has_break, switch_to_if,
+    Names, Piece, SqlSyntax, Style, Writer, assign_names, compound_line, compound_op, counted_for,
+    indexed, is_library, literal_labels, log_pieces, quote, sql_head, sql_outcome, substr_bounds,
+    switch_has_break, switch_to_if, write_sql_outcome,
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Dispatch, Expr, Label, MethodKind, Part, Picture, Place, Program,
-    ProgramKind, Round, RoutineId, Spec, Sql, SqlAction, Stmt, Type, UNBOUNDED_SCALE, UnOp, Var,
-    VarKind, Visibility, has_cursor, has_sql, negate,
+    ProgramKind, Round, RoutineId, Spec, Sql, Stmt, Type, UNBOUNDED_SCALE, UnOp, Var, VarKind,
+    Visibility, has_cursor, has_sql, negate,
 };
 use crate::engine::names::pascal;
-use crate::engine::transform::fold;
 
 mod sql;
 
@@ -35,106 +35,17 @@ pub(crate) fn reserved() -> &'static [&'static str] {
     })
 }
 
-pub(crate) const RESERVED: &[&str] = &[
-    "abstract",
-    "assert",
-    "boolean",
-    "break",
-    "byte",
-    "case",
-    "catch",
-    "char",
-    "class",
-    "const",
-    "continue",
-    "default",
-    "do",
-    "double",
-    "else",
-    "enum",
-    "extends",
-    "final",
-    "finally",
-    "float",
-    "for",
-    "goto",
-    "if",
-    "implements",
-    "import",
-    "instanceof",
-    "int",
-    "interface",
-    "long",
-    "native",
-    "new",
-    "package",
-    "private",
-    "protected",
-    "public",
-    "return",
-    "short",
-    "static",
-    "strictfp",
-    "super",
-    "switch",
-    "synchronized",
-    "this",
-    "throw",
-    "throws",
-    "transient",
-    "try",
-    "void",
-    "volatile",
-    "while",
-    "true",
-    "false",
-    "null",
-    "var",
-    "record",
-    "yield",
-    "sealed",
-    "permits",
-    "logger",
-    "args",
-    "String",
-    "Math",
-    "BigDecimal",
-    "RoundingMode",
-    "MathContext",
-    "Locale",
-    "Arrays",
-    "System",
-    "Integer",
-    "Long",
-    "Double",
-    "Object",
-    "main",
-    "equals",
-    "hashCode",
-    "toString",
-    "getClass",
-    "notify",
-    "notifyAll",
-    "wait",
-    "clone",
-    "finalize",
-    "jdbcTemplate",
-    "sqlCursors",
-    "sqlResult",
-    "SqlResult",
-    "sqlQuery",
-    "sqlUpdate",
-    "sqlCommand",
-    "sqlOpen",
-    "sqlFetch",
-    "sqlClose",
-    "sqlFailure",
-    "sqlRow",
-    "sqlDecimal",
-    "sqlInt",
-    "sqlLong",
-    "sqlText",
-];
+const RESERVED: &str = "
+    abstract assert boolean break byte case catch char class const continue default do
+    double else enum extends final finally float for goto if implements import instanceof
+    int interface long native new package private protected public return short static
+    strictfp super switch synchronized this throw throws transient try void volatile while
+    true false null var record yield sealed permits logger args String Math BigDecimal
+    RoundingMode MathContext Locale Arrays System Integer Long Double Object main equals
+    hashCode toString getClass notify notifyAll wait clone finalize jdbcTemplate sqlCursors
+    sqlResult SqlResult sqlQuery sqlUpdate sqlCommand sqlOpen sqlFetch sqlClose sqlFailure
+    sqlRow sqlDecimal sqlInt sqlLong sqlText
+";
 
 const P_OR: u8 = 3;
 const P_AND: u8 = 4;
@@ -668,75 +579,30 @@ impl Java<'_> {
         self.w.close("}");
     }
 
+    fn place(&mut self, place: &Place) -> Code {
+        let name = atom(self.names.var(place.var));
+        let idx = place.index.as_ref();
+        indexed(
+            name,
+            idx.map(|idx| self.coerce(idx, &Type::Int, Round::Truncate)),
+        )
+    }
+
     fn sql(&mut self, sql: &Sql) {
-        let mut args: Vec<String> = Vec::new();
-        if let Some(cursor) = sql.cursor() {
-            args.push(quote(cursor, true));
-        }
-        let name = match &sql.action {
-            SqlAction::Query => "sqlQuery",
-            SqlAction::Update => "sqlUpdate",
-            SqlAction::Commit | SqlAction::Rollback => "sqlCommand",
-            SqlAction::Open(_) => "sqlOpen",
-            SqlAction::Fetch(_) => "sqlFetch",
-            SqlAction::Close(_) => "sqlClose",
-        };
-        if !matches!(sql.action, SqlAction::Fetch(_) | SqlAction::Close(_)) {
-            args.push(quote(&sql.text, true));
-        }
+        let (name, mut args) = sql_head(sql, true);
         for param in &sql.params {
             args.push(self.expr(param).print());
         }
         self.w
             .line(format!("sqlResult = {name}({});", args.join(", ")));
-        if let Some(place) = &sql.code {
-            let target = self.place(place).print();
-            self.w.line(format!("{target} = sqlResult.code();"));
-        }
-        if let Some(place) = &sql.state {
-            let target = self.place(place).print();
-            self.w.line(format!("{target} = sqlResult.state();"));
-        }
-        if sql.into.is_empty() {
-            return;
-        }
-        self.w.open("if (sqlResult.code() == 0) {");
-        for (column, target) in sql.into.iter().enumerate() {
-            let value = format!("sqlResult.row()[{column}]");
-            let place = self.place(&target.place).print();
-            let converted = match target.place.ty(self.program) {
-                Type::Decimal(scale) => format!("sqlDecimal({value}, {scale})"),
-                Type::Int => format!("sqlInt({value})"),
-                Type::Long => format!("sqlLong({value})"),
-                _ => format!("sqlText({value}, {})", target.width),
-            };
-            match &target.indicator {
-                Some(indicator) => {
-                    let indicator = self.place(indicator).print();
-                    self.w.open(format!("if ({value} == null) {{"));
-                    self.w.line(format!("{indicator} = -1;"));
-                    self.w.close_open("} else {");
-                    self.w.line(format!("{indicator} = 0;"));
-                    self.w.line(format!("{place} = {converted};"));
-                    self.w.close("}");
-                }
-                None => self.w.line(format!("{place} = {converted};")),
-            }
-        }
-        self.w.close("}");
+        let program = self.program;
+        let outcome = sql_outcome(sql, program, &SQL_SYNTAX, |place| self.place(place).print());
+        write_sql_outcome(&mut self.w, outcome, &SQL_SYNTAX);
     }
 
     fn block(&mut self, body: &[Stmt], ret: Option<&Type>) {
         for stmt in body {
             self.stmt(stmt, ret);
-        }
-    }
-
-    fn place(&mut self, place: &Place) -> Code {
-        let name = atom(self.names.var(place.var));
-        match &place.index {
-            Some(idx) => index(name, self.coerce(idx, &Type::Int, Round::Truncate)),
-            None => name,
         }
     }
 
@@ -788,18 +654,9 @@ impl Java<'_> {
                         .print();
                     self.w.line(format!("{target} = {code};"));
                 } else if let Some((op, rhs)) = compound_op(program, place, value, false) {
-                    if *rhs == Expr::Int(1) && op != BinOp::Mul {
-                        let suffix = if op == BinOp::Add { "++" } else { "--" };
-                        self.w.line(format!("{target}{suffix};"));
-                    } else {
-                        let symbol = match op {
-                            BinOp::Add => "+=",
-                            BinOp::Sub => "-=",
-                            _ => "*=",
-                        };
-                        let rhs = self.expr(rhs).print();
-                        self.w.line(format!("{target} {symbol} {rhs};"));
-                    }
+                    let rhs =
+                        (*rhs != Expr::Int(1) || op == BinOp::Mul).then(|| self.expr(rhs).print());
+                    self.w.line(compound_line(&target, op, rhs, ";"));
                 } else {
                     let ty = place.ty(program);
                     let value = self.coerce(value, &ty, *round).print();
@@ -856,22 +713,7 @@ impl Java<'_> {
                 let name = self.names.var(*var).to_string();
                 let from = self.coerce(from, &ty, Round::Truncate).print();
                 let to = self.coerce(to, &ty, Round::Truncate);
-                let compare = bin(
-                    if *step > 0 { "<=" } else { ">=" },
-                    P_REL,
-                    Assoc::None,
-                    atom(name.clone()),
-                    to,
-                )
-                .print();
-                let increment = match *step {
-                    1 => format!("{name}++"),
-                    -1 => format!("{name}--"),
-                    step if step > 0 => format!("{name} += {step}"),
-                    step => format!("{name} -= {}", step.unsigned_abs()),
-                };
-                self.w
-                    .open(format!("for ({name} = {from}; {compare}; {increment}) {{"));
+                self.w.open(counted_for(&name, &from, to, *step, P_REL));
                 self.looped(body, ret);
                 self.w.close("}");
             }
@@ -1051,20 +893,7 @@ impl Java<'_> {
     }
 
     fn arguments(&mut self, routine: RoutineId, args: &[Expr]) -> Vec<Code> {
-        let program = self.program;
-        let target = program.routine(routine);
-        let mut codes = Vec::new();
-        for (position, arg) in args.iter().enumerate() {
-            let mut code = match target.params.get(position) {
-                Some(param) => self.coerce(arg, &program.var(*param).ty, Round::Truncate),
-                None => self.expr(arg),
-            };
-            if program.link.by_content(routine, position) {
-                code = method(code, "copy", vec![]);
-            }
-            codes.push(code);
-        }
-        codes
+        lowered_args!(self, routine, args, code => method(code, "copy", vec![]))
     }
 
     fn fitted(&mut self, value: &Expr, ty: &Type, round: Round, picture: Picture) -> Code {
@@ -1513,11 +1342,7 @@ impl Java<'_> {
                 vec![self.coerce(first, &Type::Float, Round::Truncate)],
             ),
             Builtin::Substr => {
-                let program = self.program;
-                let start = args.get(1).cloned().unwrap_or(Expr::Int(1));
-                let length = args.get(2).cloned().unwrap_or(Expr::Int(0));
-                let begin = fold(program, Expr::binary(BinOp::Sub, start, Expr::Int(1)));
-                let end = fold(program, Expr::binary(BinOp::Add, begin.clone(), length));
+                let (begin, end) = substr_bounds(self.program, args);
                 let begin = self.expr(&begin);
                 let end = self.expr(&end);
                 method(self.expr(first), "substring", vec![begin, end])
@@ -1704,3 +1529,18 @@ fn exact_long(code: Code) -> Code {
         other => other,
     }
 }
+
+const SQL_SYNTAX: SqlSyntax = SqlSyntax::new([
+    "sqlResult.row()",
+    "sqlResult.code()",
+    "sqlResult.state()",
+    "if (sqlResult.code() == 0) {",
+    "if ({value} == null) {",
+    "} else {",
+    ";",
+    "}",
+    "sqlDecimal({value}, {scale})",
+    "sqlInt({value})",
+    "sqlLong({value})",
+    "sqlText({value}, {width})",
+]);
