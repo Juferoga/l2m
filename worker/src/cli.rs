@@ -68,6 +68,24 @@ pub fn run(args: &[String]) -> i32 {
     }
 }
 
+fn usage_error(message: String) -> (i32, String, String) {
+    (2, String::new(), format!("{message}\n{USAGE}\n"))
+}
+
+fn languages(
+    from: &Option<String>,
+    to: &Option<String>,
+    invalid_to: &str,
+) -> Result<(SourceLanguage, TargetLanguage), (i32, String, String)> {
+    let Some(source) = from.as_deref().and_then(SourceLanguage::parse) else {
+        return Err(usage_error("--from debe ser cobol o delphi".into()));
+    };
+    let Some(target) = to.as_deref().and_then(TargetLanguage::parse) else {
+        return Err(usage_error(invalid_to.into()));
+    };
+    Ok((source, target))
+}
+
 pub fn translate(args: &[String], input: &str) -> (i32, String, String) {
     let mut from = None;
     let mut to = None;
@@ -80,29 +98,14 @@ pub fn translate(args: &[String], input: &str) -> (i32, String, String) {
             "--to" => to = iter.next().cloned(),
             "--report" => report = true,
             "--file-name" => file_name = iter.next().cloned(),
-            other => {
-                return (
-                    2,
-                    String::new(),
-                    format!("argumento desconocido: {other}\n{USAGE}\n"),
-                );
-            }
+            other => return usage_error(format!("argumento desconocido: {other}")),
         }
     }
-    let Some(source) = from.as_deref().and_then(SourceLanguage::parse) else {
-        return (
-            2,
-            String::new(),
-            format!("--from debe ser cobol o delphi\n{USAGE}\n"),
-        );
-    };
-    let Some(target) = to.as_deref().and_then(TargetLanguage::parse) else {
-        return (
-            2,
-            String::new(),
-            format!("--to debe ser java, node, python, go o rust\n{USAGE}\n"),
-        );
-    };
+    let (source, target) =
+        match languages(&from, &to, "--to debe ser java, node, python, go o rust") {
+            Ok(pair) => pair,
+            Err(failure) => return failure,
+        };
     let request = Request {
         source,
         target,
@@ -283,31 +286,15 @@ pub fn project(args: &[String]) -> (i32, String, String) {
             "--out" => out = iter.next().cloned(),
             "--name" => name = iter.next().cloned(),
             "--report" => report = true,
-            other => {
-                return (
-                    2,
-                    String::new(),
-                    format!("argumento desconocido: {other}\n{USAGE}\n"),
-                );
-            }
+            other => return usage_error(format!("argumento desconocido: {other}")),
         }
     }
-    let Some(source) = from.as_deref().and_then(SourceLanguage::parse) else {
-        return (
-            2,
-            String::new(),
-            format!("--from debe ser cobol o delphi\n{USAGE}\n"),
-        );
-    };
-    let Some(target) = to.as_deref().and_then(TargetLanguage::parse) else {
-        return (
-            2,
-            String::new(),
-            format!("--to no es un destino válido\n{USAGE}\n"),
-        );
+    let (source, target) = match languages(&from, &to, "--to no es un destino válido") {
+        Ok(pair) => pair,
+        Err(failure) => return failure,
     };
     let (Some(dir), Some(out)) = (dir, out) else {
-        return (2, String::new(), format!("faltan --dir y --out\n{USAGE}\n"));
+        return usage_error("faltan --dir y --out".into());
     };
     let dir = std::path::PathBuf::from(dir);
     let out = std::path::PathBuf::from(out);
