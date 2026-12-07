@@ -296,6 +296,18 @@ mod tests {
         assert_eq!(scan("DISPLAY \"STOP RUN\""), None);
         assert_eq!(scan("MOVE 'GO TO' TO WS-TEXTO"), None);
         assert_eq!(scan("ACCEPT WS-GOAL"), None);
+        assert_eq!(scan("IF X GOBACK"), Some("GOBACK"));
+        assert_eq!(scan("IF X STOP RUN"), Some("STOP RUN"));
+        assert_eq!(scan("IF X EXIT SECTION"), Some("EXIT SECTION"));
+        assert_eq!(scan("IF X EXIT PROGRAM"), Some("EXIT PROGRAM"));
+        assert_eq!(scan("IF X EXIT PERFORM"), Some("EXIT PERFORM"));
+        assert_eq!(scan("STOP \"AVISO\""), None);
+    }
+
+    #[test]
+    fn reads_the_first_word_of_a_statement() {
+        assert_eq!(first_word("  goback."), "GOBACK");
+        assert_eq!(first_word(""), "");
     }
 
     #[test]

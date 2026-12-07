@@ -20,6 +20,8 @@ describe('reportMarkdown', () => {
     expect(text).toContain('> **La migración tiene 1 pendiente bloqueante: el código generado no se comporta igual al original.**');
     expect(text).toContain('| 4 | COBOL-GOTO | Bloqueante | GO TO sin traducir |\n| 3 | COBOL-ALTER | Error |');
     expect(reportMarkdown(makeJob())).not.toContain('bloqueante');
+    const twice = [warnings[0], { ...warnings[0], line: 5 }];
+    expect(reportMarkdown(makeJob({ result: { ...job.result!, report: { ...job.result!.report, warnings: twice } } }))).toContain('tiene 2 pendientes bloqueantes');
   });
 
   it('escapes table separators and says when nothing is pending', () => {
