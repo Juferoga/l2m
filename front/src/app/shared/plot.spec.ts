@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { CSP_NONCE, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { Data } from 'plotly.js-basic-dist-min';
 import { PLOTLY_LOADER, Plot, type PlotlyApi, plotlyStyleSheet } from './plot';
@@ -88,6 +88,13 @@ describe('plotlyStyleSheet', () => {
     const styles = document.querySelectorAll('#plotly\\.js-style-global');
     expect(styles.length).toBe(1);
     expect(styles[0].getAttribute('nonce')).toBe('abc123');
+  });
+
+  it('prepares the stylesheet before the default loader imports Plotly', async () => {
+    TestBed.configureTestingModule({ providers: [{ provide: CSP_NONCE, useValue: 'abc123' }] });
+    const loading = TestBed.inject(PLOTLY_LOADER)().catch(() => null);
+    expect(document.getElementById('plotly.js-style-global')?.getAttribute('nonce')).toBe('abc123');
+    await loading;
   });
 
   it('leaves Plotly alone without a nonce', () => {
