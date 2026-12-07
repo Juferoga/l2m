@@ -1,0 +1,22 @@
+# Hallazgos de configuración HIGH aceptados en el escaneo `trivy fs` de CI (job security).
+# Cada uno lleva la ruta exacta para que no tape el mismo hallazgo en otro archivo.
+misconfigurations:
+  - id: GCP-0031
+    paths:
+      - infra/gcp/compute.tf
+    statement: >-
+      La VM publica el sitio por 80/443 con Caddy y necesita IP externa; no hay balanceador
+      delante. El firewall solo abre 80/tcp, 443/tcp y 443/udp, y SSH solo desde el rango de IAP.
+  - id: AWS-0079
+    paths:
+      - infra/terraform/data.tf
+    statement: >-
+      Aurora tiene storage_encrypted = true con la llave administrada por AWS (aws/rds). Una CMK
+      propia agrega costo de KMS y rotación que el entorno qa no necesita; queda en los pendientes
+      del despliegue en AWS.
+  - id: AWS-0132
+    paths:
+      - infra/terraform/edge.tf
+    statement: >-
+      El bucket del front solo guarda el build estático del SPA, que es público por CloudFront.
+      Usa SSE-S3; una CMK obligaría a dar permisos de KMS a CloudFront sin proteger nada secreto.
