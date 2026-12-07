@@ -17,13 +17,13 @@ Motor 3.0.8. Pruebas: API 323, worker 143, front 187. Equivalencia 95/95 por arc
 - Imágenes construidas por arquitectura en runners nativos, firmadas con cosign keyless y con procedencia SLSA ([#86](https://github.com/Juferoga/l2m/pull/86)).
 - Logs por OTLP desde el API y el worker, con `trace_id` y `span_id`, activables con `L2M_LOGS_OTLP` ([#104](https://github.com/Juferoga/l2m/pull/104)).
 - Evaluaciones documentadas: traducir `EXEC CICS` y `EXEC DLI` ([#93](https://github.com/Juferoga/l2m/pull/93)) y aceptar URLs de repos públicos con protección contra SSRF ([#96](https://github.com/Juferoga/l2m/pull/96)). Ninguna se implementa; quedan la medición y el diseño.
-- `SECURITY.md`, `CHANGELOG.md` y `.mailmap`.
+- `SECURITY.md`, `CHANGELOG.md` y `.mailmap` ([#108](https://github.com/Juferoga/l2m/pull/108)).
 
 ### Cambiado
 
 - Grafana 11.3.1 a 13.3.2 en local y en la VM ([#57](https://github.com/Juferoga/l2m/pull/57), [#71](https://github.com/Juferoga/l2m/pull/71)); Caddy, Jaeger y Prometheus del entorno local ([#67](https://github.com/Juferoga/l2m/pull/67)); Jaeger y Caddy 2.11 en la VM ([#69](https://github.com/Juferoga/l2m/pull/69)); plugins de Maven ([#70](https://github.com/Juferoga/l2m/pull/70)).
 - Proveedor `hashicorp/aws` 5 a 6 en `infra/terraform` ([#107](https://github.com/Juferoga/l2m/pull/107)).
-- Documentación: historial del proyecto en el README, pasos 10 a 12 en "Cómo se construyó", cifras de pruebas, despliegue en Google Cloud donde decía Oracle y límites del motor tomados del código.
+- Documentación: historial del proyecto en el README, pasos 10 a 12 en "Cómo se construyó", cifras de pruebas, despliegue en Google Cloud donde decía Oracle y límites del motor tomados del código; versión 1.1.0 del API y del front ([#108](https://github.com/Juferoga/l2m/pull/108)).
 
 ### Seguridad
 
