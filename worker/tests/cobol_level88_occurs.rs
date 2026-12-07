@@ -98,8 +98,8 @@ fn level88_thru_with_subscript() {
     );
     assert_translated(&code);
     let python = run(TargetLanguage::Python, &code).code;
-    assert!(python.contains("ws_nivel[2 - 1] >= 1"), "{python}");
-    assert!(python.contains("ws_nivel[2 - 1] <= 3"), "{python}");
+    assert!(python.contains("ws_nivel[1] >= 1"), "{python}");
+    assert!(python.contains("ws_nivel[1] <= 3"), "{python}");
 }
 
 #[test]
@@ -120,7 +120,11 @@ fn level88_on_array_without_subscript_stays_todo() {
         "    IF TIPO-RETAIL\n        DISPLAY \"RETAIL\"\n    END-IF.",
     );
     let result = run(TargetLanguage::Python, &code);
-    assert!(result.code.contains("TODO(legacy2modern)"), "{}", result.code);
+    assert!(
+        result.code.contains("TODO(legacy2modern)"),
+        "{}",
+        result.code
+    );
     assert!(
         messages(&result)
             .iter()
@@ -137,7 +141,11 @@ fn level88_subscript_on_scalar_stays_todo() {
         "    IF FLAG-ON(WS-I)\n        DISPLAY \"SI\"\n    END-IF.",
     );
     let result = run(TargetLanguage::Python, &code);
-    assert!(result.code.contains("TODO(legacy2modern)"), "{}", result.code);
+    assert!(
+        result.code.contains("TODO(legacy2modern)"),
+        "{}",
+        result.code
+    );
 }
 
 #[test]
@@ -147,7 +155,11 @@ fn level88_in_nested_table_stays_todo() {
         "    IF CELDA-LLENA(WS-I, WS-J)\n        DISPLAY \"LLENA\"\n    END-IF.",
     );
     let result = run(TargetLanguage::Python, &code);
-    assert!(result.code.contains("TODO(legacy2modern)"), "{}", result.code);
+    assert!(
+        result.code.contains("TODO(legacy2modern)"),
+        "{}",
+        result.code
+    );
     assert!(
         messages(&result)
             .iter()
