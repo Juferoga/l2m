@@ -43,6 +43,7 @@ El acceso SSH usa una llave en los metadatos de la VM (`block-project-ssh-keys`,
 | `image_version` | `latest` | Etiqueta de las imágenes si se construye en la VM |
 | `app_env` | `gcp` | `APP_ENV` y `L2M_ENVIRONMENT` en `bootstrap.env` |
 | `run_bootstrap` | `false` | Correr `arrancar-vm.sh` al primer arranque |
+| `enable_cd` | `false` | Instalar el [despliegue continuo](despliegue-continuo.md) al primer arranque; no afecta una VM ya creada |
 
 ## Costo estimado
 
@@ -116,3 +117,7 @@ Requisitos: `gcloud`, `terraform` 1.5 o posterior, Docker con `buildx` en la má
 ## Construir en la VM
 
 Con `run_bootstrap = true`, cloud-init corre `deploy/vm/arrancar-vm.sh` como en Oracle: genera `.env` en `/opt/migrador/repo/deploy/vm`, construye en la VM (amd64 nativo) y levanta el Compose. `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `ADMIN_EMAILS` y las variables de Grafana Cloud no viajan en Terraform: hay que agregarlas a `/etc/migrador/bootstrap.env` y volver a correr `sudo /opt/migrador/repo/deploy/vm/arrancar-vm.sh`. Las dos rutas usan el proyecto de Compose `migrador` con `.env` distintos: elige una y no mezcles `desplegar.sh` con el arranque en la VM.
+
+## Despliegue continuo
+
+Con un release publicado, la VM puede actualizar sola el API, el worker y el front desde GHCR, por digest y con la firma verificada. Instalación y operación en [Despliegue continuo](despliegue-continuo.md).

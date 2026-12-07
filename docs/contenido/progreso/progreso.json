@@ -1449,7 +1449,7 @@
     {
       "fecha": "2026-12-06",
       "tema": "Despliegue continuo",
-      "eleccion": "Diseño para v1.1.0: la VM consulta el último release, verifica la firma keyless de cosign con la identidad exacta del workflow, despliega por digest y revierte si el health check falla",
+      "eleccion": "Implementado para v1.1.0 en deploy/vm/cd: un timer de systemd consulta el último release, resuelve el digest de cada imagen, verifica firma keyless y procedencia SLSA con cosign y la identidad exacta del workflow y del tag, despliega por digest y revierte a anterior.env si el health check falla",
       "alternativas": [
         "Workflow que entra por SSH a la VM con credenciales de la nube",
         "Desplegar por tag mutable (latest o vX)"

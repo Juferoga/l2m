@@ -84,7 +84,9 @@ Pendiente: el semáforo se toma después de leer el cuerpo, así que un rechazo 
 
 Lockfiles versionados (`Cargo.lock`, `package-lock.json` con `npm ci`, BOM de Quarkus fijado), registro npm oficial explícito e imágenes de infraestructura con versión exacta. El runner de equivalencia se construye solo desde `debian` y `rust` oficiales con paquetes firmados de Debian, y nunca se publica. En AWS, ECR con tags inmutables y escaneo al subir.
 
-Pendiente: las imágenes base de `api/`, `worker/` y `front/` usan etiquetas flotantes. Siguiente paso: fijar por digest, SBOM, Trivy y `cargo audit` en CI, cosign y Renovate.
+Las imágenes base de `api/`, `worker/`, `front/` y del runner, y las de terceros del Compose de la VM, van fijadas como `etiqueta@sha256` del índice; Dependabot actualiza etiqueta y digest juntos. Las imágenes publicadas en GHCR llevan SBOM, firma keyless de cosign y procedencia SLSA, y la VM solo despliega por digest lo que verifica con la identidad exacta del workflow y del tag ([Despliegue continuo](despliegue-continuo.md)).
+
+Pendiente: `cargo audit` y Trivy sobre las imágenes construidas en CI.
 
 ## R6. Secretos
 
