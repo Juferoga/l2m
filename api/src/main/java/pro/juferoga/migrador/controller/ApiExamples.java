@@ -43,6 +43,20 @@ final class ApiExamples {
 
     static final String PROJECT_LIST = "[" + PROJECT + "]";
 
+    static final String REMIGRATE_REQUEST = "{\"targetLanguage\":\"node\"}";
+
+    static final String REMIGRATED = "{\"id\":\"P20261205-9c8b7a6d5e4f3a2b\","
+            + "\"createdAt\":\"2026-12-05T11:00:00.300Z\",\"updatedAt\":\"2026-12-05T11:00:00.300Z\","
+            + "\"status\":\"queued\","
+            + "\"request\":{\"sourceLanguage\":\"cobol\",\"targetLanguage\":\"node\","
+            + "\"projectName\":\"cooperativa\",\"files\":6,\"lines\":420},"
+            + "\"metrics\":{\"totalMs\":0,\"files\":6,\"linesIn\":420,\"linesOut\":0,\"statements\":0,"
+            + "\"statementsTranslated\":0,\"rulesApplied\":0,\"warnings\":0,\"coverage\":0.0},"
+            + "\"traceId\":\"0af7651916cd43dd8448eb211c80319c\",\"cacheHit\":false}";
+
+    static final String SAME_TARGET = "{\"error\":\"validation_error\",\"message\":\"La solicitud no es valida\","
+            + "\"details\":[\"targetLanguage: el proyecto ya esta en java; elige otro destino\"]}";
+
     static final String VALIDATION = "{\"error\":\"validation_error\",\"message\":\"La solicitud no es valida\","
             + "\"details\":[\"targetLanguage: debe ser java | node | python | go | rust\"]}";
 

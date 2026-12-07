@@ -75,9 +75,145 @@ enum Helper {
     ScaledFloat,
     FormatScaled,
     FormatPicture,
+    NumVal,
+    TestNumVal,
     Sql,
     SqlCursors,
 }
+
+const NUMVAL: &str = "func numval(text string, scale int) *big.Int {
+    text = strings.TrimRight(text, \" \\x00\")
+    digits := \"\"
+    decimals := 0
+    point := false
+    sign := 0
+    for i := 0; i < len(text); i++ {
+        ch := text[i]
+        if i+1 < len(text) {
+            pair := strings.ToUpper(text[i : i+2])
+            if pair == \"CR\" || pair == \"DB\" {
+                sign = -1
+                break
+            }
+        }
+        switch {
+        case ch >= '0' && ch <= '9':
+            if ch == '0' && digits == \"\" && !point {
+                continue
+            }
+            digits += string(ch)
+            if point {
+                decimals++
+            }
+        case ch == '+' || ch == '-':
+            if sign == 0 {
+                sign = 1
+                if ch == '-' {
+                    sign = -1
+                }
+            }
+        case ch == '.':
+            point = true
+        }
+    }
+    if decimals > scale {
+        digits = digits[:len(digits)-(decimals-scale)]
+    } else {
+        digits += strings.Repeat(\"0\", scale-decimals)
+    }
+    value, ok := new(big.Int).SetString(digits, 10)
+    if !ok {
+        return new(big.Int)
+    }
+    if sign < 0 {
+        value.Neg(value)
+    }
+    return value
+}";
+
+const TEST_NUMVAL: &str = "func testNumval(text string) int {
+    size := len(text)
+    digit := func(ch byte) bool { return ch >= '0' && ch <= '9' }
+    if size == 0 {
+        return 1
+    }
+    n := 0
+    sign := false
+leading:
+    for ; n < size; n++ {
+        switch ch := text[n]; {
+        case digit(ch) || ch == '.':
+            break leading
+        case ch == '+' || ch == '-':
+            if sign {
+                return n + 1
+            }
+            sign = true
+        case ch != ' ':
+            return n + 1
+        }
+    }
+    if n == size {
+        return size + 1
+    }
+    digits := 0
+    point := false
+    space := false
+body:
+    for ; n < size; n++ {
+        ch := text[n]
+        switch {
+        case digit(ch):
+            digits++
+            if digits > 38 || space {
+                return n + 1
+            }
+        case ch == '.':
+            if point || space {
+                return n + 1
+            }
+            point = true
+            if digits > 0 && !digit(text[n-1]) {
+                return n + 1
+            }
+            if digits == 0 && n < size-1 && !digit(text[n+1]) {
+                return n + 2
+            }
+        case ch == ' ':
+            space = true
+        case ch == '+' || ch == '-':
+            if sign {
+                return n + 1
+            }
+            n++
+            break body
+        case ch == 'C' || ch == 'D':
+            if sign {
+                return n + 1
+            }
+            next := byte('R')
+            if ch == 'D' {
+                next = 'B'
+            }
+            if n < size-1 && text[n+1] == next {
+                n += 2
+                break body
+            }
+            return n + 2
+        default:
+            return n + 1
+        }
+    }
+    if digits == 0 {
+        return size + 1
+    }
+    for ; n < size; n++ {
+        if text[n] != ' ' {
+            return n + 1
+        }
+    }
+    return 0
+}";
 
 const DEC_ADD: &str = "func decAdd(left, right *big.Int) *big.Int {
     return new(big.Int).Add(left, right)
@@ -884,6 +1020,11 @@ impl Go<'_> {
                         FORMAT_PICTURE
                     });
                 }
+                Helper::NumVal => {
+                    self.imports.insert("strings");
+                    self.big_source(NUMVAL);
+                }
+                Helper::TestNumVal => self.w.source(TEST_NUMVAL),
                 Helper::IsNumeric => {
                     self.w.open("func isNumeric(text string) bool {");
                     self.w.open("if text == \"\" {");
@@ -1410,6 +1551,10 @@ impl Go<'_> {
                     )
                 }
             },
+            Expr::Builtin(Builtin::NumVal, args) if args.len() == 1 => {
+                let scale = self.scale_of(expr);
+                self.numval(&args[0], scale)
+            }
             Expr::Builtin(Builtin::Abs, args) if args.len() == 1 => {
                 let value = self.scaled(&args[0]);
                 call("new(big.Int).Abs", vec![value])
@@ -1438,9 +1583,25 @@ impl Go<'_> {
                 vec![value, atom(target.to_string())],
             );
         }
+        if let Expr::Builtin(Builtin::NumVal, args) = expr
+            && let [text] = args.as_slice()
+        {
+            let extra = u32::from(round == Round::HalfUp);
+            let code = self.numval(text, target + extra);
+            return self.rescale(code, target + extra, target, round);
+        }
         let scale = self.scale_of(expr);
         let code = self.scaled(expr);
         self.rescale(code, scale, target, round)
+    }
+
+    fn numval(&mut self, text: &Expr, scale: u32) -> Code {
+        let text = self.expr(text);
+        self.helper(
+            Helper::NumVal,
+            "numval",
+            vec![text, atom(scale.to_string())],
+        )
     }
 
     fn rescale(&mut self, code: Code, from: u32, to: u32, round: Round) -> Code {
@@ -1797,6 +1958,11 @@ impl Go<'_> {
             Builtin::ToStr => self.as_text(first),
             Builtin::ToInt => self.coerce(first, &Type::Int, Round::Truncate),
             Builtin::ToFloat => self.as_float(first),
+            Builtin::NumVal => self.numval(first, super::NUMVAL_SCALE),
+            Builtin::TestNumVal => {
+                let text = self.expr(first);
+                self.helper(Helper::TestNumVal, "testNumval", vec![text])
+            }
             Builtin::Fixed(digits) if matches!(self.ty(first), Type::Decimal(_)) => {
                 self.decimal_text(first, Some(digits))
             }

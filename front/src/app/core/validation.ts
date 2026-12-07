@@ -5,6 +5,7 @@ export const MAX_CODE_LINES = 5000;
 export const MAX_FILE_NAME = 100;
 export const FILE_NAME_PATTERN = /^[A-Za-z0-9._-]+$/;
 export const MAX_ZIP_BYTES = 5 * 1024 * 1024;
+export const MAX_PROJECT_NAME = 60;
 export const PROJECT_NAME_PATTERN = /^[A-Za-z0-9._-]{1,60}$/;
 export const HIDDEN_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/;
 
@@ -67,11 +68,23 @@ export function validateProject(draft: ProjectDraft): string[] {
   const errors: string[] = [];
   if (!draft.file && !draft.sampleId) errors.push('Elige un .zip o un proyecto de ejemplo.');
   if (draft.file && !draft.sampleId) errors.push(...validateZip(draft.file));
-  const name = draft.projectName.trim();
-  if (name && !PROJECT_NAME_PATTERN.test(name)) {
-    errors.push('El nombre del proyecto admite de 1 a 60 letras, números, punto, guion y guion bajo.');
-  }
+  const nameError = validateProjectName(draft.projectName);
+  if (nameError) errors.push(nameError);
   return errors;
+}
+
+export function validateProjectName(value: string): string | null {
+  const name = value.trim();
+  return name && !PROJECT_NAME_PATTERN.test(name) ? 'El nombre del proyecto admite de 1 a 60 letras, números, punto, guion y guion bajo.' : null;
+}
+
+export function defaultProjectName(fileName: string): string {
+  const base = fileName.slice(Math.max(fileName.lastIndexOf('/'), fileName.lastIndexOf('\\')) + 1);
+  const dot = base.lastIndexOf('.');
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  const trim = (value: string) => value.replace(/^[.-]+|[.-]+$/g, '');
+  const clean = trim(stem.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/-{2,}/g, '-'));
+  return trim(clean.slice(0, MAX_PROJECT_NAME)) || 'proyecto';
 }
 
 export function acceptedExtensions(language: SourceLanguage): string {

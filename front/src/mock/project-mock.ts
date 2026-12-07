@@ -17,7 +17,7 @@ import { type Migration, migrateProject } from './project-engine';
 import { PROJECT_SAMPLES } from './project-samples';
 import { readZip, writeZip } from './zip';
 
-const PROJECT_ROUTE = /^\/api\/projects(?:\/([^/]+))?(\/download)?\/?$/;
+const PROJECT_ROUTE = /^\/api\/projects(?:\/([^/]+))?(\/download|\/remigrate)?\/?$/;
 const SAMPLES_ROUTE = '/api/samples/projects';
 const SUMMARY_ROUTE = '/api/metrics/summary';
 const QUEUED_MS = 600;
@@ -33,6 +33,7 @@ interface Stored {
   name: string;
   files: number;
   lines: number;
+  sources: { path: string; content: string }[];
   outcome: Migration | { error: string };
 }
 
@@ -136,6 +137,7 @@ function save(files: { path: string; content: string }[], source: SourceLanguage
     name,
     files: accepted,
     lines: files.reduce((sum, file) => sum + file.content.split('\n').length, 0),
+    sources: files,
     outcome,
   };
   store.set(item.id, item);
@@ -197,6 +199,17 @@ export async function createFromForm(form: FormData): Promise<ProjectJob> {
   return view(save(entries, language, destination, name ?? deriveName(archive.name ?? '')), Date.now(), false);
 }
 
+export function remigrate(id: string, body: unknown): ProjectJob {
+  const item = store.get(id);
+  if (!item) throw new MockError(404, 'not_found', 'No existe el proyecto');
+  const target = (body as { targetLanguage?: unknown } | null)?.targetLanguage;
+  if (!TARGET_LANGUAGES.some((option) => option.value === target)) {
+    throw new MockError(400, 'validation_error', 'La solicitud no es valida', ['targetLanguage: debe ser java | node | python | go | rust']);
+  }
+  if (target === item.target) throw new MockError(400, 'validation_error', 'La solicitud no es valida', [`targetLanguage: el proyecto ya esta en ${item.target}; elige otro destino`]);
+  return view(save(item.sources, item.source, target as TargetLanguage, item.name), Date.now(), false);
+}
+
 function filteredProjects(status: string | null): ProjectJob[] {
   const now = Date.now();
   return [...store.values()]
@@ -237,11 +250,14 @@ export function fail(request: HttpRequest<unknown>, error: unknown): Observable<
   );
 }
 
-function respond(request: HttpRequest<unknown>, id: string | undefined, download: boolean): Observable<HttpEvent<unknown>> {
+function respond(request: HttpRequest<unknown>, id: string | undefined, action: string | undefined): Observable<HttpEvent<unknown>> {
   const path = request.url.split('?')[0];
   if (path === SAMPLES_ROUTE) return of(new HttpResponse({ status: 200, url: request.url, body: PROJECT_SAMPLES }));
   if (request.method === 'POST' && !id) {
     return from(createFromForm(request.body as FormData)).pipe(map((job) => new HttpResponse({ status: 202, url: request.url, body: job })));
+  }
+  if (request.method === 'POST' && id && action === '/remigrate') {
+    return of(new HttpResponse({ status: 202, url: request.url, body: remigrate(decodeURIComponent(id), request.body) }));
   }
   if (!id) {
     const limit = Number(request.params.get('limit') ?? 50) || 50;
@@ -251,7 +267,7 @@ function respond(request: HttpRequest<unknown>, id: string | undefined, download
     const headers = new HttpHeaders({ 'X-Total-Count': String(filteredProjects(status).length) });
     return of(new HttpResponse({ status: 200, url: request.url, headers, body: listProjects(status, limit, offset) }));
   }
-  if (download) {
+  if (action === '/download') {
     const { blob, fileName } = downloadProject(decodeURIComponent(id));
     const headers = new HttpHeaders({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${fileName}"` });
     return of(new HttpResponse({ status: 200, url: request.url, headers, body: blob }));
@@ -259,8 +275,8 @@ function respond(request: HttpRequest<unknown>, id: string | undefined, download
   return of(new HttpResponse({ status: 200, url: request.url, body: getProject(decodeURIComponent(id)) }));
 }
 
-function mock(request: HttpRequest<unknown>, id: string | undefined, download: boolean): Observable<HttpEvent<unknown>> {
-  return defer(() => respond(request, id, download)).pipe(
+function mock(request: HttpRequest<unknown>, id: string | undefined, action: string | undefined): Observable<HttpEvent<unknown>> {
+  return defer(() => respond(request, id, action)).pipe(
     delay(LATENCY_MS),
     catchError((error: unknown) => fail(request, error)),
   );
@@ -303,6 +319,6 @@ export const projectMock: HttpInterceptorFn = (request, next) => {
     tap((event) => {
       if (event instanceof HttpResponse) live = true;
     }),
-    catchError((error: unknown) => (missingRoute(error) ? mock(request, match?.[1], !!match?.[2]) : throwError(() => error))),
+    catchError((error: unknown) => (missingRoute(error) ? mock(request, match?.[1], match?.[2]) : throwError(() => error))),
   );
 };

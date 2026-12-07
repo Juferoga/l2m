@@ -110,6 +110,119 @@ const ROUND_HALF_EVEN: &str = "function roundHalfEven(value) {
     return floor % 2 === 0 ? floor : floor + 1;
 }";
 
+const NUMVAL: &str = "function numval(text, scale) {
+    let end = text.length;
+    while (end > 0 && (text[end - 1] === \" \" || text[end - 1] === \"\\0\")) {
+        end--;
+    }
+    let digits = \"\";
+    let decimals = 0;
+    let point = false;
+    let sign = 0;
+    for (let i = 0; i < end; i++) {
+        const ch = text[i];
+        const pair = text.slice(i, i + 2).toUpperCase();
+        if (i + 1 < end && (pair === \"CR\" || pair === \"DB\")) {
+            sign = -1;
+            break;
+        }
+        if (ch >= \"0\" && ch <= \"9\") {
+            if (ch === \"0\" && digits === \"\" && !point) {
+                continue;
+            }
+            digits += ch;
+            decimals += point ? 1 : 0;
+        } else if (ch === \"+\" || ch === \"-\") {
+            sign = sign === 0 ? (ch === \"-\" ? -1 : 1) : sign;
+        } else if (ch === \".\") {
+            point = true;
+        }
+    }
+    digits = decimals > scale
+        ? digits.slice(0, digits.length - (decimals - scale))
+        : digits + \"0\".repeat(scale - decimals);
+    const value = BigInt(digits === \"\" ? \"0\" : digits);
+    return sign < 0 ? -value : value;
+}";
+
+const TEST_NUMVAL: &str = "function testNumval(text) {
+    const size = text.length;
+    const digit = (ch) => ch >= \"0\" && ch <= \"9\";
+    if (size === 0) {
+        return 1;
+    }
+    let n = 0;
+    let sign = false;
+    for (; n < size; n++) {
+        const ch = text[n];
+        if (digit(ch) || ch === \".\") {
+            break;
+        }
+        if (ch === \"+\" || ch === \"-\") {
+            if (sign) {
+                return n + 1;
+            }
+            sign = true;
+        } else if (ch !== \" \") {
+            return n + 1;
+        }
+    }
+    if (n === size) {
+        return size + 1;
+    }
+    let digits = 0;
+    let point = false;
+    let space = false;
+    for (; n < size; n++) {
+        const ch = text[n];
+        if (digit(ch)) {
+            digits++;
+            if (digits > 38 || space) {
+                return n + 1;
+            }
+        } else if (ch === \".\") {
+            if (point || space) {
+                return n + 1;
+            }
+            point = true;
+            if (digits > 0 && !digit(text[n - 1])) {
+                return n + 1;
+            }
+            if (digits === 0 && n < size - 1 && !digit(text[n + 1])) {
+                return n + 2;
+            }
+        } else if (ch === \" \") {
+            space = true;
+        } else if (ch === \"+\" || ch === \"-\") {
+            if (sign) {
+                return n + 1;
+            }
+            n++;
+            break;
+        } else if (ch === \"C\" || ch === \"D\") {
+            if (sign) {
+                return n + 1;
+            }
+            if (n < size - 1 && text[n + 1] === (ch === \"C\" ? \"R\" : \"B\")) {
+                n += 2;
+                break;
+            }
+            return n + 2;
+        } else {
+            return n + 1;
+        }
+    }
+    if (digits === 0) {
+        return size + 1;
+    }
+    for (; n < size; n++) {
+        if (text[n] !== \" \") {
+            return n + 1;
+        }
+    }
+    return 0;
+}";
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Helper {
     FloorDiv,
@@ -120,6 +233,8 @@ enum Helper {
     FormatScaled,
     FormatPicture,
     RoundHalfEven,
+    NumVal,
+    TestNumVal,
     Sql,
     SqlCursors,
 }
@@ -219,6 +334,8 @@ impl Node<'_> {
                 Helper::FormatScaled => FORMAT_SCALED,
                 Helper::FormatPicture => FORMAT_PICTURE,
                 Helper::RoundHalfEven => ROUND_HALF_EVEN,
+                Helper::NumVal => NUMVAL,
+                Helper::TestNumVal => TEST_NUMVAL,
                 Helper::Sql => SQL_HELPERS,
                 Helper::SqlCursors => SQL_CURSORS,
             });
@@ -310,6 +427,10 @@ impl Node<'_> {
                     self.float_scaled(power, FLOAT_SCALE)
                 }
             },
+            Expr::Builtin(Builtin::NumVal, args) if args.len() == 1 => {
+                let scale = self.scale_of(expr);
+                self.numval(&args[0], scale)
+            }
             Expr::Builtin(Builtin::Abs, args) if args.len() == 1 => {
                 let value = self.scaled(&args[0]);
                 let negated = un("-", P_UNARY, value.clone()).print();
@@ -331,6 +452,13 @@ impl Node<'_> {
             let parsed = call("Number.parseFloat", vec![self.plain(expr)]);
             return self.float_scaled(parsed, target);
         }
+        if let Expr::Builtin(Builtin::NumVal, args) = expr
+            && let [text] = args.as_slice()
+        {
+            let extra = u32::from(round == Round::HalfUp);
+            let code = self.numval(text, target + extra);
+            return self.rescale(code, target + extra, target, round);
+        }
         let scale = self.scale_of(expr);
         let code = self.scaled(expr);
         self.rescale(code, scale, target, round)
@@ -350,6 +478,11 @@ impl Node<'_> {
                 }
             }
         }
+    }
+
+    fn numval(&mut self, text: &Expr, scale: u32) -> Code {
+        self.helpers.insert(Helper::NumVal);
+        call("numval", vec![self.expr(text), atom(scale.to_string())])
     }
 
     fn fitted(&mut self, value: &Expr, ty: &Type, round: Round, picture: Picture) -> Code {
@@ -1146,6 +1279,11 @@ impl Node<'_> {
                 Type::Str => call("Number.parseFloat", vec![self.expr(first)]),
                 _ => self.as_float(first),
             },
+            Builtin::NumVal => self.numval(first, super::NUMVAL_SCALE),
+            Builtin::TestNumVal => {
+                self.helpers.insert(Helper::TestNumVal);
+                call("testNumval", vec![self.expr(first)])
+            }
             Builtin::Fixed(digits) => self.piece(first, Spec::Fixed(digits)),
             Builtin::Length => prop(self.expr(first), "length"),
             Builtin::Upper => method(self.expr(first), "toUpperCase", vec![]),

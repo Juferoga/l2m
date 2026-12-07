@@ -58,6 +58,8 @@ struct Python<'a> {
     dec_div: bool,
     fit_pic: bool,
     current_date: bool,
+    numval: bool,
+    test_numval: bool,
     precision: u32,
     in_ctor: bool,
     sql: bool,
@@ -203,6 +205,8 @@ impl<'a> Python<'a> {
             dec_div: false,
             fit_pic: false,
             current_date: false,
+            numval: false,
+            test_numval: false,
             precision: precision(program),
             in_ctor: false,
             sql,
@@ -259,6 +263,15 @@ impl Python<'_> {
             self.w
                 .line("return now.strftime(\"%Y%m%d%H%M%S\") + hundredths + now.strftime(\"%z\")");
             self.w.dedent();
+        }
+        if self.numval {
+            self.decimal();
+            self.w.blanks(2);
+            self.w.source(NUMVAL);
+        }
+        if self.test_numval {
+            self.w.blanks(2);
+            self.w.source(TEST_NUMVAL);
         }
         if !self.format_pic {
             return;
@@ -1143,6 +1156,14 @@ impl Python<'_> {
                 _ => call("int", vec![self.expr(first)]),
             },
             Builtin::ToFloat => call("float", vec![self.expr(first)]),
+            Builtin::NumVal => {
+                self.numval = true;
+                call("numval", vec![self.expr(first)])
+            }
+            Builtin::TestNumVal => {
+                self.test_numval = true;
+                call("test_numval", vec![self.expr(first)])
+            }
             Builtin::Fixed(digits) => call(
                 "format",
                 vec![self.expr(first), atom(quote(&format!(".{digits}f"), false))],
@@ -1234,6 +1255,91 @@ pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> Stri
     decimal_import(&mut header, decimals);
     format!("{header}\n\n{}", body.trim_start_matches('\n'))
 }
+
+const NUMVAL: &str = "def numval(text):
+    text = text.rstrip(\" \\0\")
+    digits = \"\"
+    decimals = 0
+    point = False
+    sign = 0
+    for i, ch in enumerate(text):
+        if text[i:i + 2].upper() in (\"CR\", \"DB\"):
+            sign = -1
+            break
+        if \"0\" <= ch <= \"9\":
+            if ch == \"0\" and not digits and not point:
+                continue
+            digits += ch
+            if point:
+                decimals += 1
+        elif ch in (\"+\", \"-\"):
+            if not sign:
+                sign = -1 if ch == \"-\" else 1
+        elif ch == \".\":
+            point = True
+    if not digits:
+        return Decimal(0)
+    return Decimal(f\"{'-' if sign < 0 else ''}{digits}E-{decimals}\")";
+
+const TEST_NUMVAL: &str = "def test_numval(text):
+    size = len(text)
+    if size == 0:
+        return 1
+    n = 0
+    sign = False
+    while n < size:
+        ch = text[n]
+        if \"0\" <= ch <= \"9\" or ch == \".\":
+            break
+        if ch in (\"+\", \"-\"):
+            if sign:
+                return n + 1
+            sign = True
+        elif ch != \" \":
+            return n + 1
+        n += 1
+    if n == size:
+        return size + 1
+    digits = 0
+    point = False
+    space = False
+    while n < size:
+        ch = text[n]
+        if \"0\" <= ch <= \"9\":
+            digits += 1
+            if digits > 38 or space:
+                return n + 1
+        elif ch == \".\":
+            if point or space:
+                return n + 1
+            point = True
+            if digits and not \"0\" <= text[n - 1] <= \"9\":
+                return n + 1
+            if not digits and n < size - 1 and not \"0\" <= text[n + 1] <= \"9\":
+                return n + 2
+        elif ch == \" \":
+            space = True
+        elif ch in (\"+\", \"-\"):
+            if sign:
+                return n + 1
+            n += 1
+            break
+        elif ch in (\"C\", \"D\"):
+            if sign:
+                return n + 1
+            if n < size - 1 and text[n + 1] == (\"R\" if ch == \"C\" else \"B\"):
+                n += 2
+                break
+            return n + 2
+        else:
+            return n + 1
+        n += 1
+    if not digits:
+        return size + 1
+    for rest in range(n, size):
+        if text[rest] != \" \":
+            return rest + 1
+    return 0";
 
 const SQL_SYNTAX: [&str; 12] = [
     "sql_result.row",
