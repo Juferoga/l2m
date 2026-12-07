@@ -113,6 +113,16 @@ class PaginationTest {
     }
 
     @Test
+    void uploadedFilesReadsTheStoredFilesJson() {
+        database.update("UPDATE project_job SET files_json = ? WHERE id = ?",
+                "[{\"path\":\"d.csv\",\"ignored\":true,\"content\":\"1\"}]", "P20261205-0000000000000001");
+        assertEquals("d.csv", projects.uploadedFiles("P20261205-0000000000000001").orElseThrow().get(0)
+                .get("path").asText());
+        assertEquals(0, projects.uploadedFiles("P20261205-0000000000000000").orElseThrow().size());
+        assertEquals(true, projects.uploadedFiles("P20261205-ffffffffffffffff").isEmpty());
+    }
+
+    @Test
     void allOwnersReadsAreExplicitAndCarryTheOwner() throws Exception {
         assertEquals(24, jobs.countAllOwners(null));
         assertEquals(18, jobs.countAllOwners("done"));

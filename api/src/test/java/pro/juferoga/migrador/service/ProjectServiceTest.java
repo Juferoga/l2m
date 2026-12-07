@@ -129,7 +129,7 @@ class ProjectServiceTest {
         assertEquals(Hashing.sha256Hex(archive), sha.getValue());
         assertEquals("[{\"path\":\"CALCINT.cbl\",\"content\":\"" + CALC.replace("\n", "\\n") + "\"},"
                 + "{\"path\":\"COOPMAIN.cbl\",\"content\":\"" + MAIN.replace("\n", "\\n") + "\"},"
-                + "{\"path\":\"README.txt\",\"ignored\":true}]", filesJson.getValue());
+                + "{\"path\":\"README.txt\",\"ignored\":true,\"content\":\"Ejemplo ficticio\"}]", filesJson.getValue());
         assertEquals(job.id(), initial.getValue().get(0).jobId());
         verify(outbox).wake();
         assertEquals(1.0, registry.counter(ProjectService.SUBMITTED_METRIC, "source", "cobol", "target", "java")
@@ -283,6 +283,40 @@ class ProjectServiceTest {
         Map<String, String> unzipped = unzip(download.zip());
         assertEquals(List.of("pom.xml", "src/main/java/app/migrated/Coopmain.java"), List.copyOf(unzipped.keySet()));
         assertEquals("public class Coopmain {}", unzipped.get("src/main/java/app/migrated/Coopmain.java"));
+    }
+
+    @Test
+    void downloadAddsLegacySourcesAndDataFilesWithoutOverwritingGeneratedCode() throws IOException {
+        String id = "P20261205-1a2b3c4d";
+        ObjectNode result = resultWithFiles();
+        when(repository.findById(id, OWNER)).thenReturn(Optional.of(job(id, "done", result)));
+        when(repository.uploadedFiles(id)).thenReturn(Optional.of(mapper.readTree("["
+                + "{\"path\":\"copy/SOCIO.cpy\",\"content\":\"01 SOCIO.\"},"
+                + "{\"path\":\"data/movimientos.csv\",\"ignored\":true,\"content\":\"E;A1;5\\n\"},"
+                + "{\"path\":\"pom.xml\",\"ignored\":true,\"content\":\"<datos/>\"},"
+                + "{\"path\":\"logo.png\",\"ignored\":true},"
+                + "{\"path\":\"src/COOPMAIN.cbl\",\"content\":\"STOP RUN.\"}]")));
+
+        Map<String, String> unzipped = unzip(projects.download(id, OWNER).zip());
+
+        assertEquals(List.of("pom.xml", "src/main/java/app/migrated/Coopmain.java", "legacy/copy/SOCIO.cpy",
+                "legacy/src/COOPMAIN.cbl", "data/movimientos.csv"), List.copyOf(unzipped.keySet()));
+        assertEquals("<project/>", unzipped.get("pom.xml"));
+        assertEquals("STOP RUN.", unzipped.get("legacy/src/COOPMAIN.cbl"));
+        assertEquals("E;A1;5\n", unzipped.get("data/movimientos.csv"));
+    }
+
+    @Test
+    void downloadOfAnOlderProjectWithoutStoredDataStillWorks() throws IOException {
+        String id = "P20261205-1a2b3c4d";
+        when(repository.findById(id, OWNER)).thenReturn(Optional.of(job(id, "done", resultWithFiles())));
+        when(repository.uploadedFiles(id)).thenReturn(Optional.of(mapper.readTree(
+                "[{\"path\":\"A.cbl\",\"content\":\"X\"},{\"path\":\"datos.csv\",\"ignored\":true}]")));
+
+        Map<String, String> unzipped = unzip(projects.download(id, OWNER).zip());
+
+        assertEquals(List.of("pom.xml", "src/main/java/app/migrated/Coopmain.java", "legacy/A.cbl"),
+                List.copyOf(unzipped.keySet()));
     }
 
     @Test

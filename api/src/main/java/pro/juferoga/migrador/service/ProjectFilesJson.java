@@ -2,8 +2,8 @@ package pro.juferoga.migrador.service;
 
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
@@ -20,6 +20,7 @@ public final class ProjectFilesJson {
     public static final int ENTRY_OVERHEAD = 32;
 
     private static final JsonFactory FACTORY = JsonFactory.builder().build();
+    private static final ObjectMapper MAPPER = new ObjectMapper(FACTORY);
 
     private ProjectFilesJson() {
     }
@@ -28,7 +29,7 @@ public final class ProjectFilesJson {
         long raw = 2;
         for (ProjectFile file : files) {
             raw += ENTRY_OVERHEAD + 2L * file.path().length();
-            if (!file.isIgnored()) {
+            if (file.content() != null) {
                 raw += 2L * file.content().length();
             }
         }
@@ -49,7 +50,8 @@ public final class ProjectFilesJson {
                 json.writeStringField("path", file.path());
                 if (file.isIgnored()) {
                     json.writeBooleanField("ignored", true);
-                } else {
+                }
+                if (file.content() != null) {
                     json.writeStringField("content", file.content());
                 }
                 json.writeEndObject();
@@ -65,33 +67,37 @@ public final class ProjectFilesJson {
     }
 
     public static List<ProjectFile> read(String json) {
-        List<ProjectFile> files = new ArrayList<>();
-        try (JsonParser parser = FACTORY.createParser(json)) {
-            if (parser.nextToken() != JsonToken.START_ARRAY) {
-                throw new IllegalStateException("files_json no es una lista");
-            }
-            while (parser.nextToken() == JsonToken.START_OBJECT) {
-                String path = null;
-                String content = null;
-                while (parser.nextToken() == JsonToken.FIELD_NAME) {
-                    String field = parser.currentName();
-                    parser.nextToken();
-                    if ("path".equals(field)) {
-                        path = parser.getValueAsString();
-                    } else if ("content".equals(field)) {
-                        content = parser.getValueAsString();
-                    } else {
-                        parser.skipChildren();
-                    }
-                }
-                if (path != null) {
-                    files.add(new ProjectFile(path, content));
-                }
-            }
+        if (json == null || json.isBlank()) {
+            return new ArrayList<>();
+        }
+        try {
+            return read(MAPPER.readTree(json));
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
-        return files;
+    }
+
+    public static List<ProjectFile> read(JsonNode files) {
+        List<ProjectFile> out = new ArrayList<>();
+        if (files == null || !files.isArray()) {
+            return out;
+        }
+        for (JsonNode file : files) {
+            JsonNode path = file.get("path");
+            if (path == null || !path.isTextual()) {
+                continue;
+            }
+            JsonNode content = file.get("content");
+            boolean ignored = file.path("ignored").asBoolean(false);
+            if (content == null || !content.isTextual()) {
+                out.add(ProjectFile.ignored(path.asText()));
+            } else if (ignored) {
+                out.add(ProjectFile.data(path.asText(), content.asText()));
+            } else {
+                out.add(ProjectFile.accepted(path.asText(), content.asText()));
+            }
+        }
+        return out;
     }
 
     private static final class TooLarge extends IOException {
