@@ -1,4 +1,4 @@
-FROM python:3.13-alpine3.22 AS catalogo
+FROM python:3.14-alpine3.22 AS catalogo
 RUN adduser -D -u 10001 catalogo
 COPY catalogo/catalogo.py catalogo/catalogo.lock.json /catalogo/
 USER catalogo
@@ -12,7 +12,7 @@ RUN mkdir src && echo 'fn main() {}' > src/main.rs && touch src/lib.rs && cargo 
 COPY src ./src
 RUN touch src/main.rs src/lib.rs && cargo build --release --locked --bin migrador-worker && test "$(./target/release/migrador-worker version)" != ""
 
-FROM alpine:3.22
+FROM alpine:3.24
 RUN apk add --no-cache ca-certificates tini && adduser -D -u 10001 migrador
 COPY --from=build /src/target/release/migrador-worker /usr/local/bin/migrador-worker
 COPY --from=catalogo --chown=root:root /tmp/catalogo /opt/migrador/catalogo
