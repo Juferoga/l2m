@@ -110,6 +110,7 @@ services:
       VALKEY_URL: redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD}@valkey:6379
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       OTEL_SERVICE_NAME: l2m-api
+      L2M_LOGS_OTLP: ${L2M_LOGS_OTLP:-false}
       CORS_ORIGINS: https://${MIGRADOR_HOST}
       HTTP_PROXY_FORWARDING: "true"
       HTTP_TRUSTED_PROXIES: 172.28.10.10
@@ -139,6 +140,7 @@ services:
       VALKEY_URL: redis://:${VALKEY_PASSWORD}@valkey:6379
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       OTEL_SERVICE_NAME: l2m-worker
+      L2M_LOGS_OTLP: ${L2M_LOGS_OTLP:-false}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       APP_ENV: ${APP_ENV:-oracle}
     read_only: true
@@ -200,6 +202,7 @@ services:
       GRAFANA_OTLP_TOKEN: ${GRAFANA_OTLP_TOKEN:?GRAFANA_OTLP_TOKEN}
       L2M_ENVIRONMENT: ${L2M_ENVIRONMENT:-oracle}
       L2M_COMPOSE_PROJECT: migrador
+      L2M_LOGS_OTLP: ${L2M_LOGS_OTLP:-false}
       ALLOY_MEMORY_LIMIT: 180MiB
     user: "0"
     read_only: true

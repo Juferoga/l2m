@@ -83,6 +83,7 @@ services:
       VALKEY_URL: redis://:${VALKEY_PASSWORD:-l2m-local-dev}@valkey:6379
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
       OTEL_SERVICE_NAME: l2m-api
+      L2M_LOGS_OTLP: ${L2M_LOGS_OTLP:-false}
       APP_ENV: ${L2M_ENVIRONMENT:-local}
       CORS_ORIGINS: http://localhost:4200,http://localhost:8088,http://localhost:4180
       HTTP_PROXY_FORWARDING: "true"
@@ -114,6 +115,7 @@ services:
       VALKEY_URL: redis://:${VALKEY_PASSWORD:-l2m-local-dev}@valkey:6379
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
       OTEL_SERVICE_NAME: l2m-worker
+      L2M_LOGS_OTLP: ${L2M_LOGS_OTLP:-false}
       APP_ENV: ${L2M_ENVIRONMENT:-local}
     ports:
       - "127.0.0.1:9091:9091"
@@ -202,6 +204,7 @@ services:
       GRAFANA_OTLP_TOKEN: ${GRAFANA_OTLP_TOKEN:-}
       L2M_ENVIRONMENT: ${L2M_ENVIRONMENT:-local}
       L2M_COMPOSE_PROJECT: ${L2M_COMPOSE_PROJECT:-migrador}
+      L2M_LOGS_OTLP: ${L2M_LOGS_OTLP:-false}
     user: "0"
     read_only: true
     cap_drop: [ALL]
