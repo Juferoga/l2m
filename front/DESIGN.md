@@ -34,6 +34,16 @@ Principios:
 
 La insignia se borra al volver a la pestaña, o a los 5 s si la pestaña ya está visible.
 
+### Vista previa del enlace y SEO
+
+Los bots de vista previa (WhatsApp, LinkedIn, Slack, Teams) no ejecutan JS, así que todo va fijo en `src/index.html`: `description`, Open Graph (`og:*`, `es_CO`), `twitter:card=summary_large_image`, `canonical` y `apple-touch-icon`.
+
+- **`public/og-image.png`** (1200 × 630): fondo `#0e0e0e`, isotipo y "Legacy2Modern" arriba, el titular del hero ("Código legado, migrado línea por línea.") en Plex Sans 600, una línea de apoyo en `#d6dbe0` y, bajo un divisor `#262c32`, el dominio y los lenguajes en JetBrains Mono `#8b949e`. El isotipo grande va en `#5b636b`.
+- **`public/apple-touch-icon.png`** (180 × 180): el isotipo de `mg-brand` en blanco sobre negro, sin círculo (iOS redondea las esquinas).
+- **Fuente:** los SVG de `og/` son la fuente; `og/render.sh` los pasa a PNG en Docker (Ubuntu 24.04 con Plex y JetBrains Mono del sistema, `rsvg-convert` y `pngquant`). Si cambian, se editan los SVG y se vuelve a correr el script.
+- **Títulos:** las rutas llevan solo el nombre de la página (`title: 'Migrar'`) y `core/page-title.ts` (`TitleStrategy`) arma "Migrar · Legacy2Modern"; la landing queda como "Legacy2Modern". La misma estrategia actualiza el `canonical` con la ruta actual.
+- **`public/robots.txt`:** permite todo. No hay sitemap: las únicas páginas públicas son la landing y privacidad, y la landing enlaza a privacidad.
+
 ## Color
 
 Definido en `src/styles.scss` sobre el tema M3 de Angular Material.
@@ -313,7 +323,8 @@ Dos canales separados: GoatCounter para el uso del producto (vistas con rutas no
 - Solo confía en el `X-Forwarded-For` del proxy de entrada (`set_real_ip_from 172.28.20.2`) y le pasa a la API la IP real del cliente.
 - Acepta cuerpos de hasta 6 MiB en `/api/`, para los zips de proyecto.
 - Reenvía `Remote-User` y `traceparent`.
-- Los recursos con hash se cachean un año; `index.html` nunca.
+- Los recursos con hash se cachean un año; `index.html` nunca. `og-image.png` y `apple-touch-icon.png` no llevan hash y se cachean un día.
+- Caddy (`deploy/vm/Caddyfile`) sirve sin sesión `robots.txt`, `og-image.png` y `apple-touch-icon.png`, además de la landing y privacidad. Esas páginas y la imagen salen sin `X-Robots-Tag`; el resto conserva `noindex`.
 
 ## Código
 
