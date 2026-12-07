@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import pro.juferoga.migrador.exception.UploadRejectedException;
@@ -22,6 +23,21 @@ class ProjectFilesJsonTest {
                 + "{\"path\":\"README.txt\",\"ignored\":true},"
                 + "{\"path\":\"copy/SOCIO.cpy\",\"content\":\"01 SOCIO.\\n   05 NOMBRE PIC X(20) VALUE \\\"Año\\\".\\t\\\\\"}]",
                 ProjectFilesJson.write(files));
+    }
+
+    @Test
+    void dataFilesAreIgnoredForTheEngineButKeepTheirContentAndReadBack() throws Exception {
+        List<ProjectFile> files = List.of(ProjectFile.accepted("A.cbl", "X"),
+                ProjectFile.data("data/mov.csv", "E;1\n"), ProjectFile.ignored("logo.png"));
+        String json = ProjectFilesJson.write(files);
+        assertEquals("[{\"path\":\"A.cbl\",\"content\":\"X\"},"
+                + "{\"path\":\"data/mov.csv\",\"ignored\":true,\"content\":\"E;1\\n\"},"
+                + "{\"path\":\"logo.png\",\"ignored\":true}]", json);
+        assertEquals(files, ProjectFilesJson.read(new ObjectMapper().readTree(json)));
+        assertEquals(List.of(), ProjectFilesJson.read(null));
+        assertEquals(List.of(ProjectFile.ignored("B.cbl")),
+                ProjectFilesJson.read(new ObjectMapper().readTree("[{\"path\":\"B.cbl\",\"content\":1},{\"x\":1}]")));
+        assertTrue(ProjectFilesJson.limit(List.of(ProjectFile.data("d.csv", "y".repeat(100)))) >= 200);
     }
 
     @Test

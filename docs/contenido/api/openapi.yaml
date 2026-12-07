@@ -857,7 +857,7 @@ paths:
   /api/projects/{id}/download:
     get:
       summary: Descargar el proyecto traducido
-      description: Zip con el código generado y el reporte.
+      description: Zip con el código generado y el reporte, los fuentes originales en legacy/ y los archivos de datos del zip subido en su ruta original.
       tags:
       - Proyectos
       parameters:

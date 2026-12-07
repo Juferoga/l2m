@@ -97,6 +97,19 @@ public class ProjectRepository {
         return findOne("id = ?", List.of(id), true);
     }
 
+    public Optional<JsonNode> uploadedFiles(String id) {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(
+                        "SELECT files_json FROM project_job WHERE id = ?")) {
+            statement.setString(1, id);
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next() ? Optional.ofNullable(read(rows.getString("files_json"))) : Optional.empty();
+            }
+        } catch (SQLException exception) {
+            throw new DataAccessException("No se pudo leer los archivos del proyecto", exception);
+        }
+    }
+
     private Optional<ProjectJob> findOne(String where, List<String> params, boolean withOwner) {
         String sql = "SELECT " + DETAIL_COLUMNS + (withOwner ? ", owner" : "") + " FROM project_job WHERE " + where;
         try (Connection connection = dataSource.getConnection();

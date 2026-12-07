@@ -154,7 +154,8 @@ Un zip puede ser una bomba de compresión, mentir en sus tamaños, traer rutas `
 - `Inflater` cuenta los bytes reales producidos y consumidos, no los declarados. Aborta si la razón pasa de 100, si el total pasa de 20 MiB o un archivo de 64 KiB. Verifica CRC-32 y que no sobren bytes.
 - Controles en el contenido dan `zip_control_chars`: sin esa regla, Jackson escribía cada control como `\u00XX` y 200 archivos podían ocupar más de 300 MB de heap. Marcas bidireccionales dan `zip_bidi` (Trojan Source, CVE-2021-42574). `POST /api/migrations` aplica las mismas dos reglas al campo `code`.
 - Las fuentes aceptadas suman hasta 8 MiB y `files_json` se escribe con un `Writer` acotado (techo de 24 MiB).
-- Solo se aceptan las extensiones del lenguaje de origen; lo demás se registra como ignorado sin guardar contenido.
+- Solo se traducen las extensiones del lenguaje de origen. Los archivos de datos (`.csv`, `.txt`, `.dat`, `.json`, por ejemplo los que el programa abre con `ASSIGN TO`) se guardan tal cual si son texto UTF-8 sin controles (salvo tab, salto de línea, retorno y salto de página), de hasta 256 KiB cada uno y 1 MiB entre todos; no se traducen ni los ve el motor como código. Lo demás, incluidos binarios y datos que no cumplan esas reglas, se registra como ignorado sin guardar contenido y no rechaza el zip.
+- La descarga trae el código generado, los fuentes originales en `legacy/` con su ruta original y los archivos de datos en su ruta original desde la raíz del proyecto, que es el directorio donde se corre el comando del README. Si una ruta ya la ocupa el código generado, gana el generado.
 
 Los errores nombran la entrada saneada y el límite, nunca el contenido. `projectName` admite `^[A-Za-z0-9._-]{1,60}$`. El worker nunca ve el zip, solo la lista validada; al descargar, `ProjectZipWriter` descarta rutas inseguras aunque vengan del worker. `ProjectArchiveReaderTest` y `ArchiveHardeningTest` cubren cada caso con zips armados en la prueba.
 
