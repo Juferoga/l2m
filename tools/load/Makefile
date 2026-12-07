@@ -12,7 +12,7 @@ MYSQL_DESECHABLE ?= l2mload-mysql-1
 
 export SERVIDOR GENERADOR UMBRAL_E2E_P99
 
-.PHONY: hosts sync tunel tunel-stop desechable-up desechable-down base lectura-desplegado lectura caliente fria escalado escalado-moderado escalado-saturado fria-ligera proyecto proyecto-saturado ratelimit consolidar todo
+.PHONY: hosts sync tunel tunel-stop desechable-up desechable-down base lectura-desplegado lectura caliente fria escalado escalado-moderado escalado-saturado fria-ligera proyecto proyecto-saturado ratelimit ratelimit-replicas consolidar todo
 
 hosts:
 	@test -n "$(SERVIDOR)" || { echo "define SERVIDOR con el host SSH del servidor de pruebas" >&2; exit 2; }
@@ -76,6 +76,10 @@ proyecto-saturado: sync
 
 ratelimit: sync
 	PROYECTO=l2m ./run.sh rate_limit ratelimit-desplegado $(DESPLEGADO)
+
+ratelimit-replicas:
+	./replicas.sh up
+	./replicas.sh correr ratelimit-dos-replicas; c=$$?; ./replicas.sh down; exit $$c
 
 consolidar:
 	python3 consolidar.py

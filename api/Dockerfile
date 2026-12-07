@@ -6,7 +6,7 @@ COPY src ./src
 RUN mvn -B -q package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
-RUN addgroup -S migrador && adduser -S migrador -G migrador
+RUN apk upgrade --no-cache && addgroup -S migrador && adduser -S migrador -G migrador
 WORKDIR /app
 COPY --from=build --chown=migrador:migrador /build/target/quarkus-app/lib/ ./lib/
 COPY --from=build --chown=migrador:migrador /build/target/quarkus-app/*.jar ./
