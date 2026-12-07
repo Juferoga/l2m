@@ -2,6 +2,22 @@
 
 Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/). La versión del motor (`worker/Cargo.toml`) es aparte y va en cada entrada.
 
+## [1.1.1] - 2026-12-07
+
+Motor 3.0.8, sin cambios en la traducción.
+
+### Seguridad
+
+- `serde_json` 1.0.154 a 1.0.157 en el worker por RUSTSEC-2026-0649 y RUSTSEC-2026-0650 ([#123](https://github.com/Juferoga/l2m/pull/123)).
+
+### Añadido
+
+- Redirección estable `video.juferoga.pro` al video de presentación, con el mismo mecanismo que Grafana ([#120](https://github.com/Juferoga/l2m/pull/120)).
+
+### Cambiado
+
+- README con los enlaces y la calidad de SonarCloud por componente en tablas, y el enlace al video.
+
 ## [1.1.0] - 2026-12-07
 
 Motor 3.0.8. Pruebas: API 323, worker 143, front 187. Equivalencia 95/95 por archivo y 20/20 por proyecto.
@@ -54,5 +70,6 @@ Primera versión pública. Motor 3.0.5. Pruebas: API 294, worker 126, front 183.
 - Observabilidad con Alloy hacia Grafana Cloud, dashboards y alertas como código.
 - Imágenes `ghcr.io/juferoga/l2m-api`, `l2m-worker` y `l2m-front` para `linux/amd64` y `linux/arm64`.
 
+[1.1.1]: https://github.com/Juferoga/l2m/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/Juferoga/l2m/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Juferoga/l2m/releases/tag/v1.0.0
