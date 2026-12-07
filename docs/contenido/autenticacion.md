@@ -18,6 +18,8 @@ Fuente editable: [`secuencia-login-google.drawio`](diagramas/secuencia-login-goo
 | API | `MeController`, `UserController`, `AuthRequiredFilter` | `/api/me`, `/api/users`, 401 global |
 | Base | `V8__app_user.sql` | Tabla `app_user` |
 
+Sin sesión, Caddy sirve directo del front la landing (`/`), `/ingresar`, `/privacidad`, `index.html`, los bundles con hash (`main-*.js`, `chunk-*.js`, `styles-*.css`), las fuentes de `media/` y los favicons; el resto de rutas del SPA pasa por `forward_auth` y termina en `/oauth2/start`, y `/api` responde 401 JSON. La landing pregunta por `/api/me`: el 401 la deja en modo anónimo y el botón de `/ingresar` lleva a `/oauth2/start`. Con `AUTH_PROVIDER=authelia` todo sigue detrás del login.
+
 Caddy borra `Remote-*` y `X-Auth-Request-*` del cliente antes de todo; si no, cualquiera mandaría `Remote-User: raiz@...` y sería admin. `copy_headers` solo copia lo que llega en la respuesta 202 de oauth2-proxy. La segunda barrera es la IP: quien llegue al API sin pasar por Caddy (otro contenedor, un puerto abierto por error) es anónimo, y con `MIGRADOR_AUTH_REQUIRED=true` recibe 401.
 
 ## Cliente OAuth de Google
