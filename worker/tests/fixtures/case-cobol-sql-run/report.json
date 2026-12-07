@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "CuentasSql.java",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {
@@ -119,7 +119,7 @@
   },
   "node": {
     "fileName": "cuentas-sql.mjs",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {
@@ -237,7 +237,7 @@
   },
   "python": {
     "fileName": "cuentas_sql.py",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {
@@ -355,7 +355,7 @@
   },
   "go": {
     "fileName": "cuentas_sql.go",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {
@@ -473,7 +473,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {

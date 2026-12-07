@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Grande.java",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {
@@ -87,7 +87,7 @@
   },
   "node": {
     "fileName": "grande.mjs",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {
@@ -173,7 +173,7 @@
   },
   "python": {
     "fileName": "grande.py",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {
@@ -259,7 +259,7 @@
   },
   "go": {
     "fileName": "grande.go",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {
@@ -345,7 +345,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {
