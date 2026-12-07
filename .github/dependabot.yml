@@ -54,6 +54,9 @@ updates:
     groups:
       docker-compose-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: mysql
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: terraform
     directories:
