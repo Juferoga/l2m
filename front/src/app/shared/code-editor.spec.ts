@@ -1,5 +1,6 @@
-import { Component, signal, viewChild } from '@angular/core';
+import { CSP_NONCE, Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { EditorView } from '@codemirror/view';
 import { CodeEditor } from './code-editor';
 import type { EditorLanguage } from './editor-languages';
 
@@ -30,6 +31,13 @@ describe('CodeEditor', () => {
     host.code.set('NEW');
     await fixture.whenStable();
     expect(view.state.doc.toString()).toBe('NEW');
+  });
+
+  it('passes the CSP nonce to CodeMirror', async () => {
+    TestBed.configureTestingModule({ providers: [{ provide: CSP_NONCE, useValue: 'abc123' }] });
+    const fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    expect(fixture.componentInstance.editor().editorView!.state.facet(EditorView.cspNonce)).toBe('abc123');
   });
 
   it('becomes read only', async () => {

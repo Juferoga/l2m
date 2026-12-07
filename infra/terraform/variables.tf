@@ -21,13 +21,31 @@ variable "private_subnet_ids" {
   type = list(string)
 }
 
-variable "public_subnet_ids" {
+variable "private_route_table_ids" {
   type = list(string)
 }
 
+variable "alb_certificate_arn" {
+  type = string
+}
+
+variable "api_origin_domain" {
+  type = string
+}
+
+variable "api_egress_cidrs" {
+  type    = list(string)
+  default = []
+}
+
 variable "image_tag" {
-  type    = string
-  default = "latest"
+  type     = string
+  nullable = false
+
+  validation {
+    condition     = length(trimspace(var.image_tag)) > 0 && var.image_tag != "latest"
+    error_message = "image_tag es obligatoria y no puede ser \"latest\": los repositorios de ECR son IMMUTABLE."
+  }
 }
 
 variable "api_desired_count" {

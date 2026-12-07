@@ -1,0 +1,247 @@
+entrada: src/despacho.js
+5 archivos, 51 de 51 sentencias traducidas, 9 reglas, 1 advertencia
+[
+  {
+    "path": "DESPACHO.cbl",
+    "line": 30,
+    "code": "COBOL-CALL-DYNAMIC",
+    "severity": "warning",
+    "message": "CALL a través de WS-RUTINA: WS-RUTINA no recibe solo literales en el programa; se despacha por tabla entre DOBLAR, RESTAR, SUMAR"
+  }
+]
+
+==== README.md ====
+# despacho-cobol
+
+Proyecto generado por Legacy2Modern desde cobol hacia node.
+
+## Requisitos
+
+Node.js 20 o superior, sin dependencias.
+
+## Ejecutar
+
+```bash
+node src/despacho.js
+```
+
+## Módulos
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `DESPACHO.cbl` | programa | OPERANDOS (copy), RESTAR (call), SUMAR (call) |
+| `DOBLAR.cbl` | programa | OPERANDOS (copy) |
+| `RESTAR.cbl` | programa | OPERANDOS (copy) |
+| `SUMAR.cbl` | programa | OPERANDOS (copy) |
+| `copy/OPERANDOS.cpy` | copybook | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== package.json ====
+{
+  "name": "despacho-cobol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/despacho.js",
+  "scripts": {
+    "start": "node src/despacho.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
+
+==== src/despacho.js ====
+import * as doblar from "./doblar.js";
+import * as restar from "./restar.js";
+import * as sumar from "./sumar.js";
+import { Calculo } from "./operandos.js";
+import { pathToFileURL } from "node:url";
+
+const logger = console;
+
+let wsOperacion = "SUMAR   ";
+let wsRutina = "        ";
+let wsNombre = new Array(3).fill("");
+let wsI = 0;
+let wsREd = "";
+
+let calculo = new Calculo();
+
+function editarWsREd(valor) {
+  let digitos = "";
+  let result = "";
+  digitos = fmtPic(valor, 6, 0);
+  result = "";
+  if (valor < 0n) {
+    result += "-";
+  } else {
+    result += " ";
+  }
+  if (digitos.slice(0, 1) === "0") {
+    result += " ";
+  } else {
+    result += digitos.slice(0, 1);
+  }
+  if (digitos.slice(0, 2) === "00") {
+    result += " ";
+  } else {
+    result += digitos.slice(1, 2);
+  }
+  if (digitos.slice(0, 3) === "000") {
+    result += " ";
+  } else {
+    result += digitos.slice(2, 3);
+  }
+  if (digitos.slice(0, 3) === "000") {
+    result += " ";
+  } else {
+    result += ",";
+  }
+  if (digitos.slice(0, 4) === "0000") {
+    result += " ";
+  } else {
+    result += digitos.slice(3, 4);
+  }
+  if (digitos.slice(0, 5) === "00000") {
+    result += " ";
+  } else {
+    result += digitos.slice(4, 5);
+  }
+  result += digitos.slice(5, 6);
+  return result;
+}
+
+function principal() {
+  logger.info("DESPACHO FICTICIO");
+  calculo.calA = 120;
+  calculo.calB = 45;
+  if (wsOperacion === "RESTAR  ") {
+    restar.call(calculo);
+  } else if (wsOperacion === "SUMAR   ") {
+    sumar.call(calculo);
+  } else {
+    throw new Error("CALL a través de WS-OPERACION: el programa pedido no está en el proyecto");
+  }
+  wsREd = editarWsREd(BigInt(calculo.calR));
+  logger.info(`${wsOperacion}${wsREd}`);
+  wsOperacion = "RESTAR  ";
+  if (wsOperacion === "RESTAR  ") {
+    restar.call(calculo);
+  } else if (wsOperacion === "SUMAR   ") {
+    sumar.call(calculo);
+  } else {
+    throw new Error("CALL a través de WS-OPERACION: el programa pedido no está en el proyecto");
+  }
+  wsREd = editarWsREd(BigInt(calculo.calR));
+  logger.info(`${wsOperacion}${wsREd}`);
+  wsNombre[0] = "RESTAR  ";
+  wsNombre[1] = "DOBLAR  ";
+  wsNombre[2] = "SUMAR   ";
+  for (wsI = 1; wsI <= 3; wsI++) {
+    wsRutina = wsNombre[wsI - 1].slice(0, 8).padEnd(8);
+    calculo.calA = Number(fitPic(BigInt(calculo.calR), 5));
+    if (wsRutina === "DOBLAR  ") {
+      doblar.call(calculo);
+    } else if (wsRutina === "RESTAR  ") {
+      restar.call(calculo);
+    } else if (wsRutina === "SUMAR   ") {
+      sumar.call(calculo);
+    } else {
+      throw new Error("CALL a través de WS-RUTINA: el programa pedido no está en el proyecto");
+    }
+    wsREd = editarWsREd(BigInt(calculo.calR));
+    logger.info(`${wsRutina}${wsREd}`);
+  }
+  logger.info("FIN DEL DESPACHO");
+}
+
+export function main() {
+  principal();
+}
+
+function fitPic(value, width, signed = false) {
+  const limit = 10n ** BigInt(width);
+  const kept = value % limit;
+  return signed || kept >= 0n ? kept : -kept;
+}
+
+function fmtPic(value, digits, scale, signed = false) {
+  const scaled = BigInt(value);
+  const width = digits + scale;
+  let text = (scaled < 0n ? -scaled : scaled).toString().padStart(width, "0").slice(-width);
+  if (scale > 0) {
+    text = `${text.slice(0, digits)}.${text.slice(digits)}`;
+  }
+  if (!signed) {
+    return text;
+  }
+  return (scaled < 0n ? "-" : "+") + text;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}
+
+==== src/doblar.js ====
+import { Calculo } from "./operandos.js";
+const logger = console;
+
+let calculo = null;
+
+function doblar() {
+  calculo.calR = calculo.calA * 2;
+}
+
+export function call(calculoRef) {
+  calculo = calculoRef;
+  doblar();
+}
+
+==== src/operandos.js ====
+export class Calculo {
+  constructor() {
+    this.calA = 0;
+    this.calB = 0;
+    this.calR = 0;
+  }
+
+  clone() {
+    const copy = new Calculo();
+    copy.calA = this.calA;
+    copy.calB = this.calB;
+    copy.calR = this.calR;
+    return copy;
+  }
+}
+
+==== src/restar.js ====
+import { Calculo } from "./operandos.js";
+const logger = console;
+
+let calculo = null;
+
+function restar() {
+  calculo.calR = calculo.calA - calculo.calB;
+}
+
+export function call(calculoRef) {
+  calculo = calculoRef;
+  restar();
+}
+
+==== src/sumar.js ====
+import { Calculo } from "./operandos.js";
+const logger = console;
+
+let calculo = null;
+
+function sumar() {
+  calculo.calR = calculo.calA + calculo.calB;
+}
+
+export function call(calculoRef) {
+  calculo = calculoRef;
+  sumar();
+}

@@ -49,7 +49,8 @@ public class ProjectController {
 
     static final String ZIP = "application/zip";
     static final Set<String> FILE_FIELDS = Set.of("file");
-    static final Set<String> TEXT_FIELDS = Set.of("sourceLanguage", "targetLanguage", "projectName", "sampleId");
+    static final Set<String> TEXT_FIELDS = Set.of("sourceLanguage", "targetLanguage", "projectName", "sampleId",
+            "retain");
 
     private final ProjectService service;
     private final Identities identities;
@@ -79,7 +80,11 @@ public class ProjectController {
                             @SchemaProperty(name = "projectName", type = SchemaType.STRING, example = "cooperativa"),
                             @SchemaProperty(name = "sampleId", type = SchemaType.STRING,
                                     description = "Proyecto de ejemplo en lugar de file",
-                                    example = "cooperativa-cobol")})))
+                                    example = "cooperativa-cobol"),
+                            @SchemaProperty(name = "retain", type = SchemaType.STRING,
+                                    enumeration = {"true", "false"},
+                                    description = "false: se borra al pasar la ventana corta de retención",
+                                    example = "true")})))
     @APIResponse(responseCode = "202", description = "Proyecto aceptado",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = ProjectJob.class),
@@ -176,6 +181,7 @@ public class ProjectController {
                 form.field("projectName"),
                 file == null ? null : file.fileName(),
                 file == null ? null : file.data(),
-                form.field("sampleId"));
+                form.field("sampleId"),
+                form.field("retain"));
     }
 }

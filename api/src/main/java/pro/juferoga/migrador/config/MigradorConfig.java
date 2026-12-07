@@ -96,6 +96,49 @@ public interface MigradorConfig {
     @WithDefault("300")
     long touchInterval();
 
+    @WithName("auth.id-token.enabled")
+    @WithDefault("false")
+    boolean idTokenEnabled();
+
+    @WithName("auth.id-token.audience")
+    Optional<String> idTokenAudience();
+
+    @WithName("auth.id-token.issuers")
+    @WithDefault("https://accounts.google.com,accounts.google.com")
+    List<String> idTokenIssuers();
+
+    @WithName("auth.id-token.jwks-url")
+    @WithDefault("https://www.googleapis.com/oauth2/v3/certs")
+    String idTokenJwksUrl();
+
+    @WithName("auth.id-token.jwks-ttl")
+    @WithDefault("3600")
+    long idTokenJwksTtl();
+
+    @WithName("retention.enabled")
+    @WithDefault("true")
+    boolean retentionEnabled();
+
+    @WithName("retention.days")
+    @WithDefault("30")
+    int retentionDays();
+
+    @WithName("retention.ephemeral-hours")
+    @WithDefault("24")
+    int retentionEphemeralHours();
+
+    @WithName("retention.batch-size")
+    @WithDefault("500")
+    int retentionBatchSize();
+
+    @WithName("retention.max-batches")
+    @WithDefault("20")
+    int retentionMaxBatches();
+
+    @WithName("retention.interval-minutes")
+    @WithDefault("60")
+    long retentionIntervalMinutes();
+
     @WithName("audit.hash-key")
     Optional<String> auditHashKey();
 }

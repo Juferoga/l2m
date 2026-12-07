@@ -1,6 +1,6 @@
 # Observabilidad con Grafana Cloud
 
-Métricas, trazas y logs salen hacia Grafana Cloud (plan gratuito) por un solo colector, Grafana Alloy. Se ensayó en el servidor de pruebas con `deployment.environment=pruebas`; Oracle usa la misma configuración con `oracle`.
+Métricas, trazas y logs salen hacia Grafana Cloud (plan gratuito) por un solo colector, Grafana Alloy. Se ensayó en el servidor de pruebas con `deployment.environment=pruebas`; producción, en la VM de Google Cloud, usa la misma configuración con `gcp`.
 
 [![Telemetría hacia Grafana Cloud: fuentes del host Docker, pipeline de Grafana Alloy por señal y backends Tempo, Mimir y Loki](diagramas/observabilidad-telemetria.svg)](diagramas/observabilidad-telemetria.svg)
 
@@ -25,7 +25,7 @@ Credenciales: `GRAFANA_OTLP_ENDPOINT` (termina en `/otlp`), `GRAFANA_INSTANCE_ID
 | `otelcol.processor.transform "privacidad"` | Fija `deployment.environment` y limpia atributos de trazas |
 | `otelcol.processor.batch`, `otelcol.exporter.otlphttp` | Lotes de hasta 10 s, envío con `otelcol.auth.basic` |
 
-Alloy cubre las tres señales en un proceso y habla OTLP de forma nativa. En Oracle tiene 256 MB de límite, frente a 1920 MB de Jaeger, Prometheus y Grafana. La imagen va fijada por versión y digest (`grafana/alloy:v1.22.0@sha256:9acc…3189`) y es multiarquitectura.
+Alloy cubre las tres señales en un proceso y habla OTLP de forma nativa. En la VM (`deploy/vm`) tiene 256 MB de límite, frente a 1920 MB de Jaeger, Prometheus y Grafana. La imagen va fijada por versión y digest (`grafana/alloy:v1.22.0@sha256:9acc…3189`) y es multiarquitectura.
 
 ### Logs desde archivos
 
@@ -38,6 +38,30 @@ Alloy cubre las tres señales en un proceso y habla OTLP de forma nativa. En Ora
 
 Para saber de qué contenedor viene cada línea sin preguntarle a Docker, los servicios propios usan `labels: com.docker.compose.project,com.docker.compose.service` en el driver `json-file`. Alloy conserva solo las líneas del proyecto `L2M_COMPOSE_PROJECT` (`l2m` en el servidor de pruebas, `migrador` en Oracle y en local) y descarta las que no traen etiqueta; las cuenta en `loki_process_dropped_lines_total{reason="contenedor_ajeno"}`. Riesgo en [seguridad, R13](seguridad.md#r13-telemetría-hacia-grafana-cloud).
 
+### Logs por OTLP desde el API y el worker
+
+Con `L2M_LOGS_OTLP=true` en el `.env`, el API y el worker mandan sus logs por OTLP a Alloy, junto a las trazas. Alloy deja de leer sus archivos, así que cada línea llega una sola vez. Está apagado por defecto.
+
+| Proceso | Cómo |
+| --- | --- |
+| API | `quarkus.otel.logs.enabled=true` en la compilación; el handler se prende en ejecución con `quarkus.otel.logs.handler.enabled=${L2M_LOGS_OTLP}`. Exporta a `OTEL_EXPORTER_OTLP_ENDPOINT/v1/logs` por `http/protobuf` |
+| worker | Una capa de `tracing` (`telemetry::OtlpLogs`) convierte cada evento en un registro OTel: mensaje como cuerpo, campos como atributos, nivel como severidad y `trace_id`/`span_id` del span `otel`. Ignora los eventos de `opentelemetry`, `reqwest`, `hyper` y `h2` para no exportar sus propios errores |
+| Alloy | `otelcol.processor.transform "logs_otlp"` pone `level` desde la severidad, copia `job` a `job_id` y aplica el mismo enmascarado que a los archivos. En `loki.process` descarta las líneas de `api` y `worker` cuando `L2M_LOGS_OTLP=true` (`loki_process_dropped_lines_total{reason="enviado_por_otlp"}`) |
+
+Las dos copias del interruptor (procesos y Alloy) salen de la misma variable del Compose, así que no hay forma de quedar con los logs duplicados o sin logs. Las líneas siguen saliendo por stdout; `docker logs` funciona igual.
+
+Para el dashboard no cambia nada: `service_name`, `deployment_environment`, `level`, `trace_id` y `job_id` quedan donde estaban. Cambia el cuerpo: en el worker es el mensaje y no el JSON completo, y en el API es el mensaje sin fecha ni categoría (van como atributos `code.*` y `log.logger.namespace`). Las trazas de pila del API llegan como `exception.stacktrace`, no como líneas sueltas.
+
+Activarlo en la VM:
+
+```bash
+L2M_LOGS_OTLP=true
+```
+
+Y `docker compose up -d api worker alloy`. Para volver, `L2M_LOGS_OTLP=false` y el mismo comando. En local, con el perfil `cloud`, hay que apuntar los procesos a Alloy con `OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318`; Jaeger no recibe logs.
+
+El montaje de `/var/lib/docker/containers` sigue: lo necesitan Caddy, MySQL, Valkey, oauth2-proxy y el front, que no hablan OTLP. Quitarlo exige mover esos servicios a otro driver de logs (ver la tabla anterior) y queda abierto en [#52](https://github.com/Juferoga/l2m/issues/52).
+
 ## Señales
 
 | Señal | Origen | Destino | Etiquetas | Para qué |
@@ -49,7 +73,7 @@ Para saber de qué contenedor viene cada línea sin preguntarle a Docker, los se
 
 El front no habla con Grafana Cloud. Manda sus eventos a `POST /api/telemetry` y el API los convierte en métricas de cardinalidad acotada (listas cerradas, máximo 512 combinaciones). El navegador no necesita token y no salen URLs ni IPs.
 
-`service.name` lo fija `OTEL_SERVICE_NAME` en el Compose y, en métricas, el `job_name` del scrape. `deployment.environment` lo pone Alloy desde `L2M_ENVIRONMENT` (`local`, `pruebas`, `oracle`), y en métricas también como etiqueta `deployment_environment` en cada serie, porque Grafana Cloud deja casi todos los atributos de recurso en `target_info`.
+`service.name` lo fija `OTEL_SERVICE_NAME` en el Compose y, en métricas, el `job_name` del scrape. `deployment.environment` lo pone Alloy desde `L2M_ENVIRONMENT` (`local`, `pruebas`, `gcp`; `oracle` es el valor por omisión de `deploy/vm`), y en métricas también como etiqueta `deployment_environment` en cada serie, porque Grafana Cloud deja casi todos los atributos de recurso en `target_info`.
 
 Las métricas llegan sin tipo: `prometheus.relabel` de Alloy 1.22 no pasa los `# TYPE` al receptor OTLP, ni con `honor_metadata`. Todas son gauges `unknown` con su nombre de Prometheus (`migrador_jobs_total`, `http_server_requests_seconds_bucket`). `rate()`, `increase()` y `histogram_quantile()` funcionan igual; solo se pierde el tipo en el explorador. Sin `relabel` se conservarían los tipos, pero no se podrían recortar cubetas y los web vitals solos pasarían de 10 000 series.
 
@@ -74,7 +98,7 @@ Qué queda en Loki:
 | Dato | Tipo en Loki | Valores |
 | --- | --- | --- |
 | `service_name` | etiqueta (índice) | `l2m-api`, `l2m-worker`, `l2m-mysql`, … |
-| `deployment_environment` (`$entorno`) | etiqueta (índice) | `local`, `pruebas`, `oracle` |
+| `deployment_environment` (`$entorno`) | etiqueta (índice) | `local`, `pruebas`, `gcp`, `oracle` |
 | `level` | structured metadata | `debug`, `info`, `warn`, `error`; también `severity_text`, `severity_number` y `detected_level` |
 | `trace_id`, `span_id` | structured metadata | Líneas del API dentro de una petición y del worker mientras procesa un trabajo |
 | `job_id` | structured metadata | Líneas del worker con `fields.job` |
@@ -155,7 +179,7 @@ Sin `cloud`, el API y el worker mandan a Jaeger. Docker Desktop en macOS no expo
 
 En un servidor de pruebas compartido conviene un proyecto Compose propio y un override que publique `alloy` en otro puerto si el 12345 está ocupado. El `.env` (600) lleva las credenciales, `OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318` y `L2M_ENVIRONMENT=pruebas`.
 
-En Oracle, Alloy reemplaza la pila local: [despliegue en Oracle](despliegue-oracle.md#observabilidad).
+En la VM (`deploy/vm`), en Google Cloud o en Oracle, Alloy reemplaza la pila local: [despliegue en Oracle](despliegue-oracle.md#observabilidad) y [despliegue en Google Cloud](despliegue-gcp.md).
 
 ## Verificación
 
@@ -325,5 +349,5 @@ jobs:
 
 ## Pendientes
 
-- Logs por OTLP desde los procesos, para quitar el montaje de `/var/lib/docker/containers`.
+- Quitar el montaje de `/var/lib/docker/containers`: el API y el worker ya pueden mandar logs por OTLP; faltan los servicios de terceros.
 - Copiar las trazas a Jaeger en desarrollo con un segundo exportador.

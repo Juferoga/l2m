@@ -4,6 +4,8 @@ import io.vertx.core.http.HttpConnection;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.net.SocketAddress;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 @ApplicationScoped
@@ -16,23 +18,44 @@ public class Owners {
     private static final Pattern VALID = Pattern.compile("^[A-Za-z0-9._@+-]{1," + MAX_LENGTH + "}$");
 
     private final TrustedProxies proxies;
+    private final IdTokens tokens;
+
+    @Inject
+    public Owners(TrustedProxies proxies, IdTokens tokens) {
+        this.proxies = proxies;
+        this.tokens = tokens;
+    }
 
     public Owners(TrustedProxies proxies) {
-        this.proxies = proxies;
+        this(proxies, IdTokens.disabled());
     }
 
     public String of(HttpServerRequest request) {
         if (request == null) {
             return ANONYMOUS;
         }
-        return resolve(peer(request), request.getHeader(HEADER));
+        return resolve(peer(request), request.getHeader(HEADER), request.getHeader(IdTokens.HEADER));
     }
 
     public String resolve(String peer, String remoteUser) {
-        if (remoteUser == null || !proxies.trusts(peer)) {
+        return resolve(peer, remoteUser, null);
+    }
+
+    public String resolve(String peer, String remoteUser, String idToken) {
+        if (!proxies.trusts(peer)) {
             return ANONYMOUS;
         }
-        String user = remoteUser.strip();
+        if (!tokens.enabled()) {
+            return remoteUser == null ? ANONYMOUS : valid(remoteUser.strip());
+        }
+        Optional<String> email = tokens.email(idToken);
+        if (email.isEmpty() || remoteUser != null && !remoteUser.strip().equalsIgnoreCase(email.get())) {
+            return ANONYMOUS;
+        }
+        return valid(email.get());
+    }
+
+    private static String valid(String user) {
         return VALID.matcher(user).matches() ? user : ANONYMOUS;
     }
 

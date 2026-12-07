@@ -2,6 +2,7 @@ package pro.juferoga.migrador.controller;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -33,6 +34,14 @@ class ProjectControllerTest {
                 body(null, "sampleId", "cooperativa-cobol"));
         assertEquals("cooperativa-cobol", upload.sampleId());
         assertNull(upload.archive());
+    }
+
+    @Test
+    void retainFieldIsAccepted() {
+        ProjectUpload upload = ProjectController.upload("multipart/form-data; boundary=" + BOUNDARY,
+                body(new byte[] {'P', 'K'}, "retain", "false"));
+        assertEquals("false", upload.retain());
+        assertFalse(upload.kept());
     }
 
     @Test

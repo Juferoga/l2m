@@ -14,7 +14,7 @@ x-hardening: &hardening
 services:
   caddy:
     <<: *hardening
-    image: caddy:2.10-alpine
+    image: caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     environment:
       MIGRADOR_HOST: ${MIGRADOR_HOST:?MIGRADOR_HOST}
       ACME_EMAIL: ${ACME_EMAIL:-}
@@ -37,7 +37,7 @@ services:
 
   oauth2-proxy:
     <<: *hardening
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
     command:
       - --http-address=0.0.0.0:4180
       - --provider=google
@@ -51,7 +51,7 @@ services:
       - --real-client-ip-header=X-Real-IP
       - --set-xauthrequest
       - --skip-provider-button
-      - --approval-prompt=auto
+      - --approval-prompt=${OAUTH2_PROXY_APPROVAL_PROMPT:-auto}
       - --cookie-name=_l2m_auth
       - --cookie-secure
       - --cookie-httponly
@@ -59,6 +59,8 @@ services:
       - --cookie-expire=8h
       - --silence-ping-logging
       - --pass-access-token=false
+      - --set-authorization-header=${L2M_ID_TOKEN:-false}
+      - --cookie-refresh=${OAUTH2_PROXY_COOKIE_REFRESH:-0s}
     environment:
       OAUTH2_PROXY_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:?GOOGLE_OAUTH_CLIENT_ID}
       OAUTH2_PROXY_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:?GOOGLE_OAUTH_CLIENT_SECRET}
@@ -71,7 +73,7 @@ services:
   authelia:
     <<: *hardening
     profiles: ["authelia"]
-    image: authelia/authelia:4.39
+    image: authelia/authelia:4.39@sha256:bd97cff4fcbf715b5ff1f9ae286afbe6033afce385302520b0368122d43a6f54
     environment:
       TZ: UTC
       MIGRADOR_HOST: ${MIGRADOR_HOST}
@@ -88,7 +90,7 @@ services:
 
   front:
     <<: *hardening
-    image: migrador-front:${VERSION:-latest}
+    image: ${L2M_IMAGEN_FRONT:-migrador-front:${VERSION:-latest}}
     read_only: true
     tmpfs:
       - /var/cache/nginx
@@ -102,7 +104,7 @@ services:
 
   api:
     <<: *hardening
-    image: migrador-api:${VERSION:-latest}
+    image: ${L2M_IMAGEN_API:-migrador-api:${VERSION:-latest}}
     environment:
       DB_URL: jdbc:mysql://mysql:3306/migrador
       DB_USER: migrador
@@ -110,12 +112,16 @@ services:
       VALKEY_URL: redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD}@valkey:6379
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       OTEL_SERVICE_NAME: l2m-api
+      L2M_LOGS_OTLP: ${L2M_LOGS_OTLP:-false}
       CORS_ORIGINS: https://${MIGRADOR_HOST}
       HTTP_PROXY_FORWARDING: "true"
       HTTP_TRUSTED_PROXIES: 172.28.10.10
       MIGRADOR_AUTH_REQUIRED: ${MIGRADOR_AUTH_REQUIRED:-true}
       MIGRADOR_DEFAULT_ROLE: ${MIGRADOR_DEFAULT_ROLE:-migrador}
       ADMIN_EMAILS: ${ADMIN_EMAILS:?ADMIN_EMAILS}
+      MIGRADOR_ID_TOKEN_ENABLED: ${L2M_ID_TOKEN:-false}
+      MIGRADOR_ID_TOKEN_AUDIENCE: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      AUDIT_HASH_KEY: ${AUDIT_HASH_KEY:-}
       MAILTRAP_API_TOKEN: ${MAILTRAP_API_TOKEN:-}
       MAIL_FROM: ${MAIL_FROM:-Legacy2Modern <no-reply@juferoga.pro>}
       MAIL_ENABLED: ${MAIL_ENABLED:-true}
@@ -133,12 +139,13 @@ services:
 
   worker:
     <<: *hardening
-    image: migrador-worker:${VERSION:-latest}
+    image: ${L2M_IMAGEN_WORKER:-migrador-worker:${VERSION:-latest}}
     environment:
       DATABASE_URL: mysql://migrador:${MYSQL_PASSWORD}@mysql:3306/migrador
       VALKEY_URL: redis://:${VALKEY_PASSWORD}@valkey:6379
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       OTEL_SERVICE_NAME: l2m-worker
+      L2M_LOGS_OTLP: ${L2M_LOGS_OTLP:-false}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       APP_ENV: ${APP_ENV:-oracle}
     read_only: true
@@ -154,7 +161,7 @@ services:
 
   mysql:
     <<: *hardening
-    image: mysql:8.4.13
+    image: mysql:8.4.13@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
     environment:
       MYSQL_DATABASE: migrador
       MYSQL_USER: migrador
@@ -172,7 +179,7 @@ services:
 
   valkey:
     <<: *hardening
-    image: valkey/valkey:9.2.1-alpine
+    image: valkey/valkey:9.2.1-alpine@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66
     command: ["valkey-server", "--requirepass", "${VALKEY_PASSWORD}", "--appendonly", "yes", "--maxmemory", "384mb", "--maxmemory-policy", "volatile-lru"]
     volumes:
       - valkey-data:/data
@@ -200,6 +207,7 @@ services:
       GRAFANA_OTLP_TOKEN: ${GRAFANA_OTLP_TOKEN:?GRAFANA_OTLP_TOKEN}
       L2M_ENVIRONMENT: ${L2M_ENVIRONMENT:-oracle}
       L2M_COMPOSE_PROJECT: migrador
+      L2M_LOGS_OTLP: ${L2M_LOGS_OTLP:-false}
       ALLOY_MEMORY_LIMIT: 180MiB
     user: "0"
     read_only: true
@@ -214,7 +222,7 @@ services:
   jaeger:
     <<: *hardening
     profiles: ["observabilidad-local"]
-    image: jaegertracing/all-in-one:1.62.0
+    image: jaegertracing/all-in-one:1.76.0@sha256:ab6f1a1f0fb49ea08bcd19f6b84f6081d0d44b364b6de148e1798eb5816bacac
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
       QUERY_BASE_PATH: /jaeger
@@ -232,7 +240,7 @@ services:
   prometheus:
     <<: *hardening
     profiles: ["observabilidad-local"]
-    image: prom/prometheus:v2.55.1
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=30d
@@ -245,7 +253,7 @@ services:
   grafana:
     <<: *hardening
     profiles: ["observabilidad-local"]
-    image: grafana/grafana:11.3.1
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     environment:
       GF_SERVER_ROOT_URL: https://${MIGRADOR_HOST}/grafana/
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"

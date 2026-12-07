@@ -14,6 +14,10 @@
 	}
 }
 
+(csp_front) {
+	header ?Content-Security-Policy "default-src 'self'; script-src 'self' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://legacy2modern.goatcounter.com; font-src 'self'; connect-src 'self' https://legacy2modern.goatcounter.com; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+}
+
 (app_routes) {
 	@grafana path /grafana /grafana/*
 	handle @grafana {
@@ -26,11 +30,25 @@
 	}
 
 	handle {
+		import csp_front
+		reverse_proxy front:8080
+	}
+}
+
+(publico_front) {
+	# Landing, login y privacidad se sirven sin sesion, con los bundles con hash,
+	# las fuentes y los favicons que necesitan. El resto de rutas del SPA y /api
+	# siguen detras de forward_auth.
+	@publico_front path_regexp ^/(?:|index\.html|ingresar|privacidad|favicon\.(?:ico|svg)|media/[A-Za-z0-9_-]+\.(?:woff2?|ttf)|(?:main|chunk|polyfills|styles)-[A-Za-z0-9_-]{8}\.(?:js|css))$
+	handle @publico_front {
+		import csp_front
 		reverse_proxy front:8080
 	}
 }
 
 (auth_oauth2) {
+	import publico_front
+
 	handle /oauth2/* {
 		reverse_proxy {$OAUTH2_PROXY_UPSTREAM:oauth2-proxy:4180} {
 			header_up X-Real-IP {remote_host}
@@ -41,7 +59,7 @@
 		forward_auth {$OAUTH2_PROXY_UPSTREAM:oauth2-proxy:4180} {
 			uri /oauth2/auth
 			header_up X-Real-IP {remote_host}
-			copy_headers X-Auth-Request-Email>Remote-User X-Auth-Request-Preferred-Username>Remote-Name
+			copy_headers X-Auth-Request-Email>Remote-User X-Auth-Request-Preferred-Username>Remote-Name Authorization>X-Auth-Request-Id-Token
 
 			@unauthorized status 401
 			handle_response @unauthorized {
@@ -109,6 +127,7 @@ Disallow: /
 
 	@publico path /favicon.ico /favicon.svg
 	handle @publico {
+		import csp_front
 		reverse_proxy front:8080
 	}
 

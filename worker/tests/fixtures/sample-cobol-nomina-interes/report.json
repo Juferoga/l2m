@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "NominaInteres.java",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -130,7 +130,7 @@
   },
   "node": {
     "fileName": "nomina-interes.mjs",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -259,7 +259,7 @@
   },
   "python": {
     "fileName": "nomina_interes.py",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -388,7 +388,7 @@
   },
   "go": {
     "fileName": "nomina_interes.go",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -517,7 +517,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {

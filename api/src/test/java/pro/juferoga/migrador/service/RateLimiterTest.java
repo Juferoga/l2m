@@ -3,7 +3,16 @@ package pro.juferoga.migrador.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.quarkus.redis.datasource.RedisDataSource;
+import io.vertx.mutiny.redis.client.Response;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -100,6 +109,55 @@ class RateLimiterTest {
         assertEquals("v6:20010db800aa00bb/64", IpAddresses.clientKey("2001:db8:aa:bb::1"));
         assertEquals("unknown", IpAddresses.clientKey(null));
         assertEquals("nombre.invalido", IpAddresses.clientKey("nombre.invalido"));
+    }
+
+    @Test
+    void sharedBucketDecidesInValkeyWithTheSameRetryAfter() {
+        RedisDataSource redis = mock(RedisDataSource.class);
+        Response allowed = reply(0);
+        Response rejected = reply(1_500);
+        when(redis.execute(eq("EVAL"), any(String[].class))).thenReturn(allowed, rejected);
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        RateLimiter limiter = new RateLimiter("upload", 30, 100, clock, redis, registry);
+
+        assertTrue(limiter.tryAcquire("10.0.0.1").allowed());
+        RateLimitDecision decision = limiter.tryAcquire("10.0.0.1");
+        assertFalse(decision.allowed());
+        assertEquals(2, decision.retryAfterSeconds());
+        verify(redis, times(2)).execute("EVAL", RateLimiter.SCRIPT, "1", RateLimiter.KEY_PREFIX + "upload:10.0.0.1",
+                "30", "60000", String.valueOf(clock.millis()));
+        assertEquals(0, limiter.trackedClients());
+        assertEquals(0.0, registry.counter(RateLimiter.FALLBACK_METRIC, "scope", "upload").count());
+    }
+
+    @Test
+    void valkeyDownFailsOpenToTheLocalBucketAndRetriesAfterTheBreaker() {
+        RedisDataSource redis = mock(RedisDataSource.class);
+        Response allowed = reply(0);
+        when(redis.execute(eq("EVAL"), any(String[].class)))
+                .thenThrow(new IllegalStateException("timeout"))
+                .thenReturn(allowed);
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        RateLimiter limiter = new RateLimiter("telemetry", 2, 100, clock, redis, registry);
+
+        assertTrue(limiter.tryAcquire("10.0.0.1").allowed());
+        assertTrue(limiter.tryAcquire("10.0.0.1").allowed());
+        RateLimitDecision local = limiter.tryAcquire("10.0.0.1");
+        assertFalse(local.allowed());
+        assertEquals(30, local.retryAfterSeconds());
+        verify(redis, times(1)).execute(eq("EVAL"), any(String[].class));
+        assertEquals(3.0, registry.counter(RateLimiter.FALLBACK_METRIC, "scope", "telemetry").count());
+
+        clock.advance(Duration.ofMillis(RateLimiter.OPEN_MS));
+        assertTrue(limiter.tryAcquire("10.0.0.1").allowed());
+        verify(redis, times(2)).execute(eq("EVAL"), any(String[].class));
+        assertEquals(3.0, registry.counter(RateLimiter.FALLBACK_METRIC, "scope", "telemetry").count());
+    }
+
+    private static Response reply(long waitMillis) {
+        Response response = mock(Response.class);
+        when(response.toLong()).thenReturn(waitMillis);
+        return response;
     }
 
     static final class MutableClock extends Clock {

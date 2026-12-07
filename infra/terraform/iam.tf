@@ -26,6 +26,11 @@ data "aws_iam_policy_document" "execution_secrets" {
       local.aurora_secret_arn,
     ]
   }
+  statement {
+    sid       = "PullThroughCache"
+    actions   = ["ecr:CreateRepository", "ecr:BatchImportUpstreamImage"]
+    resources = ["arn:aws:ecr:${var.region}:${aws_ecr_repository.api.registry_id}:repository/${aws_ecr_pull_through_cache_rule.ecr_public.ecr_repository_prefix}/*"]
+  }
 }
 
 resource "aws_iam_role_policy" "execution_secrets" {

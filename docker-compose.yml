@@ -10,7 +10,7 @@ x-logs: &logs
 
 services:
   jaeger:
-    image: jaegertracing/all-in-one:1.62.0
+    image: jaegertracing/all-in-one:1.76.0
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
     ports:
@@ -18,12 +18,12 @@ services:
       - "127.0.0.1:4318:4318"
 
   prometheus:
-    image: prom/prometheus:v2.55.1
+    image: prom/prometheus:v3.16.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
     volumes:
-      - ./observability/local/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/local/${L2M_PROMETHEUS_CONFIG:-prometheus.yml}:/etc/prometheus/prometheus.yml:ro
       - ./observability/local/alertas.yml:/etc/prometheus/alertas.yml:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -31,7 +31,7 @@ services:
       - "127.0.0.1:9090:9090"
 
   grafana:
-    image: grafana/grafana:11.3.1
+    image: grafana/grafana:13.3.2
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
@@ -83,6 +83,7 @@ services:
       VALKEY_URL: redis://:${VALKEY_PASSWORD:-l2m-local-dev}@valkey:6379
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
       OTEL_SERVICE_NAME: l2m-api
+      L2M_LOGS_OTLP: ${L2M_LOGS_OTLP:-false}
       APP_ENV: ${L2M_ENVIRONMENT:-local}
       CORS_ORIGINS: http://localhost:4200,http://localhost:8088,http://localhost:4180
       HTTP_PROXY_FORWARDING: "true"
@@ -91,6 +92,8 @@ services:
       MIGRADOR_DEFAULT_ROLE: ${MIGRADOR_DEFAULT_ROLE:-migrador}
       MIGRADOR_ANONYMOUS_ROLE: ${MIGRADOR_ANONYMOUS_ROLE:-migrador}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      MIGRADOR_ID_TOKEN_ENABLED: ${L2M_ID_TOKEN:-false}
+      MIGRADOR_ID_TOKEN_AUDIENCE: ${GOOGLE_OAUTH_CLIENT_ID:-}
       AUDIT_HASH_KEY: ${AUDIT_HASH_KEY:-l2m-local-dev-audit-key-no-usar-en-prod}
       MAILTRAP_API_TOKEN: ${MAILTRAP_API_TOKEN:-}
       MAIL_FROM: ${MAIL_FROM:-Legacy2Modern <no-reply@juferoga.pro>}
@@ -114,6 +117,7 @@ services:
       VALKEY_URL: redis://:${VALKEY_PASSWORD:-l2m-local-dev}@valkey:6379
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
       OTEL_SERVICE_NAME: l2m-worker
+      L2M_LOGS_OTLP: ${L2M_LOGS_OTLP:-false}
       APP_ENV: ${L2M_ENVIRONMENT:-local}
     ports:
       - "127.0.0.1:9091:9091"
@@ -151,7 +155,7 @@ services:
       - --real-client-ip-header=X-Real-IP
       - --set-xauthrequest
       - --skip-provider-button
-      - --approval-prompt=auto
+      - --approval-prompt=${OAUTH2_PROXY_APPROVAL_PROMPT:-auto}
       - --cookie-name=_l2m_auth
       - --cookie-secure=${L2M_COOKIE_SECURE:-false}
       - --cookie-httponly
@@ -159,6 +163,8 @@ services:
       - --cookie-expire=8h
       - --silence-ping-logging
       - --pass-access-token=false
+      - --set-authorization-header=${L2M_ID_TOKEN:-false}
+      - --cookie-refresh=${OAUTH2_PROXY_COOKIE_REFRESH:-0s}
     environment:
       OAUTH2_PROXY_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
       OAUTH2_PROXY_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
@@ -174,7 +180,7 @@ services:
 
   caddy:
     <<: *logs
-    image: caddy:2.10-alpine
+    image: caddy:2.11-alpine
     volumes:
       - ./deploy/local/Caddyfile:/etc/caddy/Caddyfile:ro
     networks:
@@ -202,6 +208,7 @@ services:
       GRAFANA_OTLP_TOKEN: ${GRAFANA_OTLP_TOKEN:-}
       L2M_ENVIRONMENT: ${L2M_ENVIRONMENT:-local}
       L2M_COMPOSE_PROJECT: ${L2M_COMPOSE_PROJECT:-migrador}
+      L2M_LOGS_OTLP: ${L2M_LOGS_OTLP:-false}
     user: "0"
     read_only: true
     cap_drop: [ALL]

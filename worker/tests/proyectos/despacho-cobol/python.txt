@@ -1,0 +1,258 @@
+entrada: app/despacho.py
+5 archivos, 51 de 51 sentencias traducidas, 9 reglas, 1 advertencia
+[
+  {
+    "path": "DESPACHO.cbl",
+    "line": 30,
+    "code": "COBOL-CALL-DYNAMIC",
+    "severity": "warning",
+    "message": "CALL a través de WS-RUTINA: WS-RUTINA no recibe solo literales en el programa; se despacha por tabla entre DOBLAR, RESTAR, SUMAR"
+  }
+]
+
+==== README.md ====
+# despacho-cobol
+
+Proyecto generado por Legacy2Modern desde cobol hacia python.
+
+## Requisitos
+
+Python 3.11 o superior, solo biblioteca estándar.
+
+## Ejecutar
+
+```bash
+python3 -m app
+```
+
+## Módulos
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `DESPACHO.cbl` | programa | OPERANDOS (copy), RESTAR (call), SUMAR (call) |
+| `DOBLAR.cbl` | programa | OPERANDOS (copy) |
+| `RESTAR.cbl` | programa | OPERANDOS (copy) |
+| `SUMAR.cbl` | programa | OPERANDOS (copy) |
+| `copy/OPERANDOS.cpy` | copybook | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== app/__init__.py ====
+
+==== app/__main__.py ====
+import logging
+
+from app import despacho
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    despacho.main()
+
+
+if __name__ == "__main__":
+    main()
+
+==== app/despacho.py ====
+import logging
+from decimal import Decimal
+
+from app import doblar
+from app import restar
+from app import sumar
+from app.operandos import Calculo
+
+logger = logging.getLogger(__name__)
+
+ws_operacion = "SUMAR   "
+ws_rutina = "        "
+ws_nombre = [""] * 3
+ws_i = 0
+ws_r_ed = ""
+
+calculo = Calculo()
+
+
+def editar_ws_r_ed(valor: Decimal) -> str:
+    digitos = ""
+    result = ""
+    digitos = format_pic(valor, 6, 0)
+    result = ""
+    if valor < 0:
+        result += "-"
+    else:
+        result += " "
+    if digitos[0:1] == "0":
+        result += " "
+    else:
+        result += digitos[0:1]
+    if digitos[0:2] == "00":
+        result += " "
+    else:
+        result += digitos[1:2]
+    if digitos[0:3] == "000":
+        result += " "
+    else:
+        result += digitos[2:3]
+    if digitos[0:3] == "000":
+        result += " "
+    else:
+        result += ","
+    if digitos[0:4] == "0000":
+        result += " "
+    else:
+        result += digitos[3:4]
+    if digitos[0:5] == "00000":
+        result += " "
+    else:
+        result += digitos[4:5]
+    result += digitos[5:6]
+    return result
+
+
+def principal():
+    global ws_operacion, ws_rutina, ws_nombre, ws_i, ws_r_ed
+    logger.info("DESPACHO FICTICIO")
+    calculo.cal_a = 120
+    calculo.cal_b = 45
+    if ws_operacion == "RESTAR  ":
+        restar.call(calculo)
+    elif ws_operacion == "SUMAR   ":
+        sumar.call(calculo)
+    else:
+        raise NotImplementedError("CALL a través de WS-OPERACION: el programa pedido no está en el proyecto")
+    ws_r_ed = editar_ws_r_ed(Decimal(calculo.cal_r))
+    logger.info("%s%s", ws_operacion, ws_r_ed)
+    ws_operacion = "RESTAR  "
+    if ws_operacion == "RESTAR  ":
+        restar.call(calculo)
+    elif ws_operacion == "SUMAR   ":
+        sumar.call(calculo)
+    else:
+        raise NotImplementedError("CALL a través de WS-OPERACION: el programa pedido no está en el proyecto")
+    ws_r_ed = editar_ws_r_ed(Decimal(calculo.cal_r))
+    logger.info("%s%s", ws_operacion, ws_r_ed)
+    ws_nombre[0] = "RESTAR  "
+    ws_nombre[1] = "DOBLAR  "
+    ws_nombre[2] = "SUMAR   "
+    for ws_i in range(1, 4):
+        ws_rutina = ws_nombre[ws_i - 1][:8].ljust(8)
+        calculo.cal_a = fit_pic(calculo.cal_r, 5)
+        if ws_rutina == "DOBLAR  ":
+            doblar.call(calculo)
+        elif ws_rutina == "RESTAR  ":
+            restar.call(calculo)
+        elif ws_rutina == "SUMAR   ":
+            sumar.call(calculo)
+        else:
+            raise NotImplementedError("CALL a través de WS-RUTINA: el programa pedido no está en el proyecto")
+        ws_r_ed = editar_ws_r_ed(Decimal(calculo.cal_r))
+        logger.info("%s%s", ws_rutina, ws_r_ed)
+    logger.info("FIN DEL DESPACHO")
+
+
+def main():
+    principal()
+
+
+def fit_pic(value, digits, signed=False):
+    kept = abs(value) % 10**digits
+    return -kept if signed and value < 0 else kept
+
+
+def format_pic(value, digits, scale, signed=False):
+    scaled = int(Decimal(value).scaleb(scale))
+    text = str(abs(scaled)).zfill(digits + scale)[-(digits + scale):]
+    if scale:
+        text = f"{text[:digits]}.{text[digits:]}"
+    if signed:
+        return ("-" if scaled < 0 else "+") + text
+    return text
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    main()
+
+==== app/doblar.py ====
+import logging
+
+from app.operandos import Calculo
+
+logger = logging.getLogger(__name__)
+
+calculo = None
+
+
+def doblar():
+    calculo.cal_r = calculo.cal_a * 2
+
+
+def call(calculo_ref: Calculo):
+    global calculo
+    calculo = calculo_ref
+    doblar()
+
+==== app/operandos.py ====
+from dataclasses import dataclass
+
+
+@dataclass
+class Calculo:
+    cal_a: int = 0
+    cal_b: int = 0
+    cal_r: int = 0
+
+==== app/restar.py ====
+import logging
+
+from app.operandos import Calculo
+
+logger = logging.getLogger(__name__)
+
+calculo = None
+
+
+def restar():
+    calculo.cal_r = calculo.cal_a - calculo.cal_b
+
+
+def call(calculo_ref: Calculo):
+    global calculo
+    calculo = calculo_ref
+    restar()
+
+==== app/sumar.py ====
+import logging
+
+from app.operandos import Calculo
+
+logger = logging.getLogger(__name__)
+
+calculo = None
+
+
+def sumar():
+    calculo.cal_r = calculo.cal_a + calculo.cal_b
+
+
+def call(calculo_ref: Calculo):
+    global calculo
+    calculo = calculo_ref
+    sumar()
+
+==== pyproject.toml ====
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "despacho_cobol"
+version = "0.1.0"
+requires-python = ">=3.11"
+
+[project.scripts]
+despacho_cobol = "app.__main__:main"
+
+[tool.setuptools]
+packages = ["app"]

@@ -13,10 +13,12 @@ Fuente editable: [`secuencia-login-google.drawio`](diagramas/secuencia-login-goo
 | Caddy | `deploy/vm/Caddyfile` | TLS, borra headers de identidad, `forward_auth`, copia el correo a `Remote-User`, 401 JSON en `/api` y 302 en navegación |
 | oauth2-proxy | `deploy/vm/docker-compose.yml` | OIDC con Google, sesión en cookie cifrada, responde 202 o 401 |
 | nginx del front | `front/nginx.conf` | Reenvía `/api/` con `Remote-User` |
-| API | `Owners`, `TrustedProxies`, `Identities` | Lee `Remote-User` solo desde `HTTP_TRUSTED_PROXIES`; correo en minúsculas, rol, `AUTH_REQUIRED` |
+| API | `Owners`, `TrustedProxies`, `Identities`, `IdTokens` | Lee `Remote-User` solo desde `HTTP_TRUSTED_PROXIES` y, con `L2M_ID_TOKEN=true`, solo con un ID token de Google válido; correo en minúsculas, rol, `AUTH_REQUIRED` |
 | API | `UserDirectory`, `UserRepository` | Registro automático, `ADMIN_EMAILS`, caché de roles |
 | API | `MeController`, `UserController`, `AuthRequiredFilter` | `/api/me`, `/api/users`, 401 global |
 | Base | `V8__app_user.sql` | Tabla `app_user` |
+
+Sin sesión, Caddy sirve directo del front la landing (`/`), `/ingresar`, `/privacidad`, `index.html`, los bundles con hash (`main-*.js`, `chunk-*.js`, `styles-*.css`), las fuentes de `media/` y los favicons; el resto de rutas del SPA pasa por `forward_auth` y termina en `/oauth2/start`, y `/api` responde 401 JSON. La landing pregunta por `/api/me`: el 401 la deja en modo anónimo y el botón de `/ingresar` lleva a `/oauth2/start`. Con `AUTH_PROVIDER=authelia` todo sigue detrás del login.
 
 Caddy borra `Remote-*` y `X-Auth-Request-*` del cliente antes de todo; si no, cualquiera mandaría `Remote-User: raiz@...` y sería admin. `copy_headers` solo copia lo que llega en la respuesta 202 de oauth2-proxy. La segunda barrera es la IP: quien llegue al API sin pasar por Caddy (otro contenedor, un puerto abierto por error) es anónimo, y con `MIGRADOR_AUTH_REQUIRED=true` recibe 401.
 
@@ -48,6 +50,42 @@ ADMIN_EMAILS=tu.correo@gmail.com
 Imagen fijada: `quay.io/oauth2-proxy/oauth2-proxy:v7.15.6`.
 
 Authelia queda como perfil opcional para usuarios fijos con contraseña: `AUTH_PROVIDER=authelia ./preparar.sh`, y el Caddyfile importa `auth_authelia` en lugar de `auth_oauth2`. `Remote-User` pasa a ser el nombre de usuario; los roles funcionan igual. Las variables de Google siguen siendo obligatorias (con valores de relleno basta) porque oauth2-proxy está en el Compose base.
+
+## Token firmado del proxy
+
+`Remote-User` se cree por la IP de origen. Si alguien pone una red entera en `HTTP_TRUSTED_PROXIES`, cualquier contenedor de esa red podría fijarlo. Con el interruptor `L2M_ID_TOKEN=true`, el API deja de creerle a `Remote-User` y exige el ID token de Google de la sesión:
+
+- oauth2-proxy (`--set-authorization-header`) devuelve en la respuesta 202 de `/oauth2/auth` la cabecera `Authorization: Bearer <id_token>`, el JWT que Google firmó al iniciar sesión.
+- Caddy la copia como `X-Auth-Request-Id-Token` (`copy_headers Authorization>X-Auth-Request-Id-Token`). Antes ya borró del cliente cualquier `X-Auth-Request-*`, así que el navegador no puede inyectarla.
+- El API (`IdTokens`, `Jwks`) solo la mira si la conexión viene de `HTTP_TRUSTED_PROXIES`, igual que antes. Verifica:
+  - `alg` igual a `RS256` y la firma con las llaves de `https://www.googleapis.com/oauth2/v3/certs`, cacheadas una hora y refrescadas en segundo plano, a lo sumo cada 30 s si aparece un `kid` desconocido.
+  - El emisor (`https://accounts.google.com` o `accounts.google.com`), la audiencia igual al client id (con `azp` si hay varias), `exp`, `iat` y `nbf` con 60 s de tolerancia, y `email_verified`.
+- El correo sale del token. Si además llega `Remote-User` y no coincide, la petición es `anonymous`; sin token válido, también. Con `MIGRADOR_AUTH_REQUIRED=true` eso es 401.
+
+| Variable | Por defecto | Qué hace |
+| --- | --- | --- |
+| `L2M_ID_TOKEN` | `false` | En el Compose activa a la vez `--set-authorization-header` en oauth2-proxy y `MIGRADOR_ID_TOKEN_ENABLED` en el API |
+| `MIGRADOR_ID_TOKEN_AUDIENCE` | `GOOGLE_OAUTH_CLIENT_ID` | Audiencia esperada; el API no arranca si el interruptor está activo y falta |
+| `MIGRADOR_ID_TOKEN_ISSUERS`, `MIGRADOR_ID_TOKEN_JWKS_URL`, `MIGRADOR_ID_TOKEN_JWKS_TTL` | Los de Google, 3600 s | Para otro proveedor OIDC |
+| `OAUTH2_PROXY_COOKIE_REFRESH` | `0s` | Cada cuánto oauth2-proxy renueva la sesión con el refresh token |
+| `OAUTH2_PROXY_APPROVAL_PROMPT` | `auto` | `force` pide consentimiento en cada login, y así Google siempre entrega refresh token |
+
+Por qué hacen falta las dos últimas: el ID token de Google vence a la hora y la cookie dura 8 h. oauth2-proxy lo renueva con el refresh token, pero Google solo entrega refresh token la primera vez que alguien autoriza la app, salvo que se pida consentimiento. Sin renovación, a la hora de entrar la sesión seguiría viva en oauth2-proxy y el API respondería 401.
+
+Se eligió el ID token de Google y no un JWT firmado por el propio proxy porque oauth2-proxy no firma tokens propios, y el de Google ya trae firma, emisor, audiencia y vencimiento verificables sin compartir secretos entre contenedores. El perfil `authelia` no entrega ID token: con él el interruptor debe quedar apagado.
+
+### Activarlo en la VM
+
+Con el interruptor apagado no cambia nada: el flujo de login sigue igual y el API ignora la cabecera. Para activarlo, en el `.env` de `deploy/vm/` (no en el repo):
+
+```bash
+L2M_ID_TOKEN=true
+OAUTH2_PROXY_COOKIE_REFRESH=45m
+OAUTH2_PROXY_APPROVAL_PROMPT=force
+OAUTH2_PROXY_COOKIE_SECRET=<nuevo, openssl rand -base64 32 | tr -- '+/' '-_'>
+```
+
+El secreto de cookie nuevo invalida las sesiones abiertas, que no tienen refresh token; cada usuario vuelve a entrar una vez y Google le pide consentimiento. Después, `docker compose up -d oauth2-proxy api caddy`. El API necesita salida a `www.googleapis.com`; en la VM ya la tiene por la red `egress`. Para comprobarlo: `/api/me` con sesión devuelve el correo, y desde otro contenedor de la red `app` una llamada con solo `Remote-User` da 401. Para volver atrás basta `L2M_ID_TOKEN=false`.
 
 ## Sesión
 
@@ -156,4 +194,17 @@ En el servidor de pruebas se levantó el Compose y el Caddyfile de `deploy/vm/` 
 | oauth2-proxy real | Arranca sin avisos y redirige a Google con el scope y `redirect_uri` correctos |
 | Insertar `Mayus@x.test` en MySQL | Falla por `ck_app_user_email_lower` |
 
-Pruebas automáticas en `api/src/test/`: `UserRepositoryTest`, `UserDirectoryTest` (registro, bootstrap de admins, TTL de la caché, `admin_pinned`, `last_admin`), `IdentitiesTest` (header falso desde IP no confiable, `scope=all` por rol), `AuthHttpTest` (cada rol en cada endpoint) y `AuthRequiredHttpTest` (401 en todo `/api`, `/health` abierto).
+Con `L2M_ID_TOKEN=true`, en el mismo montaje con el Caddyfile de la VM y un stub que devuelve el correo y un ID token firmado con una llave de prueba (el API apuntando a su JWKS):
+
+| Caso | Resultado |
+| --- | --- |
+| Navegación con sesión | `ana`, `migrador` |
+| El cliente manda `Remote-User: raiz` y `X-Auth-Request-Id-Token` propios a Caddy | Sigue siendo `ana` |
+| Desde el contenedor del front (IP de confianza), `Remote-User: raiz` sin token | 401 |
+| Lo mismo con un token de `raiz` firmado con otra llave | 401 |
+| Token válido de `ana` con `Remote-User: raiz` | 401 |
+| Token vencido | 401 |
+| Token válido de `raiz` | `raiz`, `admin` |
+| Interruptor apagado: sesión y `Remote-User` desde el front | Igual que hoy (`ana`; `raiz` admin) |
+
+Pruebas automáticas en `api/src/test/`: `IdTokensTest` y `JwksTest` (firma, emisor, audiencia, vencimiento, algoritmos y llaves), `IdTokenHttpTest` (suplantación con `Remote-User` solo, con token de otra llave, vencido, de otra audiencia o de otro usuario), `UserRepositoryTest`, `UserDirectoryTest` (registro, bootstrap de admins, TTL de la caché, `admin_pinned`, `last_admin`), `IdentitiesTest` (header falso desde IP no confiable, `scope=all` por rol), `AuthHttpTest` (cada rol en cada endpoint) y `AuthRequiredHttpTest` (401 en todo `/api`, `/health` abierto).

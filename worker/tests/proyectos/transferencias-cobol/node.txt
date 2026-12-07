@@ -1,0 +1,275 @@
+entrada: src/transfer.js
+6 archivos, 58 de 58 sentencias traducidas, 9 reglas, 0 advertencias
+[]
+
+==== README.md ====
+# transferencias-cobol
+
+Proyecto generado por Legacy2Modern desde cobol hacia node.
+
+## Requisitos
+
+Node.js 20 o superior, sin dependencias.
+
+## Ejecutar
+
+```bash
+node src/transfer.js
+```
+
+## Módulos
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `APLICAR.cbl` | programa | MOVTO (copy), TASA (copy) |
+| `TRANSFER.cbl` | programa | APLICAR (call), CUENTA (copy), MOSTRAR (copy), MOVTO (copy) |
+| `copy/CUENTA.cpy` | copybook | - |
+| `copy/MOSTRAR.cpy` | copybook | - |
+| `copy/MOVTO.cpy` | copybook | - |
+| `copy/TASA.cpy` | copybook | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== package.json ====
+{
+  "name": "transferencias-cobol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/transfer.js",
+  "scripts": {
+    "start": "node src/transfer.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
+
+==== src/aplicar.js ====
+import { Movimiento } from "./movto.js";
+const logger = console;
+
+let wsComision = 40n;
+let wsMinimo = 1500_00n;
+let wsComisionEd = "";
+
+let movimiento = null;
+
+function editarWsComisionEd(valor) {
+  let digitos = "";
+  let result = "";
+  digitos = fmtPic(valor, 5, 2);
+  result = "";
+  if (digitos.slice(0, 1) === "0") {
+    result += " ";
+  } else {
+    result += digitos.slice(0, 1);
+  }
+  if (digitos.slice(0, 2) === "00") {
+    result += " ";
+  } else {
+    result += digitos.slice(1, 2);
+  }
+  if (digitos.slice(0, 2) === "00") {
+    result += " ";
+  } else {
+    result += ",";
+  }
+  if (digitos.slice(0, 3) === "000") {
+    result += " ";
+  } else {
+    result += digitos.slice(2, 3);
+  }
+  if (digitos.slice(0, 4) === "0000") {
+    result += " ";
+  } else {
+    result += digitos.slice(3, 4);
+  }
+  result += digitos.slice(4, 5);
+  result += ".";
+  result += digitos.slice(6, 7);
+  result += digitos.slice(7, 8);
+  return result;
+}
+
+function aplicar() {
+  movimiento.movComision = fitPic(roundDiv(movimiento.movMonto * wsComision, 10000n), 7);
+  if (movimiento.movComision < wsMinimo) {
+    movimiento.movComision = wsMinimo;
+  }
+  if (movimiento.movMonto > 0n) {
+    movimiento.movEstado = "APROBADO  ";
+  } else {
+    movimiento.movEstado = "RECHAZADO ";
+  }
+  wsComisionEd = editarWsComisionEd(movimiento.movComision);
+  logger.info(`COMISION ${wsComisionEd}`);
+}
+
+export function call(movimientoRef) {
+  movimiento = movimientoRef;
+  aplicar();
+}
+
+function fitPic(value, width, signed = false) {
+  const limit = 10n ** BigInt(width);
+  const kept = value % limit;
+  return signed || kept >= 0n ? kept : -kept;
+}
+
+function roundDiv(value, divisor) {
+  const half = divisor / 2n;
+  return (value < 0n ? value - half : value + half) / divisor;
+}
+
+function fmtPic(value, digits, scale, signed = false) {
+  const scaled = BigInt(value);
+  const width = digits + scale;
+  let text = (scaled < 0n ? -scaled : scaled).toString().padStart(width, "0").slice(-width);
+  if (scale > 0) {
+    text = `${text.slice(0, digits)}.${text.slice(digits)}`;
+  }
+  if (!signed) {
+    return text;
+  }
+  return (scaled < 0n ? "-" : "+") + text;
+}
+
+==== src/movto.js ====
+export class Movimiento {
+  constructor() {
+    this.movMonto = 0n;
+    this.movComision = 0n;
+    this.movEstado = "          ";
+  }
+
+  clone() {
+    const copy = new Movimiento();
+    copy.movMonto = this.movMonto;
+    copy.movComision = this.movComision;
+    copy.movEstado = this.movEstado;
+    return copy;
+  }
+}
+
+==== src/transfer.js ====
+import * as aplicar from "./aplicar.js";
+import { Movimiento } from "./movto.js";
+import { pathToFileURL } from "node:url";
+
+const logger = console;
+
+let oriId = 0;
+let oriTitular = "                    ";
+let oriSaldo = 0n;
+let desId = 0;
+let desTitular = "            ";
+let desSaldo = 0n;
+let wsSaldoEd = "";
+
+let movimiento = new Movimiento();
+
+function editarWsSaldoEd(valor) {
+  let digitos = "";
+  let result = "";
+  digitos = fmtPic(valor, 7, 2);
+  result = "";
+  if (digitos.slice(0, 1) === "0") {
+    result += " ";
+  } else {
+    result += digitos.slice(0, 1);
+  }
+  if (digitos.slice(0, 1) === "0") {
+    result += " ";
+  } else {
+    result += ",";
+  }
+  if (digitos.slice(0, 2) === "00") {
+    result += " ";
+  } else {
+    result += digitos.slice(1, 2);
+  }
+  if (digitos.slice(0, 3) === "000") {
+    result += " ";
+  } else {
+    result += digitos.slice(2, 3);
+  }
+  if (digitos.slice(0, 4) === "0000") {
+    result += " ";
+  } else {
+    result += digitos.slice(3, 4);
+  }
+  if (digitos.slice(0, 4) === "0000") {
+    result += " ";
+  } else {
+    result += ",";
+  }
+  if (digitos.slice(0, 5) === "00000") {
+    result += " ";
+  } else {
+    result += digitos.slice(4, 5);
+  }
+  if (digitos.slice(0, 6) === "000000") {
+    result += " ";
+  } else {
+    result += digitos.slice(5, 6);
+  }
+  result += digitos.slice(6, 7);
+  result += ".";
+  result += digitos.slice(8, 9);
+  result += digitos.slice(9, 10);
+  return result;
+}
+
+function principal() {
+  logger.info("TRANSFERENCIAS FICTICIAS");
+  oriId = 1001;
+  oriTitular = "ANA FICTICIA        ";
+  oriSaldo = 850000_00n;
+  desId = 2002;
+  desTitular = "LUIS EJEMPLO";
+  desSaldo = 125000_50n;
+  logger.info(`[${oriTitular}] [${desTitular}]`);
+  wsSaldoEd = editarWsSaldoEd(oriSaldo);
+  logger.info(`ORIGEN  ${fmtPic(oriId, 4, 0)}: ${wsSaldoEd}`);
+  wsSaldoEd = editarWsSaldoEd(desSaldo);
+  logger.info(`DESTINO ${fmtPic(desId, 4, 0)}: ${wsSaldoEd}`);
+  movimiento.movMonto = 300000_00n;
+  aplicar.call(movimiento);
+  if (movimiento.movEstado === "APROBADO  ") {
+    oriSaldo = fitPic(oriSaldo - (movimiento.movMonto + movimiento.movComision), 9);
+    desSaldo = fitPic(desSaldo + movimiento.movMonto, 9);
+  }
+  logger.info(`ESTADO ${movimiento.movEstado}`);
+  wsSaldoEd = editarWsSaldoEd(oriSaldo);
+  logger.info(`ORIGEN  ${fmtPic(oriId, 4, 0)}: ${wsSaldoEd}`);
+  wsSaldoEd = editarWsSaldoEd(desSaldo);
+  logger.info(`DESTINO ${fmtPic(desId, 4, 0)}: ${wsSaldoEd}`);
+}
+
+export function main() {
+  principal();
+}
+
+function fitPic(value, width, signed = false) {
+  const limit = 10n ** BigInt(width);
+  const kept = value % limit;
+  return signed || kept >= 0n ? kept : -kept;
+}
+
+function fmtPic(value, digits, scale, signed = false) {
+  const scaled = BigInt(value);
+  const width = digits + scale;
+  let text = (scaled < 0n ? -scaled : scaled).toString().padStart(width, "0").slice(-width);
+  if (scale > 0) {
+    text = `${text.slice(0, digits)}.${text.slice(digits)}`;
+  }
+  if (!signed) {
+    return text;
+  }
+  return (scaled < 0n ? "-" : "+") + text;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

@@ -41,11 +41,11 @@ public class JobRepository {
         this.mapper = mapper;
     }
 
-    public void insert(Job job, String owner, List<JobEvent> events, OutboxMessage outbox,
+    public void insert(Job job, String owner, boolean retain, List<JobEvent> events, OutboxMessage outbox,
             IdempotencyRecord idempotency) {
         String sql = "INSERT INTO migration_job (id, created_at, updated_at, started_at, finished_at, status, "
                 + "source_language, target_language, file_name, code_sha256, source_code, metrics_json, result_json, "
-                + "error, trace_id, cache_hit, owner) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "error, trace_id, cache_hit, owner, retain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection connection = dataSource.getConnection()) {
             connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             connection.setAutoCommit(false);
@@ -71,6 +71,7 @@ public class JobRepository {
                 statement.setString(15, job.traceId());
                 statement.setBoolean(16, job.cacheHit());
                 statement.setString(17, owner);
+                statement.setBoolean(18, retain);
                 statement.executeUpdate();
                 for (JobEvent event : events) {
                     insertEvent(connection, event);

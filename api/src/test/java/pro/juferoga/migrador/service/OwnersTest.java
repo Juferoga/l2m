@@ -10,7 +10,9 @@ import static org.mockito.Mockito.when;
 import io.vertx.core.http.HttpConnection;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.net.SocketAddress;
+import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class OwnersTest {
@@ -76,5 +78,21 @@ class OwnersTest {
         assertEquals(Owners.tag("ana"), Owners.tag("ana"));
         assertNotEquals(Owners.tag("ana"), Owners.tag("luis"));
         assertEquals(Owners.tag(Owners.ANONYMOUS), Owners.tag(null));
+    }
+
+    @Test
+    void withIdTokensOnlyASignedTokenFromTheProxyCounts() {
+        TokenFixtures fixtures = new TokenFixtures();
+        IdTokens tokens = new IdTokens(true, List.of(TokenFixtures.ISSUER), TokenFixtures.AUDIENCE,
+                kid -> Optional.of(fixtures.publicKey()), Clock.systemUTC());
+        Owners strict = new Owners(proxies, tokens);
+        String token = fixtures.token("ana@ejemplo.test");
+        assertEquals("ana@ejemplo.test", strict.resolve("10.0.0.5", null, token));
+        assertEquals("ana@ejemplo.test", strict.resolve("10.0.0.5", "Ana@Ejemplo.test", token));
+        assertEquals(Owners.ANONYMOUS, strict.resolve("10.0.0.5", "raiz@ejemplo.test", null));
+        assertEquals(Owners.ANONYMOUS, strict.resolve("10.0.0.5", "raiz@ejemplo.test", token));
+        assertEquals(Owners.ANONYMOUS, strict.resolve("10.0.0.5", "raiz@ejemplo.test", new TokenFixtures().token(
+                "raiz@ejemplo.test")));
+        assertEquals(Owners.ANONYMOUS, strict.resolve("203.0.113.7", null, token));
     }
 }

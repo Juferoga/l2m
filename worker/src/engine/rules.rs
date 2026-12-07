@@ -191,7 +191,7 @@ pub const RULES: &[RuleInfo] = &[
         id: "COBOL-CALL",
         source: Cobol,
         title: "CALL USING a llamadas entre módulos",
-        description: "Modo proyecto: CALL \"PROGRAMA\" USING grupo se traduce a una llamada al módulo del programa llamado. BY REFERENCE (por defecto) comparte el mismo objeto, así los cambios del llamado vuelven al llamador; BY CONTENT y BY VALUE pasan una copia. PROCEDURE DIVISION USING recibe los grupos de LINKAGE SECTION. En modo archivo suelto se genera un stub con el nombre normalizado del programa, que recibe los campos pasados y falla al ejecutarse, más un warning COBOL-CALL-MISSING.",
+        description: "Modo proyecto: CALL \"PROGRAMA\" USING grupo se traduce a una llamada al módulo del programa llamado. BY REFERENCE (por defecto) comparte el mismo objeto, así los cambios del llamado vuelven al llamador; BY CONTENT y BY VALUE pasan una copia. PROCEDURE DIVISION USING recibe los grupos de LINKAGE SECTION. En modo archivo suelto se genera un stub con el nombre normalizado del programa, que recibe los campos pasados y falla al ejecutarse, más un warning COBOL-CALL-MISSING. CALL con el nombre en una variable: si la variable solo recibe literales del mismo programa (VALUE y MOVE de un literal), se despacha entre esos programas; si no, se despacha por tabla entre los programas del proyecto que aceptan los parámetros, con un warning COBOL-CALL-DYNAMIC. Un valor que no es un programa del proyecto falla al ejecutarse.",
         example: "IDENTIFICATION DIVISION.\nPROGRAM-ID. PRINCIPAL.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\nCOPY CUENTA.\nPROCEDURE DIVISION.\n    MOVE 2500 TO SALDO\n    CALL \"ABONO\" USING CUENTA\n    DISPLAY \"SALDO: \" SALDO\n    STOP RUN.",
     },
     RuleInfo {
@@ -199,7 +199,7 @@ pub const RULES: &[RuleInfo] = &[
         id: "COBOL-COPYBOOK",
         source: Cobol,
         title: "COPY a tipo compartido",
-        description: "Modo proyecto: COPY incluye el copybook del proyecto y cada grupo de nivel 01 del copybook se vuelve un tipo compartido (clase en Java, dataclass en Python, clase en Node, struct en Go y Rust) que usan todos los programas que lo copian.",
+        description: "Modo proyecto: COPY incluye el copybook del proyecto y cada grupo de nivel 01 del copybook se vuelve un tipo compartido (clase en Java, dataclass en Python, clase en Node, struct en Go y Rust) que usan todos los programas que lo copian. COPY REPLACING aplica el reemplazo al expandir: pseudo-texto, palabras, literales, LEADING, TRAILING y etiquetas :TAG: dentro de nombres y de PIC.",
         example: "01  CUENTA.\n    05  TITULAR     PIC X(20).\n    05  SALDO       PIC 9(7)V99.",
     },
     RuleInfo {
@@ -275,6 +275,7 @@ pub enum Code {
     CobolCopyMissing,
     DelphiUnitMissing,
     CobolSqlPartial,
+    CobolCallDynamic,
 }
 
 pub struct CodeInfo {
@@ -382,7 +383,7 @@ pub const CODES: &[CodeInfo] = &[
         id: "DELPHI-CLASS",
         source: Delphi,
         severity: Severity::Warning,
-        message: "Las clases simples (herencia simple, campos, constructores, destructor, virtual/override, propiedades) se traducen a clases nativas en Java, Node y Python, a struct con embebido e interfaz en Go y a una struct por jerarquía con despacho por etiqueta en Rust; interfaces, genéricos, class of, métodos de clase, eventos, is/as, propiedades indexadas, sobrecarga, records con métodos y métodos que usan variables globales no se traducen",
+        message: "Las clases simples (herencia simple, campos, constructores, destructor, virtual/override, propiedades) se traducen a clases nativas en Java, Node y Python, a struct con embebido e interfaz en Go y a una struct por jerarquía con despacho por etiqueta en Rust; una interfaz por clase se vuelve interface en Java, abc.ABC en Python y raíz abstracta en los demás, y las clases genéricas del programa se instancian por tipo; varias interfaces por clase, genéricos de la RTL, class of, métodos de clase, eventos, is/as, propiedades indexadas, sobrecarga, records con métodos y métodos que usan variables globales no se traducen",
     },
     CodeInfo {
         code: Code::DelphiVarParam,
@@ -432,6 +433,13 @@ pub const CODES: &[CodeInfo] = &[
         source: Cobol,
         severity: Severity::Warning,
         message: "EXEC SQL traducido con una parte que se ignora o cambia de semántica (INCLUDE SQLCA, cursores FOR UPDATE o WITH HOLD, SQLCODE declarado con otro tipo)",
+    },
+    CodeInfo {
+        code: Code::CobolCallDynamic,
+        id: "COBOL-CALL-DYNAMIC",
+        source: Cobol,
+        severity: Severity::Warning,
+        message: "CALL con el nombre del programa en una variable que no recibe solo literales del mismo programa; se despacha por tabla entre los programas del proyecto que aceptan los parámetros",
     },
 ];
 

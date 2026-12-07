@@ -1,0 +1,2 @@
+           MOVE CAMPO TO WS-SALDO-ED
+           DISPLAY ETIQUETA " " CUENTA-ID ": " WS-SALDO-ED

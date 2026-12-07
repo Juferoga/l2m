@@ -1,5 +1,5 @@
 {
-  "fuente": "Mediciones de make equivalence, tools/corpus, tools/load y tools/chaos. Horas en UTC, redondeadas a la hora.",
+  "fuente": "Mediciones de make equivalence, tools/corpus, tools/load y tools/chaos, y conteos de pruebas. Horas en UTC. Las del 4 y el 5 de diciembre, anteriores al repositorio, van redondeadas a la hora. Ninguna es posterior al commit que la registró: las de los motores 3.0.7 y 3.0.8 llevan la hora de su commit de versión y la última de pruebas, la del commit que midió el CI.",
   "equivalenciaArchivos": [
     {
       "hora": "2026-12-05T03:00:00Z",
@@ -61,6 +61,24 @@
       "motor": "3.0.5",
       "equivalentes": 90,
       "total": 90
+    },
+    {
+      "hora": "2026-12-07T03:00:00Z",
+      "motor": "3.0.6",
+      "equivalentes": 90,
+      "total": 90
+    },
+    {
+      "hora": "2026-12-07T03:22:24Z",
+      "motor": "3.0.7",
+      "equivalentes": 90,
+      "total": 90
+    },
+    {
+      "hora": "2026-12-07T03:42:29Z",
+      "motor": "3.0.8",
+      "equivalentes": 95,
+      "total": 95
     }
   ],
   "equivalenciaProyectos": [
@@ -100,6 +118,26 @@
       "motor": "3.0.4",
       "equivalentes": 10,
       "total": 10
+    },
+    {
+      "hora": "2026-12-07T03:00:00Z",
+      "motor": "3.0.6",
+      "equivalentes": 15,
+      "total": 15,
+      "nota": "Proyecto nuevo transferencias-cobol con COPY REPLACING (pseudo-texto, etiquetas :P: en nombres y PIC, LEADING); con el motor 3.0.5 daba 0 de 5"
+    },
+    {
+      "hora": "2026-12-07T03:22:24Z",
+      "motor": "3.0.7",
+      "equivalentes": 20,
+      "total": 20,
+      "nota": "Proyecto nuevo despacho-cobol con CALL dinámico: un nombre resuelto por literales y uno despachado por tabla"
+    },
+    {
+      "hora": "2026-12-07T03:42:29Z",
+      "motor": "3.0.8",
+      "equivalentes": 20,
+      "total": 20
     }
   ],
   "pruebas": [
@@ -152,10 +190,35 @@
       "angular": 178
     },
     {
-      "hora": "2026-12-07T02:00:00Z",
+      "hora": "2026-12-06T23:38:44Z",
       "java": 294,
       "rust": 121,
       "angular": 183
+    },
+    {
+      "hora": "2026-12-07T03:00:00Z",
+      "java": 294,
+      "rust": 131,
+      "angular": 183
+    },
+    {
+      "hora": "2026-12-07T03:22:24Z",
+      "java": 294,
+      "rust": 133,
+      "angular": 183
+    },
+    {
+      "hora": "2026-12-07T03:42:29Z",
+      "java": 294,
+      "rust": 135,
+      "angular": 183
+    },
+    {
+      "hora": "2026-12-07T04:10:41Z",
+      "java": 323,
+      "rust": 143,
+      "angular": 187,
+      "nota": "CI verde en develop (295f3ab), ejecución 47747398119"
     }
   ],
   "seguridad": [
@@ -577,6 +640,165 @@
       "proyectosOk": 47,
       "proyectosTotal": 52,
       "nota": "EXEC SQL a consultas parametrizadas (SELECT/INSERT/UPDATE/DELETE/cursores); EXEC SQL sin traducir: carddemo 9→3, curso 31→10, proleap 57→35"
+    },
+    {
+      "motor": "3.0.6",
+      "hora": "2026-12-07T03:00:00Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 81.8,
+          "coberturaMedia": 0.666
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 93.8,
+          "coberturaMedia": 0.804
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100,
+          "coberturaMedia": 0.867
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 93.8,
+          "coberturaMedia": 0.636
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser (tests)",
+          "archivos": 759,
+          "okPct": 73.8,
+          "coberturaMedia": 0.676
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 90.7,
+          "coberturaMedia": 0.145
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 93.0,
+          "coberturaMedia": 0.096
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "nota": "COPY REPLACING en modo proyecto: avisos de REPLACING sin aplicar 403 a 0; sentencias traducidas en proyectos 13231 a 13464; cobertura del proyecto tests de CobolCraft en modo proyecto de 0,680 a 0,756 (la media por archivo de CobolCraft sigue en 0,636)"
+    },
+    {
+      "motor": "3.0.7",
+      "hora": "2026-12-07T03:22:24Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 81.8,
+          "coberturaMedia": 0.666
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 93.8,
+          "coberturaMedia": 0.804
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100,
+          "coberturaMedia": 0.867
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 93.8,
+          "coberturaMedia": 0.636
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser (tests)",
+          "archivos": 759,
+          "okPct": 73.8,
+          "coberturaMedia": 0.676
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 90.7,
+          "coberturaMedia": 0.145
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 93.0,
+          "coberturaMedia": 0.096
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "nota": "CALL dinámico en modo proyecto: los 2 del corpus en proyectos llaman a programas que no están en el proyecto; cifras sin cambios"
+    },
+    {
+      "motor": "3.0.8",
+      "hora": "2026-12-07T03:42:29Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 81.8,
+          "coberturaMedia": 0.666
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 93.8,
+          "coberturaMedia": 0.804
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100,
+          "coberturaMedia": 0.867
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 93.8,
+          "coberturaMedia": 0.636
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser (tests)",
+          "archivos": 759,
+          "okPct": 73.8,
+          "coberturaMedia": 0.676
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 90.7,
+          "coberturaMedia": 0.161
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 93.0,
+          "coberturaMedia": 0.11
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "nota": "Interfaces y clases genéricas en Delphi: cobertura de horse 0,145 a 0,161 y de DMVCFramework 0,096 a 0,110"
     }
   ],
   "robustez": [
@@ -1449,12 +1671,90 @@
     {
       "fecha": "2026-12-06",
       "tema": "Despliegue continuo",
-      "eleccion": "Diseño para v1.1.0: la VM consulta el último release, verifica la firma keyless de cosign con la identidad exacta del workflow, despliega por digest y revierte si el health check falla",
+      "eleccion": "Implementado para v1.1.0 en deploy/vm/cd: un timer de systemd consulta el último release, resuelve el digest de cada imagen, verifica firma keyless y procedencia SLSA con cosign y la identidad exacta del workflow y del tag, despliega por digest y revierte a anterior.env si el health check falla",
       "alternativas": [
         "Workflow que entra por SSH a la VM con credenciales de la nube",
         "Desplegar por tag mutable (latest o vX)"
       ],
       "razon": "Un tag se puede reasignar y suplantar una imagen; el digest es inmutable y la firma liga la imagen al workflow del repo desde un tag protegido. Con pull, GitHub no guarda credenciales de la nube"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "EXEC CICS y EXEC DLI",
+      "eleccion": "No se traducen por ahora; la medición del corpus, el subconjunto propuesto y su equivalente en cada destino quedan documentados",
+      "alternativas": [
+        "Traducir RETURN, XCTL, LINK, READ y SYNCPOINT con un runtime inyectado",
+        "Traducir solo RETURN sin opciones como GOBACK"
+      ],
+      "razon": "Solo carddemo los usa (240 EXEC CICS y 26 EXEC DLI); traducirlos todos subiría su cobertura media de 0,666 a 0,685 sin cambiar ningún estado, y GnuCOBOL no trae CICS ni IMS, así que la traducción no se podría verificar con la prueba de equivalencia"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Escaneo de imágenes en CI",
+      "eleccion": "Job imagen que construye sin publicar la imagen de cada componente que cambió y la escanea con Trivy, que falla ante HIGH o CRITICAL con versión corregida; SARIF a code scanning en push. cargo audit en el job worker",
+      "alternativas": [
+        "Solo SARIF en code scanning, sin bloquear",
+        "Bloquear toda HIGH y CRITICAL, también sin arreglo"
+      ],
+      "razon": "Lo que tiene versión corregida se arregla en el mismo PR; lo que no la tiene no depende del repo y solo dejaría el CI rojo, así que queda visible en code scanning sin bloquear"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "URLs de repos públicos",
+      "eleccion": "No se implementa: sigue el catálogo fijo construido en la imagen. Queda documentado el diseño seguro (owner/repo y commit en lugar de URL, solo codeload.github.com con IP fijada y filtrada, sin redirecciones, descargador aparte sin acceso a la red interna, topes de tamaño, archivos y descompresión, licencia SPDX en lista blanca)",
+      "alternativas": [
+        "Aceptar cualquier URL https de GitHub",
+        "Implementar el diseño seguro ahora"
+      ],
+      "razon": "Los topes de un proyecto del catálogo (100 archivos y 64 KiB y 5000 líneas en total) dejan fuera a la mayoría de los repos reales, la subida de zip ya cubre el caso y un componente con salida a internet agranda la superficie de ataque; la licencia del repo no garantiza la de cada archivo"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Rama principal en SonarCloud",
+      "eleccion": "La rama principal de los tres proyectos de SonarCloud pasa de master a main",
+      "alternativas": [
+        "Dejar master y apuntar los badges a la rama main como rama secundaria"
+      ],
+      "razon": "El repo usa main; con master los badges del README y el quality gate de la rama principal no mostraban el estado de main"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Seguridad del repositorio en GitHub",
+      "eleccion": "Secret scanning con push protection, alertas y actualizaciones de seguridad de Dependabot y reporte privado de vulnerabilidades activados",
+      "alternativas": [
+        "Solo gitleaks en CI",
+        "Actualizaciones de seguridad con el mismo cooldown que las de versión"
+      ],
+      "razon": "Push protection frena un secreto antes de que llegue al historial, y gitleaks en CI lo detecta después. Las actualizaciones de seguridad no esperan el cooldown a propósito: el arreglo de un CVE conocido no debe esperar. El reporte privado da un canal para avisar sin publicar el fallo (SECURITY.md)"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Protección de ramas para administradores",
+      "eleccion": "La protección de main y develop también se aplica a los administradores",
+      "alternativas": [
+        "Permitir que el administrador salte la protección"
+      ],
+      "razon": "El único administrador es el autor; sin esto podría fusionar sin PR ni CI verde, y la regla dejaría de demostrar algo"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Páginas públicas",
+      "eleccion": "La landing y la política de privacidad quedan públicas; la app y el API siguen detrás del login",
+      "alternativas": [
+        "Todo detrás del login",
+        "App pública con login solo para migrar"
+      ],
+      "razon": "Quien llega por el enlace ve qué es y cómo se tratan sus datos antes de dar su cuenta de Google; el código y los jobs siguen protegidos"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Nota sobre el historial",
+      "eleccion": "El README explica que el trabajo del 4 y el 5 de diciembre se hizo en local, sin git, y que el 6 se organizó en commits por componente y se publicó con git flow",
+      "alternativas": [
+        "Reescribir fechas de commits",
+        "No explicarlo"
+      ],
+      "razon": "Los primeros PR se fusionan con minutos de diferencia porque son trabajo previo reorganizado; las mediciones de esos días quedan fechadas en este archivo y desde entonces cada cambio entra por PR con CI"
     }
   ]
 }

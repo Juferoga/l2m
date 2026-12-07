@@ -193,6 +193,10 @@ components:
           type: string
         fileName:
           type: string
+        retain:
+          type: boolean
+          description: "false: se borra al pasar la ventana corta de retención"
+          default: true
     ProjectJob:
       type: object
       properties:
@@ -401,7 +405,7 @@ paths:
                       warnings: 0
                       coverage: 1.0
                     result:
-                      engineVersion: 3.0.5
+                      engineVersion: 3.0.8
                       fileName: Valida.java
                       code: |-
                         if (amount > 0) {
@@ -567,7 +571,7 @@ paths:
                       warnings: 0
                       coverage: 1.0
                     result:
-                      engineVersion: 3.0.5
+                      engineVersion: 3.0.8
                       fileName: Valida.java
                       code: |-
                         if (amount > 0) {
@@ -719,6 +723,15 @@ paths:
                   type: string
                   examples:
                   - cooperativa-cobol
+                retain:
+                  description: "false: se borra al pasar la ventana corta de retenció\
+                    n"
+                  type: string
+                  examples:
+                  - "true"
+                  enum:
+                  - "true"
+                  - "false"
         required: true
       responses:
         "202":
@@ -890,7 +903,7 @@ paths:
               examples:
                 catalogo:
                   value:
-                    engineVersion: 3.0.5
+                    engineVersion: 3.0.8
                     rules:
                     - id: COBOL-IF
                       sourceLanguage: cobol
@@ -1016,7 +1029,7 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 info:
   title: Legacy2Modern API
-  version: 1.0.0
+  version: 1.1.0
   description: "API de Legacy2Modern: recibe código COBOL o Delphi, encola la traducció\
     n al worker y devuelve el resultado con su reporte. La identidad llega en el header\
     \ Remote-User que pone el proxy de login."

@@ -14,8 +14,37 @@ otelcol.receiver.otlp "apps" {
 
   output {
     metrics = [otelcol.processor.memory_limiter.default.input]
-    logs    = [otelcol.processor.memory_limiter.default.input]
+    logs    = [otelcol.processor.transform.logs_otlp.input]
     traces  = [otelcol.processor.filter.ruido.input]
+  }
+}
+
+otelcol.processor.transform "logs_otlp" {
+  error_mode = "ignore"
+
+  log_statements {
+    context    = "log"
+    statements = [
+      `set(attributes["level"], "error") where severity_number >= SEVERITY_NUMBER_ERROR`,
+      `set(attributes["level"], "warn") where severity_number >= SEVERITY_NUMBER_WARN and severity_number < SEVERITY_NUMBER_ERROR`,
+      `set(attributes["level"], "info") where severity_number >= SEVERITY_NUMBER_INFO and severity_number < SEVERITY_NUMBER_WARN`,
+      `set(attributes["level"], "debug") where severity_number > SEVERITY_NUMBER_UNSPECIFIED and severity_number < SEVERITY_NUMBER_INFO`,
+      `set(attributes["level"], "info") where attributes["level"] == nil`,
+      `set(attributes["job_id"], attributes["job"]) where attributes["job"] != nil`,
+      `set(attributes["error"], "[redactado]") where resource.attributes["service.name"] == "l2m-worker" and attributes["error"] != nil and IsMatch(body.string, "traducción fallida|proyecto fallido")`,
+      `replace_pattern(body.string, "[A-Za-z0-9._%+-]+(@|%40)[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "[email]")`,
+      `replace_pattern(body.string, "://[^/\\s:@\"]*:[^/\\s@\"]+@", "://[credenciales]@")`,
+      `replace_pattern(body.string, "(?i)bearer\\s+[A-Za-z0-9._~+/=-]+", "[token]")`,
+      `replace_pattern(body.string, "(?i)((?:token|password|passwd|secret|api[_-]?key)[\"']?\\s*[=:]\\s*[\"']?)[^\\s\"'&,;]+", "${1}[secreto]")`,
+      `replace_pattern(body.string, "glc_[A-Za-z0-9+/=_-]+", "[token]")`,
+      `replace_all_patterns(attributes, "value", "[A-Za-z0-9._%+-]+(@|%40)[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "[email]")`,
+      `replace_all_patterns(attributes, "value", "://[^/\\s:@]*:[^/\\s@]+@", "://[credenciales]@")`,
+      `replace_all_patterns(attributes, "value", "(?i)bearer\\s+[A-Za-z0-9._~+/=-]+", "[token]")`,
+    ]
+  }
+
+  output {
+    logs = [otelcol.processor.memory_limiter.default.input]
   }
 }
 
@@ -152,6 +181,17 @@ loki.process "contenedores" {
     source              = "propio"
     value               = "no"
     drop_counter_reason = "contenedor_ajeno"
+  }
+
+  stage.template {
+    source   = "por_otlp"
+    template = `{{ $s := "" }}{{ with .servicio }}{{ $s = . }}{{ end }}{{ if and (eq "` + coalesce(sys.env("L2M_LOGS_OTLP"), "false") + `" "true") (or (eq $s "api") (eq $s "worker")) }}si{{ else }}no{{ end }}`
+  }
+
+  stage.drop {
+    source              = "por_otlp"
+    value               = "si"
+    drop_counter_reason = "enviado_por_otlp"
   }
 
   stage.timestamp {

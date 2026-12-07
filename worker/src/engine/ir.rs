@@ -138,6 +138,7 @@ pub struct Method {
 pub struct Class {
     pub display: String,
     pub base: Option<ClassId>,
+    pub interface: bool,
     pub fields: Vec<VarId>,
     pub field_visibility: Vec<Visibility>,
     pub methods: Vec<RoutineId>,

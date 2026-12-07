@@ -65,7 +65,7 @@ Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, último registr
 | horse | 193 | 90,7 % | 0,15 |
 | delphimvcframework | 359 | 93,0 % | 0,10 |
 
-En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa interfaces, genéricos, eventos y RTTI, que quedan como `TODO`. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
+En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa genéricos de la RTL, interfaces múltiples, eventos y RTTI, que quedan como `TODO`. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
 
 ## Qué encontró
 
@@ -85,10 +85,14 @@ Los reproductores se escribieron desde cero (de 6 a 25 líneas, sin código de t
 
 ## COBOL: CALL, funciones intrínsecas y cadenas
 
-- `CALL "PROG" USING …` en archivo suelto genera un stub con el nombre del programa llamado, que recibe los campos y falla al ejecutarse, con `COBOL-CALL-MISSING`. En modo proyecto enlaza el módulo real.
+- `CALL "PROG" USING …` en archivo suelto genera un stub con el nombre del programa llamado, que recibe los campos y falla al ejecutarse, con `COBOL-CALL-MISSING`. En modo proyecto enlaza el módulo real. `CALL` con el nombre en una variable se despacha entre los programas posibles en modo proyecto ([Motor](motor.md#reglas)). En los proyectos del corpus hay 2 y los dos llaman a programas que no están en el proyecto, así que las cifras no cambian.
 - `COBOL-FUNCTION`: CURRENT-DATE, UPPER-CASE, LOWER-CASE, LENGTH, TRIM, NUMVAL, MOD, REM, INTEGER, INTEGER-PART, MAX, MIN, ABS, REVERSE, ORD, CHAR y SQRT. RANDOM y las desconocidas quedan como `TODO`.
 - `COBOL-STRING`: `STRING` con `DELIMITED BY`, `WITH POINTER` y `ON OVERFLOW`; `UNSTRING` con un delimitador.
 - La modificación de referencia `X(inicio:largo)` se traduce en lectura, también sobre el resultado de una función.
+
+## COBOL: COPY REPLACING
+
+En modo proyecto, `COPY … REPLACING` se aplica al expandir el copybook ([Arquitectura](arquitectura.md#modo-proyecto)). Con el motor 3.0.5 quedaban 403 avisos de reemplazo sin aplicar en los proyectos del corpus; con 3.0.6 quedan 0. Las sentencias traducidas en los proyectos que terminan pasaron de 13 231 a 13 464, y el proyecto `tests` de CobolCraft subió de 0,680 a 0,756 de cobertura. En zopeneditor la cobertura bajó un poco (0,758 a 0,746 en `sam`) porque ahora se reconocen más sentencias de los copybooks reemplazados, no porque se traduzcan menos. Ningún estado cambió: los proyectos de NIST y de `src/` de CobolCraft, que son los que más usan `REPLACING`, siguen fuera por el límite de archivos.
 
 ## Clases Delphi
 
@@ -104,7 +108,23 @@ Se traducen clases simples: herencia simple, secciones de visibilidad, campos, `
 
 `inherited` es siempre una llamada estática. El constructor corre sobre un objeto con todos los campos ya inicializados, así que un virtual llamado desde el constructor despacha a la clase real, como en Delphi.
 
-Quedan como `TODO` con `DELPHI-CLASS`: interfaces, genéricos, `class of`, métodos de clase, eventos, `is`/`as`, propiedades indexadas, sobrecarga, records con métodos y métodos que escriben variables globales. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
+### Interfaces y genéricos
+
+Una interfaz (`IFoo = interface … end`, con o sin GUID) se traduce como la raíz abstracta de las clases que la implementan. Una clase la implementa con `class(TInterfacedObject, IFoo)` o `class(IFoo)`; sus métodos que coinciden por nombre pasan a ser `override` públicos. `IInterface`, `IUnknown` e `IInvokable` se ignoran, y `TInterfacedObject` cuenta como `TObject`.
+
+| Destino | Interfaz |
+| --- | --- |
+| Java | `interface IFoo` y `class Foo implements IFoo` |
+| Python | `class IFoo(abc.ABC)` con `@abc.abstractmethod` |
+| Node | Clase base con métodos que lanzan error; JavaScript no tiene interfaces |
+| Go | `struct` raíz más la interfaz nativa `IFooVirtual` que usa el despacho |
+| Rust | La misma `struct` por jerarquía con despacho por etiqueta; no se genera un `trait` |
+
+Una clase genérica (`TCaja<T> = class`) se instancia por cada uso concreto del programa (`TCaja<Integer>` da `CajaInteger`, `TPar<string>` da `ParString`). Se copia la clase y sus métodos con el tipo sustituido; es la monomorfización que hace un compilador. Hay un tope de 64 instancias por archivo. Los genéricos de la RTL (`TList<T>`, `TDictionary<K,V>`), los métodos genéricos (`function Foo<T>`), las restricciones que dependen del tipo y una clase genérica sin usos concretos siguen como `TODO`.
+
+Con el motor 3.0.8 la cobertura de horse pasó de 0,145 a 0,161 y la de DMVCFramework de 0,096 a 0,110; en los proyectos de horse se traducen entre 26 y 38 sentencias más. Los avisos `DELPHI-CLASS` por interfaces bajaron de 285 a 127 (en Java); los que quedan son clases con varias interfaces, que es lo común en esos repos. Ningún estado cambió y no hay pánicos.
+
+Quedan como `TODO` con `DELPHI-CLASS`: una clase que implementa varias interfaces o que hereda de una clase e implementa interfaces, `class of`, métodos de clase, eventos, `is`/`as`, propiedades indexadas, sobrecarga, records con métodos y métodos que escriben variables globales. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
 
 ## SQL embebido
 
@@ -132,6 +152,64 @@ Lo no traducido queda como `TODO(legacy2modern): CODIGO (linea N)` con la senten
 
 CICS, IMS/DLI, MQ, BMS y JCL en COBOL; VCL/FMX, COM y RTTI en Delphi. Aparecen en el corpus y bajan los números.
 
+## CICS e IMS/DLI: evaluación
+
+Hoy cada bloque `EXEC CICS` o `EXEC DLI` queda como `TODO` con `COBOL-UNKNOWN` ("Bloque EXEC no SQL"). Antes de escribir una capa de traducción se midió cuánto pesan en el corpus y cuánto subiría la cobertura.
+
+### Cuántos hay
+
+Sentencias completas `EXEC … END-EXEC` fuera de comentarios, en todos los `.cbl`, `.cob` y `.cpy` descargados (`make exec`, 2026-12-06):
+
+| Repo | Archivos COBOL | Con CICS | `EXEC CICS` | Con DLI | `EXEC DLI` |
+| --- | --- | --- | --- | --- | --- |
+| carddemo | 106 | 25 | 240 | 4 | 26 |
+| proleap-tests | 829 | 6 | 16 | 0 | 0 |
+| cobol-programming-course | 32 | 0 | 0 | 0 | 0 |
+| zopeneditor-sample | 13 | 0 | 0 | 0 | 0 |
+| cobolcraft | 268 | 0 | 0 | 0 | 0 |
+
+Verbos en carddemo: `RETURN` 38, `XCTL` 32, `READ` 27, `SEND MAP` 26, `RECEIVE MAP` 21, `SYNCPOINT` 16, `HANDLE ABEND` 10, `SEND TEXT` 9, `STARTBR`/`READPREV`/`ENDBR` 6 cada uno, `ASKTIME`/`FORMATTIME`/`SEND FROM`/`ABEND`/`REWRITE` 5 cada uno, `READNEXT` 4, `RETRIEVE` y `WRITE` 3, y 8 más con 1 o 2. De DLI: `SCHD` 6, `GNP` 5, `TERM` 4, `GU` 3, `DLET`/`REPL`/`ISRT` 2, `GN` y `CHKP` 1. En proleap son 6 programas de prueba del parser con `RETURN`, `RECEIVE INTO` y `SEND FROM`. Solo 8 de los 38 `RETURN` de carddemo van sin opciones; el resto lleva `TRANSID` y `COMMAREA`.
+
+### Cuánto pesan
+
+Archivo suelto, destino `java`, carddemo:
+
+- los 8 archivos de carddemo que no terminan son programas CICS, pero fallan por el límite de 64 KiB o 5000 líneas, no por CICS;
+- de los 36 que terminan, 17 usan CICS; su cobertura media es 0,586 contra 0,666 del repo;
+- los bloques EXEC no SQL son 136 de 7404 sentencias (1,8 %). Si se tradujeran todos, la cobertura media de carddemo pasaría de 0,666 a 0,685. Es el techo: ninguna otra cifra del corpus cambia.
+
+Lo que más baja la cobertura de esos programas es otra cosa: los copybooks BMS (`cpy-bms/`) y `DFHCOMMAREA`, que en archivo suelto dan `COBOL-UNDECLARED`, y el acceso a archivos (`COBOL-FILE-IO`).
+
+### Subconjunto y equivalente en cada destino
+
+Si se implementa, este es el orden propuesto. Cada fila necesita algo que hoy el motor no tiene: un runtime inyectado, como el de SQL.
+
+| CICS | Java | Node | Python | Go | Rust |
+| --- | --- | --- | --- | --- | --- |
+| `RETURN` sin opciones | `return` de `run()` (como `GOBACK`) | `return` | `return` | `return` | `return` |
+| `RETURN TRANSID COMMAREA` | `Transacciones.siguiente(transid, commarea)` inyectado | `useTransacciones(t)` | `use_transacciones(t)` | interfaz `Transacciones` | trait `Transacciones` |
+| `LINK PROGRAM COMMAREA` | Llamada al módulo, como `CALL USING` | Igual | Igual | Igual | Igual |
+| `XCTL PROGRAM COMMAREA` | Llamada al módulo seguida de `return` | Igual | Igual | Igual | Igual |
+| `READ`/`WRITE`/`REWRITE`/`DELETE` `FILE RIDFLD` | Repositorio por archivo inyectado (`Optional<T> read(key)`) | `async read(key)` | `read(key) -> T \| None` | `Read(key) (T, bool, error)` | `fn read(&self, key) -> Result<Option<T>>` |
+| `STARTBR`/`READNEXT`/`READPREV`/`ENDBR` | Iterador del repositorio | Iterador asíncrono | Generador | Cursor | `Iterator` |
+| `SYNCPOINT` | `commit()` de la conexión inyectada de SQL | Igual | Igual | Igual | Igual |
+| `ASKTIME`/`FORMATTIME` | `java.time` | `Date` | `datetime` | `time` | `std::time` y formateo propio |
+| `ABEND`, `HANDLE ABEND` | Excepción y `try` | `throw` | `raise` | `panic` y `recover` | `panic!` |
+| `RESP`/`DFHRESP` | Código devuelto por el runtime | Igual | Igual | Igual | Igual |
+| `SEND`/`RECEIVE MAP`, `SEND TEXT` | Sin equivalente: es la pantalla 3270 (BMS) | | | | |
+
+`EXEC DLI` (`GU`, `GN`, `GNP`, `ISRT`, `REPL`, `DLET`) recorre una base jerárquica IMS. Su equivalente sería un repositorio por segmento con la posición del recorrido, más `SCHD`/`TERM` como apertura y cierre de la sesión. Aparece en 4 archivos de un solo repo.
+
+### Decisión
+
+No se implementa por ahora; queda documentado. Razones:
+
+- el techo medido es +0,019 de cobertura media en un solo repo, y no cambia ningún estado `ok`;
+- GnuCOBOL no trae traductor CICS ni IMS, así que la prueba de equivalencia no puede ejecutar el original: lo traducido no se podría verificar byte a byte, que es el criterio de todo lo demás del motor;
+- el único subconjunto sin runtime (`RETURN` sin opciones) son 8 sentencias.
+
+Se retoma si entra al corpus código CICS con más peso, o si se agrega un runtime de transacciones y archivos con dobles de prueba, como el de SQL. Las cifras se recalculan con `make exec` y `make run ONLY=carddemo TARGETS=java`.
+
 ## Cómo repetirlo
 
 En un servidor Linux con Docker:
@@ -148,6 +226,7 @@ make clean-repos
 | `make fetch` | Descarga y sanea los repos en `CORPUS_DIR` (por defecto `$HOME/l2m-corpus/repos`); no repite si el SHA ya está |
 | `make run` | Traduce todo y deja `out/corpus-report.md` y `out/corpus.json` |
 | `make run ONLY=horse TARGETS=java,python` | Un repo o algunos destinos |
+| `make exec` | Cuenta `EXEC CICS` y `EXEC DLI` por repo y por verbo, fuera de comentarios |
 | `make reduce FILE=… SOURCE=cobol TARGET=java KIND=panic SIGNATURE=…` | Reduce por líneas una entrada que cause pánico o timeout |
 | `make clean-repos` | Borra los repos desde un contenedor (son del uid 10001) |
 
@@ -183,6 +262,6 @@ Cada entrada del catálogo trae, además de `id`, `sourceLanguage`, `title` y `f
 
 Por qué el commit fijo: el código que se muestra y se traduce es exactamente el que se midió en el corpus, el SHA-256 impide que cambie sin que nadie lo note y el resultado es reproducible.
 
-Por qué no se aceptan URLs arbitrarias: descargar lo que pide el usuario convertiría al worker en un cliente HTTP controlado desde afuera (SSRF hacia la red interna o los metadatos de la nube), permitiría tars enormes o bombas de compresión y traería contenido sin licencia revisada. Con la lista fija nada se descarga en tiempo de ejecución.
+Por qué no se aceptan URLs arbitrarias: descargar lo que pide el usuario convertiría al worker en un cliente HTTP controlado desde afuera (SSRF hacia la red interna o los metadatos de la nube), permitiría tars enormes o bombas de compresión y traería contenido sin licencia revisada. Con la lista fija nada se descarga en tiempo de ejecución. El modelo de amenazas, el diseño que haría falta (solo `codeload.github.com`, IP fijada y filtrada, sin redirecciones, topes y licencia) y la decisión de no hacerlo por ahora están en [Seguridad, R14](seguridad.md#r14-urls-de-repos-públicos).
 
 Para cambiar la selección: editar `catalogo` en el manifiesto (solo proyectos que ya den `ok` en el corpus), correr `make -C tools/corpus catalogo` y reconstruir el worker (`docker compose build worker`). Si GitHub cambia el tar de un commit, la construcción falla por el SHA-256; `make catalogo` lo vuelve a fijar después de revisar el cambio.

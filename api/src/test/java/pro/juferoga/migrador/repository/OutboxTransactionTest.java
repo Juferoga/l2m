@@ -34,7 +34,7 @@ class OutboxTransactionTest {
 
     @Test
     void jobEventAndOutboxRowAreCommittedTogether() {
-        jobs.insert(job("20261205-00000000000000a1"), "ana", List.of(event("20261205-00000000000000a1")),
+        jobs.insert(job("20261205-00000000000000a1"), "ana", true, List.of(event("20261205-00000000000000a1")),
                 OutboxMessage.file("20261205-00000000000000a1", "00-abc-def-01"), null);
 
         assertEquals(1, database.count("SELECT COUNT(*) FROM migration_job"));
@@ -44,11 +44,21 @@ class OutboxTransactionTest {
     }
 
     @Test
+    void retainFlagIsPersisted() {
+        jobs.insert(job("20261205-00000000000000e5"), "ana", false, List.of(), null, null);
+        projects.insert(project("P20261205-00000000000000f6"), "ana", "0".repeat(64), "[]", true, List.of(), null,
+                null);
+
+        assertEquals(1, database.count("SELECT COUNT(*) FROM migration_job WHERE retain = FALSE"));
+        assertEquals(1, database.count("SELECT COUNT(*) FROM project_job WHERE retain = TRUE"));
+    }
+
+    @Test
     void failingOutboxInsertLeavesNoJobAndNoEvents() {
         database.execute("INSERT INTO job_outbox (job_id, kind, created_at, available_at) "
                 + "VALUES ('20261205-00000000000000b2', 'file', NOW(), NOW())");
 
-        assertThrows(DataAccessException.class, () -> jobs.insert(job("20261205-00000000000000b2"), "ana",
+        assertThrows(DataAccessException.class, () -> jobs.insert(job("20261205-00000000000000b2"), "ana", true,
                 List.of(event("20261205-00000000000000b2")), OutboxMessage.file("20261205-00000000000000b2", null), null));
 
         assertEquals(0, database.count("SELECT COUNT(*) FROM migration_job"));
@@ -61,7 +71,7 @@ class OutboxTransactionTest {
         database.execute("DROP TABLE job_outbox");
 
         assertThrows(DataAccessException.class, () -> projects.insert(project("P20261205-00000000000000c3"), "ana",
-                "0".repeat(64), "[]", List.of(event("P20261205-00000000000000c3")),
+                "0".repeat(64), "[]", true, List.of(event("P20261205-00000000000000c3")),
                 OutboxMessage.project("P20261205-00000000000000c3", null), null));
 
         assertEquals(0, database.count("SELECT COUNT(*) FROM project_job"));
@@ -70,7 +80,7 @@ class OutboxTransactionTest {
 
     @Test
     void cacheHitsAreStoredWithoutOutboxRow() {
-        projects.insert(project("P20261205-00000000000000d4"), "ana", "0".repeat(64), "[]",
+        projects.insert(project("P20261205-00000000000000d4"), "ana", "0".repeat(64), "[]", true,
                 List.of(event("P20261205-00000000000000d4")), null, null);
 
         assertEquals(1, database.count("SELECT COUNT(*) FROM project_job"));

@@ -6,14 +6,14 @@ Esta es la única página con cifras. El resto de la documentación enlaza aquí
 
 | Cifra | Valor | Fuente |
 | --- | --- | --- |
-| Versión del motor | 3.0.5 | `worker/Cargo.toml` |
+| Versión del motor | 3.0.8 | `worker/Cargo.toml` |
 | Reglas de migración | 24 (14 COBOL, 10 Delphi) | `RULES` en `worker/src/engine/rules.rs` |
-| Códigos de warning | 21 | `CODES` en el mismo archivo |
+| Códigos de warning | 22 | `CODES` en el mismo archivo |
 | Destinos | Java, Node, Python, Go y Rust | `worker/src/engine/emit/` |
-| Pruebas | API 294, worker 121, front 183 | `progreso.json`, clave `pruebas` |
-| Casos golden | 46 casos por 5 destinos | `worker/tests/fixtures/` |
-| Equivalencia por archivo | 90/90 (18 programas por 5 destinos) | clave `equivalenciaArchivos` |
-| Equivalencia por proyecto | 10/10 (2 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
+| Pruebas | API 323, worker 143, front 187 | `progreso.json`, clave `pruebas` |
+| Casos golden | 47 casos por 5 destinos, más 2 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
+| Equivalencia por archivo | 95/95 (19 programas por 5 destinos) | clave `equivalenciaArchivos` |
+| Equivalencia por proyecto | 20/20 (4 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
 | Corpus, archivo suelto | 1305 de 1568 archivos sin error (83,2 %), 0 pánicos, 0 timeouts | clave `corpus` |
 | Corpus, proyectos | 47 de 52; los otros 5 superan los límites de tamaño | clave `corpus` |
 | Caos | 200 jobs, 0 perdidos, 0 procesados dos veces | clave `robustez` |
@@ -26,9 +26,9 @@ Las pruebas se cuentan como casos ejecutados, no como anotaciones: un `@Paramete
 | Prueba | Dónde | Qué demuestra |
 | --- | --- | --- |
 | Unitarias del lexer, parser, nombres y emisores | `worker/src/engine/**` | Cada pieza por separado |
-| Golden | `worker/tests/golden.rs`, `worker/tests/fixtures/` | La salida exacta no cambia sin querer; cada regla tiene su caso |
-| Entradas hostiles y tipo fuzz | `worker/tests/robustness.rs`, `hostile.rs` | 3000 entradas basura y samples mutados sin pánico; un `TODO` no puede inyectar código |
-| Compilación de lo generado | `worker/tests/compile_check.rs` | Lo generado compila en los cinco destinos |
+| Golden | `worker/tests/golden.rs`, `worker/tests/fixtures/`; proyectos en `project_golden.rs` y `worker/tests/proyectos/` | La salida exacta no cambia sin querer; cada regla tiene su caso |
+| Entradas hostiles y tipo fuzz | `worker/tests/robustness.rs`, `hostile.rs` | 3000 entradas basura y samples mutados sin pánico; un `TODO` no puede inyectar código. Las de `hostile.rs` que ejecutan en los cinco destinos son `#[ignore]` y corren en el job `equivalence` de CI |
+| Compilación de lo generado | `worker/tests/compile_check.rs` | Lo generado compila en los cinco destinos. Es `#[ignore]`: corre en el job `equivalence` de CI con `cargo test -- --ignored` |
 | Idempotencia y lease | `worker/tests/idempotency.rs`, con MySQL y Valkey reales | Un mensaje duplicado se ejecuta una vez |
 | API | `api/src/test/` | Validación, límites, roles, outbox, idempotencia, correos, zip hostiles |
 | Front | `front/` (`npm test`) | Interceptores, guardas, errores HTTP, sondeo y páginas |
@@ -85,9 +85,9 @@ Timeouts de 180 s por compilación y 30 s por ejecución. Como `/work/out` desap
 `make equivalence-projects` (`projects.py`) hace lo mismo con los proyectos completos: migra la carpeta con `migrador-worker project`, compila y ejecuta lo generado y lo compara con `expected-output.txt`, que es la salida real del original. En Java, un `main` pequeño crea los beans por constructor e inyecta las dependencias por tipo, como haría Spring.
 
 ```bash
-make equivalence                 # 18 programas por 5 destinos
+make equivalence                 # 19 programas por 5 destinos
 make equivalence ONLY=DESAFIO    # un programa
-make equivalence-projects        # cooperativa-cobol y facturacion-delphi
+make equivalence-projects        # cooperativa-cobol, facturacion-delphi, transferencias-cobol y despacho-cobol
 make -C tools/equivalence shell  # bash dentro del sandbox
 ```
 
@@ -119,6 +119,9 @@ Después vinieron Rust como destino, `GRANDES.cbl` (montos de 17 dígitos), `TRU
 | 3.0.0 | 70/70 | 10/10 | Decimales exactos en todos los destinos |
 | 3.0.3 | 80/80 | 10/10 | Funciones intrínsecas y cadenas |
 | 3.0.4 | 90/90 | 10/10 | Clases y polimorfismo en Delphi |
+| 3.0.6 | 90/90 | 15/15 | `COPY REPLACING` en modo proyecto (`transferencias-cobol`) |
+| 3.0.7 | 90/90 | 20/20 | `CALL` dinámico en modo proyecto (`despacho-cobol`) |
+| 3.0.8 | 95/95 | 20/20 | Interfaces y clases genéricas en Delphi (`INTERFACES.pas`) |
 
 ### Decimales
 
@@ -128,7 +131,7 @@ Al guardar, COBOL trunca los dígitos altos (`PIC 9(3)` con 1000 queda en 000). 
 
 ### Código generado hostil
 
-Las marcas `TODO(legacy2modern)` copian texto del original a un comentario. `javac` interpreta `\u000a` incluso en comentarios, así que ese texto se limita a ASCII imprimible y se neutralizan `\` y `*/`. Los literales escapan controles y caracteres bidi. `-(-x)` nunca sale como `--x`. Los nombres que generan los emisores (`fitPic`, `roundDiv`, `big`, `logging`...) están reservados. El modo proyecto tiene presupuesto de tokens expandidos y de tamaño de salida. `worker/tests/hostile.rs` ejecuta fixtures adversarios en los cinco destinos y verifica que no aparezca `PWNED` y que las cinco salidas coincidan.
+Las marcas `TODO(legacy2modern)` copian texto del original a un comentario. `javac` interpreta `\u000a` incluso en comentarios, así que ese texto se limita a ASCII imprimible y se neutralizan `\` y `*/`. Los literales escapan controles y caracteres bidi. `-(-x)` nunca sale como `--x`. Los nombres que generan los emisores (`fitPic`, `roundDiv`, `big`, `logging`...) están reservados. El modo proyecto tiene presupuesto de tokens expandidos y de tamaño de salida. `worker/tests/hostile.rs` ejecuta fixtures adversarios en los cinco destinos y verifica que no aparezca `PWNED` y que las cinco salidas coincidan. Esas pruebas son `#[ignore]` porque necesitan los cinco toolchains; el job `equivalence` de CI las corre con `cargo test -- --ignored` en el stage `ignoradas` de `tools/legacy-runner/Dockerfile`, con los mismos paquetes de Debian que la imagen del runner.
 
 ### Agregar un sample
 

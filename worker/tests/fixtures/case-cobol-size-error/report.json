@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Trunca.java",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -98,7 +98,7 @@
   },
   "node": {
     "fileName": "trunca.mjs",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -195,7 +195,7 @@
   },
   "python": {
     "fileName": "trunca.py",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -292,7 +292,7 @@
   },
   "go": {
     "fileName": "trunca.go",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -389,7 +389,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {

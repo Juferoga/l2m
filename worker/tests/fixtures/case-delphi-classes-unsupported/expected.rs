@@ -1,12 +1,27 @@
 #![allow(dead_code)]
 
-// TODO(legacy2modern): DELPHI-CLASS IFigura = interface function Area : Integer; end;
 // TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N : Integer);
 // TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N, M : Integer);
 // TODO(legacy2modern): DELPHI-CLASS class function TContador.Nuevo : TContador;
 
 use std::cell::RefCell;
 use std::rc::Rc;
+
+#[derive(Clone, Copy)]
+enum IFiguraKind {
+    IFigura,
+}
+
+struct IFigura {
+    class_kind: IFiguraKind,
+}
+
+impl IFigura {
+    fn area(this: &Rc<RefCell<IFigura>>) -> i64 {
+        let _ = this;
+        panic!("llamada a un método abstracto")
+    }
+}
 
 struct Contador {
     valor: i64,

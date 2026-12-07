@@ -2,6 +2,8 @@ use std::collections::{HashMap, HashSet};
 
 use super::*;
 
+const IMPLICIT_INTERFACES: &[&str] = &["iinterface", "iunknown", "iinvokable"];
+
 fn visibility(vis: Vis) -> Visibility {
     match vis {
         Vis::Private => Visibility::Private,
@@ -30,6 +32,7 @@ impl Lower<'_> {
             self.program.classes.push(Class {
                 display: name.clone(),
                 base,
+                interface: def.interface,
                 fields: Vec::new(),
                 field_visibility: Vec::new(),
                 methods: Vec::new(),
@@ -41,20 +44,61 @@ impl Lower<'_> {
         }
     }
 
+    fn is_interface(&self, name: &str) -> Option<ClassId> {
+        self.class_keys
+            .get(&name.to_ascii_lowercase())
+            .copied()
+            .filter(|id| self.program.class(*id).interface)
+    }
+
     pub(super) fn class_base(&self, def: &ast::ClassDef) -> Result<Option<ClassId>, String> {
-        if def.extra > 0 {
-            return Err("implementa interfaces, que no se traducen".into());
+        let mut base = def.base.clone();
+        let mut interfaces = def.interfaces.clone();
+        if !def.interface
+            && let Some(first) = &base
+            && (self.is_interface(first).is_some()
+                || IMPLICIT_INTERFACES.contains(&first.to_ascii_lowercase().as_str()))
+        {
+            interfaces.insert(0, first.clone());
+            base = None;
         }
-        let Some(base) = &def.base else {
-            return Ok(None);
+        interfaces
+            .retain(|name| !IMPLICIT_INTERFACES.contains(&name.to_ascii_lowercase().as_str()));
+        let base = match base {
+            None => None,
+            Some(base) => {
+                let key = base.to_ascii_lowercase();
+                let implicit = if def.interface {
+                    IMPLICIT_INTERFACES.contains(&key.as_str())
+                } else {
+                    matches!(key.as_str(), "tobject" | "tinterfacedobject")
+                };
+                if implicit {
+                    None
+                } else {
+                    match self.class_keys.get(&key) {
+                        Some(id) if self.program.class(*id).interface == def.interface => Some(*id),
+                        _ if def.interface => {
+                            return Err(format!(
+                                "hereda de la interfaz {base}, que no está en el programa"
+                            ));
+                        }
+                        _ => {
+                            return Err(format!(
+                                "hereda de {base}, que no es una clase traducible"
+                            ));
+                        }
+                    }
+                }
+            }
         };
-        let key = base.to_ascii_lowercase();
-        if key == "tobject" {
-            return Ok(None);
-        }
-        match self.class_keys.get(&key) {
-            Some(id) => Ok(Some(*id)),
-            None => Err(format!("hereda de {base}, que no es una clase traducible")),
+        match interfaces.as_slice() {
+            [] => Ok(base),
+            [single] if base.is_none() => match self.is_interface(single) {
+                Some(id) => Ok(Some(id)),
+                None => Err(format!("implementa {single}, que no es una interfaz del programa")),
+            },
+            _ => Err("implementa varias interfaces o hereda de una clase e implementa interfaces, que no se traducen".into()),
         }
     }
 
@@ -314,6 +358,13 @@ impl Lower<'_> {
         }
         let base = self.program.class(class).base;
         let found = base.and_then(|base| self.find_method(base, &key));
+        let implements = found.filter(|id| {
+            self.program.is_virtual(*id)
+                && self
+                    .program
+                    .method(*id)
+                    .is_some_and(|method| self.program.class(method.class).interface)
+        });
         let kind = match decl.kind {
             RoutineKind::Constructor => MethodKind::Constructor,
             RoutineKind::Destructor => MethodKind::Destructor,
@@ -325,6 +376,9 @@ impl Lower<'_> {
                 None => (Dispatch::Virtual, None),
             },
             MethodKind::Constructor | MethodKind::Destructor => (Dispatch::Static, None),
+            MethodKind::Plain if implements.is_some() && !self.program.class(class).interface => {
+                (Dispatch::Override, implements)
+            }
             MethodKind::Plain if decl.is_override => {
                 match found.filter(|id| self.program.is_virtual(*id)) {
                     Some(parent) => (Dispatch::Override, Some(parent)),
@@ -373,7 +427,11 @@ impl Lower<'_> {
                 dispatch,
                 is_abstract: decl.is_abstract,
                 overrides,
-                visibility: visibility(decl.vis),
+                visibility: if implements.is_some() {
+                    Visibility::Public
+                } else {
+                    visibility(decl.vis)
+                },
             },
         );
         self.program.classes[class.0].methods.push(id);

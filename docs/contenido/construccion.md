@@ -1,8 +1,10 @@
 # Cómo se construyó
 
-<p class="l2m-eyebrow">Nueve pasos del motor · 2.0.0 → 3.0.5</p>
+<p class="l2m-eyebrow">Doce pasos del motor · 2.0.0 → 3.0.8</p>
 
-Legacy2Modern creció en nueve pasos del motor, y cada uno se midió igual que el anterior. El arnés diferencial compara la salida del programa original con la de su traducción, las suites del API (Java), del worker (Rust) y del front (Angular) cuentan las pruebas, y un corpus de repositorios públicos dice cuánto código real se reconoce.
+Legacy2Modern creció en doce pasos del motor, y cada uno se midió igual que el anterior. El arnés diferencial compara la salida del programa original con la de su traducción, las suites del API (Java), del worker (Rust) y del front (Angular) cuentan las pruebas, y un corpus de repositorios públicos dice cuánto código real se reconoce.
+
+Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 6 de diciembre se organizaron en commits y PR ([Sobre el historial](https://github.com/Juferoga/l2m#sobre-el-historial)). Los pasos 10 a 12 entraron cada uno por su PR.
 
 ## Paso a paso
 
@@ -118,6 +120,43 @@ Legacy2Modern creció en nueve pasos del motor, y cada uno se midió igual que e
 <p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Carga</span>Con k6 en un generador aparte contra el servidor de pruebas, la caché fría sube de 46,6 a 278,3 trabajos/s al llevar la concurrencia del worker de 1 a 16, sin trabajos fallidos. Con caché caliente, 389 peticiones/s sin errores.</p>
 </div>
 </li>
+<li class="l2m-paso">
+<div class="l2m-paso__marca"><span class="l2m-paso__n">Paso 10</span><span class="l2m-paso__v">3.0.6</span></div>
+<div class="l2m-paso__cuerpo">
+<p class="l2m-paso__frase"><code>COPY … REPLACING</code> se aplica al expandir el copybook en modo proyecto: pseudo-texto, palabras y literales, <code>LEADING</code> y <code>TRAILING</code>, y etiquetas <code>:TAG:</code> dentro de nombres y de <code>PIC</code>. Entra el proyecto <code>transferencias-cobol</code>, que con el motor 3.0.5 daba 0 de 5 (<a href="https://github.com/Juferoga/l2m/pull/97">#97</a>).</p>
+<ul class="l2m-paso__cifras">
+<li><span>Archivos</span><strong>90/90</strong><em>=</em></li>
+<li><span>Proyectos</span><strong>15/15</strong><em>+5</em></li>
+<li><span>Rust</span><strong>131</strong><em>+17</em></li>
+<li><span>Angular</span><strong>183</strong><em>+5</em></li>
+</ul>
+<p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Corpus</span>Los avisos de <code>REPLACING</code> sin aplicar bajan de 403 a 0 y las sentencias traducidas en proyectos suben de 13 231 a 13 464, sin cambiar ningún estado.</p>
+</div>
+</li>
+<li class="l2m-paso">
+<div class="l2m-paso__marca"><span class="l2m-paso__n">Paso 11</span><span class="l2m-paso__v">3.0.7</span></div>
+<div class="l2m-paso__cuerpo">
+<p class="l2m-paso__frase"><code>CALL</code> dinámico en modo proyecto. Si la variable solo recibe literales, el <code>CALL</code> se despacha entre esos programas; si no, por tabla entre los programas del proyecto que aceptan esos parámetros, con el warning nuevo <code>COBOL-CALL-DYNAMIC</code>. Entra el proyecto <code>despacho-cobol</code> (<a href="https://github.com/Juferoga/l2m/pull/98">#98</a>).</p>
+<ul class="l2m-paso__cifras">
+<li><span>Archivos</span><strong>90/90</strong><em>=</em></li>
+<li><span>Proyectos</span><strong>20/20</strong><em>+5</em></li>
+<li><span>Rust</span><strong>133</strong><em>+2</em></li>
+<li><span>Códigos de warning</span><strong>22</strong><em>+1</em></li>
+</ul>
+</div>
+</li>
+<li class="l2m-paso">
+<div class="l2m-paso__marca"><span class="l2m-paso__n">Paso 12</span><span class="l2m-paso__v">3.0.8</span></div>
+<div class="l2m-paso__cuerpo">
+<p class="l2m-paso__frase">Interfaces y clases genéricas de Delphi. Una interfaz sale como <code>interface</code> en Java, clase abstracta en Python y Node, interfaz nativa de despacho en Go y despacho por etiqueta en Rust; cada uso concreto de una clase genérica se copia como un tipo propio (<code>TPar&lt;Integer&gt;</code> pasa a <code>ParInteger</code>). Entra <code>INTERFACES.pas</code> al arnés (<a href="https://github.com/Juferoga/l2m/pull/102">#102</a>).</p>
+<ul class="l2m-paso__cifras">
+<li><span>Archivos</span><strong>95/95</strong><em>+5</em></li>
+<li><span>Proyectos</span><strong>20/20</strong><em>=</em></li>
+<li><span>Rust</span><strong>135</strong><em>+2</em></li>
+</ul>
+<p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Corpus</span>La cobertura media de horse pasa de 0,145 a 0,161 y la de DMVCFramework de 0,096 a 0,110; los avisos <code>DELPHI-CLASS</code> por interfaces en Java bajan de 285 a 127.</p>
+</div>
+</li>
 </ol>
 
 Una mejora quedó fuera de un paso concreto: con `PROJECT_FILE_CONCURRENCY=4`, un proyecto sintético de 91 archivos pasa de 287 ms a 142 ms con salida idéntica.
@@ -127,7 +166,7 @@ Una mejora quedó fuera de un paso concreto: con `PROJECT_FILE_CONCURRENCY=4`, u
 Las gráficas leen [`progreso.json`](progreso/progreso.json), el mismo archivo del que salen las cifras de arriba. Pasa el cursor o el foco sobre cada punto para ver el detalle.
 
 <div class="l2m-progreso" data-src="../progreso/progreso.json">
-<p>Las gráficas necesitan JavaScript. Sin él, los datos completos están en <a href="../progreso/progreso.json">progreso.json</a>: la equivalencia de archivos pasó de 15/44 a 90/90, las pruebas de 107 a 586 y el corpus COBOL de 48,8 % a 78,4 % de archivos ok.</p>
+<p>Las gráficas necesitan JavaScript. Sin él, los datos completos están en <a href="https://docs.l2m.juferoga.pro/progreso/progreso.json">progreso.json</a>: la equivalencia de archivos pasó de 15/44 a 95/95, las pruebas de 107 a 653 y el corpus COBOL de 48,8 % a 78,4 % de archivos ok.</p>
 </div>
 
 ## Decisiones
@@ -144,7 +183,7 @@ Las elecciones de arquitectura, con lo que se descartó y por qué.
 | Identidad | oauth2-proxy con Google, registro abierto y roles por admin | Authelia con usuarios en archivo; lista blanca de correos | Los evaluadores no comparten su correo por adelantado |
 | Nube | Una VM en Google Cloud, con Terraform también para Oracle Always Free | AWS con ECS, RDS y ElastiCache | Unos 59 USD al mes, cubiertos por el crédito de prueba, frente a unos 260 USD al mes en AWS; Oracle no tuvo capacidad A1 |
 | Acceso a la VM | Túnel de IAP en Google Cloud (OCI Bastion en Oracle), sin puerto 22 público | SSH directo | Sin superficie SSH expuesta a internet |
-| Correo | Mailtrap por outbox, sin píxel de rastreo | SMTP propio | Plan gratis con dominio verificado (DKIM y DMARC); entrega al menos una vez |
+| Correo | Mailtrap por outbox; las plantillas no traen píxel de rastreo, pero el *open tracking* de la cuenta sigue activo ([Correos](correos.md#privacidad)) | SMTP propio | Plan gratis con dominio verificado (DKIM y DMARC); entrega al menos una vez |
 | TLS | Intercambio híbrido X25519MLKEM768 | Solo X25519 | Tráfico grabado hoy no se descifra con un computador cuántico |
 | Observabilidad | Grafana Alloy hacia Grafana Cloud | Prometheus, Jaeger y Grafana en la VM | Ahorra unos 1,6 GB de RAM en la VM y entra en el plan gratis |
 | Publicación | GitHub con Actions, Pages y GHCR, licencia GPL-2.0-or-later | GitLab | CI, Pages y registro gratis en repos públicos; or-later permite convivir con dependencias Apache-2.0 |

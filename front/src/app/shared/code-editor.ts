@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, effect, inject, input, model, output } from '@angular/core';
+import { CSP_NONCE, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, effect, inject, input, model, output } from '@angular/core';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { bracketMatching, indentOnInput } from '@codemirror/language';
 import { Compartment, EditorState, Prec, StateEffect, StateField } from '@codemirror/state';
@@ -63,6 +63,7 @@ export class CodeEditor implements OnInit {
   readonly submitted = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly nonce = inject(CSP_NONCE);
   private readonly languageSlot = new Compartment();
   private readonly readonlySlot = new Compartment();
   private readonly attributesSlot = new Compartment();
@@ -114,6 +115,7 @@ export class CodeEditor implements OnInit {
             ]),
           ),
           keymap.of([...defaultKeymap, ...historyKeymap]),
+          EditorView.cspNonce.of(this.nonce ?? ''),
           codeTheme,
           flashField,
           this.languageSlot.of(languageExtension(this.language())),

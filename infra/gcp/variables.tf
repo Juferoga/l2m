@@ -108,3 +108,9 @@ variable "run_bootstrap" {
   type        = bool
   default     = false
 }
+
+variable "enable_cd" {
+  description = "Instalar el despliegue continuo (deploy/vm/cd/instalar.sh) en VMs nuevas. No cambia una VM existente: user-data esta en ignore_changes."
+  type        = bool
+  default     = false
+}

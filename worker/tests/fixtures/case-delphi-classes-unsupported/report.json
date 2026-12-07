@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "FueraDeAlcance.java",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -15,8 +15,9 @@
         {
           "id": "DELPHI-VAR",
           "title": "var / const a declaraciones tipadas",
-          "count": 3,
+          "count": 4,
           "lines": [
+            4,
             8,
             10,
             45
@@ -43,8 +44,9 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 5,
+          "count": 6,
           "lines": [
+            5,
             12,
             16,
             19,
@@ -54,12 +56,6 @@
         }
       ],
       "warnings": [
-        {
-          "line": 4,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "La declaración interface IFigura no se traduce"
-        },
         {
           "line": 13,
           "code": "DELPHI-UNKNOWN",
@@ -103,21 +99,21 @@
           "message": "la sobrecarga de métodos no se traduce"
         }
       ],
-      "summary": "8 de 16 sentencias traducidas, 5 reglas, 8 advertencias"
+      "summary": "9 de 16 sentencias traducidas, 5 reglas, 7 advertencias"
     },
     "metrics": {
-      "coverage": 0.5,
-      "warnings": 8,
+      "coverage": 0.5625,
+      "warnings": 7,
       "linesIn": 52,
-      "linesOut": 39,
+      "linesOut": 43,
       "statements": 16,
-      "statementsTranslated": 8,
+      "statementsTranslated": 9,
       "rulesApplied": 5
     }
   },
   "node": {
     "fileName": "fuera-de-alcance.mjs",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -131,8 +127,9 @@
         {
           "id": "DELPHI-VAR",
           "title": "var / const a declaraciones tipadas",
-          "count": 3,
+          "count": 4,
           "lines": [
+            4,
             8,
             10,
             45
@@ -159,8 +156,9 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 5,
+          "count": 6,
           "lines": [
+            5,
             12,
             16,
             19,
@@ -170,12 +168,6 @@
         }
       ],
       "warnings": [
-        {
-          "line": 4,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "La declaración interface IFigura no se traduce"
-        },
         {
           "line": 13,
           "code": "DELPHI-UNKNOWN",
@@ -219,21 +211,21 @@
           "message": "la sobrecarga de métodos no se traduce"
         }
       ],
-      "summary": "8 de 16 sentencias traducidas, 5 reglas, 8 advertencias"
+      "summary": "9 de 16 sentencias traducidas, 5 reglas, 7 advertencias"
     },
     "metrics": {
-      "coverage": 0.5,
-      "warnings": 8,
+      "coverage": 0.5625,
+      "warnings": 7,
       "linesIn": 52,
-      "linesOut": 35,
+      "linesOut": 41,
       "statements": 16,
-      "statementsTranslated": 8,
+      "statementsTranslated": 9,
       "rulesApplied": 5
     }
   },
   "python": {
     "fileName": "fuera_de_alcance.py",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -247,8 +239,9 @@
         {
           "id": "DELPHI-VAR",
           "title": "var / const a declaraciones tipadas",
-          "count": 3,
+          "count": 4,
           "lines": [
+            4,
             8,
             10,
             45
@@ -275,8 +268,9 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 5,
+          "count": 6,
           "lines": [
+            5,
             12,
             16,
             19,
@@ -286,12 +280,6 @@
         }
       ],
       "warnings": [
-        {
-          "line": 4,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "La declaración interface IFigura no se traduce"
-        },
         {
           "line": 13,
           "code": "DELPHI-UNKNOWN",
@@ -335,21 +323,21 @@
           "message": "la sobrecarga de métodos no se traduce"
         }
       ],
-      "summary": "8 de 16 sentencias traducidas, 5 reglas, 8 advertencias"
+      "summary": "9 de 16 sentencias traducidas, 5 reglas, 7 advertencias"
     },
     "metrics": {
-      "coverage": 0.5,
-      "warnings": 8,
+      "coverage": 0.5625,
+      "warnings": 7,
       "linesIn": 52,
-      "linesOut": 34,
+      "linesOut": 41,
       "statements": 16,
-      "statementsTranslated": 8,
+      "statementsTranslated": 9,
       "rulesApplied": 5
     }
   },
   "go": {
     "fileName": "fuera_de_alcance.go",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -363,8 +351,9 @@
         {
           "id": "DELPHI-VAR",
           "title": "var / const a declaraciones tipadas",
-          "count": 3,
+          "count": 4,
           "lines": [
+            4,
             8,
             10,
             45
@@ -391,8 +380,9 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 5,
+          "count": 6,
           "lines": [
+            5,
             12,
             16,
             19,
@@ -402,12 +392,6 @@
         }
       ],
       "warnings": [
-        {
-          "line": 4,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "La declaración interface IFigura no se traduce"
-        },
         {
           "line": 13,
           "code": "DELPHI-UNKNOWN",
@@ -451,21 +435,21 @@
           "message": "la sobrecarga de métodos no se traduce"
         }
       ],
-      "summary": "8 de 16 sentencias traducidas, 5 reglas, 8 advertencias"
+      "summary": "9 de 16 sentencias traducidas, 5 reglas, 7 advertencias"
     },
     "metrics": {
-      "coverage": 0.5,
-      "warnings": 8,
+      "coverage": 0.5625,
+      "warnings": 7,
       "linesIn": 52,
-      "linesOut": 35,
+      "linesOut": 46,
       "statements": 16,
-      "statementsTranslated": 8,
+      "statementsTranslated": 9,
       "rulesApplied": 5
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.5",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -479,8 +463,9 @@
         {
           "id": "DELPHI-VAR",
           "title": "var / const a declaraciones tipadas",
-          "count": 3,
+          "count": 4,
           "lines": [
+            4,
             8,
             10,
             45
@@ -507,8 +492,9 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 5,
+          "count": 6,
           "lines": [
+            5,
             12,
             16,
             19,
@@ -518,12 +504,6 @@
         }
       ],
       "warnings": [
-        {
-          "line": 4,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "La declaración interface IFigura no se traduce"
-        },
         {
           "line": 13,
           "code": "DELPHI-UNKNOWN",
@@ -567,15 +547,15 @@
           "message": "la sobrecarga de métodos no se traduce"
         }
       ],
-      "summary": "8 de 16 sentencias traducidas, 5 reglas, 8 advertencias"
+      "summary": "9 de 16 sentencias traducidas, 5 reglas, 7 advertencias"
     },
     "metrics": {
-      "coverage": 0.5,
-      "warnings": 8,
+      "coverage": 0.5625,
+      "warnings": 7,
       "linesIn": 52,
-      "linesOut": 53,
+      "linesOut": 68,
       "statements": 16,
-      "statementsTranslated": 8,
+      "statementsTranslated": 9,
       "rulesApplied": 5
     }
   }

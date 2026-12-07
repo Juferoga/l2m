@@ -433,12 +433,17 @@ impl Java<'_> {
         let program = self.program;
         let info = program.class(class);
         let name = self.names.class(class).to_string();
-        let modifier = if self.is_abstract_class(class) {
+        let modifier = if info.interface {
+            "interface"
+        } else if self.is_abstract_class(class) {
             "abstract class"
         } else {
             "class"
         };
         let extends = match info.base {
+            Some(base) if program.class(base).interface && !info.interface => {
+                format!(" implements {}", self.names.class(base))
+            }
             Some(base) => format!(" extends {}", self.names.class(base)),
             None => String::new(),
         };
@@ -483,8 +488,13 @@ impl Java<'_> {
                     let ty = self.type_name(&program.var(*param).ty);
                     params.push(format!("{ty} {}", self.names.var(*param)));
                 }
+                let head = if info.interface {
+                    returns
+                } else {
+                    format!("{vis} abstract {returns}")
+                };
                 self.w.line(format!(
-                    "{vis} abstract {returns} {}({});",
+                    "{head} {}({});",
                     self.names.routine(*id),
                     params.join(", ")
                 ));

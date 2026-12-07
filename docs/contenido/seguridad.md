@@ -6,10 +6,10 @@ Legacy2Modern recibe código de terceros, lo guarda y devuelve código nuevo. La
 
 | Categoría | Amenaza | Mitigación principal | Estado |
 | --- | --- | --- | --- |
-| Suplantación | Usar el sistema sin autorización o como otro usuario | oauth2-proxy con Google delante de todo; el API solo cree `Remote-User` si viene del proxy; roles | Implementado en Oracle; falta en el Terraform de AWS |
+| Suplantación | Usar el sistema sin autorización o como otro usuario | oauth2-proxy con Google delante de todo; el API solo cree `Remote-User` si viene del proxy; roles | Implementado en la VM de Google Cloud (`deploy/vm`), donde corre producción; falta en el Terraform de AWS |
 | Manipulación | Alterar jobs o resultados en la base o la caché | Base y Valkey en red interna, Valkey con contraseña, claves de caché por SHA-256 | Falta ACL por usuario en Valkey |
 | Repudio | No saber quién envió qué | Cada job guarda dueño, `trace_id`, fecha y eventos; cambios de rol auditados | Sin proxy todos son `anonymous` |
-| Fuga de información | Código en errores, logs o caché; leer jobs ajenos (IDOR) | Errores sin eco, logs sin contenido, filtro por dueño en SQL, ids de 64 bits | Sin cifrado en reposo on-premise ni retención |
+| Fuga de información | Código en errores, logs o caché; leer jobs ajenos (IDOR) | Errores sin eco, logs sin contenido, filtro por dueño en SQL, ids de 64 bits, retención de 30 días | Sin cifrado en reposo on-premise |
 | Denegación de servicio | Entradas que cuelgan el parser, ráfagas, zips maliciosos | Límites de tamaño, líneas, anidamiento y tiempo; rate limit; DLQ; WAF; lector de zip acotado | Implementado |
 | Elevación de privilegios | Que el código enviado se ejecute en el servidor | El motor no ejecuta; contenedores sin root, de solo lectura, sin capabilities ni salida a internet | Implementado |
 
@@ -21,13 +21,14 @@ Legacy2Modern recibe código de terceros, lo guarda y devuelve código nuevo. La
 | R4 | Denegación de servicio | Rate limit por IP y dueño, timeouts, DLQ, semáforo de subidas |
 | R5 | Cadena de suministro | Lockfiles, imágenes fijadas, runner propio |
 | R6 | Secretos | Variables de entorno, generados al preparar, Secrets Manager |
-| R7 | XSS | CodeMirror, escape de Angular, cabeceras |
-| R8 | Privacidad del código | TLS, cifrado en AWS, TTL de caché |
+| R7 | XSS | CodeMirror, escape de Angular, CSP estricta en scripts con nonce para estilos |
+| R8 | Privacidad del código | TLS, cifrado en AWS, TTL de caché, retención de jobs |
 | R9 | Zip malicioso | Lectura en memoria con conteo real de bytes |
 | R10 | Login abierto | Aislamiento en servidor, cupo por dueño, rol por defecto configurable |
 | R11 | Descifrado futuro | TLS híbrido post-cuántico |
 | R12 | Inyección en correos | Escape HTML y limpieza de una línea |
 | R13 | Telemetría hacia Grafana Cloud | Alloy sin socket de Docker, logs filtrados por proyecto, datos personales enmascarados |
+| R14 | URLs de repos públicos | No se aceptan; catálogo fijo. Diseño evaluado para el día que se acepten |
 
 ## R1. Código malicioso en la entrada
 
@@ -65,43 +66,84 @@ Aislamiento por dueño:
 
 Riesgo aceptado: la caché de resultados por contenido es compartida. Un usuario que recibe `cacheHit: true` sabe que alguien ya tradujo exactamente ese código, pero no ve quién ni el job, y solo si ya tiene el código completo. Se acepta porque ahorra trabajo repetido entre usuarios. Si un despliegue no lo acepta, puede meter el dueño en la clave u ocultar `cacheHit` y `totalMs`.
 
-Pendiente: si alguien pone una red entera en `HTTP_TRUSTED_PROXIES`, cualquier contenedor de esa red podría fijar `Remote-User`. La caché de roles es por réplica (hasta 30 s de retraso en las demás). El Terraform de AWS no pone login delante del front ([despliegue en AWS](despliegue-cloud-aws.md)).
+Con `L2M_ID_TOKEN=true` el API ya no cree `Remote-User` por la IP: exige el ID token de Google que oauth2-proxy entrega a Caddy y verifica firma, emisor, audiencia y vencimiento; sin token válido la petición es `anonymous` ([token firmado del proxy](autenticacion.md#token-firmado-del-proxy)). La restricción por IP sigue como segunda barrera.
+
+Pendiente: activar `L2M_ID_TOKEN` en la VM (apagado por defecto porque cambia el `.env`); mientras tanto, si alguien pone una red entera en `HTTP_TRUSTED_PROXIES`, cualquier contenedor de esa red podría fijar `Remote-User`. La caché de roles es por réplica (hasta 30 s de retraso en las demás). El Terraform de AWS no pone login delante del front ([despliegue en AWS](despliegue-cloud-aws.md)).
 
 ## R4. Denegación de servicio
 
 - Rate limit en `POST /api/migrations` y `POST /api/projects`, con cupo compartido: token bucket de 30 por minuto por IP y por dueño, 429 con `Retry-After`. El filtro se ata al método con `@NameBinding`, no comparando la ruta como texto, así `/api/projects/`, `;x=1` o `//api/projects` también pasan por él.
-- La tabla de clientes tiene tope de 10 000 con desalojo LRU, para que rotar IPs no vacíe el cupo de todos. IPv6 se agrupa por /64.
+- El cupo vive en Valkey y lo comparten todas las réplicas: un script Lua lee, recarga y descuenta el bucket de forma atómica en `migrador:ratelimit:{upload|telemetry}:{cliente}`, con TTL de un minuto. Si Valkey no responde, el limitador falla abierto hacia un bucket local por réplica y no reintenta Valkey durante 5 s; cada decisión local suma `migrador_ratelimit_fallback_total{scope}`. Se eligió fallar abierto porque Valkey caído no debe tumbar las subidas (el outbox ya las acepta sin él) y el cupo local sigue frenando ráfagas, aunque multiplicado por el número de réplicas mientras dure la caída. `RateLimiterValkeyTest` comprueba dos réplicas contra un Valkey real cuando hay `TEST_VALKEY_URL`, y la prueba de carga con dos réplicas del API detrás del mismo Valkey aceptó 30 de una ráfaga de 45, 15 en cada una ([Carga](carga.md#rate-limit-con-dos-réplicas)).
+- La tabla local de clientes tiene tope de 10 000 con desalojo LRU, para que rotar IPs no vacíe el cupo de todos. IPv6 se agrupa por /64.
 - Timeout cooperativo en el motor y `tokio::time::timeout` alrededor. Tras 3 entregas el job va a `failed` y a la DLQ; `XAUTOCLAIM` reclama mensajes de workers caídos a los 60 s.
 - `POST /api/telemetry` tiene su propio cupo (120 por minuto) y cardinalidad cerrada: nombres y rutas en lista blanca, rutas normalizadas, tope de 256 series y 100 eventos por lote. Antes cada nombre nuevo creaba un histograma y podía llevar el heap a OOM.
 - Las subidas de proyecto pasan por un semáforo de 4 (`PROJECT_UPLOAD_CONCURRENCY`); sin cupo, 503 `busy` con `Retry-After`.
 - Contenedores con límites de memoria, `pids_limit` y `cap_drop`. Valkey usa `volatile-lru`, que nunca expulsa la cola.
 - En AWS, WAF con límite por IP real y escalado de workers por profundidad de cola.
 
-Pendiente: el semáforo se toma después de leer el cuerpo, así que un rechazo ya gastó hasta 6 MiB por un momento. El rate limit está en memoria y es por réplica. Detrás de CloudFront y ALB, que agregan a `X-Forwarded-For`, la primera dirección se puede falsificar; lo compensa el WAF. Lo correcto sería un rate limit compartido en Valkey.
+Pendiente: el semáforo se toma después de leer el cuerpo, así que un rechazo ya gastó hasta 6 MiB por un momento. Detrás de CloudFront y ALB, que agregan a `X-Forwarded-For`, la primera dirección se puede falsificar; lo compensa el WAF. Con Valkey caído el cupo vuelve a ser por réplica.
 
 ## R5. Cadena de suministro
 
 Lockfiles versionados (`Cargo.lock`, `package-lock.json` con `npm ci`, BOM de Quarkus fijado), registro npm oficial explícito e imágenes de infraestructura con versión exacta. El runner de equivalencia se construye solo desde `debian` y `rust` oficiales con paquetes firmados de Debian, y nunca se publica. En AWS, ECR con tags inmutables y escaneo al subir.
 
-Pendiente: las imágenes base de `api/`, `worker/` y `front/` usan etiquetas flotantes. Siguiente paso: fijar por digest, SBOM, Trivy y `cargo audit` en CI, cosign y Renovate.
+Las imágenes base de `api/`, `worker/`, `front/` y del runner, y las de terceros del Compose de la VM, van fijadas como `etiqueta@sha256` del índice; Dependabot actualiza etiqueta y digest juntos. Las imágenes publicadas en GHCR llevan SBOM, firma keyless de cosign y procedencia SLSA, y la VM solo despliega por digest lo que verifica con la identidad exacta del workflow y del tag ([Despliegue continuo](despliegue-continuo.md)).
+
+Cada PR que toca `api/`, `worker/` o `front/` construye la imagen de ese componente en CI sin publicarla (job `imagen`, amd64, con la caché de `images.yml`) y la escanea con Trivy: falla si hay vulnerabilidades `HIGH` o `CRITICAL` con versión corregida (`--ignore-unfixed`). El resumen del job muestra la tabla y, en `push` a las ramas protegidas, el SARIF sube a code scanning con la categoría `trivy-image-<componente>`. Se eligió bloquear solo lo que tiene arreglo porque lo que no lo tiene no se resuelve con un PR y volvería rojo el CI sin acción posible; eso queda visible en code scanning. Las etapas finales corren `apk upgrade` para recoger los parches de Alpine que todavía no llegaron a la imagen base fijada por digest. El front usa `nginxinc/nginx-unprivileged` y corre como el usuario 101 en el puerto 8080; solo `apk upgrade` pasa por root durante la construcción.
+
+El job `worker` corre `cargo audit` contra la base de RustSec: una vulnerabilidad conocida en `Cargo.lock` lo hace fallar. Los avisos de crates sin mantenimiento (hoy `chrono`, RUSTSEC-2026-0543, sin reemplazo publicado) se muestran pero no bloquean.
 
 ## R6. Secretos
 
 Todas las credenciales entran por variables de entorno; `.env`, `*.tfstate*` y `secrets/` están ignorados. `deploy/vm/preparar.sh` genera los secretos con `openssl rand` (`umask 077`) y el Compose exige que existan (`${VAR:?}`). En AWS, Secrets Manager con la contraseña de Aurora administrada y rotada, leída solo por el rol de ejecución. Ningún log incluye código ni credenciales.
 
-Pendiente: que el API se niegue a arrancar con las credenciales de desarrollo fuera de local, `gitleaks` en pre-commit y CI, y Vault en on-premise.
+`gitleaks` revisa todo el historial de git en el job `security` del CI (`.github/workflows/ci.yml`, reglas en `.gitleaks.toml`) y falla si encuentra un secreto. En GitHub están activos el secret scanning y su push protection, que rechaza un push con un secreto conocido antes de que entre al historial.
+
+Pendiente: que el API se niegue a arrancar con las credenciales de desarrollo fuera de local, `gitleaks` en pre-commit y Vault en on-premise.
 
 ## R7. XSS en el front
 
 El código se muestra en CodeMirror 6 como texto; no hay `innerHTML` ni `bypassSecurityTrust*` en `front/src`, y el resto usa la interpolación de Angular. El API responde con `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `nosniff`, `X-Frame-Options: DENY` y `Referrer-Policy: no-referrer`. Caddy y CloudFront agregan HSTS y `Permissions-Policy` al front.
 
-Pendiente: CSP del front. `script-src 'self'` hoy rompe la carga de estilos porque Angular inserta el CSS crítico con un `onload` en línea; hay que activar `security.autoCsp` o desactivar `inlineCritical` primero.
+### CSP del front
+
+El nginx del front envía con cada `index.html`:
+
+```
+default-src 'self';
+script-src 'self' https://gc.zgo.at;
+style-src 'self' 'nonce-<aleatorio por petición>';
+style-src-attr 'unsafe-inline';
+img-src 'self' data: https://legacy2modern.goatcounter.com;
+font-src 'self';
+connect-src 'self' https://legacy2modern.goatcounter.com;
+worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+```
+
+- **Scripts:** solo los archivos del propio build y `count.js` de GoatCounter, sin `'unsafe-inline'` ni `'unsafe-eval'`. El build de producción desactiva `inlineCritical`, que metía el CSS crítico con un `onload` en línea; así `index.html` no tiene ningún script ni manejador en línea y no hace falta `autoCsp` ni hashes.
+- **Estilos:** Angular inserta los estilos de cada componente como `<style>`. nginx reemplaza `__CSP_NONCE__` en `index.html` (atributo `ngCspNonce` de `mg-root`) por `$request_id`, 128 bits aleatorios por petición, y pone el mismo valor en la cabecera; `index.html` nunca se cachea. Angular lo lee con `CSP_NONCE` y se lo pone a sus `<style>`. CodeMirror lo recibe por `EditorView.cspNonce` (lo usa si el navegador no tiene `adoptedStyleSheets`) y Plotly escribe sus reglas con `insertRule` en una hoja `plotly.js-style-global` que el front crea antes con el nonce. Los atributos `style` sí quedan permitidos (`style-src-attr`), porque Plotly y d3 los ponen en cada elemento de la gráfica; un atributo `style` no puede cargar recursos fuera de `img-src` y `font-src` ni usar selectores.
+- **Conexiones:** el API y la telemetría propia son del mismo origen (`/api`, `/api/telemetry`); GoatCounter cuenta con `sendBeacon` o con una imagen. No hay Grafana Faro, OTLP desde el navegador, web workers ni URLs `blob:` cargadas como recurso; las descargas usan `blob:` solo como destino de un enlace, que la CSP no restringe. Las fuentes (IBM Plex, JetBrains Mono, Material Symbols) salen del build.
+- **Caddy:** en el sitio del front (`deploy/vm/Caddyfile` y `deploy/local/Caddyfile`, incluidas las rutas públicas: landing, `/ingresar`, `/privacidad`, bundles, fuentes y favicon) pone `?Content-Security-Policy` con la misma política pero `style-src 'self' 'unsafe-inline'`. El `?` hace que solo se use si la respuesta no trae una: con el nginx del repo nunca se aplica, y protege si alguien sirve el front con otra imagen. Grafana, Jaeger, oauth2-proxy y el API conservan sus propias cabeceras.
+
+Verificación: `tools/csp/csp.sh up|correr|down` levanta un stack desechable con el front construido detrás de los dos Caddyfiles (el de la VM con TLS interno) y un proxy de login falso que responde 202 con un correo de admin, crea un trabajo y un proyecto y recorre con Playwright en Chromium, Firefox y WebKit las páginas `/`, `/ingresar`, `/privacidad`, `/migrar`, `/migrar/proyecto`, `/historial`, `/historial/proyectos`, `/reglas`, `/metricas`, `/admin/usuarios` y los dos detalles. Falla si hay un evento `securitypolicyviolation`, un mensaje de CSP en la consola, un `<style>` sin el nonce o `'unsafe-inline'` en `script-src`. `count.js` se sirve con un doble que hace las mismas llamadas, para no contar visitas reales.
+
+Pendiente: `require-trusted-types-for 'script'`, que necesita revisar Plotly y CodeMirror, y la misma política en CloudFront para el despliegue de AWS.
 
 ## R8. Privacidad del código enviado
 
 El código legado lleva lógica de negocio y a veces datos reales, y queda en la base, la caché y los respaldos. Hay TLS en el borde, a Aurora (`sslMode=REQUIRED`) y a ElastiCache (`rediss://`). En AWS, Aurora y ElastiCache cifran en reposo. La caché de resultados expira a los 7 días y la de jobs a las 24 h. El código no aparece en logs ni en trazas, y el motor no hace llamadas externas.
 
-Pendiente: no hay política de retención; los jobs se guardan indefinidamente. Faltan cifrado en reposo on-premise, TLS entre servicios dentro de la red Docker y una opción de "no guardar".
+### Retención de jobs
+
+El API borra los jobs terminados (`done` o `failed`, incluidos los que el worker mandó a la DLQ, que quedan en `failed`) cuyo `finished_at` tiene más de `MIGRADOR_RETENCION_DIAS` días, 30 por defecto. Con cada job se van su código (`source_code` o `files_json`), su resultado (`result_json`), sus eventos de `migration_event`, su fila de `job_outbox`, su llave de idempotencia y su detalle cacheado en Valkey. Un job `queued` o `running` nunca se toca, por viejo que sea.
+
+Quien no quiera que su código quede guardado envía `retain: false` (JSON en `POST /api/migrations`, campo de texto en `POST /api/projects`). El job se procesa igual y se borra cuando lleva `MIGRADOR_RETENCION_EFIMERA_HORAS` horas terminado, 24 por defecto, tiempo para ver y descargar el resultado. El worker lee el código de la base, así que no se puede evitar guardarlo mientras se procesa.
+
+La purga corre en un hilo del API cada `MIGRADOR_RETENCION_INTERVALO_MIN` minutos. Trabaja en lotes de `MIGRADOR_RETENCION_LOTE` jobs, cada uno en su propia transacción corta: bloquea los candidatos con `FOR UPDATE SKIP LOCKED`, los borra solo si siguen terminados y luego borra lo que cuelga de ellos. Por pasada hace como mucho `MIGRADOR_RETENCION_MAX_LOTES` lotes; lo que sobre queda para la siguiente. Varias réplicas del API pueden correrla a la vez sin pisarse. Cada pasada que borra algo deja una línea `Retencion de jobs: N migraciones y M proyectos purgados` y suma a `migrador_retention_purged_total{kind}`; los fallos de base suman a `migrador_retention_errors_total` y se reintentan en la siguiente pasada. `MIGRADOR_RETENCION_ACTIVA=false` o `MIGRADOR_RETENCION_DIAS=0` la apagan y los jobs se guardan sin límite.
+
+La purga no toca la auditoría. Los eventos `user_registered` y `role_changed` son líneas de log con el correo en HMAC (ver [R13](#r13-telemetría-hacia-grafana-cloud)) y viven en Loki con su propia retención; `app_user` no se borra; la línea de la purga solo lleva conteos, ni ids ni dueños. Tampoco toca la caché de resultados por contenido (`migrador:result:*`), que vence sola a los 7 días, ni los respaldos de la base, que guardan copias hasta que rotan.
+
+Pendiente: cifrado en reposo on-premise, TLS entre servicios dentro de la red Docker y la casilla de "no guardar" en el front.
 
 ## R9. Subida de proyectos en zip
 
@@ -128,15 +170,16 @@ El login no es una frontera de seguridad: con registro abierto, autenticado solo
 - `scope=all` exige `auditor` o `admin` y usa métodos de repositorio separados, nunca un `owner` nulo.
 - `MIGRADOR_DEFAULT_ROLE=auditor` deja entrar a mirar sin crear. `admin` no puede ser el rol por defecto.
 - Sesión de 8 h, scopes mínimos, `--trusted-proxy-ip` y `--whitelist-domain`.
+- Los scopes son solo `openid email profile`. La URL de login lleva además `access_type=offline`, que no es un scope: el proveedor `google` de oauth2-proxy lo pone siempre en su URL por omisión para recibir un refresh token. Se deja porque `L2M_ID_TOKEN=true` lo necesita: el ID token de Google vence a la hora y la cookie dura 8 h, y con `OAUTH2_PROXY_COOKIE_REFRESH` oauth2-proxy lo renueva con ese refresh token; sin él, el API respondería 401 a la hora de entrar ([token firmado del proxy](autenticacion.md#token-firmado-del-proxy)). El refresh token viaja cifrado dentro de la cookie de sesión con `OAUTH2_PROXY_COOKIE_SECRET`, no se guarda en el servidor y `--pass-access-token=false` no lo reenvía.
 - `last_seen_at` se escribe como máximo cada 5 minutos y la caché de roles tiene tope de 10 000.
 
-Si aparece abuso: cerrar el registro por dominio o lista de correos, rol por defecto `auditor`, cupo diario por dueño y rate limit compartido. Hoy una cuenta se bloquea bajándola a `auditor`.
+Si aparece abuso: cerrar el registro por dominio o lista de correos, rol por defecto `auditor`, y cupo diario por dueño. Hoy una cuenta se bloquea bajándola a `auditor`.
 
 ## R11. Tráfico cifrado hoy, descifrado mañana
 
 Un atacante puede grabar hoy el tráfico TLS y descifrarlo cuando exista un computador cuántico capaz de romper el intercambio con curvas elípticas.
 
-Caddy 2.10 negocia X25519MLKEM768, un intercambio híbrido de X25519 con ML-KEM-768 (FIPS 203): habría que romper los dos. En `deploy/vm/Caddyfile` las curvas están fijadas (`curves x25519mlkem768 x25519`); X25519 queda solo para clientes sin ML-KEM.
+Caddy 2.11 (`caddy:2.11-alpine`) negocia X25519MLKEM768, un intercambio híbrido de X25519 con ML-KEM-768 (FIPS 203): habría que romper los dos. En `deploy/vm/Caddyfile` las curvas están fijadas (`curves x25519mlkem768 x25519`); X25519 queda solo para clientes sin ML-KEM.
 
 ```bash
 make pq-check
@@ -161,7 +204,7 @@ Los [correos](correos.md) llevan datos del usuario: su nombre de Google, su corr
 - El asunto viaja como campo JSON de la API de Mailtrap, no como cabecera SMTP.
 - Los enlaces no llevan datos del usuario; `DOMAIN` se valida al arrancar y el id con `^[A-Za-z0-9-]{1,40}$`.
 - `anonymous` nunca recibe correo, y los logs solo guardan `kind` y un hash de la llave del evento.
-- En Oracle solo el API sale a internet, por la red `egress`.
+- En la VM (`deploy/vm`), el API es el único servicio de la aplicación con salida a internet, por la red `egress`.
 - `MailRendererTest` prueba `<script>`, `"><img onerror>`, `\r\nBcc:` y `U+202E` en nombre y proyecto.
 
 Pendiente: apagar el open tracking de Mailtrap, que inserta un píxel remoto. Un usuario puede llamarse "Soporte Legacy2Modern"; por eso el correo muestra siempre la dirección real.
@@ -172,11 +215,11 @@ Alloy envía métricas, trazas y logs a un tercero. Configuración en [Observabi
 
 Para leer los logs se descartó el socket de Docker: montarlo con `:ro` protege el archivo, no la API que hay detrás, y con él Alloy podría crear un contenedor privilegiado con `/` del host montado. Alloy lee en cambio `/var/lib/docker/containers` en solo lectura, sin poder crear, parar ni inspeccionar contenedores. Corre como uid 0, porque los archivos son de root con permisos 0640, pero con `cap_drop: [ALL]`, `no-new-privileges` y sistema de archivos de solo lectura.
 
-Ese directorio también tiene los logs de otros proyectos y los `config.v2.json` con las variables de entorno, secretos incluidos, de todos los contenedores. Alloy puede leerlos aunque no los envíe; por eso la imagen va fijada por digest y en Oracle no publica puertos. Solo pasan las líneas cuyo `com.docker.compose.project` (opción `labels` del driver) es `L2M_COMPOSE_PROJECT`; el resto se cuenta en `loki_process_dropped_lines_total{reason="contenedor_ajeno"}`. Exportar los logs por OTLP desde cada proceso (`quarkus.otel.logs.enabled=true` y el appender de `tracing`) evitaría el montaje, a cambio de tocar el API y el worker.
+Ese directorio también tiene los logs de otros proyectos y los `config.v2.json` con las variables de entorno, secretos incluidos, de todos los contenedores. Alloy puede leerlos aunque no los envíe; por eso la imagen va fijada por digest y en la VM no publica puertos. Solo pasan las líneas cuyo `com.docker.compose.project` (opción `labels` del driver) es `L2M_COMPOSE_PROJECT`; el resto se cuenta en `loki_process_dropped_lines_total{reason="contenedor_ajeno"}`. Con `L2M_LOGS_OTLP=true` el API y el worker mandan sus logs por OTLP y Alloy descarta sus archivos ([Logs por OTLP](observabilidad.md#logs-por-otlp-desde-el-api-y-el-worker)); el montaje sigue para los servicios de terceros, así que el riesgo de leer `config.v2.json` no cambia todavía.
 
 Antes de exportar, Alloy enmascara correos (también `%40`), credenciales en URL (`://usuario:clave@`), `Bearer`, `token=`, `password=`, `secret=`, `api_key=` y tokens `glc_`. De las trazas borra `client.address`, `user_agent.original`, `url.query`, `enduser.id`, `host.name` y `process.command_args`, y reemplaza el `status.message` de los spans de error del worker, que puede citar identificadores del código migrado; lo mismo hace con el campo `error` de "traducción fallida" y "proyecto fallido" en los logs. El código fuente no viaja: no se registra y el SQL de las trazas va con `?`.
 
-El token de Grafana Cloud vive en `.env` (600) y en el entorno de Alloy, y solo escribe: con él la API de `grafana.com` responde 403. En Oracle, Alloy es el segundo contenedor con salida a internet (red `egress`), junto al API.
+El token de Grafana Cloud vive en `.env` (600) y en el entorno de Alloy, y solo escribe: con él la API de `grafana.com` responde 403. En la VM, Alloy es el segundo contenedor con salida a internet (red `egress`), junto al API.
 
 La auditoría de `UserDirectory` (`user_registered`, `role_changed`) no escribe correos: escribe `email:` y los primeros 12 hex de un HMAC-SHA256 del correo normalizado (minúsculas, sin espacios) con la clave `AUDIT_HASH_KEY` (`AuditHasher`). El mismo correo da siempre el mismo valor, así que los eventos de una cuenta se pueden seguir en Loki, pero sin la clave no se puede probar un diccionario de correos contra el hash. `anonymous` y `ADMIN_EMAILS` quedan tal cual. Para saber a quién corresponde un hash, quien tenga la clave calcula el de un correo concreto y compara. La máscara `[email]` de Alloy sigue como segunda barrera.
 
@@ -187,4 +230,42 @@ La auditoría de `UserDirectory` (`user_registered`, `role_changed`) no escribe 
 | `prod` sin la variable | Arranca con una clave aleatoria por proceso y un `WARN` al iniciar: los hashes no se correlacionan entre reinicios, pero no se filtra nada |
 | Cualquiera, con menos de 32 caracteres | No arranca (`IllegalStateException`) |
 
-Pendiente: pasar `AUDIT_HASH_KEY` al API en `deploy/vm` (generada con `openssl rand -hex 32`) y retención explícita en Grafana Cloud (el plan gratuito guarda 14 días).
+`deploy/vm` pasa `AUDIT_HASH_KEY` al API y `preparar.sh` la genera con `openssl rand -hex 32` si falta. Pendiente: retención explícita en Grafana Cloud (el plan gratuito guarda 14 días).
+
+## R14. URLs de repos públicos
+
+Evaluado y no implementado. Hoy el usuario solo elige del [catálogo fijo](corpus.md#catálogo-de-repos-públicos): nada se descarga en tiempo de ejecución y el worker no tiene salida a internet. Esta sección deja el modelo de amenazas y el diseño que tendría que cumplir una versión que acepte un repo público, para no improvisarlo si se retoma.
+
+### Amenazas
+
+| Amenaza | Ejemplo |
+| --- | --- |
+| SSRF a la red interna | `http://mysql:3306`, `http://172.28.10.5`, `http://valkey:6379` con un cuerpo que Valkey interprete como comandos |
+| SSRF a metadatos de la nube | `169.254.169.254`, `metadata.google.internal`, `fd00:ec2::254`; con credenciales temporales de la VM o de la tarea |
+| Evasión del filtro de host | `github.com@evil.tld`, `codeload.github.com.evil.tld`, IP en decimal u octal (`2852039166`, `0251.0376.0251.0376`), IPv6 mapeada (`::ffff:169.254.169.254`), mayúsculas, punto final, puntos Unicode |
+| DNS rebinding | El nombre resuelve a una IP pública al validar y a una privada al conectar |
+| Redirecciones | Una respuesta `302` hacia una dirección interna después de pasar el filtro |
+| Agotar recursos | Tar de gigas, bomba gzip (razón 1000:1), millones de entradas, descarga lenta que retiene conexiones, ráfaga de descargas |
+| Tar malicioso | Rutas `../` o absolutas, symlinks, hardlinks, dispositivos, nombres con controles o marcas bidireccionales |
+| Contenido sin licencia | Código propietario filtrado en un repo público, o un repo sin `LICENSE`, que el servicio copia, guarda y transforma |
+| Abuso del servicio | Usar el API como proxy anónimo hacia GitHub hasta agotar el cupo de la IP del servidor |
+
+### Diseño seguro
+
+1. **El usuario no escribe una URL.** Envía `owner/repo` y un commit de 40 hex, validados con `^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$` y `^[0-9a-f]{40}$`. El servidor arma siempre `https://codeload.github.com/<owner>/<repo>/tar.gz/<commit>`: el host, el esquema y el puerto son constantes, así que no hay parser de URL que engañar. Una rama o tag se rechaza; el commit fijo hace el resultado reproducible y cacheable.
+2. **Un descargador aparte.** Un proceso propio, en una red con salida a internet y sin acceso a la red `app`: no alcanza MySQL, Valkey ni el API por la red. El API le pide `(repo, commit)` y recibe el árbol ya validado. El worker sigue sin salida.
+3. **Solo `codeload.github.com`, con la IP fijada.** El descargador resuelve el nombre una vez, descarta la respuesta si alguna IP cae en loopback, privadas RFC 1918, CGNAT `100.64.0.0/10`, link-local `169.254.0.0/16` y `fe80::/10`, ULA `fc00::/7`, `0.0.0.0/8`, multicast, reservadas, `::ffff:0:0/96` o `64:ff9b::/96`, y conecta a esa IP con SNI y `Host` de `codeload.github.com`, verificando el certificado. Mejor aún, exige que la IP esté en los rangos `web` de `https://api.github.com/meta`, cacheados. Sin seguir redirecciones: cualquier `3xx` es error. Sin variables `HTTP_PROXY`. Como segunda barrera, la red del contenedor solo permite salida TCP 443 y bloquea `169.254.169.254`.
+4. **Topes antes de traducir, contando bytes reales.** Conexión 5 s y descarga 30 s en total, con velocidad mínima; 5 MiB comprimidos (si `Content-Length` es mayor, se corta sin leer); gunzip en flujo con 20 MiB descomprimidos y razón máxima de 100; en el tar solo archivos regulares, sin enlaces, dispositivos ni rutas absolutas o con `..`, hasta 8 niveles y 255 caracteres; solo las extensiones del lenguaje de origen, hasta 100 archivos con 64 KiB y 5000 líneas en total, los mismos topes que valida el catálogo (`worker/src/repo_samples.rs`). Las mismas reglas de controles y marcas bidireccionales de [R9](#r9-subida-de-proyectos-en-zip). Lo descargado nunca toca el disco.
+5. **Licencia antes de guardar nada.** `GET https://api.github.com/repos/<owner>/<repo>/license?ref=<commit>` (host también fijo) y un SPDX en lista blanca: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, MPL-2.0, LGPL, GPL-2.0, GPL-3.0, CC-BY-4.0 y similares. `NOASSERTION`, sin licencia o repo privado se rechazan. El job guarda repo, commit y licencia, y la interfaz los muestra como hoy el catálogo.
+6. **Cupo propio.** Bucket aparte en Valkey de pocas descargas por hora por dueño, semáforo de 2 descargas simultáneas y caché por `(repo, commit)` para no volver a bajar lo mismo. Un `GITHUB_TOKEN` sin permisos sube el cupo de la API de 60 a 5000 por hora.
+7. **Pruebas.** Clasificador de IPs con cada codificación y rango, redirecciones rechazadas contra un servidor TLS falso, rebinding con un resolvedor falso, tars armados (bomba, enlaces, `..`, miles de entradas) y licencias fuera de la lista.
+
+### Decisión
+
+No se implementa por ahora; el catálogo fijo se queda. Razones:
+
+- Un repo descargado tendría los topes de un proyecto del catálogo (100 archivos con 64 KiB y 5000 líneas en total, `worker/src/repo_samples.rs`), que dejan fuera a la mayoría de los repos reales. Del corpus, solo 6 proyectos cupieron y dieron `ok`; los demás se habrían rechazado después de descargarlos. El modo proyecto del motor admite más (200 archivos de hasta 64 KiB y 5000 líneas cada uno y 20 MiB en total, `worker/src/engine/project/mod.rs`), pero esa es la vía de la subida de zip.
+- Hace falta un componente nuevo con salida a internet, que agranda la superficie de ataque, para un caso que la subida de zip ([R9](#r9-subida-de-proyectos-en-zip)) ya cubre: quien tenga el código lo baja y lo sube.
+- La licencia SPDX de GitHub describe el repo, no cada archivo; un repo MIT puede traer carpetas con otra licencia. Hoy esa revisión la hace una persona al armar el catálogo.
+
+Se retoma si los límites del motor crecen lo suficiente para proyectos reales o si aparece demanda concreta; en ese caso se implementa el diseño de arriba completo, no por partes.

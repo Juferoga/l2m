@@ -10,11 +10,15 @@ use serde_json::json;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 use tracing_subscriber::EnvFilter;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
 
 use migrador_worker::config::Config;
 use migrador_worker::model::ENGINE_VERSION;
 use migrador_worker::store::Store;
-use migrador_worker::telemetry::{METRICS, start_tracing};
+use migrador_worker::telemetry::{
+    METRICS, logs_otlp_enabled, otlp_logs, start_logs, start_tracing,
+};
 use migrador_worker::valkey::{
     CATALOG_KEY, ENGINE_VERSION_KEY, PROJECT_SAMPLES_KEY, SAMPLES_KEY, Valkey,
 };
@@ -109,13 +113,19 @@ async fn publish(valkey: &Valkey) -> Result<()> {
 }
 
 async fn serve() -> Result<()> {
-    tracing_subscriber::fmt()
-        .json()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
-        )
-        .init();
     let config = Arc::new(Config::from_env());
+    let logs_on = logs_otlp_enabled();
+    let logs = start_logs(&config, logs_on);
+    tracing_subscriber::registry()
+        .with(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with(tracing_subscriber::fmt::layer().json())
+        .with(logs.as_ref().map(otlp_logs))
+        .init();
+    if logs_on && logs.is_none() {
+        tracing::warn!(
+            "L2M_LOGS_OTLP=true sin OTEL_EXPORTER_OTLP_ENDPOINT: los logs solo salen por stdout"
+        );
+    }
     let tracer = start_tracing(&config);
     let store =
         Store::connect(&config.database_url, (config.concurrency as u32 * 2).max(4)).await?;
@@ -155,6 +165,9 @@ async fn serve() -> Result<()> {
     let _ = beat.await;
     let _ = metrics.await;
     if let Some(provider) = tracer {
+        let _ = provider.shutdown();
+    }
+    if let Some(provider) = logs {
         let _ = provider.shutdown();
     }
     Ok(())

@@ -1,12 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+use super::replacing;
 use super::{
     Built, Clock, Kind, MAX_COPY_DEPTH, Module, RecordType, SourceState, failure_warning, stem,
     topo_order, used_externs,
 };
 use crate::engine::cobol::ast::{self, StmtKind};
 use crate::engine::cobol::lexer::{Kind as Tok, Token, lex};
-use crate::engine::cobol::lower::{Callee, Env, lower_with};
+use crate::engine::cobol::lower::{Callee, Env, dynamic, lower_with};
 use crate::engine::cobol::parser::parse;
 use crate::engine::ir::Program;
 use crate::engine::{Budget, EngineError, Phase, transform};
@@ -105,14 +106,11 @@ fn expand(
         let name = name.unwrap_or_default();
         let copy_line = line.unwrap_or(token.line);
         out.expansions += 1;
-        let mut end = position + 2;
-        let mut replacing = false;
-        while end < tokens.len() && tokens[end].kind != Tok::Period {
-            if tokens[end].is_word("REPLACING") {
-                replacing = true;
-            }
-            end += 1;
-        }
+        let end = replacing::statement_end(tokens, position + 2);
+        let clause = tokens[position + 2..end]
+            .iter()
+            .position(|token| token.is_word("REPLACING"))
+            .map(|at| &tokens[position + 3 + at..end]);
         let text: String = tokens[position..end.min(tokens.len())]
             .iter()
             .map(|token| token.raw.as_str())
@@ -140,18 +138,36 @@ fn expand(
                     out.missing(name.clone(), copy_line, text);
                     continue;
                 };
-                if replacing {
-                    out.issue(
-                        copy_line,
-                        format!("COPY {name} REPLACING: el reemplazo no se aplica; se incluyó el copybook tal cual"),
-                    );
-                }
+                let replaced = match clause.map(replacing::parse) {
+                    Some(Ok(rules)) => Some(replacing::apply(
+                        content,
+                        &rules,
+                        budget,
+                        MAX_EXPANDED_TOKENS,
+                    )?),
+                    Some(Err(reason)) => {
+                        out.issue(
+                            copy_line,
+                            format!("COPY {name} REPLACING no se aplicó ({reason}); se incluyó el copybook tal cual"),
+                        );
+                        None
+                    }
+                    None => None,
+                };
                 if line.is_none() {
                     out.copies.push((name.clone(), copy_line));
                 }
                 out.books.insert(*book);
                 stack.push(*book);
-                expand(content, index, books, stack, Some(copy_line), out, budget)?;
+                expand(
+                    replaced.as_deref().unwrap_or(content),
+                    index,
+                    books,
+                    stack,
+                    Some(copy_line),
+                    out,
+                    budget,
+                )?;
                 stack.pop();
             }
             None => out.missing(name.clone(), copy_line, text),
@@ -436,6 +452,9 @@ pub(crate) fn build(
         calls(&ast.leading, &mut called);
         for unit in &ast.units {
             calls(&unit.body, &mut called);
+        }
+        for values in dynamic::targets(&ast).into_values().flatten() {
+            called.extend(values);
         }
         parsed.push(Parsed {
             source: position,
