@@ -59,6 +59,9 @@ runcmd:
   - mkdir -p /opt/migrador /home/${ssh_user}/migrador /home/${ssh_user}/backups
   - git clone --depth 1 --branch ${repo_ref} ${repo_url} /opt/migrador/repo || mkdir -p /opt/migrador/repo
   - chown -R ${ssh_user}:${ssh_user} /opt/migrador /home/${ssh_user}/migrador /home/${ssh_user}/backups
+%{ if enable_cd ~}
+  - /opt/migrador/repo/deploy/vm/cd/instalar.sh
+%{ endif ~}
 %{ if run_bootstrap ~}
   - systemd-run --unit=migrador-bootstrap --property=Type=oneshot --no-block /opt/migrador/repo/deploy/vm/arrancar-vm.sh
 %{ endif ~}

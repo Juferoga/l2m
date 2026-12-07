@@ -8,6 +8,12 @@ if [ -f "$CONFIG" ]; then
   set +a
 fi
 
+ESTADO_CD="${L2M_CD_ESTADO:-/var/lib/l2m-cd}"
+if [ -d "$ESTADO_CD" ] && [ -w "$ESTADO_CD" ]; then
+  exec 9>"${ESTADO_CD}/cd.lock"
+  flock 9
+fi
+
 cd "$(dirname "$0")"
 ROOT="$(cd ../.. && pwd)"
 VERSION="${VERSION:-latest}"
@@ -25,9 +31,15 @@ else
   COMPOSE_FILES="-f docker-compose.yml"
 fi
 
-for componente in api worker front; do
-  docker build -t "migrador-${componente}:${VERSION}" -t "migrador-${componente}:latest" "${ROOT}/${componente}"
-done
+if [ -f "${ESTADO_CD}/actual.env" ]; then
+  set -a
+  . "${ESTADO_CD}/actual.env"
+  set +a
+else
+  for componente in api worker front; do
+    docker build -t "migrador-${componente}:${VERSION}" -t "migrador-${componente}:latest" "${ROOT}/${componente}"
+  done
+fi
 
 if [ "$USE_HEATWAVE" = "true" ]; then
   MYSQL_APP_PASSWORD="$(grep '^MYSQL_PASSWORD=' .env | cut -d= -f2)"

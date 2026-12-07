@@ -88,7 +88,7 @@ services:
 
   front:
     <<: *hardening
-    image: migrador-front:${VERSION:-latest}
+    image: ${L2M_IMAGEN_FRONT:-migrador-front:${VERSION:-latest}}
     read_only: true
     tmpfs:
       - /var/cache/nginx
@@ -102,7 +102,7 @@ services:
 
   api:
     <<: *hardening
-    image: migrador-api:${VERSION:-latest}
+    image: ${L2M_IMAGEN_API:-migrador-api:${VERSION:-latest}}
     environment:
       DB_URL: jdbc:mysql://mysql:3306/migrador
       DB_USER: migrador
@@ -133,7 +133,7 @@ services:
 
   worker:
     <<: *hardening
-    image: migrador-worker:${VERSION:-latest}
+    image: ${L2M_IMAGEN_WORKER:-migrador-worker:${VERSION:-latest}}
     environment:
       DATABASE_URL: mysql://migrador:${MYSQL_PASSWORD}@mysql:3306/migrador
       VALKEY_URL: redis://:${VALKEY_PASSWORD}@valkey:6379

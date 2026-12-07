@@ -1,0 +1,11 @@
+[Unit]
+Description=Consulta de releases de Legacy2Modern cada 5 minutos
+
+[Timer]
+OnBootSec=3min
+OnCalendar=*:0/5
+RandomizedDelaySec=90
+Unit=l2m-cd.service
+
+[Install]
+WantedBy=timers.target

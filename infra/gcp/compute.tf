@@ -20,6 +20,7 @@ locals {
     image_version  = var.image_version
     app_env        = var.app_env
     run_bootstrap  = var.run_bootstrap
+    enable_cd      = var.enable_cd
   })
 }
 
