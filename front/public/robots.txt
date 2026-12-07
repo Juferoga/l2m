@@ -1,0 +1,3 @@
+# Legacy2Modern · https://l2m.juferoga.pro/
+User-agent: *
+Allow: /
