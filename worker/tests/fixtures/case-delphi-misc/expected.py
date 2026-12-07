@@ -1,0 +1,80 @@
+import logging
+import math
+
+logger = logging.getLogger(__name__)
+
+s = ""
+t = ""
+n = 0
+k = 0
+x = 0.0
+ok = False
+c = ""
+
+
+def swap(a: int, b: int):
+    tmp = 0
+    tmp = a
+    a = b
+    b = tmp
+
+
+def fact(n2: int) -> int:
+    result = 0
+    if n2 <= 1:
+        result = 1
+    else:
+        result = n2 * fact(n2 - 1)
+    return result
+
+
+def sign(v: int) -> int:
+    result = 0
+    result = 0
+    if v > 0:
+        return 1
+    if v < 0:
+        result = -1
+        return result
+    return result
+
+
+def main():
+    global s, t, n, k, x, ok, c
+    s = "Hola"
+    t = f"{s.upper()} {s[1:4]}"
+    n = len(t)
+    k = t.find("LA") + 1
+    x = n / 4
+    ok = n % 2 == 0 and k != 0
+    c = s[0:1]
+    logger.info("%s %s %.3f %s", s, n, x, str(ok).upper())
+    if c >= "A" and c <= "Z" or c == "h":
+        logger.info("Mayuscula")
+    for n in range(10, 0, -1):
+        if n == 5:
+            continue
+        if n == 2:
+            break
+        logger.info("%s", n)
+    k = int("42") // 5
+    logger.info("%s %s", fact(5), format(math.sqrt(16.0), ".15g"))
+    logger.info("%d de %s: %.2f", k, s, x)
+    swap(n, k)
+    match sign(-3):
+        case -1:
+            logger.info("neg")
+        case 0:
+            logger.info("cero")
+        case 1:
+            logger.info("pos")
+    k = k // n
+    # TODO(legacy2modern): DELPHI-UNKNOWN except on E : Exception do WriteLn('Error') end
+    logger.info("cuerpo")
+    logger.info("fin")
+    # TODO(legacy2modern): DELPHI-GOTO goto Fin
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    main()

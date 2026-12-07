@@ -1,0 +1,197 @@
+{
+  "java": {
+    "fileName": "LegacyProgram.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 3,
+          "lines": [
+            2,
+            4,
+            6
+          ]
+        },
+        {
+          "id": "DELPHI-LOOP",
+          "title": "for / while / repeat a ciclos",
+          "count": 3,
+          "lines": [
+            1,
+            3,
+            5
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "6 de 6 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 29,
+      "statements": 6,
+      "statementsTranslated": 6,
+      "rulesApplied": 2
+    }
+  },
+  "node": {
+    "fileName": "legacy-program.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 3,
+          "lines": [
+            2,
+            4,
+            6
+          ]
+        },
+        {
+          "id": "DELPHI-LOOP",
+          "title": "for / while / repeat a ciclos",
+          "count": 3,
+          "lines": [
+            1,
+            3,
+            5
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "6 de 6 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 23,
+      "statements": 6,
+      "statementsTranslated": 6,
+      "rulesApplied": 2
+    }
+  },
+  "python": {
+    "fileName": "legacy_program.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 3,
+          "lines": [
+            2,
+            4,
+            6
+          ]
+        },
+        {
+          "id": "DELPHI-LOOP",
+          "title": "for / while / repeat a ciclos",
+          "count": 3,
+          "lines": [
+            1,
+            3,
+            5
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "6 de 6 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 24,
+      "statements": 6,
+      "statementsTranslated": 6,
+      "rulesApplied": 2
+    }
+  },
+  "go": {
+    "fileName": "legacy_program.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 3,
+          "lines": [
+            2,
+            4,
+            6
+          ]
+        },
+        {
+          "id": "DELPHI-LOOP",
+          "title": "for / while / repeat a ciclos",
+          "count": 3,
+          "lines": [
+            1,
+            3,
+            5
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "6 de 6 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 20,
+      "statements": 6,
+      "statementsTranslated": 6,
+      "rulesApplied": 2
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 3,
+          "lines": [
+            2,
+            4,
+            6
+          ]
+        },
+        {
+          "id": "DELPHI-LOOP",
+          "title": "for / while / repeat a ciclos",
+          "count": 3,
+          "lines": [
+            1,
+            3,
+            5
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "6 de 6 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 36,
+      "statements": 6,
+      "statementsTranslated": 6,
+      "rulesApplied": 2
+    }
+  }
+}

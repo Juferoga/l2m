@@ -1,0 +1,367 @@
+{
+  "java": {
+    "fileName": "Grandes.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 8,
+          "lines": [
+            16,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            31
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 8,
+          "lines": [
+            15,
+            17,
+            19,
+            21,
+            23,
+            25,
+            27,
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 9,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            32
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "26 de 26 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 32,
+      "linesOut": 63,
+      "statements": 26,
+      "statementsTranslated": 26,
+      "rulesApplied": 4
+    }
+  },
+  "node": {
+    "fileName": "grandes.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 8,
+          "lines": [
+            16,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            31
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 8,
+          "lines": [
+            15,
+            17,
+            19,
+            21,
+            23,
+            25,
+            27,
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 9,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            32
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "26 de 26 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 32,
+      "linesOut": 60,
+      "statements": 26,
+      "statementsTranslated": 26,
+      "rulesApplied": 4
+    }
+  },
+  "python": {
+    "fileName": "grandes.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 8,
+          "lines": [
+            16,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            31
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 8,
+          "lines": [
+            15,
+            17,
+            19,
+            21,
+            23,
+            25,
+            27,
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 9,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            32
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "26 de 26 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 32,
+      "linesOut": 60,
+      "statements": 26,
+      "statementsTranslated": 26,
+      "rulesApplied": 4
+    }
+  },
+  "go": {
+    "fileName": "grandes.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 8,
+          "lines": [
+            16,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            31
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 8,
+          "lines": [
+            15,
+            17,
+            19,
+            21,
+            23,
+            25,
+            27,
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 9,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            32
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "26 de 26 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 32,
+      "linesOut": 107,
+      "statements": 26,
+      "statementsTranslated": 26,
+      "rulesApplied": 4
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 8,
+          "lines": [
+            16,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            31
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 8,
+          "lines": [
+            15,
+            17,
+            19,
+            21,
+            23,
+            25,
+            27,
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 9,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            32
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "26 de 26 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 32,
+      "linesOut": 103,
+      "statements": 26,
+      "statementsTranslated": 26,
+      "rulesApplied": 4
+    }
+  }
+}

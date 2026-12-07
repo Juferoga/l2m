@@ -1,0 +1,262 @@
+{
+  "java": {
+    "fileName": "LegacyProgram.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            8
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 2,
+          "lines": [
+            1,
+            6
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 1,
+          "lines": [
+            8
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 9,
+      "linesOut": 24,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 4
+    }
+  },
+  "node": {
+    "fileName": "legacy-program.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            8
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 2,
+          "lines": [
+            1,
+            6
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 1,
+          "lines": [
+            8
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 9,
+      "linesOut": 18,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 4
+    }
+  },
+  "python": {
+    "fileName": "legacy_program.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            8
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 2,
+          "lines": [
+            1,
+            6
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 1,
+          "lines": [
+            8
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 9,
+      "linesOut": 20,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 4
+    }
+  },
+  "go": {
+    "fileName": "legacy_program.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            8
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 2,
+          "lines": [
+            1,
+            6
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 1,
+          "lines": [
+            8
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 9,
+      "linesOut": 15,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 4
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 1,
+          "lines": [
+            3
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            8
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 2,
+          "lines": [
+            1,
+            6
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 1,
+          "lines": [
+            8
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "2 de 2 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 9,
+      "linesOut": 23,
+      "statements": 2,
+      "statementsTranslated": 2,
+      "rulesApplied": 4
+    }
+  }
+}

@@ -1,0 +1,88 @@
+<div class="page">
+  <header class="head">
+    <div>
+      <p class="eyebrow">Observabilidad · últimas 1000 migraciones</p>
+      <h1>Métricas</h1>
+    </div>
+    <div class="actions">
+      @if (grafana()) {
+        <a matButton="outlined" [href]="grafana()" target="_blank" rel="noopener" (click)="openGrafana()" aria-label="Abrir el tablero de servicios en Grafana (se abre en otra pestaña)">
+          <mat-icon>monitoring</mat-icon>Servicios en Grafana<mat-icon iconPositionEnd>open_in_new</mat-icon>
+        </a>
+      }
+      <button matButton="outlined" type="button" (click)="summary.reload()"><mat-icon>refresh</mat-icon>Recargar</button>
+    </div>
+  </header>
+
+  @if (summary.isLoading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando métricas" />
+  }
+  @if (error(); as current) {
+    <div class="alert" [class.offline]="current.kind === 'offline'" role="alert"><mat-icon aria-hidden="true">cloud_off</mat-icon>{{ current.message }}</div>
+  }
+
+  @if (charts(); as chart) {
+    <ul class="tiles" aria-label="Totales" [style.--count]="tiles().length">
+      @for (tile of tiles(); track tile.label) {
+        <li class="tile">
+          <span class="label">{{ tile.label }}</span>
+          <strong>{{ tile.value }}</strong>
+        </li>
+      }
+    </ul>
+
+    @if (projectTiles().length) {
+      <section aria-labelledby="projects-title">
+        <p class="eyebrow" id="projects-title">Proyectos</p>
+        <ul class="tiles" aria-label="Totales de proyectos" [style.--count]="projectTiles().length">
+          @for (tile of projectTiles(); track tile.label) {
+            <li class="tile" [class.small]="tile.small">
+              <span class="label">{{ tile.label }}</span>
+              <strong>{{ tile.value }}</strong>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <div class="grid">
+      <section class="panel wide">
+        <header class="panel-head">
+          <h2>Migraciones por día</h2>
+        </header>
+        <app-plot label="Migraciones por día: total, completadas y fallidas" [data]="chart.perDay.data" [layout]="chart.perDay.layout" />
+      </section>
+      <section class="panel">
+        <header class="panel-head">
+          <h2>Duración</h2>
+          <span class="muted">Mediana (p50), p95 y máximo</span>
+        </header>
+        <app-plot label="Duración p50, p95 y máximo en milisegundos" [data]="chart.duration.data" [layout]="chart.duration.layout" />
+      </section>
+      <section class="panel">
+        <header class="panel-head">
+          <h2>Por lenguaje de origen</h2>
+        </header>
+        <app-plot label="Migraciones por lenguaje de origen" [data]="chart.bySource.data" [layout]="chart.bySource.layout" />
+      </section>
+      <section class="panel">
+        <header class="panel-head">
+          <h2>Por lenguaje destino</h2>
+        </header>
+        <app-plot label="Migraciones por lenguaje destino" [data]="chart.byTarget.data" [layout]="chart.byTarget.layout" />
+      </section>
+      <section class="panel">
+        <header class="panel-head">
+          <h2>Reglas más aplicadas</h2>
+        </header>
+        <app-plot label="Reglas más aplicadas" [data]="chart.byRule.data" [layout]="chart.byRule.layout" />
+      </section>
+      <section class="panel">
+        <header class="panel-head">
+          <h2>Advertencias más frecuentes</h2>
+        </header>
+        <app-plot label="Advertencias más frecuentes" [data]="chart.byWarning.data" [layout]="chart.byWarning.layout" />
+      </section>
+    </div>
+  }
+</div>

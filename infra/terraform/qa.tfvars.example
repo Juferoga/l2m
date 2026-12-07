@@ -1,0 +1,8 @@
+environment          = "qa"
+vpc_id               = "vpc-xxxxxxxx"
+private_subnet_ids   = ["subnet-aaaa", "subnet-bbbb"]
+public_subnet_ids    = ["subnet-cccc", "subnet-dddd"]
+origin_verify_header = "cambia-esto-por-un-valor-aleatorio"
+aurora_instances     = 1
+aurora_max_acu       = 4
+worker_max_count     = 4

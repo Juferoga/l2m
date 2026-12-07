@@ -1,0 +1,75 @@
+:host {
+  display: block;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+ul {
+  margin: 0;
+  padding: 4px 0 8px;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 12px 0 calc(12px + var(--depth, 0) * 16px);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 13px/1.3 var(--mg-mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.file {
+  padding-left: calc(32px + var(--depth, 0) * 16px);
+}
+
+.folder {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.folder mat-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row:hover {
+  background: var(--mat-sys-surface-container-low);
+}
+
+.row.active {
+  background: #0e0e0e;
+  color: #ffffff;
+}
+
+.row:focus-visible {
+  outline: 2px solid #0e0e0e;
+  outline-offset: -2px;
+}
+
+.tag {
+  flex: none;
+  margin-left: auto;
+  padding: 0 5px;
+  border: 1px solid currentcolor;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.none {
+  padding: 8px 16px;
+}

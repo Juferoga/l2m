@@ -1,0 +1,227 @@
+{
+  "java": {
+    "fileName": "LegacyProgram.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            2
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            3,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            1,
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 3 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 6,
+      "linesOut": 27,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 3
+    }
+  },
+  "node": {
+    "fileName": "legacy-program.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            2
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            3,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            1,
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 3 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 6,
+      "linesOut": 29,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 3
+    }
+  },
+  "python": {
+    "fileName": "legacy_program.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            2
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            3,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            1,
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 3 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 6,
+      "linesOut": 22,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 3
+    }
+  },
+  "go": {
+    "fileName": "legacy_program.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            2
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            3,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            1,
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 3 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 6,
+      "linesOut": 51,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 3
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            2
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            3,
+            6
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            1,
+            4
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 3 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 6,
+      "linesOut": 50,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 3
+    }
+  }
+}

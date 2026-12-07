@@ -1,0 +1,22 @@
+services:
+  mysql:
+    ports: !override
+      - "127.0.0.1:53306:3306"
+  valkey:
+    ports: !override
+      - "127.0.0.1:56379:6379"
+  api:
+    ports: !override
+      - "127.0.0.1:58080:8080"
+    environment:
+      RATE_LIMIT_PER_MINUTE: "10000000"
+      OTEL_SDK_DISABLED: "true"
+  worker:
+    ports: !reset []
+    environment:
+      WORKER_CONCURRENCY: "${WORKER_CONCURRENCY:-2}"
+networks:
+  default:
+    ipam:
+      config: !override
+        - subnet: 172.31.77.0/24

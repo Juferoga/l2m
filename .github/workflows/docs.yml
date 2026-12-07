@@ -1,0 +1,78 @@
+name: Docs
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - docs/**
+      - Makefile
+      - .github/workflows/docs.yml
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - docs/**
+      - Makefile
+      - .github/workflows/docs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      publicar: ${{ steps.publicar.outputs.valor }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Decide publish
+        id: publicar
+        env:
+          EXISTE: ${{ hashFiles('docs/mkdocs.yml') != '' }}
+          PUBLICAR: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public' }}
+        run: |
+          echo "existe=$EXISTE" >> "$GITHUB_OUTPUT"
+          if [ "$EXISTE" = "true" ] && [ "$PUBLICAR" = "true" ]; then
+            echo "valor=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "valor=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build
+        if: ${{ steps.publicar.outputs.existe == 'true' }}
+        run: make docs-build
+      - name: Fix ownership
+        if: ${{ steps.publicar.outputs.existe == 'true' }}
+        run: sudo chown -R "$(id -u):$(id -g)" site
+      - name: CNAME
+        if: ${{ steps.publicar.outputs.existe == 'true' }}
+        run: echo "docs.l2m.juferoga.pro" > site/CNAME
+      - name: Upload Pages artifact
+        if: ${{ steps.publicar.outputs.valor == 'true' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    name: deploy
+    if: ${{ needs.build.outputs.publicar == 'true' }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

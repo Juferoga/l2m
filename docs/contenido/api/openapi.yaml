@@ -1,0 +1,1024 @@
+---
+openapi: 3.1.0
+tags:
+- name: Catálogo
+  description: "Reglas, warnings y ejemplos que publica el worker"
+- name: Identidad
+  description: Quién llama y con qué rol
+- name: Migraciones
+  description: Traducción de un archivo COBOL o Delphi
+- name: Métricas
+  description: Resumen de los últimos 1000 jobs
+- name: Proyectos
+  description: Traducción de un proyecto completo en .zip
+- name: Salud
+  description: "Estado de base de datos, caché y workers"
+- name: Telemetría
+  description: Eventos de uso del front
+- name: Usuarios
+  description: "Administración de roles, solo admin"
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: string
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+        db:
+          type: boolean
+        cache:
+          type: boolean
+        workers:
+          type: integer
+          format: int32
+    Instant:
+      type: string
+      format: date-time
+      examples:
+      - 2022-03-10T16:15:50Z
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        updatedAt:
+          $ref: "#/components/schemas/Instant"
+        startedAt:
+          $ref: "#/components/schemas/Instant"
+        finishedAt:
+          $ref: "#/components/schemas/Instant"
+        status:
+          type: string
+        request:
+          $ref: "#/components/schemas/JobRequest"
+        sourceCode:
+          type: string
+        metrics:
+          $ref: "#/components/schemas/JsonNode"
+        result:
+          $ref: "#/components/schemas/JsonNode"
+        error:
+          type: string
+        traceId:
+          type: string
+        cacheHit:
+          type: boolean
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobEvent"
+        owner:
+          type: string
+    JobEvent:
+      type: object
+      properties:
+        jobId:
+          type: string
+        ts:
+          $ref: "#/components/schemas/Instant"
+        phase:
+          type: string
+        level:
+          type: string
+        message:
+          type: string
+        durationMs:
+          type: integer
+          format: int32
+    JobRequest:
+      type: object
+      properties:
+        sourceLanguage:
+          type: string
+        targetLanguage:
+          type: string
+        fileName:
+          type: string
+        codeSha256:
+          type: string
+        lines:
+          type: integer
+          format: int32
+    JsonNode:
+      type: object
+      properties:
+        empty:
+          type: boolean
+        valueNode:
+          type: boolean
+        containerNode:
+          type: boolean
+        missingNode:
+          type: boolean
+        array:
+          type: boolean
+        object:
+          type: boolean
+        nodeType:
+          $ref: "#/components/schemas/JsonNodeType"
+        pojo:
+          type: boolean
+        number:
+          type: boolean
+        integralNumber:
+          type: boolean
+        floatingPointNumber:
+          type: boolean
+        short:
+          type: boolean
+        int:
+          type: boolean
+        long:
+          type: boolean
+        float:
+          type: boolean
+        double:
+          type: boolean
+        bigDecimal:
+          type: boolean
+        bigInteger:
+          type: boolean
+        textual:
+          type: boolean
+        boolean:
+          type: boolean
+        "null":
+          type: boolean
+        binary:
+          type: boolean
+    JsonNodeType:
+      type: string
+      enum:
+      - ARRAY
+      - BINARY
+      - BOOLEAN
+      - MISSING
+      - "NULL"
+      - NUMBER
+      - OBJECT
+      - POJO
+      - STRING
+    Me:
+      type: object
+      properties:
+        user:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+        authenticated:
+          type: boolean
+        displayName:
+          type: string
+    MigrationRequest:
+      type: object
+      properties:
+        sourceLanguage:
+          type: string
+        targetLanguage:
+          type: string
+        code:
+          type: string
+        fileName:
+          type: string
+    ProjectJob:
+      type: object
+      properties:
+        id:
+          type: string
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        updatedAt:
+          $ref: "#/components/schemas/Instant"
+        startedAt:
+          $ref: "#/components/schemas/Instant"
+        finishedAt:
+          $ref: "#/components/schemas/Instant"
+        status:
+          type: string
+        request:
+          $ref: "#/components/schemas/ProjectRequest"
+        metrics:
+          $ref: "#/components/schemas/JsonNode"
+        result:
+          $ref: "#/components/schemas/JsonNode"
+        error:
+          type: string
+        traceId:
+          type: string
+        cacheHit:
+          type: boolean
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobEvent"
+        owner:
+          type: string
+    ProjectRequest:
+      type: object
+      properties:
+        sourceLanguage:
+          type: string
+        targetLanguage:
+          type: string
+        projectName:
+          type: string
+        files:
+          type: integer
+          format: int32
+        lines:
+          type: integer
+          format: int32
+    Role:
+      type: string
+      enum:
+      - admin
+      - migrador
+      - auditor
+    RoleChange:
+      type: object
+      properties:
+        role:
+          type: string
+    TelemetryBatch:
+      type: object
+      required:
+      - events
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/TelemetryEvent"
+          maxItems: 100
+    TelemetryEvent:
+      type: object
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          pattern: event|api|vital
+        name:
+          type: string
+          pattern: "^[A-Za-z0-9_.:-]*$"
+          maxLength: 60
+        page:
+          type: string
+          pattern: "^[A-Za-z0-9_./:-]*$"
+          maxLength: 60
+        route:
+          type: string
+          pattern: "^[A-Za-z0-9_./:{} -]*$"
+          maxLength: 80
+        value:
+          type: number
+          format: double
+paths:
+  /api/me:
+    get:
+      summary: Identidad actual
+      description: "Correo, rol y nombre que el API tomó del header Remote-User puesto\
+        \ por el proxy de login."
+      tags:
+      - Identidad
+      responses:
+        "200":
+          description: Identidad
+          content:
+            application/json:
+              examples:
+                migrador:
+                  value:
+                    user: ana@ejemplo.test
+                    role: migrador
+                    authenticated: true
+                    displayName: Ana
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          description: Sin sesión cuando el API exige identidad
+          content:
+            application/json:
+              examples:
+                sin-sesion:
+                  value:
+                    error: unauthenticated
+                    message: Inicia sesion para usar el API
+                    details: []
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/metrics/summary:
+    get:
+      summary: Resumen de métricas
+      tags:
+      - Métricas
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {}
+  /api/migrations:
+    get:
+      summary: Listar migraciones
+      description: "Más recientes primero, sin sourceCode ni events. X-Total-Count\
+        \ trae el total."
+      tags:
+      - Migraciones
+      parameters:
+      - description: "Tamaño de página, 50 por defecto y 200 como máximo"
+        example: "50"
+        name: limit
+        in: query
+        schema:
+          type: string
+      - description: Desplazamiento
+        example: "0"
+        name: offset
+        in: query
+        schema:
+          type: string
+      - description: all para ver todos los dueños (admin y auditor)
+        example: all
+        name: scope
+        in: query
+        schema:
+          type: string
+      - description: "queued, running, done o failed"
+        example: done
+        name: status
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Página de jobs
+          headers:
+            X-Total-Count:
+              description: Total de jobs que cumplen el filtro
+          content:
+            application/json:
+              examples:
+                lista:
+                  value:
+                  - id: 20261204-1a2b3c4d5e6f7a8b
+                    createdAt: 2026-12-04T15:02:11.204Z
+                    updatedAt: 2026-12-04T15:02:11.233Z
+                    startedAt: 2026-12-04T15:02:11.210Z
+                    finishedAt: 2026-12-04T15:02:11.233Z
+                    status: done
+                    request:
+                      sourceLanguage: cobol
+                      targetLanguage: java
+                      fileName: VALIDA.cbl
+                      codeSha256: 9f2c4e1b7a5d3c8e0f6a2b4d1c7e9a3b5d8f0e2c4a6b8d1f3e5a7c9b0d2f4e6a
+                      lines: 3
+                    metrics:
+                      totalMs: 3
+                      phasesMs:
+                        lex: 0
+                        parse: 1
+                        transform: 1
+                        generate: 1
+                        report: 0
+                      linesIn: 3
+                      linesOut: 3
+                      statements: 2
+                      statementsTranslated: 2
+                      rulesApplied: 2
+                      warnings: 0
+                      coverage: 1.0
+                    result:
+                      engineVersion: 3.0.5
+                      fileName: Valida.java
+                      code: |-
+                        if (amount > 0) {
+                            approve();
+                        }
+                      report:
+                        rulesApplied:
+                        - id: COBOL-IF
+                          title: IF / ELSE / END-IF a if/else
+                          count: 1
+                          lines:
+                          - 1
+                        warnings: []
+                        summary: "2 de 2 sentencias traducidas, 2 reglas, 0 advertencias"
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+                    cacheHit: false
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Job"
+        "400":
+          description: "limit, offset, status o scope inválidos"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      summary: Encolar una migración
+      description: "Recibe un archivo COBOL o Delphi como texto y devuelve el job\
+        \ en queued, o en done si el resultado ya estaba en caché. El motor nunca\
+        \ compila ni ejecuta el código."
+      tags:
+      - Migraciones
+      parameters:
+      - description: Clave opcional para reintentar sin duplicar el job
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              cobol-a-java:
+                value:
+                  sourceLanguage: cobol
+                  targetLanguage: java
+                  fileName: VALIDA.cbl
+                  code: |2-
+                           IF AMOUNT > 0
+                               PERFORM APPROVE
+                           END-IF.
+            schema:
+              $ref: "#/components/schemas/MigrationRequest"
+        required: true
+      responses:
+        "202":
+          description: Job aceptado
+          headers:
+            Idempotent-Replayed:
+              description: true si la misma Idempotency-Key ya había creado este job
+          content:
+            application/json:
+              examples:
+                encolado:
+                  value:
+                    id: 20261204-1a2b3c4d5e6f7a8b
+                    createdAt: 2026-12-04T15:02:11.204Z
+                    updatedAt: 2026-12-04T15:02:11.204Z
+                    status: queued
+                    request:
+                      sourceLanguage: cobol
+                      targetLanguage: java
+                      fileName: VALIDA.cbl
+                      codeSha256: 9f2c4e1b7a5d3c8e0f6a2b4d1c7e9a3b5d8f0e2c4a6b8d1f3e5a7c9b0d2f4e6a
+                      lines: 3
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+                    cacheHit: false
+              schema:
+                $ref: "#/components/schemas/Job"
+        "400":
+          description: Validación fallida
+          content:
+            application/json:
+              examples:
+                validacion:
+                  value:
+                    error: validation_error
+                    message: La solicitud no es valida
+                    details:
+                    - "targetLanguage: debe ser java | node | python | go | rust"
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Sin sesión cuando el API exige identidad
+        "403":
+          description: El rol auditor no puede crear migraciones
+        "409":
+          description: Idempotency-Key reutilizada con otro cuerpo
+        "413":
+          description: El código supera 64 KiB
+        "429":
+          description: Límite de peticiones por minuto superado
+        "503":
+          description: Cola llena o no disponible
+  /api/migrations/{id}:
+    get:
+      summary: Detalle de una migración
+      description: Job completo con sourceCode y events. Un job terminado es inmutable
+        y trae ETag.
+      tags:
+      - Migraciones
+      parameters:
+      - description: Id del job
+        example: 20261204-1a2b3c4d5e6f7a8b
+        name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - description: all para leer un job de otro dueño (admin y auditor)
+        name: scope
+        in: query
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Job
+          content:
+            application/json:
+              examples:
+                terminado:
+                  value:
+                    id: 20261204-1a2b3c4d5e6f7a8b
+                    createdAt: 2026-12-04T15:02:11.204Z
+                    updatedAt: 2026-12-04T15:02:11.233Z
+                    startedAt: 2026-12-04T15:02:11.210Z
+                    finishedAt: 2026-12-04T15:02:11.233Z
+                    status: done
+                    request:
+                      sourceLanguage: cobol
+                      targetLanguage: java
+                      fileName: VALIDA.cbl
+                      codeSha256: 9f2c4e1b7a5d3c8e0f6a2b4d1c7e9a3b5d8f0e2c4a6b8d1f3e5a7c9b0d2f4e6a
+                      lines: 3
+                    metrics:
+                      totalMs: 3
+                      phasesMs:
+                        lex: 0
+                        parse: 1
+                        transform: 1
+                        generate: 1
+                        report: 0
+                      linesIn: 3
+                      linesOut: 3
+                      statements: 2
+                      statementsTranslated: 2
+                      rulesApplied: 2
+                      warnings: 0
+                      coverage: 1.0
+                    result:
+                      engineVersion: 3.0.5
+                      fileName: Valida.java
+                      code: |-
+                        if (amount > 0) {
+                            approve();
+                        }
+                      report:
+                        rulesApplied:
+                        - id: COBOL-IF
+                          title: IF / ELSE / END-IF a if/else
+                          count: 1
+                          lines:
+                          - 1
+                        warnings: []
+                        summary: "2 de 2 sentencias traducidas, 2 reglas, 0 advertencias"
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+                    cacheHit: false
+              schema:
+                $ref: "#/components/schemas/Job"
+        "304":
+          description: If-None-Match coincide con el ETag
+        "404":
+          description: No existe o es de otro dueño
+          content:
+            application/json:
+              examples:
+                no-existe:
+                  value:
+                    error: not_found
+                    message: No existe la migracion
+                    details: []
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/projects:
+    get:
+      summary: Listar proyectos
+      description: "Más recientes primero, sin archivos generados."
+      tags:
+      - Proyectos
+      parameters:
+      - description: "Tamaño de página, 50 por defecto y 200 como máximo"
+        example: "50"
+        name: limit
+        in: query
+        schema:
+          type: string
+      - description: Desplazamiento
+        example: "0"
+        name: offset
+        in: query
+        schema:
+          type: string
+      - description: all para ver todos los dueños (admin y auditor)
+        name: scope
+        in: query
+        schema:
+          type: string
+      - description: "queued, running, done o failed"
+        example: done
+        name: status
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Página de proyectos
+          headers:
+            X-Total-Count:
+              description: Total que cumple el filtro
+          content:
+            application/json:
+              examples:
+                lista:
+                  value:
+                  - id: P20261205-1a2b3c4d5e6f7a8b
+                    createdAt: 2026-12-05T10:15:00.120Z
+                    updatedAt: 2026-12-05T10:15:00.410Z
+                    startedAt: 2026-12-05T10:15:00.150Z
+                    finishedAt: 2026-12-05T10:15:00.410Z
+                    status: done
+                    request:
+                      sourceLanguage: cobol
+                      targetLanguage: java
+                      projectName: cooperativa
+                      files: 6
+                      lines: 420
+                    metrics:
+                      totalMs: 40
+                      files: 6
+                      linesIn: 420
+                      linesOut: 610
+                      statements: 180
+                      statementsTranslated: 178
+                      rulesApplied: 14
+                      warnings: 2
+                      coverage: 0.99
+                    traceId: 0af7651916cd43dd8448eb211c80319c
+                    cacheHit: false
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProjectJob"
+    post:
+      summary: Encolar un proyecto
+      description: "Multipart con el .zip en file, o con sampleId para usar un proyecto\
+        \ de ejemplo. El API valida el zip y el worker nunca lo ve."
+      tags:
+      - Proyectos
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              required:
+              - sourceLanguage
+              - targetLanguage
+              type: object
+              properties:
+                file:
+                  description: Proyecto en .zip
+                  format: binary
+                  type: string
+                sourceLanguage:
+                  type: string
+                  examples:
+                  - cobol
+                  enum:
+                  - cobol
+                  - delphi
+                targetLanguage:
+                  type: string
+                  examples:
+                  - java
+                  enum:
+                  - java
+                  - node
+                  - python
+                  - go
+                  - rust
+                projectName:
+                  type: string
+                  examples:
+                  - cooperativa
+                sampleId:
+                  description: Proyecto de ejemplo en lugar de file
+                  type: string
+                  examples:
+                  - cooperativa-cobol
+        required: true
+      responses:
+        "202":
+          description: Proyecto aceptado
+          content:
+            application/json:
+              examples:
+                terminado:
+                  value:
+                    id: P20261205-1a2b3c4d5e6f7a8b
+                    createdAt: 2026-12-05T10:15:00.120Z
+                    updatedAt: 2026-12-05T10:15:00.410Z
+                    startedAt: 2026-12-05T10:15:00.150Z
+                    finishedAt: 2026-12-05T10:15:00.410Z
+                    status: done
+                    request:
+                      sourceLanguage: cobol
+                      targetLanguage: java
+                      projectName: cooperativa
+                      files: 6
+                      lines: 420
+                    metrics:
+                      totalMs: 40
+                      files: 6
+                      linesIn: 420
+                      linesOut: 610
+                      statements: 180
+                      statementsTranslated: 178
+                      rulesApplied: 14
+                      warnings: 2
+                      coverage: 0.99
+                    traceId: 0af7651916cd43dd8448eb211c80319c
+                    cacheHit: false
+              schema:
+                $ref: "#/components/schemas/ProjectJob"
+        "400":
+          description: Zip o campos inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: El rol auditor no puede crear proyectos
+        "413":
+          description: El zip supera el límite
+        "429":
+          description: Límite de peticiones por minuto superado
+        "503":
+          description: Demasiadas cargas a la vez; reintentar tras Retry-After
+          headers:
+            Retry-After:
+              description: Segundos de espera
+  /api/projects/{id}:
+    get:
+      summary: Detalle de un proyecto
+      description: "Incluye archivos generados, reporte por archivo y grafo de dependencias."
+      tags:
+      - Proyectos
+      parameters:
+      - description: Id del proyecto
+        example: P20261205-1a2b3c4d5e6f7a8b
+        name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: scope
+        in: query
+        schema:
+          type: string
+      - name: If-None-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Proyecto
+          content:
+            application/json:
+              examples:
+                terminado:
+                  value:
+                    id: P20261205-1a2b3c4d5e6f7a8b
+                    createdAt: 2026-12-05T10:15:00.120Z
+                    updatedAt: 2026-12-05T10:15:00.410Z
+                    startedAt: 2026-12-05T10:15:00.150Z
+                    finishedAt: 2026-12-05T10:15:00.410Z
+                    status: done
+                    request:
+                      sourceLanguage: cobol
+                      targetLanguage: java
+                      projectName: cooperativa
+                      files: 6
+                      lines: 420
+                    metrics:
+                      totalMs: 40
+                      files: 6
+                      linesIn: 420
+                      linesOut: 610
+                      statements: 180
+                      statementsTranslated: 178
+                      rulesApplied: 14
+                      warnings: 2
+                      coverage: 0.99
+                    traceId: 0af7651916cd43dd8448eb211c80319c
+                    cacheHit: false
+              schema:
+                $ref: "#/components/schemas/ProjectJob"
+        "304":
+          description: If-None-Match coincide con el ETag
+        "404":
+          description: No existe o es de otro dueño
+          content:
+            application/json:
+              examples:
+                no-existe:
+                  value:
+                    error: not_found
+                    message: No existe el proyecto
+                    details: []
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/projects/{id}/download:
+    get:
+      summary: Descargar el proyecto traducido
+      description: Zip con el código generado y el reporte.
+      tags:
+      - Proyectos
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: scope
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Zip
+          headers:
+            Content-Disposition:
+              description: attachment con el nombre del zip
+          content:
+            application/zip:
+              schema:
+                format: binary
+                type: string
+        "404":
+          description: "No existe, es de otro dueño o aún no termina"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/rules:
+    get:
+      summary: Catálogo de reglas
+      description: "Reglas de traducción y códigos de warning de la versión del motor\
+        \ que corre. Lo publica el worker al arrancar; si aún no lo hay, rules y warnings\
+        \ vienen vacíos."
+      tags:
+      - Catálogo
+      responses:
+        "200":
+          description: Catálogo
+          content:
+            application/json:
+              examples:
+                catalogo:
+                  value:
+                    engineVersion: 3.0.5
+                    rules:
+                    - id: COBOL-IF
+                      sourceLanguage: cobol
+                      title: IF / ELSE / END-IF a if/else
+                      description: Condicionales con ELSE opcional y END-IF
+                      example:
+                        legacy: IF AMOUNT > 0 PERFORM APPROVE END-IF.
+                        java: "if (amount > 0) { approve(); }"
+                        node: "if (amount > 0) { approve(); }"
+                        python: |-
+                          if amount > 0:
+                              approve()
+                        go: "if amount > 0 { approve() }"
+                        rust: "if amount > 0 { approve(); }"
+                    warnings:
+                    - code: COBOL-GOTO
+                      sourceLanguage: cobol
+                      message: GO TO no tiene equivalente directo; se dejó como comentario
+                        TODO
+              schema:
+                type: object
+  /api/samples:
+    get:
+      summary: Ejemplos de un archivo
+      tags:
+      - Catálogo
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {}
+  /api/samples/projects:
+    get:
+      summary: Proyectos de ejemplo
+      tags:
+      - Catálogo
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {}
+  /api/telemetry:
+    post:
+      summary: Registrar eventos de telemetría del front
+      tags:
+      - Telemetría
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TelemetryBatch"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {}
+        "400":
+          description: Bad Request
+  /api/users:
+    get:
+      summary: Listar usuarios
+      tags:
+      - Usuarios
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: string
+      - name: offset
+        in: query
+        schema:
+          type: string
+      - name: q
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {}
+  /api/users/{email}/role:
+    put:
+      summary: Cambiar el rol de un usuario
+      tags:
+      - Usuarios
+      parameters:
+      - name: email
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleChange"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {}
+        "400":
+          description: Bad Request
+  /health:
+    get:
+      summary: Salud del servicio
+      tags:
+      - Salud
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+info:
+  title: Legacy2Modern API
+  version: 1.0.0
+  description: "API de Legacy2Modern: recibe código COBOL o Delphi, encola la traducció\
+    n al worker y devuelve el resultado con su reporte. La identidad llega en el header\
+    \ Remote-User que pone el proxy de login."
+servers:
+- url: /

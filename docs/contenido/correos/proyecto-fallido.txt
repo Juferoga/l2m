@@ -1,0 +1,25 @@
+Asunto: Tu proyecto Cartera de créditos COOP no se pudo migrar
+
+Legacy2Modern
+Proyecto · 7f3a9c2e41b04d1e
+
+Tu proyecto no se pudo migrar
+[Fallida]
+
+La migración no terminó. En el detalle están los eventos y el motivo; desde ahí puedes reintentar.
+
+Proyecto: Cartera de créditos COOP
+Origen → destino: COBOL -> Java (Spring Boot)
+
+Ver el proyecto: https://migrador.ejemplo.test/historial/proyectos/20261205-7f3a9c2e41b04d1e
+
+--
+Te llega porque migraste este proyecto con tu cuenta.
+Hecho por Juan Felipe Rodríguez Galindo · @juferoga
+Cloud Developer - Conoce mi portafolio: https://juferoga.pro/?view=visual
+LinkedIn: https://www.linkedin.com/in/juferoga/
+GitHub: https://github.com/Juferoga
+GitLab: https://gitlab.com/Juferoga
+YouTube: https://www.youtube.com/@juferoga
+
+Legacy2Modern · correo automático, no lo respondas.

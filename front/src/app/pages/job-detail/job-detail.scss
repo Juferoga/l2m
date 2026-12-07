@@ -1,0 +1,135 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.title {
+  min-width: 0;
+}
+
+.job-id {
+  overflow-wrap: anywhere;
+  text-transform: none;
+}
+
+.alert a {
+  margin-left: auto;
+  color: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  border-top: 1px solid #0e0e0e;
+  border-left: 1px solid #0e0e0e;
+  background: var(--mat-sys-surface);
+}
+
+.fact {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 10px 16px;
+  border-right: 1px solid #0e0e0e;
+  border-bottom: 1px solid #0e0e0e;
+}
+
+.fact.grow {
+  flex-basis: 240px;
+}
+
+dt {
+  color: var(--mat-sys-on-surface-variant);
+  font: 500 11px/1.4 var(--mg-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+dd {
+  margin: 4px 0 0;
+  overflow: hidden;
+  font: 500 15px/1.4 var(--mat-sys-body-medium-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+dd .status {
+  font-size: 13px;
+}
+
+.mono {
+  font: 500 13px/1.6 var(--mg-mono);
+}
+
+.workbench .editor {
+  height: clamp(300px, 52vh, 600px);
+  border: 0;
+  border-radius: 0;
+}
+
+.traced {
+  color: var(--mg-code-accent);
+}
+
+.phase {
+  white-space: nowrap;
+}
+
+.phase-ms {
+  color: var(--mg-code-text);
+}
+
+.block {
+  padding: 20px 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface);
+}
+
+.events {
+  max-height: 280px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border-top: 1px solid #0e0e0e;
+  list-style: none;
+}
+
+.events li {
+  display: grid;
+  grid-template-columns: max-content 96px minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.when,
+.took {
+  color: var(--mat-sys-on-surface-variant);
+  font: 12px/1.6 var(--mg-mono);
+  white-space: nowrap;
+}
+
+.what strong {
+  margin-right: 6px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .block {
+    padding: 16px;
+  }
+
+  .events li {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .what {
+    grid-column: 1 / -1;
+  }
+}

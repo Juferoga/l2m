@@ -1,0 +1,157 @@
+{
+  "java": {
+    "fileName": "LegacyProgram.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 5,
+          "lines": [
+            2,
+            4,
+            5,
+            6,
+            7
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 24,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 1
+    }
+  },
+  "node": {
+    "fileName": "legacy-program.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 5,
+          "lines": [
+            2,
+            4,
+            5,
+            6,
+            7
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 17,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 1
+    }
+  },
+  "python": {
+    "fileName": "legacy_program.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 5,
+          "lines": [
+            2,
+            4,
+            5,
+            6,
+            7
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 20,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 1
+    }
+  },
+  "go": {
+    "fileName": "legacy_program.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 5,
+          "lines": [
+            2,
+            4,
+            5,
+            6,
+            7
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 11,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 1
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 5,
+          "lines": [
+            2,
+            4,
+            5,
+            6,
+            7
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "5 de 5 sentencias traducidas, 1 regla, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 7,
+      "linesOut": 27,
+      "statements": 5,
+      "statementsTranslated": 5,
+      "rulesApplied": 1
+    }
+  }
+}

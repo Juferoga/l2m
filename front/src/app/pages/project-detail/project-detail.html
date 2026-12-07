@@ -1,0 +1,230 @@
+<div class="page">
+  <header class="head">
+    <div>
+      <p class="eyebrow">Proyecto</p>
+      <h1>
+        {{ project()?.request?.projectName ?? id() }}
+        @if (project(); as current) {
+          <span class="status" [class]="current.status">{{ statusLabel(current.status) }}</span>
+        }
+      </h1>
+    </div>
+    <div class="head-actions">
+      <button matButton="outlined" type="button" (click)="download()" [disabled]="project()?.status !== 'done' || downloading()">
+        <mat-icon>download</mat-icon>
+        {{ downloading() ? 'Descargando…' : 'Descargar zip' }}
+      </button>
+      <a matButton="outlined" routerLink="/historial/proyectos"><mat-icon>arrow_back</mat-icon>Volver</a>
+    </div>
+  </header>
+
+  @if (resource.isLoading() && !project()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando proyecto" />
+  }
+
+  @if (error(); as current) {
+    <div class="alert" [class.offline]="current.kind === 'offline'" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      <span>
+        {{ current.message }}
+        @if (current.kind === 'not-found') {
+          <a routerLink="/historial/proyectos">Volver al historial</a>
+        }
+      </span>
+    </div>
+  }
+
+  @if (downloadError(); as current) {
+    <div class="alert" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ current.message }}</div>
+  }
+
+  @if (project(); as current) {
+    <p class="facts">
+      <span>{{ current.id }}</span>
+      <span>{{ label(current.request.sourceLanguage) }} → {{ label(current.request.targetLanguage) }}</span>
+      <span>{{ formatDate(current.createdAt) }}</span>
+      @if (current.owner) {
+        <span>dueño {{ current.owner }}</span>
+      }
+      @if (current.result) {
+        <span>motor {{ current.result.engineVersion }}</span>
+      }
+      @if (current.cacheHit) {
+        <span>desde caché</span>
+      }
+    </p>
+
+    <mg-project-stats [project]="current" />
+
+    @if (current.error) {
+      <div class="alert" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ current.error }}</div>
+    }
+
+    @if (report(); as report) {
+      <p class="summary">{{ report.summary }}</p>
+
+      <mat-tab-group mat-stretch-tabs="false" class="tabs" [selectedIndex]="tab()" (selectedIndexChange)="tab.set($event)" animationDuration="0ms">
+        <mat-tab [label]="tabs[0] + ' (' + files().length + ')'">
+          <div class="tab-body">
+            <mg-file-browser [files]="files()" [entry]="result()?.entrypoint ?? null" [(selected)]="file" [focus]="focus()" label="Archivos generados" />
+          </div>
+        </mat-tab>
+
+        <mat-tab [label]="tabs[1]">
+          <div class="tab-body report">
+            <section class="block" aria-labelledby="per-file-title">
+              <p class="eyebrow" id="per-file-title">Por archivo · {{ perFile().length }}</p>
+              <div class="scroll">
+                <table mat-table [dataSource]="perFile()" class="per-file">
+                  <caption class="sr-only">Cobertura y reglas por archivo de origen</caption>
+                  <ng-container matColumnDef="path">
+                    <th mat-header-cell *matHeaderCellDef>Ruta</th>
+                    <td mat-cell *matCellDef="let item" class="path">{{ item.path }}</td>
+                  </ng-container>
+                  <ng-container matColumnDef="coverage">
+                    <th mat-header-cell *matHeaderCellDef>Cobertura</th>
+                    <td mat-cell *matCellDef="let item">{{ formatPercent(item.coverage) }}</td>
+                  </ng-container>
+                  <ng-container matColumnDef="statements">
+                    <th mat-header-cell *matHeaderCellDef>Sentencias</th>
+                    <td mat-cell *matCellDef="let item">{{ item.statementsTranslated }} / {{ item.statements }}</td>
+                  </ng-container>
+                  <ng-container matColumnDef="rules">
+                    <th mat-header-cell *matHeaderCellDef>Reglas</th>
+                    <td mat-cell *matCellDef="let item">{{ item.rulesApplied.length }}</td>
+                  </ng-container>
+                  <ng-container matColumnDef="warnings">
+                    <th mat-header-cell *matHeaderCellDef>Advertencias</th>
+                    <td mat-cell *matCellDef="let item">{{ item.warnings.length }}</td>
+                  </ng-container>
+                  <tr mat-header-row *matHeaderRowDef="fileColumns"></tr>
+                  <tr
+                    mat-row
+                    *matRowDef="let item; columns: fileColumns"
+                    class="clickable-row"
+                    tabindex="0"
+                    [class.active]="item.path === selectedReport()?.path"
+                    [attr.aria-selected]="item.path === selectedReport()?.path"
+                    (click)="reportPath.set(item.path)"
+                    (keydown.enter)="reportPath.set(item.path)"
+                  ></tr>
+                </table>
+              </div>
+            </section>
+
+            @if (selectedReport(); as item) {
+              <section class="block file-report" aria-labelledby="file-report-title">
+                <p class="eyebrow" id="file-report-title">{{ item.path }}</p>
+                <p class="outputs">
+                  <span class="muted">Genera</span>
+                  @for (output of item.output; track output) {
+                    <button type="button" class="line-link" (click)="openSource(output)">{{ output }}</button>
+                  }
+                </p>
+                @if (item.rulesApplied.length) {
+                  <ul class="rules" aria-label="Reglas aplicadas">
+                    @for (rule of item.rulesApplied; track rule.id) {
+                      <li>
+                        <span class="rule-id">{{ rule.id }}</span>
+                        <span class="rule-title">{{ rule.title }}</span>
+                        <span class="muted">×{{ rule.count }}</span>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="muted">Ninguna regla aplicada.</p>
+                }
+                @if (fileWarnings().length) {
+                  <ul class="warnings" aria-label="Advertencias del archivo">
+                    @for (warning of fileWarnings(); track $index) {
+                      <li>
+                        <button type="button" class="line-link" (click)="openSource(item.path, warning.line)" [attr.aria-label]="'Abrir ' + item.path + ', línea ' + warning.line">{{ warning.line }}</button>
+                        <span class="status" [class]="warning.severity">{{ statusLabel(warning.severity) }}</span>
+                        <span class="code">{{ warning.code }}</span>
+                        <span>{{ warning.message }}</span>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="muted">Sin advertencias en este archivo.</p>
+                }
+              </section>
+            }
+
+            <section class="block global" aria-labelledby="warnings-title">
+              <p class="eyebrow" id="warnings-title">Advertencias del proyecto · {{ warnings().length }}</p>
+              @if (warnings().length) {
+                <ul class="warnings">
+                  @for (warning of warnings(); track $index) {
+                    <li>
+                      <span><button type="button" class="line-link" (click)="openSource(warning.path, warning.line)">{{ warning.path }}:{{ warning.line }}</button></span>
+                      <span class="status" [class]="warning.severity">{{ statusLabel(warning.severity) }}</span>
+                      <span class="code">{{ warning.code }}</span>
+                      <span>{{ warning.message }}</span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="muted">Sin advertencias: todo se tradujo.</p>
+              }
+            </section>
+          </div>
+        </mat-tab>
+
+        <mat-tab [label]="tabs[2]">
+          <div class="tab-body block">
+            <mg-dependency-graph [graph]="report.graph" [entry]="entrySource()" (openNode)="openSource($event)" />
+          </div>
+        </mat-tab>
+
+        <mat-tab [label]="tabs[3] + ' (' + report.ignored.length + ')'">
+          <div class="tab-body block">
+            @if (report.ignored.length) {
+              <p class="note">Estos archivos del zip no tienen una extensión de {{ label(current.request.sourceLanguage) }} ({{ extensions() }}), así que no se migraron.</p>
+              <ul class="ignored">
+                @for (path of report.ignored; track path) {
+                  <li>{{ path }}</li>
+                }
+              </ul>
+            } @else {
+              <p class="muted note">Ningún archivo ignorado.</p>
+            }
+          </div>
+        </mat-tab>
+
+        <mat-tab [label]="tabs[4]">
+          <div class="tab-body block">
+            <ng-container *ngTemplateOutlet="events" />
+          </div>
+        </mat-tab>
+      </mat-tab-group>
+    } @else if (current.events?.length) {
+      <section class="block" aria-labelledby="events-title">
+        <p class="eyebrow" id="events-title">Eventos</p>
+        <ng-container *ngTemplateOutlet="events" />
+      </section>
+    }
+
+    <ng-template #events>
+      @if (current.events?.length) {
+        <ol class="events">
+          @for (event of current.events ?? []; track $index) {
+            <li>
+              <span class="muted">{{ formatDate(event.ts) }}</span>
+              <span class="status" [class]="event.level">{{ statusLabel(event.level) }}</span>
+              @if (event.phase) {
+                <strong>{{ phaseLabel(event.phase) }}</strong>
+              }
+              <span>{{ event.message }}</span>
+              @if (event.durationMs != null) {
+                <span class="muted">({{ formatMs(event.durationMs) }})</span>
+              }
+            </li>
+          }
+        </ol>
+      } @else {
+        <p class="muted">Sin eventos registrados.</p>
+      }
+    </ng-template>
+  }
+</div>

@@ -1,0 +1,126 @@
+{
+	email {$ACME_EMAIL}
+}
+
+(tls_acme) {
+	tls {
+		curves x25519mlkem768 x25519
+	}
+}
+
+(tls_internal) {
+	tls internal {
+		curves x25519mlkem768 x25519
+	}
+}
+
+(app_routes) {
+	@grafana path /grafana /grafana/*
+	handle @grafana {
+		reverse_proxy grafana:3000
+	}
+
+	@jaeger path /jaeger /jaeger/*
+	handle @jaeger {
+		reverse_proxy jaeger:16686
+	}
+
+	handle {
+		reverse_proxy front:8080
+	}
+}
+
+(auth_oauth2) {
+	handle /oauth2/* {
+		reverse_proxy {$OAUTH2_PROXY_UPSTREAM:oauth2-proxy:4180} {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle {
+		forward_auth {$OAUTH2_PROXY_UPSTREAM:oauth2-proxy:4180} {
+			uri /oauth2/auth
+			header_up X-Real-IP {remote_host}
+			copy_headers X-Auth-Request-Email>Remote-User X-Auth-Request-Preferred-Username>Remote-Name
+
+			@unauthorized status 401
+			handle_response @unauthorized {
+				@api {
+					path /api /api/*
+					not path /api/docs /api/docs/*
+				}
+				handle @api {
+					header Content-Type application/json
+					header Cache-Control no-store
+					respond `{"error":"unauthenticated","message":"Inicia sesion para usar el API","details":[]}` 401
+				}
+				handle {
+					header Cache-Control no-store
+					redir * /oauth2/start?rd={http.request.uri.path} 302
+				}
+			}
+		}
+
+		import app_routes
+	}
+}
+
+(auth_authelia) {
+	handle /auth* {
+		reverse_proxy authelia:9091
+	}
+
+	handle {
+		forward_auth authelia:9091 {
+			uri /auth/api/authz/forward-auth
+			copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
+		}
+
+		import app_routes
+	}
+}
+
+{$MIGRADOR_HOST} {
+	import tls_{$TLS_PROFILE:acme}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		X-Robots-Tag "noindex, nofollow, noarchive, nosnippet"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	encode zstd gzip
+
+	request_header -Remote-*
+	request_header -X-Auth-Request-*
+	request_header -X-Forwarded-User
+	request_header -X-Forwarded-Email
+	request_header -X-Forwarded-Preferred-Username
+	request_header -X-Forwarded-Groups
+
+	handle /robots.txt {
+		respond "User-agent: *
+Disallow: /
+" 200
+	}
+
+	@publico path /favicon.ico /favicon.svg
+	handle @publico {
+		reverse_proxy front:8080
+	}
+
+	import auth_{$AUTH_PROVIDER:oauth2}
+}
+
+{$GRAFANA_REDIRECT_HOST:grafana.localhost} {
+	import tls_{$TLS_PROFILE:acme}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	redir {$GRAFANA_REDIRECT_URL:https://grafana.com} 302
+}

@@ -1,0 +1,106 @@
+import { HttpClient } from '@angular/common/http';
+import { DOCUMENT } from '@angular/common';
+import { Injectable, type Type, computed, inject, signal } from '@angular/core';
+import { catchError, firstValueFrom, of } from 'rxjs';
+import { Analytics, ONCE_KEY } from './analytics';
+import { API } from './api';
+import { devIdentity } from './dev-interceptors';
+import type { Role } from './models';
+
+export type { Role } from './models';
+
+export interface Me {
+  user: string;
+  role: Role;
+  authenticated: boolean;
+  displayName?: string;
+}
+
+export interface DevIdentity {
+  login: Type<unknown> | null;
+  forget(): void;
+}
+
+export const ROLES: readonly Role[] = ['admin', 'migrador', 'auditor'];
+
+export const ROLE_LABELS: Readonly<Record<Role, string>> = {
+  admin: 'Administrador',
+  migrador: 'Migrador',
+  auditor: 'Auditor (solo lectura)',
+};
+
+export const SIGN_OUT_URL = '/oauth2/sign_out?rd=/';
+export const SIGNED_IN_HOME = '/migrar';
+
+export function safeReturn(target: string | undefined): string | null {
+  return target?.startsWith('/') && !target.startsWith('//') ? target : null;
+}
+
+export function signInUrl(target: string | undefined): string {
+  return `/oauth2/start?rd=${encodeURIComponent(safeReturn(target) ?? SIGNED_IN_HOME)}`;
+}
+
+export function initials(name: string): string {
+  return name
+    .split('@')[0]
+    .split(/[\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+}
+
+@Injectable({ providedIn: 'root' })
+export class Auth {
+  private readonly http = inject(HttpClient);
+  private readonly document = inject(DOCUMENT);
+  private readonly analytics = inject(Analytics);
+  private readonly me = signal<Me | null>(null);
+  private pending: Promise<Me | null> | null = null;
+
+  readonly profile = computed(() => {
+    const me = this.me();
+    return me?.authenticated ? me : null;
+  });
+  readonly name = computed(() => this.profile()?.displayName || this.profile()?.user || '');
+  readonly role = computed(() => this.profile()?.role ?? null);
+  readonly canMigrate = computed(() => this.role() === 'admin' || this.role() === 'migrador');
+  readonly canSeeAll = computed(() => this.role() === 'admin' || this.role() === 'auditor');
+  readonly isAdmin = computed(() => this.role() === 'admin');
+  readonly home = computed(() => (this.canMigrate() ? '/migrar' : '/historial'));
+
+  load(): Promise<Me | null> {
+    this.pending ??= firstValueFrom(this.http.get<Me>(API.me).pipe(catchError(() => of(null)))).then((me) => {
+      this.me.set(me);
+      if (me?.authenticated) {
+        this.analytics.once('login');
+        this.analytics.once(`rol/${me.role}`);
+      }
+      return me;
+    });
+    return this.pending;
+  }
+
+  async isAuthenticated(): Promise<boolean> {
+    return (await this.load())?.authenticated === true;
+  }
+
+  refresh(): Promise<Me | null> {
+    this.pending = null;
+    return this.load();
+  }
+
+  expire(): void {
+    this.pending = null;
+    this.me.set(null);
+  }
+
+  signOut(): void {
+    this.analytics.event('logout');
+    sessionStorage.removeItem(ONCE_KEY);
+    devIdentity.forget();
+    this.expire();
+    this.document.location.assign(SIGN_OUT_URL);
+  }
+}

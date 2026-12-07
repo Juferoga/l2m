@@ -1,0 +1,335 @@
+{
+  "version": 1,
+  "targets": [
+    "java",
+    "python",
+    "node",
+    "go",
+    "rust"
+  ],
+  "timeoutSeconds": 20,
+  "extensions": {
+    "cobol": [
+      "cbl",
+      "cob",
+      "cobol",
+      "cpy"
+    ],
+    "delphi": [
+      "pas",
+      "dpr",
+      "inc"
+    ]
+  },
+  "programExtensions": {
+    "cobol": [
+      "cbl",
+      "cob",
+      "cobol"
+    ],
+    "delphi": [
+      "pas",
+      "dpr"
+    ]
+  },
+  "catalogo": [
+    {
+      "repo": "zopeneditor-sample",
+      "project": "sam",
+      "id": "ibm-zopeneditor-sam",
+      "titulo": "IBM zopeneditor-sample: SAM1 y SAM2 con CALL y copybooks"
+    },
+    {
+      "repo": "cobol-programming-course",
+      "project": "course3",
+      "id": "ompf-cobol-curso3",
+      "titulo": "Open Mainframe Project, curso COBOL #3: programas con DB2 y retos de depuración"
+    },
+    {
+      "repo": "cobol-programming-course",
+      "project": "course4-labs",
+      "id": "ompf-cobol-curso4",
+      "titulo": "Open Mainframe Project, curso COBOL #4: nómina por empleado y por departamento"
+    },
+    {
+      "repo": "delphimvcframework",
+      "project": "samples/bloom_filter",
+      "id": "dmvc-bloom-filter",
+      "titulo": "DelphiMVCFramework: demostración de filtro de Bloom (consola)"
+    },
+    {
+      "repo": "delphimvcframework",
+      "project": "samples/console_colors",
+      "id": "dmvc-console-colors",
+      "titulo": "DelphiMVCFramework: colores y estilos de consola"
+    },
+    {
+      "repo": "delphimvcframework",
+      "project": "samples/articles_crud_server",
+      "id": "dmvc-articles-crud",
+      "titulo": "DelphiMVCFramework: servidor REST CRUD de artículos (10 units)"
+    }
+  ],
+  "repos": [
+    {
+      "name": "carddemo",
+      "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+      "url": "https://github.com/aws-samples/aws-mainframe-modernization-carddemo.git",
+      "commit": "59cc6c2fd7ebd7ef7925cad552a01a4b8b6e4d5e",
+      "license": "Apache-2.0",
+      "language": "cobol",
+      "single": {
+        "include": [
+          "app"
+        ]
+      },
+      "projects": [
+        {
+          "name": "core",
+          "root": "app",
+          "include": [
+            "cbl",
+            "cpy",
+            "cpy-bms"
+          ]
+        },
+        {
+          "name": "authorization-ims-db2-mq",
+          "root": "app/app-authorization-ims-db2-mq"
+        },
+        {
+          "name": "transaction-type-db2",
+          "root": "app/app-transaction-type-db2"
+        },
+        {
+          "name": "vsam-mq",
+          "root": "app",
+          "include": [
+            "app-vsam-mq",
+            "cpy"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cobol-programming-course",
+      "repo": "openmainframeproject/cobol-programming-course",
+      "url": "https://github.com/openmainframeproject/cobol-programming-course.git",
+      "commit": "780b1c9624e066b9d784a738896e493282c5fbf4",
+      "license": "CC-BY-4.0",
+      "language": "cobol",
+      "single": {
+        "include": [
+          "."
+        ]
+      },
+      "projects": [
+        {
+          "name": "course2-labs",
+          "root": "COBOL Programming Course #2 - Learning COBOL/Labs"
+        },
+        {
+          "name": "course3",
+          "root": "COBOL Programming Course #3 - Advanced Topics"
+        },
+        {
+          "name": "course4-labs",
+          "root": "COBOL Programming Course #4 - Testing/Labs"
+        }
+      ]
+    },
+    {
+      "name": "zopeneditor-sample",
+      "repo": "IBM/zopeneditor-sample",
+      "url": "https://github.com/IBM/zopeneditor-sample.git",
+      "commit": "8f9835308de6159eb54f226041d5f81a780cb8eb",
+      "license": "Apache-2.0",
+      "language": "cobol",
+      "single": {
+        "include": [
+          "COBOL",
+          "multiroot"
+        ]
+      },
+      "projects": [
+        {
+          "name": "sam",
+          "root": ".",
+          "include": [
+            "COBOL",
+            "COPYBOOK",
+            "COPYLIB"
+          ]
+        },
+        {
+          "name": "multiroot",
+          "root": "multiroot"
+        }
+      ]
+    },
+    {
+      "name": "cobolcraft",
+      "repo": "meyfa/CobolCraft",
+      "url": "https://github.com/meyfa/CobolCraft.git",
+      "commit": "e8c420df7a901b51b10c70bc08b56af7310d00f2",
+      "license": "MIT",
+      "language": "cobol",
+      "single": {
+        "include": [
+          "src",
+          "tests",
+          "codegen/common",
+          "codegen/generators"
+        ]
+      },
+      "projects": [
+        {
+          "name": "src",
+          "root": "src"
+        },
+        {
+          "name": "tests",
+          "root": ".",
+          "include": [
+            "tests"
+          ]
+        },
+        {
+          "name": "codegen",
+          "root": "codegen",
+          "include": [
+            "common",
+            "generators",
+            "_copybooks"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "proleap-tests",
+      "repo": "uwol/proleap-cobol-parser",
+      "url": "https://github.com/uwol/proleap-cobol-parser.git",
+      "commit": "d1bfe75bdd6d480f70c74c6345bcc02610ac30d3",
+      "license": "MIT",
+      "language": "cobol",
+      "single": {
+        "include": [
+          "src/test/resources/io/proleap/cobol",
+          "src/test/resources/gov/nist"
+        ]
+      },
+      "projects": [
+        {
+          "name": "nist",
+          "root": "src/test/resources/gov/nist"
+        },
+        {
+          "name": "asg-procedure",
+          "root": "src/test/resources/io/proleap/cobol/asg/procedure"
+        },
+        {
+          "name": "asg-data",
+          "root": "src/test/resources/io/proleap/cobol/asg/data"
+        },
+        {
+          "name": "preprocessor",
+          "root": "src/test/resources/io/proleap/cobol/preprocessor"
+        }
+      ]
+    },
+    {
+      "name": "horse",
+      "repo": "HashLoad/horse",
+      "url": "https://github.com/HashLoad/horse.git",
+      "commit": "16a7af2b31ce9c9a15750177eb124f6c22965b50",
+      "license": "MIT",
+      "language": "delphi",
+      "single": {
+        "include": [
+          "."
+        ]
+      },
+      "projects": [
+        {
+          "name": "lib",
+          "root": ".",
+          "include": [
+            "src"
+          ]
+        },
+        {
+          "name": "console",
+          "root": ".",
+          "include": [
+            "src",
+            "samples/delphi/console"
+          ]
+        },
+        {
+          "name": "tests",
+          "root": ".",
+          "include": [
+            "src",
+            "tests/src"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "delphimvcframework",
+      "repo": "danieleteti/delphimvcframework",
+      "url": "https://github.com/danieleteti/delphimvcframework.git",
+      "commit": "a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d",
+      "license": "Apache-2.0",
+      "language": "delphi",
+      "single": {
+        "include": [
+          "sources",
+          "samples"
+        ],
+        "maxFilesPerInclude": {
+          "samples": 200
+        }
+      },
+      "projects": [
+        {
+          "name": "sources",
+          "root": ".",
+          "include": [
+            "sources"
+          ]
+        },
+        {
+          "name": "articles_crud_server",
+          "root": ".",
+          "include": [
+            "sources",
+            "samples/articles_crud_server"
+          ]
+        },
+        {
+          "name": "renders",
+          "root": ".",
+          "include": [
+            "sources",
+            "samples/renders"
+          ]
+        },
+        {
+          "perSubdir": "samples",
+          "maxProjects": 30
+        }
+      ],
+      "prune": [
+        "unittests",
+        "lib",
+        "contrib",
+        "ideexpert",
+        "performancetest",
+        "setup",
+        "tools",
+        "docs"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,292 @@
+{
+  "java": {
+    "fileName": "Cadenas.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            16,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            20
+          ]
+        },
+        {
+          "id": "COBOL-STRING",
+          "title": "STRING y UNSTRING a concatenación y separación",
+          "count": 2,
+          "lines": [
+            12,
+            18
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "11 de 11 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 20,
+      "linesOut": 75,
+      "statements": 11,
+      "statementsTranslated": 11,
+      "rulesApplied": 4
+    }
+  },
+  "node": {
+    "fileName": "cadenas.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            16,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            20
+          ]
+        },
+        {
+          "id": "COBOL-STRING",
+          "title": "STRING y UNSTRING a concatenación y separación",
+          "count": 2,
+          "lines": [
+            12,
+            18
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "11 de 11 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 20,
+      "linesOut": 68,
+      "statements": 11,
+      "statementsTranslated": 11,
+      "rulesApplied": 4
+    }
+  },
+  "python": {
+    "fileName": "cadenas.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            16,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            20
+          ]
+        },
+        {
+          "id": "COBOL-STRING",
+          "title": "STRING y UNSTRING a concatenación y separación",
+          "count": 2,
+          "lines": [
+            12,
+            18
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "11 de 11 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 20,
+      "linesOut": 62,
+      "statements": 11,
+      "statementsTranslated": 11,
+      "rulesApplied": 4
+    }
+  },
+  "go": {
+    "fileName": "cadenas.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            16,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            20
+          ]
+        },
+        {
+          "id": "COBOL-STRING",
+          "title": "STRING y UNSTRING a concatenación y separación",
+          "count": 2,
+          "lines": [
+            12,
+            18
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "11 de 11 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 20,
+      "linesOut": 69,
+      "statements": 11,
+      "statementsTranslated": 11,
+      "rulesApplied": 4
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            16,
+            19
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            20
+          ]
+        },
+        {
+          "id": "COBOL-STRING",
+          "title": "STRING y UNSTRING a concatenación y separación",
+          "count": 2,
+          "lines": [
+            12,
+            18
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "11 de 11 sentencias traducidas, 4 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 20,
+      "linesOut": 84,
+      "statements": 11,
+      "statementsTranslated": 11,
+      "rulesApplied": 4
+    }
+  }
+}

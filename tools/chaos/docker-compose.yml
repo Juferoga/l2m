@@ -1,0 +1,75 @@
+name: l2mrobust
+
+services:
+  mysql:
+    image: mysql:8.4.13
+    environment:
+      MYSQL_DATABASE: migrador
+      MYSQL_USER: migrador
+      MYSQL_PASSWORD: migrador
+      MYSQL_ROOT_PASSWORD: migrador-root
+    command:
+      - --innodb-buffer-pool-size=256M
+      - --skip-name-resolve
+    ports:
+      - "127.0.0.1:33306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-umigrador", "-pmigrador"]
+      interval: 3s
+      retries: 40
+
+  valkey:
+    image: valkey/valkey:9.2.1-alpine
+    command: ["valkey-server", "--save", "60", "1", "--appendonly", "yes", "--requirepass", "l2m-caos"]
+    ports:
+      - "127.0.0.1:36379:6379"
+    volumes:
+      - valkey-data:/data
+
+  api:
+    build: ../../api
+    image: l2mrobust-api
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/migrador
+      DB_USER: migrador
+      DB_PASSWORD: migrador
+      VALKEY_URL: redis://:l2m-caos@valkey:6379
+      OTEL_SDK_DISABLED: "true"
+      RATE_LIMIT_PER_MINUTE: "100000"
+      PROJECT_UPLOAD_CONCURRENCY: "16"
+      OUTBOX_REDRIVE_AFTER_MS: "20000"
+      OUTBOX_HOUSEKEEPING_MS: "2000"
+      OUTBOX_MAX_BACKOFF_MS: "5000"
+    ports:
+      - "127.0.0.1:38080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      valkey:
+        condition: service_started
+
+  worker:
+    build: ../../worker
+    image: l2mrobust-worker
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: "0.15"
+    environment:
+      DATABASE_URL: mysql://migrador:migrador@mysql:3306/migrador
+      VALKEY_URL: redis://:l2m-caos@valkey:6379
+      WORKER_CONCURRENCY: "2"
+      CLAIM_IDLE_MS: "10000"
+      LEASE_MS: "8000"
+      PROJECT_FILE_CONCURRENCY: "4"
+    tmpfs:
+      - /work:uid=10001
+    depends_on:
+      - api
+
+volumes:
+  mysql-data:
+  valkey-data:

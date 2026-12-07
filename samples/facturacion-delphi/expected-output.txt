@@ -1,0 +1,7 @@
+FACTURA DE PRUEBA - CLIENTE FICTICIO
+Linea 1 General dto 0% neto 37500.00 iva 7125.00
+Linea 2 Frecuente dto 5% neto 37999.05 iva 7219.82
+Linea 3 Mayorista dto 10% neto 135000.00 iva 25650.00
+Linea 4 Especial dto 15% neto 17855.10 iva 3392.47
+Total factura: 271741.44
+Requiere aprobacion

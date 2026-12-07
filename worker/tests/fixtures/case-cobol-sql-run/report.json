@@ -1,0 +1,592 @@
+{
+  "java": {
+    "fileName": "CuentasSql.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 2,
+          "lines": [
+            55,
+            61
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 9,
+          "lines": [
+            26,
+            32,
+            40,
+            45,
+            49,
+            56,
+            63,
+            66,
+            69
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            50
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            33,
+            62
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            59
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            70
+          ]
+        },
+        {
+          "id": "COBOL-SQL",
+          "title": "EXEC SQL a consultas parametrizadas",
+          "count": 14,
+          "lines": [
+            5,
+            6,
+            13,
+            14,
+            20,
+            28,
+            34,
+            41,
+            46,
+            51,
+            58,
+            60,
+            67,
+            68
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 5,
+          "code": "COBOL-SQL-PARTIAL",
+          "severity": "warning",
+          "message": "INCLUDE SQLCA se ignora: SQLCODE y SQLSTATE son variables del programa"
+        }
+      ],
+      "summary": "36 de 36 sentencias traducidas, 8 reglas, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 70,
+      "linesOut": 230,
+      "statements": 36,
+      "statementsTranslated": 36,
+      "rulesApplied": 8
+    }
+  },
+  "node": {
+    "fileName": "cuentas-sql.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 2,
+          "lines": [
+            55,
+            61
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 9,
+          "lines": [
+            26,
+            32,
+            40,
+            45,
+            49,
+            56,
+            63,
+            66,
+            69
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            50
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            33,
+            62
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            59
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            70
+          ]
+        },
+        {
+          "id": "COBOL-SQL",
+          "title": "EXEC SQL a consultas parametrizadas",
+          "count": 14,
+          "lines": [
+            5,
+            6,
+            13,
+            14,
+            20,
+            28,
+            34,
+            41,
+            46,
+            51,
+            58,
+            60,
+            67,
+            68
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 5,
+          "code": "COBOL-SQL-PARTIAL",
+          "severity": "warning",
+          "message": "INCLUDE SQLCA se ignora: SQLCODE y SQLSTATE son variables del programa"
+        }
+      ],
+      "summary": "36 de 36 sentencias traducidas, 8 reglas, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 70,
+      "linesOut": 214,
+      "statements": 36,
+      "statementsTranslated": 36,
+      "rulesApplied": 8
+    }
+  },
+  "python": {
+    "fileName": "cuentas_sql.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 2,
+          "lines": [
+            55,
+            61
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 9,
+          "lines": [
+            26,
+            32,
+            40,
+            45,
+            49,
+            56,
+            63,
+            66,
+            69
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            50
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            33,
+            62
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            59
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            70
+          ]
+        },
+        {
+          "id": "COBOL-SQL",
+          "title": "EXEC SQL a consultas parametrizadas",
+          "count": 14,
+          "lines": [
+            5,
+            6,
+            13,
+            14,
+            20,
+            28,
+            34,
+            41,
+            46,
+            51,
+            58,
+            60,
+            67,
+            68
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 5,
+          "code": "COBOL-SQL-PARTIAL",
+          "severity": "warning",
+          "message": "INCLUDE SQLCA se ignora: SQLCODE y SQLSTATE son variables del programa"
+        }
+      ],
+      "summary": "36 de 36 sentencias traducidas, 8 reglas, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 70,
+      "linesOut": 206,
+      "statements": 36,
+      "statementsTranslated": 36,
+      "rulesApplied": 8
+    }
+  },
+  "go": {
+    "fileName": "cuentas_sql.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 2,
+          "lines": [
+            55,
+            61
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 9,
+          "lines": [
+            26,
+            32,
+            40,
+            45,
+            49,
+            56,
+            63,
+            66,
+            69
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            50
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            33,
+            62
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            59
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            70
+          ]
+        },
+        {
+          "id": "COBOL-SQL",
+          "title": "EXEC SQL a consultas parametrizadas",
+          "count": 14,
+          "lines": [
+            5,
+            6,
+            13,
+            14,
+            20,
+            28,
+            34,
+            41,
+            46,
+            51,
+            58,
+            60,
+            67,
+            68
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 5,
+          "code": "COBOL-SQL-PARTIAL",
+          "severity": "warning",
+          "message": "INCLUDE SQLCA se ignora: SQLCODE y SQLSTATE son variables del programa"
+        }
+      ],
+      "summary": "36 de 36 sentencias traducidas, 8 reglas, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 70,
+      "linesOut": 318,
+      "statements": 36,
+      "statementsTranslated": 36,
+      "rulesApplied": 8
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 2,
+          "lines": [
+            55,
+            61
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 9,
+          "lines": [
+            26,
+            32,
+            40,
+            45,
+            49,
+            56,
+            63,
+            66,
+            69
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            50
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            33,
+            62
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            59
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            70
+          ]
+        },
+        {
+          "id": "COBOL-SQL",
+          "title": "EXEC SQL a consultas parametrizadas",
+          "count": 14,
+          "lines": [
+            5,
+            6,
+            13,
+            14,
+            20,
+            28,
+            34,
+            41,
+            46,
+            51,
+            58,
+            60,
+            67,
+            68
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 5,
+          "code": "COBOL-SQL-PARTIAL",
+          "severity": "warning",
+          "message": "INCLUDE SQLCA se ignora: SQLCODE y SQLSTATE son variables del programa"
+        }
+      ],
+      "summary": "36 de 36 sentencias traducidas, 8 reglas, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 70,
+      "linesOut": 291,
+      "statements": 36,
+      "statementsTranslated": 36,
+      "rulesApplied": 8
+    }
+  }
+}

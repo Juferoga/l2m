@@ -1,0 +1,187 @@
+{
+  "java": {
+    "fileName": "LegacyProgram.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            3,
+            5,
+            7
+          ]
+        },
+        {
+          "id": "COBOL-EVALUATE",
+          "title": "EVALUATE a switch / if-else",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "4 de 4 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 8,
+      "linesOut": 25,
+      "statements": 4,
+      "statementsTranslated": 4,
+      "rulesApplied": 2
+    }
+  },
+  "node": {
+    "fileName": "legacy-program.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            3,
+            5,
+            7
+          ]
+        },
+        {
+          "id": "COBOL-EVALUATE",
+          "title": "EVALUATE a switch / if-else",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "4 de 4 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 8,
+      "linesOut": 19,
+      "statements": 4,
+      "statementsTranslated": 4,
+      "rulesApplied": 2
+    }
+  },
+  "python": {
+    "fileName": "legacy_program.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            3,
+            5,
+            7
+          ]
+        },
+        {
+          "id": "COBOL-EVALUATE",
+          "title": "EVALUATE a switch / if-else",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "4 de 4 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 8,
+      "linesOut": 19,
+      "statements": 4,
+      "statementsTranslated": 4,
+      "rulesApplied": 2
+    }
+  },
+  "go": {
+    "fileName": "legacy_program.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            3,
+            5,
+            7
+          ]
+        },
+        {
+          "id": "COBOL-EVALUATE",
+          "title": "EVALUATE a switch / if-else",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "4 de 4 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 8,
+      "linesOut": 17,
+      "statements": 4,
+      "statementsTranslated": 4,
+      "rulesApplied": 2
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 3,
+          "lines": [
+            3,
+            5,
+            7
+          ]
+        },
+        {
+          "id": "COBOL-EVALUATE",
+          "title": "EVALUATE a switch / if-else",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "4 de 4 sentencias traducidas, 2 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 8,
+      "linesOut": 25,
+      "statements": 4,
+      "statementsTranslated": 4,
+      "rulesApplied": 2
+    }
+  }
+}

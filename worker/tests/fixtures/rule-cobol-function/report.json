@@ -1,0 +1,372 @@
+{
+  "java": {
+    "fileName": "Funciones.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            14
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            11,
+            13
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 4,
+          "lines": [
+            11,
+            12,
+            13
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "10 de 10 sentencias traducidas, 6 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 15,
+      "linesOut": 50,
+      "statements": 10,
+      "statementsTranslated": 10,
+      "rulesApplied": 6
+    }
+  },
+  "node": {
+    "fileName": "funciones.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            14
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            11,
+            13
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 4,
+          "lines": [
+            11,
+            12,
+            13
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "10 de 10 sentencias traducidas, 6 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 15,
+      "linesOut": 48,
+      "statements": 10,
+      "statementsTranslated": 10,
+      "rulesApplied": 6
+    }
+  },
+  "python": {
+    "fileName": "funciones.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            14
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            11,
+            13
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 4,
+          "lines": [
+            11,
+            12,
+            13
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "10 de 10 sentencias traducidas, 6 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 15,
+      "linesOut": 45,
+      "statements": 10,
+      "statementsTranslated": 10,
+      "rulesApplied": 6
+    }
+  },
+  "go": {
+    "fileName": "funciones.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            14
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            11,
+            13
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 4,
+          "lines": [
+            11,
+            12,
+            13
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "10 de 10 sentencias traducidas, 6 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 15,
+      "linesOut": 61,
+      "statements": 10,
+      "statementsTranslated": 10,
+      "rulesApplied": 6
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 1,
+          "lines": [
+            14
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            11,
+            13
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            12
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            15
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 4,
+          "lines": [
+            11,
+            12,
+            13
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "10 de 10 sentencias traducidas, 6 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 0,
+      "linesIn": 15,
+      "linesOut": 81,
+      "statements": 10,
+      "statementsTranslated": 10,
+      "rulesApplied": 6
+    }
+  }
+}

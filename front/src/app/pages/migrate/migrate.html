@@ -1,0 +1,142 @@
+<div class="page">
+  <header class="head">
+    <div>
+      <p class="eyebrow">Migración</p>
+      <h1>Nueva migración</h1>
+    </div>
+    <div class="head-actions">
+      <mg-mode-switch [links]="modes" label="Tipo de migración" />
+      <button matButton="outlined" type="button" [matMenuTriggerFor]="samplesMenu">
+        <mat-icon>menu_book</mat-icon>
+        Ejemplos
+      </button>
+      <mat-menu #samplesMenu="matMenu">
+        @if (samples.isLoading()) {
+          <button mat-menu-item disabled>Cargando…</button>
+        } @else if (samples.error()) {
+          <button mat-menu-item disabled>Ejemplos no disponibles</button>
+        } @else {
+          @for (sample of sampleList(); track sample.id) {
+            <button mat-menu-item type="button" (click)="loadSample(sample)">
+              <span>{{ sample.title }}</span>
+              <span class="muted"> · {{ label(sample.sourceLanguage) }}</span>
+            </button>
+          } @empty {
+            <button mat-menu-item disabled>No hay ejemplos publicados</button>
+          }
+        }
+      </mat-menu>
+      <button mat-flat-button class="run" type="button" (click)="submit()" [disabled]="busy() || overLimit()">
+        <mat-icon>{{ busy() ? 'hourglass_top' : 'play_arrow' }}</mat-icon>
+        {{ busy() ? 'Migrando…' : 'Migrar' }}
+      </button>
+    </div>
+  </header>
+
+  <form class="setup" (ngSubmit)="submit()" aria-label="Opciones de migración">
+    <label class="cell">
+      <span class="cell-label">Origen</span>
+      <select name="source" [ngModel]="source()" (ngModelChange)="setSource($event)">
+        @for (option of sources; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <span class="flow" aria-hidden="true"><mat-icon>arrow_forward</mat-icon></span>
+    <label class="cell">
+      <span class="cell-label">Destino</span>
+      <select name="target" [ngModel]="target()" (ngModelChange)="target.set($event)">
+        @for (option of targets; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="cell grow">
+      <span class="cell-label">Nombre del archivo · opcional</span>
+      <input name="fileName" [ngModel]="fileName()" (ngModelChange)="fileName.set($event)" maxlength="100" autocomplete="off" spellcheck="false" placeholder="VALIDA.cbl" aria-describedby="file-name-hint" />
+      <span class="cell-hint" id="file-name-hint">Nombra lo generado (VALIDA.cbl → Valida.java) y lo identifica en el historial.</span>
+    </label>
+  </form>
+
+  @if (validationErrors().length) {
+    <div class="alert" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      <ul>
+        @for (message of validationErrors(); track message) {
+          <li>{{ message }}</li>
+        }
+      </ul>
+    </div>
+  }
+  @if (error(); as current) {
+    <div class="alert" [class.offline]="current.kind === 'offline'" role="alert">
+      <mat-icon aria-hidden="true">{{ current.kind === 'offline' ? 'cloud_off' : 'error' }}</mat-icon>
+      <div>
+        {{ current.message }}
+        @if (current.details.length) {
+          <ul>
+            @for (detail of current.details; track $index) {
+              <li>{{ detail }}</li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+  }
+
+  <section class="workbench" aria-label="Editores">
+    <div class="pane">
+      <header class="pane-head">
+        <span class="lang" id="input-title">{{ label(source()) }}</span>
+        <span class="file-name">{{ fileName() || 'entrada' }}</span>
+        <span class="meta" [class.over]="overLimit()">{{ stats().lines }} / {{ maxLines }} líneas · {{ formatBytes(stats().bytes) }}</span>
+      </header>
+      <mg-code-editor
+        #inputEditor
+        class="editor"
+        [(value)]="code"
+        [language]="source()"
+        [trace]="trace()"
+        [label]="'Código ' + label(source()) + ' de entrada'"
+        hint="Pega aquí tu programa o carga un ejemplo…"
+        (submitted)="submit()"
+      />
+    </div>
+
+    <div class="pane">
+      <header class="pane-head">
+        <span class="lang" id="output-title">{{ label(outputLanguage()) }}</span>
+        <span class="file-name">{{ outputFileName() ?? 'sin resultado' }}</span>
+        <span class="tools">
+          <button type="button" class="tool" (click)="copyOutput()" [disabled]="!output()" aria-label="Copiar código generado" matTooltip="Copiar">
+            <mat-icon>content_copy</mat-icon>
+          </button>
+          <button type="button" class="tool" (click)="downloadOutput()" [disabled]="!output() || !outputFileName()" aria-label="Descargar código generado" matTooltip="Descargar">
+            <mat-icon>download</mat-icon>
+          </button>
+        </span>
+      </header>
+      <mg-code-editor class="editor" [value]="output()" [language]="outputLanguage()" [readonly]="true" [label]="'Código ' + label(outputLanguage()) + ' generado'" hint="La salida aparecerá aquí." />
+    </div>
+
+    <footer class="statusbar">
+      @if (busy()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Migración en curso" />
+      }
+      <p role="status" aria-live="polite" class="status-line">
+        <span class="status" [class]="job()?.status ?? phase()">{{ statusLabel(job()?.status ?? phase()) }}</span>
+        <span>{{ statusLine() }}</span>
+        @if (job(); as current) {
+          @if (phase() === 'done' || phase() === 'failed') {
+            <a [routerLink]="['/historial', current.id]" title="Fases, eventos y enlace para compartir">Abrir en el historial →</a>
+          }
+        }
+      </p>
+    </footer>
+  </section>
+
+  <section class="report" aria-labelledby="report-title">
+    <p class="eyebrow" id="report-title">Reporte</p>
+    <mg-report-panel [job]="job()" (lineSelected)="goToLine($event)" />
+  </section>
+</div>

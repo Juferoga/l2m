@@ -1,0 +1,99 @@
+# Legacy2Modern
+
+Motor que traduce COBOL y Delphi a Java Spring Boot, Node.js, Python, Go o Rust, por archivo o como proyecto `.zip`.
+
+- App: https://l2m.juferoga.pro
+- Docs: https://docs.l2m.juferoga.pro/
+- Grafana: https://grafana.juferoga.pro
+- Video: próximamente
+
+[![CI](https://github.com/Juferoga/l2m/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Juferoga/l2m/actions/workflows/ci.yml?query=branch%3Amain) [![Docs](https://github.com/Juferoga/l2m/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/Juferoga/l2m/actions/workflows/docs.yml) [![Licencia](https://img.shields.io/badge/licencia-GPL--2.0--or--later-blue)](LICENSE)
+[![Quality gate API](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-api&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Juferoga_l2m-api) [![Cobertura API](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-api&metric=coverage)](https://sonarcloud.io/summary/new_code?id=Juferoga_l2m-api) [![Quality gate Motor](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Juferoga_l2m-worker) [![Cobertura Motor](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=coverage)](https://sonarcloud.io/summary/new_code?id=Juferoga_l2m-worker) [![Quality gate Front](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Juferoga_l2m-front) [![Cobertura Front](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=coverage)](https://sonarcloud.io/summary/new_code?id=Juferoga_l2m-front)
+
+Cada traducción trae un reporte con las reglas aplicadas, los warnings y la cobertura. El motor trata la entrada como texto: no la compila ni la ejecuta.
+
+Es una kata personal sobre el reto "Legacy2Modern". Los datos y ejemplos son ficticios. `migrador` es el nombre interno que usan los paquetes y el compose.
+
+## Mapa del reto
+
+| Parte del reto | Qué se pide | Dónde |
+| --- | --- | --- |
+| 1. Motor | COBOL o Delphi a un lenguaje moderno, al menos 5 reglas, reporte | `worker/src/engine/`, en Rust. [Motor y reglas](docs/contenido/motor.md) |
+| 2. Interfaz web | Ingresar código, elegir destino, migrar, ver resultado y reporte | `front/`, en Angular |
+| 3. Arquitectura | Front, API, motor y cómo interactúan | [Arquitectura](docs/contenido/arquitectura.md) y [contrato](docs/contenido/contrato.md) |
+| 4. Despliegue | On-premise y nube | [On-premise](docs/contenido/despliegue-onpremise.md), [AWS](docs/contenido/despliegue-cloud-aws.md), [Oracle Always Free](docs/contenido/despliegue-oracle.md) y [costos](docs/contenido/costos.md) |
+| 5. Seguridad | Al menos 3 riesgos y su mitigación | [Seguridad](docs/contenido/seguridad.md) |
+
+Además del reto: una [prueba de equivalencia](docs/contenido/pruebas/index.md#equivalencia) que compila y ejecuta el original con GnuCOBOL o Free Pascal y compara su salida con la de las cinco traducciones, un [corpus](docs/contenido/corpus.md) de código público, [robustez](docs/contenido/robustez.md) ante caídas con outbox y lease, y [carga](docs/contenido/carga.md) medida con k6. Las cifras están en [Pruebas y calidad](docs/contenido/pruebas/index.md#cifras).
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    F[Front Angular] -->|HTTPS /api| A[API Quarkus]
+    A -->|job y outbox en una transacción| DB[(MySQL)]
+    A -->|XADD| Q[[Valkey Stream]]
+    Q -->|XREADGROUP| W[Worker Rust con el motor]
+    W -->|resultado, eventos, lease| DB
+```
+
+El API valida, revisa la caché de resultados y, si no acierta, guarda el job y su outbox en la misma transacción y responde `202`. Un worker lo toma de la cola, lo reclama con un lease, ejecuta el motor con tiempo máximo y guarda el resultado. El front consulta hasta que termina.
+
+## Cómo correrlo
+
+Requiere Docker con Compose.
+
+```bash
+docker compose --profile app up -d --build
+```
+
+| URL | Qué es |
+| --- | --- |
+| http://localhost:8088 | Interfaz web |
+| http://localhost:8080/health | Salud del API |
+| http://localhost:3000/d/migrador | Grafana |
+| http://localhost:16686 | Jaeger |
+
+Sin `--profile app` solo arranca la infraestructura. Los puertos se publican en `127.0.0.1`. En local no hay login y el correo está apagado salvo que se defina `MAILTRAP_API_TOKEN`.
+
+El motor también funciona como CLI:
+
+```bash
+cd worker && cargo build --release
+./target/release/migrador-worker translate --from cobol --to java < ../samples/cooperativa-cobol/standalone/DESAFIO.cbl
+./target/release/migrador-worker project --from delphi --to rust --dir ../samples/facturacion-delphi --out /tmp/salida
+```
+
+Para desarrollar: `docker compose up -d` y luego `./mvnw quarkus:dev` en `api/`, `cargo run --release` en `worker/` y `npm start` en `front/`.
+
+## Documentación
+
+El sitio se genera con MkDocs desde `docs/` (configuración en `docs/mkdocs.yml`, páginas en `docs/contenido/`): `make docs-serve` lo sirve en http://127.0.0.1:8000 y `make docs-build` lo compila en modo estricto.
+
+| Tema | Documento |
+| --- | --- |
+| Arquitectura y contrato | [arquitectura.md](docs/contenido/arquitectura.md), [contrato.md](docs/contenido/contrato.md) |
+| Motor | [motor.md](docs/contenido/motor.md), [corpus.md](docs/contenido/corpus.md) |
+| Calidad | [pruebas/index.md](docs/contenido/pruebas/index.md), [carga.md](docs/contenido/carga.md), [robustez.md](docs/contenido/robustez.md) |
+| Seguridad e identidad | [seguridad.md](docs/contenido/seguridad.md), [autenticacion.md](docs/contenido/autenticacion.md), [correos.md](docs/contenido/correos.md) |
+| Despliegue | [despliegue/index.md](docs/contenido/despliegue/index.md), [costos.md](docs/contenido/costos.md) |
+
+## Estructura
+
+| Carpeta | Contenido |
+| --- | --- |
+| `api/` | API en Java 21 y Quarkus: controladores, outbox, identidad, correo, Flyway |
+| `worker/` | Worker y motor en Rust |
+| `front/` | Front en Angular |
+| `samples/` | Programas y proyectos COBOL y Delphi con su salida esperada |
+| `tools/` | Runner legado, equivalencia, corpus, caos y carga |
+| `observability/local/` | Prometheus, alertas y Grafana del stack local |
+| `observability/cloud/` | Alloy, dashboards y alertas de Grafana Cloud |
+| `infra/` | Terraform de AWS, Oracle Cloud y Google Cloud |
+| `deploy/vm/` | Despliegue en una VM con Caddy y oauth2-proxy, en Oracle o Google Cloud |
+| `deploy/local/` | Login local con Caddy |
+| `docs/` | Sitio MkDocs: `mkdocs.yml`, páginas en `contenido/`, `hooks/` y `overrides/` |
+
+## Licencia
+
+GPL-2.0-or-later. Texto completo en [LICENSE](LICENSE).

@@ -1,0 +1,582 @@
+{
+  "java": {
+    "fileName": "Punteros.java",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 4,
+          "lines": [
+            9,
+            10,
+            16,
+            17
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 4,
+          "lines": [
+            21,
+            25,
+            30,
+            32
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            36
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 3,
+          "lines": [
+            11,
+            19,
+            31
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 4,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Los tipos puntero no tienen equivalente seguro"
+        },
+        {
+          "line": 5,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "La declaración record TNode no se traduce"
+        },
+        {
+          "line": 15,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Head: Los tipos puntero no tienen equivalente seguro"
+        },
+        {
+          "line": 26,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "New administra memoria con punteros; no se traduce"
+        },
+        {
+          "line": 27,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Asignación a través de un puntero; no se traduce"
+        },
+        {
+          "line": 28,
+          "code": "DELPHI-WITH",
+          "severity": "warning",
+          "message": "with oculta el alcance de los nombres; reescriba los accesos con el nombre completo"
+        },
+        {
+          "line": 33,
+          "code": "DELPHI-ASM",
+          "severity": "error",
+          "message": "Bloque asm de ensamblador en línea; no se puede traducir"
+        },
+        {
+          "line": 37,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Dispose administra memoria con punteros; no se traduce"
+        }
+      ],
+      "summary": "10 de 19 sentencias traducidas, 5 reglas, 8 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5263,
+      "warnings": 8,
+      "linesIn": 38,
+      "linesOut": 41,
+      "statements": 19,
+      "statementsTranslated": 10,
+      "rulesApplied": 5
+    }
+  },
+  "node": {
+    "fileName": "punteros.mjs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 4,
+          "lines": [
+            9,
+            10,
+            16,
+            17
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 4,
+          "lines": [
+            21,
+            25,
+            30,
+            32
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            36
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 3,
+          "lines": [
+            11,
+            19,
+            31
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 4,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Los tipos puntero no tienen equivalente seguro"
+        },
+        {
+          "line": 5,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "La declaración record TNode no se traduce"
+        },
+        {
+          "line": 15,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Head: Los tipos puntero no tienen equivalente seguro"
+        },
+        {
+          "line": 26,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "New administra memoria con punteros; no se traduce"
+        },
+        {
+          "line": 27,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Asignación a través de un puntero; no se traduce"
+        },
+        {
+          "line": 28,
+          "code": "DELPHI-WITH",
+          "severity": "warning",
+          "message": "with oculta el alcance de los nombres; reescriba los accesos con el nombre completo"
+        },
+        {
+          "line": 33,
+          "code": "DELPHI-ASM",
+          "severity": "error",
+          "message": "Bloque asm de ensamblador en línea; no se puede traducir"
+        },
+        {
+          "line": 37,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Dispose administra memoria con punteros; no se traduce"
+        }
+      ],
+      "summary": "10 de 19 sentencias traducidas, 5 reglas, 8 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5263,
+      "warnings": 8,
+      "linesIn": 38,
+      "linesOut": 37,
+      "statements": 19,
+      "statementsTranslated": 10,
+      "rulesApplied": 5
+    }
+  },
+  "python": {
+    "fileName": "punteros.py",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 4,
+          "lines": [
+            9,
+            10,
+            16,
+            17
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 4,
+          "lines": [
+            21,
+            25,
+            30,
+            32
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            36
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 3,
+          "lines": [
+            11,
+            19,
+            31
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 4,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Los tipos puntero no tienen equivalente seguro"
+        },
+        {
+          "line": 5,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "La declaración record TNode no se traduce"
+        },
+        {
+          "line": 15,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Head: Los tipos puntero no tienen equivalente seguro"
+        },
+        {
+          "line": 26,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "New administra memoria con punteros; no se traduce"
+        },
+        {
+          "line": 27,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Asignación a través de un puntero; no se traduce"
+        },
+        {
+          "line": 28,
+          "code": "DELPHI-WITH",
+          "severity": "warning",
+          "message": "with oculta el alcance de los nombres; reescriba los accesos con el nombre completo"
+        },
+        {
+          "line": 33,
+          "code": "DELPHI-ASM",
+          "severity": "error",
+          "message": "Bloque asm de ensamblador en línea; no se puede traducir"
+        },
+        {
+          "line": 37,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Dispose administra memoria con punteros; no se traduce"
+        }
+      ],
+      "summary": "10 de 19 sentencias traducidas, 5 reglas, 8 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5263,
+      "warnings": 8,
+      "linesIn": 38,
+      "linesOut": 37,
+      "statements": 19,
+      "statementsTranslated": 10,
+      "rulesApplied": 5
+    }
+  },
+  "go": {
+    "fileName": "punteros.go",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 4,
+          "lines": [
+            9,
+            10,
+            16,
+            17
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 4,
+          "lines": [
+            21,
+            25,
+            30,
+            32
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            36
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 3,
+          "lines": [
+            11,
+            19,
+            31
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 4,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Los tipos puntero no tienen equivalente seguro"
+        },
+        {
+          "line": 5,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "La declaración record TNode no se traduce"
+        },
+        {
+          "line": 15,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Head: Los tipos puntero no tienen equivalente seguro"
+        },
+        {
+          "line": 26,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "New administra memoria con punteros; no se traduce"
+        },
+        {
+          "line": 27,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Asignación a través de un puntero; no se traduce"
+        },
+        {
+          "line": 28,
+          "code": "DELPHI-WITH",
+          "severity": "warning",
+          "message": "with oculta el alcance de los nombres; reescriba los accesos con el nombre completo"
+        },
+        {
+          "line": 33,
+          "code": "DELPHI-ASM",
+          "severity": "error",
+          "message": "Bloque asm de ensamblador en línea; no se puede traducir"
+        },
+        {
+          "line": 37,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Dispose administra memoria con punteros; no se traduce"
+        }
+      ],
+      "summary": "10 de 19 sentencias traducidas, 5 reglas, 8 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5263,
+      "warnings": 8,
+      "linesIn": 38,
+      "linesOut": 37,
+      "statements": 19,
+      "statementsTranslated": 10,
+      "rulesApplied": 5
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.5",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 4,
+          "lines": [
+            9,
+            10,
+            16,
+            17
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 4,
+          "lines": [
+            21,
+            25,
+            30,
+            32
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 1,
+          "lines": [
+            36
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 3,
+          "lines": [
+            11,
+            19,
+            31
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 4,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Los tipos puntero no tienen equivalente seguro"
+        },
+        {
+          "line": 5,
+          "code": "DELPHI-CLASS",
+          "severity": "warning",
+          "message": "La declaración record TNode no se traduce"
+        },
+        {
+          "line": 15,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Head: Los tipos puntero no tienen equivalente seguro"
+        },
+        {
+          "line": 26,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "New administra memoria con punteros; no se traduce"
+        },
+        {
+          "line": 27,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Asignación a través de un puntero; no se traduce"
+        },
+        {
+          "line": 28,
+          "code": "DELPHI-WITH",
+          "severity": "warning",
+          "message": "with oculta el alcance de los nombres; reescriba los accesos con el nombre completo"
+        },
+        {
+          "line": 33,
+          "code": "DELPHI-ASM",
+          "severity": "error",
+          "message": "Bloque asm de ensamblador en línea; no se puede traducir"
+        },
+        {
+          "line": 37,
+          "code": "DELPHI-POINTER",
+          "severity": "warning",
+          "message": "Dispose administra memoria con punteros; no se traduce"
+        }
+      ],
+      "summary": "10 de 19 sentencias traducidas, 5 reglas, 8 advertencias"
+    },
+    "metrics": {
+      "coverage": 0.5263,
+      "warnings": 8,
+      "linesIn": 38,
+      "linesOut": 56,
+      "statements": 19,
+      "statementsTranslated": 10,
+      "rulesApplied": 5
+    }
+  }
+}

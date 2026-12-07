@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{d.titulo}</title>
+<style>
+:root { color-scheme: light dark; supported-color-schemes: light dark; }
+body { margin: 0; padding: 0; width: 100%; -webkit-text-size-adjust: 100%; }
+table { border-collapse: collapse; }
+a { text-decoration: none; }
+@media (max-width: 620px) {
+  .l2m-pad { padding-left: 20px !important; padding-right: 20px !important; }
+  .l2m-h1 { font-size: 24px !important; }
+  .l2m-cifra { display: block !important; width: 100% !important; border-right: 0 !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .l2m-fondo { background-color: {t.oscuro_fondo.raw} !important; }
+  .l2m-marca { background-color: {t.oscuro_marca.raw} !important; border-color: {t.oscuro_borde.raw} !important; }
+  .l2m-marca-texto { color: {t.oscuro_marca_texto.raw} !important; }
+  .l2m-tarjeta { background-color: {t.oscuro_superficie.raw} !important; border-color: {t.oscuro_borde.raw} !important; }
+  .l2m-texto { color: {t.oscuro_texto.raw} !important; }
+  .l2m-suave { color: {t.oscuro_texto_suave.raw} !important; }
+  .l2m-divisor { border-color: {t.oscuro_divisor.raw} !important; }
+  .l2m-recuadro { border-color: {t.oscuro_borde.raw} !important; }
+  .l2m-boton { background-color: {t.oscuro_boton.raw} !important; border-color: {t.oscuro_boton.raw} !important; }
+  .l2m-boton-texto { color: {t.oscuro_boton_texto.raw} !important; }
+  .l2m-exito { color: {t.oscuro_exito.raw} !important; border-color: {t.oscuro_exito.raw} !important; }
+  .l2m-advertencia { color: {t.oscuro_advertencia.raw} !important; }
+  .l2m-error { color: {t.oscuro_error.raw} !important; border-color: {t.oscuro_error.raw} !important; }
+}
+</style>
+</head>
+<body class="l2m-fondo" style="margin:0;padding:0;background-color:{t.claro_fondo.raw};">
+<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:{t.claro_fondo.raw};">{d.preheader}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<table role="presentation" class="l2m-fondo" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{t.claro_fondo.raw}" style="width:100%;background-color:{t.claro_fondo.raw};">
+<tr>
+<td align="center" style="padding:32px 12px;">
+<table role="presentation" width="{t.ancho.raw}" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:{t.ancho.raw}px;">
+<tr>
+<td class="l2m-marca l2m-pad" bgcolor="{t.claro_marca.raw}" style="background-color:{t.claro_marca.raw};border:1px solid {t.claro_borde.raw};padding:18px 32px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td style="padding:0;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0">
+<tr>
+<td width="{t.logo_ancho.raw}" valign="middle" style="width:{t.logo_ancho.raw}px;padding:0 10px 0 0;"><img src="{d.logo}" width="{t.logo_ancho.raw}" height="{t.logo_ancho.raw}" alt="{m.marca}" style="display:block;width:{t.logo_ancho.raw}px;height:{t.logo_ancho.raw}px;border:0;outline:none;text-decoration:none;font-family:{t.fuente_sans.raw};font-size:9px;line-height:12px;color:{t.claro_marca_texto.raw};"></td>
+<td class="l2m-marca-texto" valign="middle" style="font-family:{t.fuente_sans.raw};font-size:18px;line-height:24px;font-weight:600;letter-spacing:-0.02em;color:{t.claro_marca_texto.raw};">{m.marca}</td>
+</tr>
+</table>
+</td>
+<td align="right" style="font-family:{t.fuente_mono.raw};font-size:11px;line-height:16px;letter-spacing:0.06em;text-transform:uppercase;color:{t.oscuro_texto_suave.raw};">{m.marca_lema}</td>
+</tr>
+</table>
+</td>
+</tr>
+<tr>
+<td class="l2m-tarjeta l2m-pad" bgcolor="{t.claro_superficie.raw}" style="background-color:{t.claro_superficie.raw};border:1px solid {t.claro_borde.raw};border-top:0;padding:40px 32px;">
+<div class="l2m-suave" style="font-family:{t.fuente_mono.raw};font-size:12px;line-height:16px;letter-spacing:0.08em;text-transform:uppercase;color:{t.claro_texto_suave.raw};">{d.eyebrow}{#if d.eyebrow_id} · <span style="text-transform:none;">{d.eyebrow_id}</span>{/if}</div>
+<h1 class="l2m-texto l2m-h1" style="margin:8px 0 16px;font-family:{t.fuente_sans.raw};font-size:30px;line-height:1.1;font-weight:600;letter-spacing:-0.03em;color:{t.claro_texto.raw};">{d.titulo}</h1>
+{#insert contenido}{/insert}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:32px;">
+<tr>
+<td class="l2m-boton" bgcolor="{t.claro_boton.raw}" style="background-color:{t.claro_boton.raw};border:2px solid {t.claro_boton.raw};border-radius:{t.radio.raw};">
+<a class="l2m-boton-texto" href="{d.url}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:14px 24px;font-family:{t.fuente_sans.raw};font-size:15px;line-height:18px;font-weight:600;color:{t.claro_boton_texto.raw};text-decoration:none;border-radius:{t.radio.raw};">{d.boton}&nbsp;&rarr;</a>
+</td>
+</tr>
+</table>
+<p class="l2m-suave" style="margin:24px 0 0;font-family:{t.fuente_sans.raw};font-size:12px;line-height:18px;color:{t.claro_texto_suave.raw};">{m.enlace_respaldo}<br><span style="font-family:{t.fuente_mono.raw};word-break:break-all;">{d.url}</span></p>
+</td>
+</tr>
+<tr>
+<td class="l2m-pad" style="padding:20px 32px 0;">
+<p class="l2m-suave" style="margin:0;font-family:{t.fuente_sans.raw};font-size:12px;line-height:18px;color:{t.claro_texto_suave.raw};">{d.pie}</p>
+<p class="l2m-divisor l2m-suave" style="margin:16px 0 0;padding-top:16px;border-top:1px solid {t.claro_divisor.raw};font-family:{t.fuente_sans.raw};font-size:13px;line-height:20px;color:{t.claro_texto_suave.raw};">{m.autor_prefijo} <strong class="l2m-texto" style="font-weight:600;color:{t.claro_texto.raw};">{m.autor_nombre}</strong> · <strong class="l2m-texto" style="font-family:{t.fuente_mono.raw};font-weight:500;color:{t.claro_texto.raw};">{m.autor_usuario}</strong><br>{m.autor_rol} &mdash; <a class="l2m-texto" href="{d.autor_url}" target="_blank" rel="noopener noreferrer" style="color:{t.claro_texto.raw};font-weight:600;text-decoration:underline;">{m.autor_enlace}&nbsp;&rarr;</a></p>
+<p class="l2m-suave" style="margin:6px 0 0;font-family:{t.fuente_mono.raw};font-size:12px;line-height:18px;color:{t.claro_texto_suave.raw};">{#for red in d.redes}<a class="l2m-suave" href="{red.url}" target="_blank" rel="noopener noreferrer" style="color:{t.claro_texto_suave.raw};text-decoration:underline;">{red.nombre}</a>{#if red_hasNext} · {/if}{/for}</p>
+<p class="l2m-suave" style="margin:8px 0 0;font-family:{t.fuente_mono.raw};font-size:11px;line-height:16px;color:{t.claro_texto_suave.raw};">{m.pie_firma}</p>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>

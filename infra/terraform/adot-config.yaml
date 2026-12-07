@@ -1,0 +1,52 @@
+extensions:
+  sigv4auth:
+    region: ${region}
+    service: aps
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: migrador-${component}
+          scrape_interval: 15s
+          metrics_path: ${metrics_path}
+          static_configs:
+            - targets: ["localhost:${port}"]
+              labels:
+                env: ${environment}
+                component: ${component}
+processors:
+  batch: {}
+  resourcedetection:
+    detectors: [env, ecs]
+exporters:
+  awsxray:
+    region: ${region}
+  prometheusremotewrite:
+    endpoint: ${remote_write}
+    auth:
+      authenticator: sigv4auth
+  awsemf:
+    region: ${region}
+    namespace: Legacy2Modern
+    log_group_name: ${emf_log_group}
+    log_stream_name: ${component}
+    dimension_rollup_option: NoDimensionRollup
+    metric_declarations:
+      - dimensions: [[env, component]]
+        metric_name_selectors:
+          - "^migrador_queue_depth$"
+service:
+  extensions: [sigv4auth]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [resourcedetection, batch]
+      exporters: [awsxray]
+    metrics:
+      receivers: [prometheus]
+      processors: [batch]
+      exporters: [prometheusremotewrite, awsemf]

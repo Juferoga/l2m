@@ -1,0 +1,31 @@
+{#include mail/base.html}
+{#contenido}
+<p class="l2m-texto" style="margin:0 0 24px;font-family:{t.fuente_sans.raw};font-size:15px;line-height:23px;color:{t.claro_texto.raw};">{m.usuario_intro}</p>
+<table role="presentation" class="l2m-recuadro" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border:1px solid {t.claro_borde.raw};">
+<tr>
+<td class="l2m-divisor" style="padding:14px 16px;border-bottom:1px solid {t.claro_divisor.raw};">
+<div class="l2m-suave" style="font-family:{t.fuente_mono.raw};font-size:11px;line-height:14px;letter-spacing:0.08em;text-transform:uppercase;color:{t.claro_texto_suave.raw};">{m.usuario_etiqueta_nombre}</div>
+<div class="{#if d.tiene_nombre}l2m-texto{#else}l2m-suave{/if}" style="margin-top:4px;font-family:{t.fuente_sans.raw};font-size:16px;line-height:22px;font-weight:600;color:{#if d.tiene_nombre}{t.claro_texto.raw}{#else}{t.claro_texto_suave.raw}{/if};">{d.nombre}</div>
+</td>
+</tr>
+<tr>
+<td class="l2m-divisor" style="padding:14px 16px;border-bottom:1px solid {t.claro_divisor.raw};">
+<div class="l2m-suave" style="font-family:{t.fuente_mono.raw};font-size:11px;line-height:14px;letter-spacing:0.08em;text-transform:uppercase;color:{t.claro_texto_suave.raw};">{m.usuario_etiqueta_correo}</div>
+<div class="l2m-texto" style="margin-top:4px;font-family:{t.fuente_mono.raw};font-size:14px;line-height:20px;color:{t.claro_texto.raw};word-break:break-all;">{d.correo}</div>
+</td>
+</tr>
+<tr>
+<td class="l2m-divisor" style="padding:14px 16px;border-bottom:1px solid {t.claro_divisor.raw};">
+<div class="l2m-suave" style="font-family:{t.fuente_mono.raw};font-size:11px;line-height:14px;letter-spacing:0.08em;text-transform:uppercase;color:{t.claro_texto_suave.raw};">{m.usuario_etiqueta_rol}</div>
+<div style="margin-top:6px;"><span class="l2m-recuadro l2m-texto" style="display:inline-block;padding:3px 8px;border:1px solid {t.claro_borde.raw};border-radius:{t.radio.raw};font-family:{t.fuente_mono.raw};font-size:12px;line-height:16px;letter-spacing:0.06em;text-transform:uppercase;color:{t.claro_texto.raw};">{d.rol}</span></div>
+</td>
+</tr>
+<tr>
+<td style="padding:14px 16px;">
+<div class="l2m-suave" style="font-family:{t.fuente_mono.raw};font-size:11px;line-height:14px;letter-spacing:0.08em;text-transform:uppercase;color:{t.claro_texto_suave.raw};">{m.usuario_etiqueta_fecha}</div>
+<div class="l2m-texto" style="margin-top:4px;font-family:{t.fuente_sans.raw};font-size:15px;line-height:22px;color:{t.claro_texto.raw};">{d.fecha}</div>
+</td>
+</tr>
+</table>
+{/contenido}
+{/include}

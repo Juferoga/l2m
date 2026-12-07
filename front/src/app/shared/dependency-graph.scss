@@ -1,0 +1,104 @@
+:host {
+  display: block;
+}
+
+.canvas {
+  overflow-x: auto;
+}
+
+svg {
+  display: block;
+  max-width: none;
+  margin: 0 auto;
+}
+
+.edge {
+  fill: none;
+  stroke: #0e0e0e;
+  stroke-width: 1.25;
+}
+
+marker path {
+  fill: #0e0e0e;
+}
+
+.node {
+  cursor: pointer;
+}
+
+.node rect {
+  fill: #ffffff;
+  stroke: #0e0e0e;
+  stroke-width: 1;
+}
+
+.node:hover rect {
+  fill: var(--mat-sys-surface-container);
+}
+
+.node.active rect {
+  stroke-width: 2.5;
+}
+
+.node text {
+  fill: #0e0e0e;
+}
+
+.name {
+  font: 500 13px var(--mg-mono);
+}
+
+.kind {
+  fill: var(--mat-sys-on-surface-variant) !important;
+  font: 500 10px var(--mg-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.node.entry rect {
+  fill: #0e0e0e;
+}
+
+.node.entry text,
+.node.entry .kind {
+  fill: #ffffff !important;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 12px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  list-style: none;
+  color: var(--mat-sys-on-surface-variant);
+  font: 500 11px/1.4 var(--mg-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend line {
+  stroke: #0e0e0e;
+  stroke-width: 1.25;
+}
+
+.swatch {
+  width: 14px;
+  height: 10px;
+  border: 1px solid #0e0e0e;
+}
+
+.swatch.entry {
+  background: #0e0e0e;
+}
+
+.none {
+  margin: 0;
+}

@@ -1,0 +1,156 @@
+site_name: Legacy2Modern
+site_description: Motor de migración de COBOL y Delphi a Java, Node.js, Python, Go y Rust
+site_author: Juan Felipe Rodríguez Galindo
+site_url: https://docs.l2m.juferoga.pro/
+docs_dir: contenido
+site_dir: ../site
+use_directory_urls: true
+strict: true
+watch:
+  - overrides
+  - hooks
+
+hooks:
+  - hooks/grafo.py
+
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+    absolute_links: warn
+  links:
+    not_found: warn
+    anchors: warn
+    absolute_links: info
+    unrecognized_links: warn
+
+theme:
+  name: material
+  custom_dir: overrides
+  language: es
+  font: false
+  logo: assets/images/isotipo.svg
+  favicon: assets/images/favicon.svg
+  icon:
+    repo: fontawesome/brands/git-alt
+  palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Usar modo claro
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Usar modo oscuro
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Seguir al sistema
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - navigation.instant
+    - navigation.tracking
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+
+extra_css:
+  - assets/stylesheets/l2m.css
+
+extra_javascript:
+  - assets/javascripts/l2m.js
+
+extra:
+  generator: false
+  social:
+    - icon: fontawesome/brands/linkedin
+      link: https://www.linkedin.com/in/juferoga/
+      name: LinkedIn
+    - icon: fontawesome/brands/github
+      link: https://github.com/Juferoga
+      name: GitHub
+    - icon: fontawesome/brands/gitlab
+      link: https://gitlab.com/Juferoga
+      name: GitLab
+    - icon: fontawesome/brands/youtube
+      link: https://www.youtube.com/@juferoga
+      name: YouTube
+
+copyright: >-
+  Hecho por <a href="https://juferoga.pro/?view=visual">Juan Felipe Rodríguez Galindo · @juferoga</a>
+
+plugins:
+  - search:
+      lang: es
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+nav:
+  - Inicio: index.md
+  - Visión general: vision-general.md
+  - Cómo se construyó: construccion.md
+  - Diseño:
+      - Arquitectura: arquitectura.md
+      - Motor y reglas: motor.md
+      - Diagramas: diagramas/index.md
+  - API:
+      - Contrato: contrato.md
+      - Swagger: api/index.md
+      - Autenticación: autenticacion.md
+      - Correos: correos.md
+  - Operación:
+      - Robustez: robustez.md
+      - Seguridad: seguridad.md
+      - Observabilidad: observabilidad.md
+  - Despliegue:
+      - despliegue/index.md
+      - On-premise: despliegue-onpremise.md
+      - AWS: despliegue-cloud-aws.md
+      - Oracle Always Free: despliegue-oracle.md
+      - Google Cloud: despliegue-gcp.md
+      - Costos: costos.md
+  - Pruebas y calidad:
+      - pruebas/index.md
+      - Corpus real: corpus.md
+      - Carga: carga.md
+      - Sitio de documentación: sitio-docs.md
