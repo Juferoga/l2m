@@ -71,9 +71,57 @@ fn is_fixed(lines: &[&str]) -> bool {
     evidence && valid * 10 >= total * 9
 }
 
-fn preprocess(code: &str) -> Source {
+/// Devuelve el texto de una directiva de compilador (`>>SOURCE`, `>>SET`,
+/// `>>IF`, `>>DEFINE`…) sin el `>>`, si la línea es una directiva. En formato
+/// fijo la directiva también puede ir después del área de secuencia.
+fn directive(line: &str, fixed: bool) -> Option<String> {
+    if let Some(rest) = line.trim_start().strip_prefix(">>") {
+        return Some(rest.trim().to_string());
+    }
+    if fixed {
+        let chars: Vec<char> = line.chars().collect();
+        if chars.len() > 7 && matches!(chars[6], ' ' | '\t') {
+            let area: String = chars[7..].iter().collect();
+            if let Some(rest) = area.trim_start().strip_prefix(">>") {
+                return Some(rest.trim().to_string());
+            }
+        }
+    }
+    None
+}
+
+/// Interpreta `>>SOURCE [FORMAT] [IS] FREE|FIXED`: `Some(true)` es formato
+/// fijo, `Some(false)` libre y `None` si la directiva es otra.
+fn source_format(directive: &str) -> Option<bool> {
+    let upper = directive.to_ascii_uppercase();
+    let mut words = upper
+        .split_whitespace()
+        .filter(|word| !matches!(*word, "FORMAT" | "IS"));
+    if words.next()? != "SOURCE" {
+        return None;
+    }
+    match words.next()? {
+        "FREE" => Some(false),
+        "FIXED" => Some(true),
+        _ => None,
+    }
+}
+
+fn preprocess(code: &str) -> (Source, Notes) {
     let lines: Vec<&str> = code.lines().collect();
-    let fixed = is_fixed(&lines);
+    let plain: Vec<&str> = lines
+        .iter()
+        .copied()
+        .filter(|line| directive(line, false).is_none())
+        .collect();
+    let guess = is_fixed(&plain);
+    let declared = lines
+        .iter()
+        .find(|line| !line.trim().is_empty())
+        .and_then(|line| directive(line, guess))
+        .and_then(|text| source_format(&text));
+    let mut fixed = declared.unwrap_or(guess);
+    let mut notes = Notes::new();
     let mut source = Source {
         chars: Vec::with_capacity(code.len() + lines.len()),
         pos: Vec::with_capacity(code.len() + lines.len()),
@@ -81,7 +129,16 @@ fn preprocess(code: &str) -> Source {
     for (number, line) in lines.iter().enumerate() {
         let number = number + 1;
         let chars: Vec<char> = line.chars().collect();
-        let (start, end) = if fixed {
+        let skipped = directive(line, fixed);
+        if let Some(text) = &skipped {
+            match source_format(text) {
+                Some(format) => fixed = format,
+                None => notes.push((number, format!("Directiva de compilador >>{text} ignorada"))),
+            }
+        }
+        let (start, end) = if skipped.is_some() {
+            (chars.len(), chars.len())
+        } else if fixed {
             if chars.len() <= 6 {
                 (chars.len(), chars.len())
             } else {
@@ -119,7 +176,7 @@ fn preprocess(code: &str) -> Source {
         source.chars.push('\n');
         source.pos.push((number, chars.len() + 1));
     }
-    source
+    (source, notes)
 }
 
 fn word_char(ch: char) -> bool {
@@ -166,8 +223,7 @@ pub fn lex(code: &str, budget: &Budget) -> Result<Vec<Token>, EngineError> {
 }
 
 pub fn lex_notes(code: &str, budget: &Budget) -> Result<(Vec<Token>, Notes), EngineError> {
-    let source = preprocess(code);
-    let mut notes = Vec::new();
+    let (source, mut notes) = preprocess(code);
     let chars = &source.chars;
     let n = chars.len();
     let mut tokens: Vec<Token> = Vec::new();
@@ -443,6 +499,56 @@ mod tests {
         assert_eq!(tokens[0].0, Kind::Exec);
         assert!(tokens[0].1.contains("SELECT NAME"));
         assert_eq!(tokens[1].0, Kind::Period);
+    }
+
+    #[test]
+    fn skips_source_format_directive_and_keeps_line_numbers() {
+        let code = ">>SOURCE FORMAT FREE\nIDENTIFICATION DIVISION.\nPROGRAM-ID. DEMO.";
+        let (tokens, notes) = lex_notes(code, &Budget::unlimited()).expect("lex");
+        assert!(notes.is_empty());
+        assert_eq!(tokens[0].text, "IDENTIFICATION");
+        assert_eq!(tokens[0].line, 2);
+        assert!(
+            tokens.iter().all(|token| token.text != "SOURCE"
+                && token.text != "FREE"
+                && token.kind != Kind::Op)
+        );
+    }
+
+    #[test]
+    fn source_directive_overrides_the_format_heuristic() {
+        // Sin la directiva, los números de las columnas 1-6 harían que el
+        // archivo se tomara como formato fijo y se perdiera el texto.
+        let code = ">>SOURCE FREE\n000100 DISPLAY 'A'.\n000200 MOVE 1 TO B. *> comentario";
+        let tokens = kinds(code);
+        assert_eq!(tokens[0], (Kind::Num, "000100".into()));
+        assert!(tokens.contains(&(Kind::Word, "MOVE".into())));
+        assert!(tokens.iter().all(|(_, text)| text != "COMENTARIO"));
+        let tokens = kinds("000100 DISPLAY 'A'.\n000200 MOVE 1 TO B.");
+        assert_eq!(tokens[0], (Kind::Word, "DISPLAY".into()));
+    }
+
+    #[test]
+    fn source_directive_can_switch_to_fixed_format() {
+        let code = ">> SOURCE FORMAT IS FIXED\n000100 IDENTIFICATION DIVISION.                                         PROG0001\n000200*COMENTARIO";
+        let tokens = kinds(code);
+        assert_eq!(tokens[0], (Kind::Word, "IDENTIFICATION".into()));
+        assert!(
+            tokens
+                .iter()
+                .all(|(_, text)| text != "PROG0001" && text != "COMENTARIO")
+        );
+    }
+
+    #[test]
+    fn other_directives_are_ignored_with_a_note() {
+        let code = "000100 IDENTIFICATION DIVISION.\n000200 >>SET CONSTANT X 1\n      >>IF X = 1\n000400 PROGRAM-ID. DEMO.\n      >>END-IF";
+        let (tokens, notes) = lex_notes(code, &Budget::unlimited()).expect("lex");
+        assert!(tokens.iter().all(|token| token.kind != Kind::Op));
+        assert!(tokens.iter().any(|token| token.text == "DEMO"));
+        let lines: Vec<usize> = notes.iter().map(|(line, _)| *line).collect();
+        assert_eq!(lines, vec![2, 3, 5]);
+        assert!(notes[0].1.contains(">>SET CONSTANT X 1"));
     }
 
     #[test]
