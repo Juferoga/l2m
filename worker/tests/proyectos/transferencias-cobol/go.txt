@@ -1,0 +1,337 @@
+entrada: main.go
+6 archivos, 58 de 58 sentencias traducidas, 9 reglas, 0 advertencias
+[]
+
+==== README.md ====
+# transferencias-cobol
+
+Proyecto generado por Legacy2Modern desde cobol hacia go.
+
+## Requisitos
+
+Go 1.22 o superior, solo biblioteca estándar.
+
+## Ejecutar
+
+```bash
+go run .
+```
+
+## Módulos
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `APLICAR.cbl` | programa | MOVTO (copy), TASA (copy) |
+| `TRANSFER.cbl` | programa | APLICAR (call), CUENTA (copy), MOSTRAR (copy), MOVTO (copy) |
+| `copy/CUENTA.cpy` | copybook | - |
+| `copy/MOSTRAR.cpy` | copybook | - |
+| `copy/MOVTO.cpy` | copybook | - |
+| `copy/TASA.cpy` | copybook | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== aplicar/aplicar.go ====
+package aplicar
+
+import (
+	"log"
+	"math/big"
+	"strings"
+	"transferencias-cobol/movto"
+)
+
+var wsComision int64 = 40
+var wsMinimo int64 = 1500_00
+var wsComisionEd string
+
+var movimiento *movto.Movimiento
+
+func editarWsComisionEd(valor int64) string {
+	var digitos string
+	var result string
+	digitos = fmtPic(big.NewInt(valor), 5, 2, false)
+	result = ""
+	if digitos[0:1] == "0" {
+		result += " "
+	} else {
+		result += digitos[0:1]
+	}
+	if digitos[0:2] == "00" {
+		result += " "
+	} else {
+		result += digitos[1:2]
+	}
+	if digitos[0:2] == "00" {
+		result += " "
+	} else {
+		result += ","
+	}
+	if digitos[0:3] == "000" {
+		result += " "
+	} else {
+		result += digitos[2:3]
+	}
+	if digitos[0:4] == "0000" {
+		result += " "
+	} else {
+		result += digitos[3:4]
+	}
+	result += digitos[4:5]
+	result += "."
+	result += digitos[6:7]
+	result += digitos[7:8]
+	return result
+}
+
+func aplicar() {
+	movimiento.MovComision = fitPic(roundDiv(decMul(big.NewInt(movimiento.MovMonto), big.NewInt(wsComision)), big.NewInt(10000)), 7, false)
+	if big.NewInt(movimiento.MovComision).Cmp(big.NewInt(wsMinimo)) < 0 {
+		movimiento.MovComision = wsMinimo
+	}
+	if big.NewInt(movimiento.MovMonto).Cmp(big.NewInt(0)) > 0 {
+		movimiento.MovEstado = "APROBADO  "
+	} else {
+		movimiento.MovEstado = "RECHAZADO "
+	}
+	wsComisionEd = editarWsComisionEd(movimiento.MovComision)
+	log.Printf("COMISION %s", wsComisionEd)
+}
+
+func Call(movimientoRef *movto.Movimiento) {
+	movimiento = movimientoRef
+	aplicar()
+}
+
+func decMul(left, right *big.Int) *big.Int {
+	return new(big.Int).Mul(left, right)
+}
+
+func decDiv(left, right *big.Int) *big.Int {
+	if right.Sign() == 0 {
+		panic("división decimal por cero")
+	}
+	return new(big.Int).Quo(left, right)
+}
+
+func roundDiv(value, divisor *big.Int) *big.Int {
+	half := new(big.Int).Quo(divisor, big.NewInt(2))
+	if value.Sign() < 0 {
+		half.Neg(half)
+	}
+	return decDiv(new(big.Int).Add(value, half), divisor)
+}
+
+func pow10(exponent int64) *big.Int {
+	return new(big.Int).Exp(big.NewInt(10), big.NewInt(exponent), nil)
+}
+
+func narrow(value *big.Int) int64 {
+	if !value.IsInt64() {
+		panic("desbordamiento decimal: el valor no cabe en int64")
+	}
+	return value.Int64()
+}
+
+func fitPic(value *big.Int, width int64, signed bool) int64 {
+	kept := new(big.Int).Rem(new(big.Int).Abs(value), pow10(width))
+	if signed && value.Sign() < 0 {
+		kept.Neg(kept)
+	}
+	return narrow(kept)
+}
+
+func fmtPic(value *big.Int, digits, scale int, signed bool) string {
+	sign := "+"
+	if value.Sign() < 0 {
+		sign = "-"
+	}
+	width := digits + scale
+	text := new(big.Int).Abs(value).String()
+	if len(text) < width {
+		text = strings.Repeat("0", width-len(text)) + text
+	}
+	text = text[len(text)-width:]
+	if scale > 0 {
+		text = text[:digits] + "." + text[digits:]
+	}
+	if signed {
+		return sign + text
+	}
+	return text
+}
+
+==== go.mod ====
+module transferencias-cobol
+
+go 1.22
+
+==== main.go ====
+package main
+
+import (
+	"log"
+	"math/big"
+	"strings"
+	"transferencias-cobol/aplicar"
+	"transferencias-cobol/movto"
+)
+
+var oriId int
+var oriTitular = "                    "
+var oriSaldo int64
+var desId int
+var desTitular = "            "
+var desSaldo int64
+var wsSaldoEd string
+
+var movimiento = movto.NewMovimiento()
+
+func editarWsSaldoEd(valor int64) string {
+	var digitos string
+	var result string
+	digitos = fmtPic(big.NewInt(valor), 7, 2, false)
+	result = ""
+	if digitos[0:1] == "0" {
+		result += " "
+	} else {
+		result += digitos[0:1]
+	}
+	if digitos[0:1] == "0" {
+		result += " "
+	} else {
+		result += ","
+	}
+	if digitos[0:2] == "00" {
+		result += " "
+	} else {
+		result += digitos[1:2]
+	}
+	if digitos[0:3] == "000" {
+		result += " "
+	} else {
+		result += digitos[2:3]
+	}
+	if digitos[0:4] == "0000" {
+		result += " "
+	} else {
+		result += digitos[3:4]
+	}
+	if digitos[0:4] == "0000" {
+		result += " "
+	} else {
+		result += ","
+	}
+	if digitos[0:5] == "00000" {
+		result += " "
+	} else {
+		result += digitos[4:5]
+	}
+	if digitos[0:6] == "000000" {
+		result += " "
+	} else {
+		result += digitos[5:6]
+	}
+	result += digitos[6:7]
+	result += "."
+	result += digitos[8:9]
+	result += digitos[9:10]
+	return result
+}
+
+func principal() {
+	log.Println("TRANSFERENCIAS FICTICIAS")
+	oriId = 1001
+	oriTitular = "ANA FICTICIA        "
+	oriSaldo = 850000_00
+	desId = 2002
+	desTitular = "LUIS EJEMPLO"
+	desSaldo = 125000_50
+	log.Printf("[%s] [%s]", oriTitular, desTitular)
+	wsSaldoEd = editarWsSaldoEd(oriSaldo)
+	log.Printf("ORIGEN  %s: %s", fmtPic(big.NewInt(int64(oriId)), 4, 0, false), wsSaldoEd)
+	wsSaldoEd = editarWsSaldoEd(desSaldo)
+	log.Printf("DESTINO %s: %s", fmtPic(big.NewInt(int64(desId)), 4, 0, false), wsSaldoEd)
+	movimiento.MovMonto = 300000_00
+	aplicar.Call(movimiento)
+	if movimiento.MovEstado == "APROBADO  " {
+		oriSaldo = fitPic(decSub(big.NewInt(oriSaldo), decAdd(big.NewInt(movimiento.MovMonto), big.NewInt(movimiento.MovComision))), 9, false)
+		desSaldo = fitPic(decAdd(big.NewInt(desSaldo), big.NewInt(movimiento.MovMonto)), 9, false)
+	}
+	log.Printf("ESTADO %s", movimiento.MovEstado)
+	wsSaldoEd = editarWsSaldoEd(oriSaldo)
+	log.Printf("ORIGEN  %s: %s", fmtPic(big.NewInt(int64(oriId)), 4, 0, false), wsSaldoEd)
+	wsSaldoEd = editarWsSaldoEd(desSaldo)
+	log.Printf("DESTINO %s: %s", fmtPic(big.NewInt(int64(desId)), 4, 0, false), wsSaldoEd)
+}
+
+func main() {
+	log.SetFlags(0)
+	principal()
+}
+
+func decAdd(left, right *big.Int) *big.Int {
+	return new(big.Int).Add(left, right)
+}
+
+func decSub(left, right *big.Int) *big.Int {
+	return new(big.Int).Sub(left, right)
+}
+
+func pow10(exponent int64) *big.Int {
+	return new(big.Int).Exp(big.NewInt(10), big.NewInt(exponent), nil)
+}
+
+func narrow(value *big.Int) int64 {
+	if !value.IsInt64() {
+		panic("desbordamiento decimal: el valor no cabe en int64")
+	}
+	return value.Int64()
+}
+
+func fitPic(value *big.Int, width int64, signed bool) int64 {
+	kept := new(big.Int).Rem(new(big.Int).Abs(value), pow10(width))
+	if signed && value.Sign() < 0 {
+		kept.Neg(kept)
+	}
+	return narrow(kept)
+}
+
+func fmtPic(value *big.Int, digits, scale int, signed bool) string {
+	sign := "+"
+	if value.Sign() < 0 {
+		sign = "-"
+	}
+	width := digits + scale
+	text := new(big.Int).Abs(value).String()
+	if len(text) < width {
+		text = strings.Repeat("0", width-len(text)) + text
+	}
+	text = text[len(text)-width:]
+	if scale > 0 {
+		text = text[:digits] + "." + text[digits:]
+	}
+	if signed {
+		return sign + text
+	}
+	return text
+}
+
+==== movto/movto.go ====
+package movto
+
+type Movimiento struct {
+	MovMonto int64
+	MovComision int64
+	MovEstado string
+}
+
+func NewMovimiento() *Movimiento {
+	return &Movimiento{
+		MovEstado: "          ",
+	}
+}
+
+func (r *Movimiento) Clone() *Movimiento {
+	clone := *r
+	return &clone
+}

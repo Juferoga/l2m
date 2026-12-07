@@ -1,0 +1,343 @@
+entrada: src/main/java/app/migrated/Transfer.java
+6 archivos, 58 de 58 sentencias traducidas, 9 reglas, 0 advertencias
+[]
+
+==== README.md ====
+# transferencias-cobol
+
+Proyecto generado por Legacy2Modern desde cobol hacia java.
+
+## Requisitos
+
+Java 21 y Maven 3.9.
+
+## Ejecutar
+
+```bash
+mvn -q spring-boot:run
+```
+
+## Módulos
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `APLICAR.cbl` | programa | MOVTO (copy), TASA (copy) |
+| `TRANSFER.cbl` | programa | APLICAR (call), CUENTA (copy), MOSTRAR (copy), MOVTO (copy) |
+| `copy/CUENTA.cpy` | copybook | - |
+| `copy/MOSTRAR.cpy` | copybook | - |
+| `copy/MOVTO.cpy` | copybook | - |
+| `copy/TASA.cpy` | copybook | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== pom.xml ====
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>app.migrated</groupId>
+    <artifactId>transferencias-cobol</artifactId>
+    <version>0.1.0</version>
+    <name>transferencias-cobol</name>
+
+    <properties>
+        <java.version>21</java.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+
+==== src/main/java/app/migrated/Aplicar.java ====
+package app.migrated;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+@Service
+public class Aplicar {
+
+    private static final Logger logger = LoggerFactory.getLogger(Aplicar.class);
+
+    private BigDecimal wsComision = new BigDecimal("0.0040");
+    private BigDecimal wsMinimo = new BigDecimal("1500.00");
+    private String wsComisionEd = "";
+
+    private Movimiento movimiento;
+
+    public void call(Movimiento movimiento) {
+        this.movimiento = movimiento;
+        aplicar();
+    }
+
+    private String editarWsComisionEd(BigDecimal valor) {
+        String digitos = "";
+        String result = "";
+        digitos = fmtPic(valor, 5, 2, false);
+        result = "";
+        if ("0".equals(digitos.substring(0, 1))) {
+            result += " ";
+        } else {
+            result += digitos.substring(0, 1);
+        }
+        if ("00".equals(digitos.substring(0, 2))) {
+            result += " ";
+        } else {
+            result += digitos.substring(1, 2);
+        }
+        if ("00".equals(digitos.substring(0, 2))) {
+            result += " ";
+        } else {
+            result += ",";
+        }
+        if ("000".equals(digitos.substring(0, 3))) {
+            result += " ";
+        } else {
+            result += digitos.substring(2, 3);
+        }
+        if ("0000".equals(digitos.substring(0, 4))) {
+            result += " ";
+        } else {
+            result += digitos.substring(3, 4);
+        }
+        result += digitos.substring(4, 5);
+        result += ".";
+        result += digitos.substring(6, 7);
+        result += digitos.substring(7, 8);
+        return result;
+    }
+
+    private void aplicar() {
+        movimiento.movComision = fitPic(movimiento.movMonto.multiply(wsComision).setScale(2, RoundingMode.HALF_UP), 5, false);
+        if (movimiento.movComision.compareTo(wsMinimo) < 0) {
+            movimiento.movComision = wsMinimo;
+        }
+        if (movimiento.movMonto.compareTo(BigDecimal.ZERO) > 0) {
+            movimiento.movEstado = "APROBADO  ";
+        } else {
+            movimiento.movEstado = "RECHAZADO ";
+        }
+        wsComisionEd = editarWsComisionEd(movimiento.movComision);
+        logger.info("COMISION {}", wsComisionEd);
+    }
+
+    private static BigDecimal fitPic(BigDecimal value, int digits, boolean signed) {
+        BigDecimal kept = value.remainder(BigDecimal.TEN.pow(digits));
+        return signed ? kept : kept.abs();
+    }
+
+    private static String fmtPic(BigDecimal value, int digits, int scale, boolean signed) {
+        String text = value.abs().setScale(scale, RoundingMode.DOWN).unscaledValue().toString();
+        int width = digits + scale;
+        text = "0".repeat(Math.max(0, width - text.length())) + text;
+        text = text.substring(text.length() - width);
+        if (scale > 0) {
+            text = text.substring(0, digits) + "." + text.substring(digits);
+        }
+        if (!signed) {
+            return text;
+        }
+        return (value.signum() < 0 ? "-" : "+") + text;
+    }
+}
+
+==== src/main/java/app/migrated/Application.java ====
+package app.migrated;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class Application {
+
+    public static void main(String[] args) {
+        SpringApplication.run(Application.class, args);
+    }
+}
+
+==== src/main/java/app/migrated/Movimiento.java ====
+package app.migrated;
+
+import java.math.BigDecimal;
+
+public class Movimiento {
+
+    public BigDecimal movMonto = BigDecimal.ZERO;
+    public BigDecimal movComision = BigDecimal.ZERO;
+    public String movEstado = "          ";
+
+    public Movimiento() {
+    }
+
+    public Movimiento copy() {
+        Movimiento copy = new Movimiento();
+        copy.movMonto = movMonto;
+        copy.movComision = movComision;
+        copy.movEstado = movEstado;
+        return copy;
+    }
+}
+
+==== src/main/java/app/migrated/Transfer.java ====
+package app.migrated;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Component;
+
+@Component
+public class Transfer implements CommandLineRunner {
+
+    private static final Logger logger = LoggerFactory.getLogger(Transfer.class);
+
+    private int oriId;
+    private String oriTitular = "                    ";
+    private BigDecimal oriSaldo = BigDecimal.ZERO;
+    private int desId;
+    private String desTitular = "            ";
+    private BigDecimal desSaldo = BigDecimal.ZERO;
+    private String wsSaldoEd = "";
+
+    private Movimiento movimiento = new Movimiento();
+
+    private final Aplicar aplicar;
+
+    public Transfer(Aplicar aplicar) {
+        this.aplicar = aplicar;
+    }
+
+    @Override
+    public void run(String... args) {
+        principal();
+    }
+
+    private String editarWsSaldoEd(BigDecimal valor) {
+        String digitos = "";
+        String result = "";
+        digitos = fmtPic(valor, 7, 2, false);
+        result = "";
+        if ("0".equals(digitos.substring(0, 1))) {
+            result += " ";
+        } else {
+            result += digitos.substring(0, 1);
+        }
+        if ("0".equals(digitos.substring(0, 1))) {
+            result += " ";
+        } else {
+            result += ",";
+        }
+        if ("00".equals(digitos.substring(0, 2))) {
+            result += " ";
+        } else {
+            result += digitos.substring(1, 2);
+        }
+        if ("000".equals(digitos.substring(0, 3))) {
+            result += " ";
+        } else {
+            result += digitos.substring(2, 3);
+        }
+        if ("0000".equals(digitos.substring(0, 4))) {
+            result += " ";
+        } else {
+            result += digitos.substring(3, 4);
+        }
+        if ("0000".equals(digitos.substring(0, 4))) {
+            result += " ";
+        } else {
+            result += ",";
+        }
+        if ("00000".equals(digitos.substring(0, 5))) {
+            result += " ";
+        } else {
+            result += digitos.substring(4, 5);
+        }
+        if ("000000".equals(digitos.substring(0, 6))) {
+            result += " ";
+        } else {
+            result += digitos.substring(5, 6);
+        }
+        result += digitos.substring(6, 7);
+        result += ".";
+        result += digitos.substring(8, 9);
+        result += digitos.substring(9, 10);
+        return result;
+    }
+
+    private void principal() {
+        logger.info("TRANSFERENCIAS FICTICIAS");
+        oriId = 1001;
+        oriTitular = "ANA FICTICIA        ";
+        oriSaldo = new BigDecimal("850000.00");
+        desId = 2002;
+        desTitular = "LUIS EJEMPLO";
+        desSaldo = new BigDecimal("125000.50");
+        logger.info("[{}] [{}]", oriTitular, desTitular);
+        wsSaldoEd = editarWsSaldoEd(oriSaldo);
+        logger.info("ORIGEN  {}: {}", fmtPic(BigDecimal.valueOf(oriId), 4, 0, false), wsSaldoEd);
+        wsSaldoEd = editarWsSaldoEd(desSaldo);
+        logger.info("DESTINO {}: {}", fmtPic(BigDecimal.valueOf(desId), 4, 0, false), wsSaldoEd);
+        movimiento.movMonto = new BigDecimal("300000.00");
+        aplicar.call(movimiento);
+        if ("APROBADO  ".equals(movimiento.movEstado)) {
+            oriSaldo = fitPic(oriSaldo.subtract(movimiento.movMonto.add(movimiento.movComision)), 7, false);
+            desSaldo = fitPic(desSaldo.add(movimiento.movMonto), 7, false);
+        }
+        logger.info("ESTADO {}", movimiento.movEstado);
+        wsSaldoEd = editarWsSaldoEd(oriSaldo);
+        logger.info("ORIGEN  {}: {}", fmtPic(BigDecimal.valueOf(oriId), 4, 0, false), wsSaldoEd);
+        wsSaldoEd = editarWsSaldoEd(desSaldo);
+        logger.info("DESTINO {}: {}", fmtPic(BigDecimal.valueOf(desId), 4, 0, false), wsSaldoEd);
+    }
+
+    private static BigDecimal fitPic(BigDecimal value, int digits, boolean signed) {
+        BigDecimal kept = value.remainder(BigDecimal.TEN.pow(digits));
+        return signed ? kept : kept.abs();
+    }
+
+    private static String fmtPic(BigDecimal value, int digits, int scale, boolean signed) {
+        String text = value.abs().setScale(scale, RoundingMode.DOWN).unscaledValue().toString();
+        int width = digits + scale;
+        text = "0".repeat(Math.max(0, width - text.length())) + text;
+        text = text.substring(text.length() - width);
+        if (scale > 0) {
+            text = text.substring(0, digits) + "." + text.substring(digits);
+        }
+        if (!signed) {
+            return text;
+        }
+        return (value.signum() < 0 ? "-" : "+") + text;
+    }
+}
+
+==== src/main/resources/application.properties ====
+spring.main.banner-mode=off
+spring.main.log-startup-info=false
+logging.pattern.console=%msg%n
+logging.level.root=WARN
+logging.level.app.migrated=INFO

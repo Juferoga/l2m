@@ -199,7 +199,7 @@ pub const RULES: &[RuleInfo] = &[
         id: "COBOL-COPYBOOK",
         source: Cobol,
         title: "COPY a tipo compartido",
-        description: "Modo proyecto: COPY incluye el copybook del proyecto y cada grupo de nivel 01 del copybook se vuelve un tipo compartido (clase en Java, dataclass en Python, clase en Node, struct en Go y Rust) que usan todos los programas que lo copian.",
+        description: "Modo proyecto: COPY incluye el copybook del proyecto y cada grupo de nivel 01 del copybook se vuelve un tipo compartido (clase en Java, dataclass en Python, clase en Node, struct en Go y Rust) que usan todos los programas que lo copian. COPY REPLACING aplica el reemplazo al expandir: pseudo-texto, palabras, literales, LEADING, TRAILING y etiquetas :TAG: dentro de nombres y de PIC.",
         example: "01  CUENTA.\n    05  TITULAR     PIC X(20).\n    05  SALDO       PIC 9(7)V99.",
     },
     RuleInfo {
