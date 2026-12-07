@@ -6,6 +6,7 @@ Programas de ejemplo con su salida esperada en `expected-output.txt`. Los datos 
 | --- | --- |
 | `cooperativa-cobol/` | Proyecto COBOL con copybooks y programas sueltos en `standalone/` |
 | `facturacion-delphi/` | Proyecto Delphi con unidades y programas sueltos en `standalone/` |
+| `transferencias-cobol/` | Proyecto COBOL con `COPY REPLACING`: pseudo-texto, etiquetas `:P:` y `LEADING` |
 
 ```bash
 make -C samples/cooperativa-cobol run
