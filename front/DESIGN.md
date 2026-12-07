@@ -55,7 +55,7 @@ Definido en `src/styles.scss` sobre el tema M3 de Angular Material.
 | Token | Valor | Uso |
 |---|---|---|
 | `--mg-success` | `#2f6b4f` | Completada, conectada |
-| `tertiary` | `#8a5a12` | Advertencias |
+| `tertiary` | `#8a5a12` | Severidad advertencia de los pendientes por revisar |
 | `error` | `#a4332b` | Fallida, sin conexión |
 | Punto de la API | `#3fb37f` / `#d3a64b` / `#e5534b` | En línea / degradada / caída, sobre fondo negro |
 
@@ -128,7 +128,7 @@ Las fuentes se cargan con `@fontsource` desde `angular.json`. No dependen de Goo
 - **Hero** a pantalla completa con el shader.
 - **Barra fija:** transparente sobre el hero y negra sólida al bajar. Ingresar siempre queda a mano; con sesión activa (la landing consulta `/api/me` sin bloquear el render), Ingresar y el botón principal pasan a "Ir al panel".
 - **Secciones:** Cómo funciona (`#como`), Lenguajes (`#lenguajes`), Trazabilidad (`#traza`). Estas anclas son estables porque la documentación futura va a enlazarlas.
-- **Trazabilidad en vivo:** `#traza` muestra un workbench de solo lectura (COBOL trazado a la izquierda, Java generado a la derecha; apilados bajo 960 px) con datos fijos de `pages/landing/trace-demo.ts`, sin llamar a la API. Fuente, salida y reporte son la salida real del motor para ese párrafo (seis reglas y una advertencia `COBOL-GOTO`); si el motor cambia de formato, se regeneran. Cuando el editor entra en pantalla se fija el popover de la línea 10; la cabecera invita a pasar el cursor, o a tocar en pantallas táctiles (`hover: none`). "Ver en el catálogo" lleva a `/reglas?regla=ID`, que pasa por Ingresar con `?volver=` y regresa a la regla.
+- **Trazabilidad en vivo:** `#traza` muestra un workbench de solo lectura (COBOL trazado a la izquierda, Java generado a la derecha; apilados bajo 960 px) con datos fijos de `pages/landing/trace-demo.ts`, sin llamar a la API. Fuente, salida y reporte son la salida real del motor para ese párrafo (seis reglas y un pendiente `COBOL-GOTO`); si el motor cambia de formato, se regeneran. Cuando el editor entra en pantalla se fija el popover de la línea 10; la cabecera invita a pasar el cursor, o a tocar en pantallas táctiles (`hover: none`). "Ver en el catálogo" lleva a `/reglas?regla=ID`, que pasa por Ingresar con `?volver=` y regresa a la regla.
 - **Autor** (`#autor`): bloque negro antes del pie con nombre, perfil y enlaces externos (portafolio, LinkedIn, GitHub). El pie repite el crédito.
 - **Anclas:** usan `routerLink="/" fragment="…"` con `anchorScrolling` activado. Un `href="#…"` normal no sirve, porque el router lo toma como navegación y sube al inicio.
 
@@ -178,12 +178,12 @@ Título                                [filtros]  [acción]
 
 | Pantalla | Composición |
 |---|---|
-| **Migrar** | Formulario en franja: origen → destino y archivo, con `select` nativos. Debajo el workbench de entrada/salida con barra de estado, y después el reporte. |
+| **Migrar** | Formulario en franja: origen → destino, archivo y, al final a la derecha, el botón **Migrar** (ver Franja de configuración). Debajo el workbench de entrada/salida con barra de estado, y después el reporte con "Descargar reporte" (Markdown) en su cabecera. |
 | **Historial** | Toggles de estado y tabla con paginador en español (10/20/50). Administrador y Auditor ven además el selector "Mías \| Todas", que pide la lista con `scope=all` y vuelve a la primera página. Si las filas traen `owner`, aparece la columna Dueño después del Id; sin ese campo, la columna no se muestra. La paginación va contra la API (`limit` y `offset`, con el total en `X-Total-Count`); si la API no envía el encabezado, se pagina y ordena en el cliente sobre las últimas 200. Con paginación de servidor las cabeceras de la tabla no ordenan, porque la API solo ordena por recencia, y cambiar el filtro vuelve a la primera página. Fecha compacta ("4 de dic · 23:11"); la caché va en la columna de tiempo ("16 ms · caché"). |
-| **Reglas** | Lista y detalle. El índice tiene buscador y mide lo mismo que el detalle; la lista hace scroll por dentro. El detalle muestra descripción, selector de destino y ejemplo en el workbench. Las advertencias posibles van abajo en una cuadrícula. |
-| **Nuevo proyecto** (`/migrar/proyecto`) | Selector Archivo \| Proyecto en la cabecera. Franja origen → destino y nombre del proyecto. Zona para soltar el `.zip` o un ejemplo del menú (usa `sampleId`), con su árbol y visor de solo lectura. El menú separa "Ejemplos propios" de "Repos públicos (fijados por commit)": las entradas con `origen` muestran `repo@commit` corto, licencia y archivos · líneas, y al elegirlas el encabezado enlaza al commit y aclara que es código de terceros. |
+| **Reglas** | Lista y detalle. El índice tiene buscador y mide lo mismo que el detalle; la lista hace scroll por dentro. El detalle muestra descripción, selector de destino y ejemplo en el workbench. Los pendientes posibles van abajo en una cuadrícula. |
+| **Nuevo proyecto** (`/migrar/proyecto`) | Selector Archivo \| Proyecto en la cabecera. Franja origen → destino, nombre del proyecto y **Migrar proyecto**, deshabilitado hasta que haya un `.zip` o un ejemplo. Al terminar, la barra de estado ofrece "Descargar zip" junto a "Ver proyecto →". Zona para soltar el `.zip` o un ejemplo del menú (usa `sampleId`), con su árbol y visor de solo lectura. El menú separa "Ejemplos propios" de "Repos públicos (fijados por commit)": las entradas con `origen` muestran `repo@commit` corto, licencia y archivos · líneas, y al elegirlas el encabezado enlaza al commit y aclara que es código de terceros. |
 | **Proyectos** (`/historial/proyectos`) | El mismo patrón de Historial con selector Archivos \| Proyectos y, para Administrador y Auditor, "Míos \| Todos" con la misma columna Dueño. El id se muestra sin el prefijo de fecha para que la tabla quepa; el id completo queda en el `title`. |
-| **Detalle de proyecto** | Cifras en cuadrícula y pestañas Archivos (árbol y visor, con la entrada marcada), Reporte (por archivo y advertencias globales), Dependencias (grafo), Ignorados y Eventos. Botón para descargar el zip. Si el proyecto trae `owner`, la franja de datos dice "dueño …". |
+| **Detalle de proyecto** | Cifras en cuadrícula y pestañas Archivos (árbol y visor, con la entrada marcada), Reporte (por archivo y pendientes del proyecto), Dependencias (grafo), Ignorados y Eventos. Botón para descargar el zip. "Volver" regresa a la pantalla de origen (Migrar proyecto o Proyectos) con el historial del navegador; si se entró directo por la URL, va a `/historial/proyectos`. Si el proyecto trae `owner`, la franja de datos dice "dueño …". |
 | **Métricas** | Franja de cifras con bordes compartidos y celdas del mismo alto (una fila por grupo, tres columnas bajo 1100 px y dos bajo 600 px) y paneles de gráficas Plotly. Administrador y Migrador ven además "Servicios en Grafana" (`core/observability.ts`, `GRAFANA_URL`, con `observability.dev.ts` para el Grafana local; si está vacío no aparece), que abre el tablero de la plataforma en otra pestaña. Las fechas de las gráficas van en español sobre un eje de categorías. |
 | **Detalle** (`/historial/:id`) | Eyebrow con el id y origen → destino como título. Franja de datos con borde negro (estado, archivo, dueño si viene `owner`, fecha, tiempo, caché, motor, trace). Workbench con fuente trazada a la izquierda y resultado con copiar y descargar; la barra de estado muestra el estado y el tiempo de cada fase. Debajo, el reporte y los eventos en bloques con borde suave. |
 
@@ -208,19 +208,27 @@ Usuarios                         [buscar por correo o nombre]  [Recargar]
 - **Marcas:** etiquetas mono en mayúsculas con borde negro: "tú" en la fila propia y "fijo" en el administrador fijado por configuración (`pinned: true`), cuyo selector queda deshabilitado.
 - **Rol:** `select` nativo por fila. El cambio es optimista: la fila muestra el rol nuevo, queda atenuada y deshabilitada mientras se guarda (`PUT /api/users/{email}/role`, con el correo codificado) y vuelve al rol anterior si la API lo rechaza. El error sale arriba de la tabla.
 
+### Franja de configuración
+
+Migrar y Migrar proyecto comparten la franja (`.setup` en `pages/migrate/migrate.scss`): origen → destino → nombre y, en la última celda a la derecha, la acción principal (`.run-cell`, botón negro sólido). Así la acción queda junto a lo que configura, y la cabecera solo lleva el selector Archivo | Proyecto y Ejemplos.
+
+- **Deshabilitado sin entrada:** Migrar exige código que no sea solo espacios; Migrar proyecto, un `.zip` o un ejemplo. Mod+Enter sigue enviando desde el editor y, si falta el código, muestra el error de validación.
+- **≤ 960 px:** la franja se apila y el botón ocupa todo el ancho al final.
+
 ### Workbench
 
 Clases globales en `styles.scss`: `.workbench`, `.pane`, `.pane-head`, `.lang`, `.file-name`, `.meta`, `.tools`, `.tool`. Son dos paneles oscuros lado a lado con cabecera mono (lenguaje en `--mg-code-accent`). Se usan en Migrar y en Reglas, y cualquier vista de código nueva debe reutilizarlas.
 
 ### Trazabilidad en el código
 
-`shared/trace.ts` arma un índice línea → reglas y advertencias a partir de `report.rulesApplied[].lines` y `report.warnings[].line`, que son líneas del código fuente. `shared/editor-trace.ts` lo lleva a CodeMirror y `mg-code-editor` lo recibe por la entrada `trace`. Se usa en Detalle, Migrar y la demo de la landing.
+`shared/trace.ts` arma un índice línea → reglas y pendientes a partir de `report.rulesApplied[].lines` y `report.warnings[].line`, que son líneas del código fuente. `shared/editor-trace.ts` lo lleva a CodeMirror y `mg-code-editor` lo recibe por la entrada `trace`. Se usa en Detalle, Migrar y la demo de la landing.
 
-- **Marca:** las líneas trazadas llevan una barra de 2 px en el número de línea. Azul (`accent`) si solo hay reglas, ámbar o rojo si hay una advertencia o un error, gris si solo hay una nota informativa. Al pasar el puntero, la línea toma el fondo `flash`.
-- **Popover:** al pasar el puntero por el código de una línea trazada aparece anclado bajo su primer carácter. Cabecera mono ("LÍNEA 27 · 1 REGLA"), y por cada regla su id, el conteo (×n) y el título, con "Ver en el catálogo ↗", que abre `/reglas?regla=ID` en otra pestaña. Las advertencias van con su severidad en color. Fondo `--mg-code-line`, borde de 1 px, 2 px de esquina, una franja superior del color de la línea y la misma sombra plana desplazada del modal.
+- **Marca:** las líneas trazadas llevan una barra de 2 px en el número de línea. Azul (`accent`) si solo hay reglas, ámbar o rojo si hay un pendiente de severidad advertencia o error, gris si solo hay una nota informativa. Al pasar el puntero, la línea toma el fondo `flash`.
+- **Popover:** al pasar el puntero por el código de una línea trazada aparece anclado bajo su primer carácter. Cabecera mono ("LÍNEA 27 · 1 REGLA"), y por cada regla su id, el conteo (×n) y el título, con "Ver en el catálogo ↗", que abre `/reglas?regla=ID` en otra pestaña. Los pendientes van con su severidad en color ("LÍNEA 14 · 2 REGLAS · 1 PENDIENTE"). Fondo `--mg-code-line`, borde de 1 px, 2 px de esquina, una franja superior del color de la línea y la misma sombra plana desplazada del modal.
 - **Fijado:** un clic o toque en la línea, o los botones de línea del reporte, fijan el popover con un botón para cerrarlo (también se cierra con Escape). Desde el reporte, la página se desplaza hasta el editor si no está a la vista, y una región `aria-live` lee el mismo contenido.
 - **Movimiento:** entra con una aparición de 120 ms que se apaga con `prefers-reduced-motion`.
 - **Solo origen:** el contrato no trae un mapa de líneas de salida, así que el resultado no se marca. Si la API llega a incluirlo, se agrega con el mismo índice.
+- **Estado vacío:** la instrucción no va como placeholder dentro del editor (parecía código, se cortaba y desaparecía al escribir). Con la entrada vacía, el panel muestra encima del editor un estado vacío centrado en mono atenuado ("Pega tu programa COBOL o carga un ejemplo.") con dos botones del tema de código: **Pegar**, que lee el portapapeles (si el navegador no deja, avisa y pone el foco en el editor), y **Cargar ejemplo**, que abre el mismo menú de Ejemplos. Fuera de sus botones no intercepta clics, así que se puede hacer clic y escribir directamente.
 - **Migrar:** el editor de entrada usa el mismo popover cuando termina la migración, mientras el código sea el que se envió. Al editarlo, las marcas desaparecen porque las líneas ya no corresponden.
 - **Catálogo:** Reglas acepta `?regla=ID` para abrir una regla directamente y la deja visible en el índice.
 
@@ -231,7 +239,9 @@ Clases globales en `styles.scss`: `.workbench`, `.pane`, `.pane-head`, `.lang`, 
 | `mg-brand` | `shared/brand.ts` | Logo con enlace |
 | `mg-shader-backdrop` | `shared/shader-backdrop.ts` | Fondo animado (`frameMs`) |
 | `mg-code-editor` | `shared/code-editor.ts` | CodeMirror 6 con tema `--mg-code-*`, resaltado de línea, modo solo lectura y trazabilidad opcional (`trace`) |
-| `mg-report-panel` | `shared/report-panel.ts` | Cifras en cuadrícula `dl`, reglas aplicadas con líneas clicables y advertencias |
+| `mg-report-panel` | `shared/report-panel.ts` | Cifras en cuadrícula `dl` y dos pestañas: Reporte (reglas aplicadas con líneas clicables) y Pendientes por revisar. Abre en Pendientes cuando hay alguno |
+| `reportMarkdown` | `shared/report-markdown.ts` | Reporte de una migración en Markdown: datos, pendientes (línea, código, severidad, mensaje) y reglas aplicadas |
+| `injectProjectDownload` | `shared/project-download.ts` | Descarga del zip de un proyecto con su estado (`downloading`, `error`). La usan Migrar proyecto y Detalle de proyecto |
 | `app-plot` | `shared/plot.ts` | Envoltura de Plotly |
 | `StatusDialog` | `shell/status-dialog.ts` | Modal de estado del sistema |
 | `mg-mode-switch` | `shared/mode-switch.ts` | Selector segmentado con enlaces (Archivo \| Proyecto) |
@@ -253,6 +263,7 @@ Material se usa para tabla, paginador, toggles, menú, tooltips, diálogo y pest
 | `failed` | Fallida |
 | `warning` | Advertencia |
 
+- **Pendientes por revisar**, no "advertencias": así se llaman los `warnings` del reporte en toda la interfaz (pestaña del reporte, detalle de proyecto, catálogo, popover). Donde no cabe (cabeceras de tabla, cifras y métricas) se usa "Pendientes". Cada pendiente sigue mostrando su severidad (Error, Advertencia, Info). Los nombres de la API y de los modelos (`warnings`) no cambian.
 - Fechas con `es-CO` (`shared/format.ts`): `formatDate` para detalle y `formatShortDate` para tablas.
 - El paginador está traducido con `core/paginator-intl.ts`.
 - Los mensajes son cortos y concretos: "Listo para migrar", "No se pudo migrar", "Trabajo X · 16 ms · desde caché".

@@ -32,6 +32,7 @@ import { type TraceSource, injectRuleHref, injectTraceTrack } from '../../shared
 import { downloadText, formatMs } from '../../shared/format';
 import { MIGRATE_MODES, ModeSwitch } from '../../shared/mode-switch';
 import { ReportPanel } from '../../shared/report-panel';
+import { reportFileName, reportMarkdown } from '../../shared/report-markdown';
 import { buildTraceIndex } from '../../shared/trace';
 
 export type RunPhase = 'idle' | 'submitting' | 'polling' | 'done' | 'failed';
@@ -93,6 +94,7 @@ export class Migrate {
     const errors = validateRequest({ code: this.code(), fileName: this.fileName() });
     return this.attempted() ? errors : errors.filter((message) => !message.startsWith('El código está vacío'));
   });
+  readonly hasCode = computed(() => this.code().trim().length > 0);
   readonly overLimit = computed(() => this.stats().bytes > MAX_CODE_BYTES || this.stats().lines > MAX_CODE_LINES);
   readonly busy = computed(() => this.phase() === 'submitting' || this.phase() === 'polling');
   readonly output = computed(() => this.job()?.result?.code ?? '');
@@ -218,6 +220,24 @@ export class Migrate {
     downloadText(name, this.output());
     this.telemetry.track('download_output');
     this.analytics.event('descargar/archivo');
+  }
+
+  downloadReport(): void {
+    const job = this.job();
+    if (!job?.result) return;
+    downloadText(reportFileName(job), reportMarkdown(job));
+    this.analytics.event('descargar/reporte');
+  }
+
+  async pasteInput(): Promise<void> {
+    const editor = this.inputEditor();
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) this.code.set(text);
+    } catch {
+      this.snackBar.open('El navegador no dejó leer el portapapeles: pega directamente en el editor.', 'OK', { duration: 4000 });
+    }
+    editor.focus();
   }
 
   protected onKeydown(event: KeyboardEvent): void {

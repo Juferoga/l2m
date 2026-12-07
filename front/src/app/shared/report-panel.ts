@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
 import { type Job, type ReportWarning, statusLabel } from '../core/models';
@@ -17,10 +17,12 @@ export function metricChips(job: Job | null): MetricChip[] {
     { label: 'líneas origen', value: formatCount(metrics.linesIn ?? job.request?.lines) },
     { label: 'líneas destino', value: formatCount(metrics.linesOut) },
     { label: 'reglas', value: formatCount(metrics.rulesApplied ?? job.result?.report.rulesApplied.length) },
-    { label: 'advertencias', value: formatCount(metrics.warnings ?? job.result?.report.warnings.length) },
+    { label: 'pendientes', value: formatCount(metrics.warnings ?? job.result?.report.warnings.length) },
     { label: 'tiempo', value: formatMs(metrics.totalMs) },
   ];
 }
+
+export const PENDING_TAB = 1;
 
 const SEVERITY_ORDER: Record<ReportWarning['severity'], number> = { error: 0, warning: 1, info: 2 };
 
@@ -42,6 +44,7 @@ export class ReportPanel {
   protected readonly chips = computed(() => metricChips(this.job()));
   protected readonly report = computed(() => this.job()?.result?.report ?? null);
   protected readonly warnings = computed(() => sortWarnings(this.report()?.warnings ?? []));
+  protected readonly tab = linkedSignal({ source: this.report, computation: (report) => (report?.warnings.length ? PENDING_TAB : 0) });
 
   protected readonly statusLabel = statusLabel;
   protected readonly warningColumns = ['severity', 'code', 'line', 'message'];

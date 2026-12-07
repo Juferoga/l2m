@@ -17,7 +17,7 @@ const meta = preview.meta({
 
 export const Completada = meta.story({ args: { job: done } });
 
-export const SinAdvertencias = meta.story({
+export const SinPendientes = meta.story({
   args: {
     job: makeJob({
       metrics: { ...done.metrics, warnings: 0, coverage: 1 },

@@ -10,11 +10,11 @@
       </h1>
     </div>
     <div class="head-actions">
-      <button matButton="outlined" type="button" (click)="download()" [disabled]="project()?.status !== 'done' || downloading()">
+      <button matButton="outlined" type="button" (click)="download()" [disabled]="project()?.status !== 'done' || zip.downloading()">
         <mat-icon>download</mat-icon>
-        {{ downloading() ? 'Descargando…' : 'Descargar zip' }}
+        {{ zip.downloading() ? 'Descargando…' : 'Descargar zip' }}
       </button>
-      <a matButton="outlined" routerLink="/historial/proyectos"><mat-icon>arrow_back</mat-icon>Volver</a>
+      <button matButton="outlined" type="button" (click)="back()"><mat-icon>arrow_back</mat-icon>Volver</button>
     </div>
   </header>
 
@@ -34,7 +34,7 @@
     </div>
   }
 
-  @if (downloadError(); as current) {
+  @if (zip.error(); as current) {
     <div class="alert" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ current.message }}</div>
   }
 
@@ -94,7 +94,7 @@
                     <td mat-cell *matCellDef="let item">{{ item.rulesApplied.length }}</td>
                   </ng-container>
                   <ng-container matColumnDef="warnings">
-                    <th mat-header-cell *matHeaderCellDef>Advertencias</th>
+                    <th mat-header-cell *matHeaderCellDef>Pendientes</th>
                     <td mat-cell *matCellDef="let item">{{ item.warnings.length }}</td>
                   </ng-container>
                   <tr mat-header-row *matHeaderRowDef="fileColumns"></tr>
@@ -135,7 +135,7 @@
                   <p class="muted">Ninguna regla aplicada.</p>
                 }
                 @if (fileWarnings().length) {
-                  <ul class="warnings" aria-label="Advertencias del archivo">
+                  <ul class="warnings" aria-label="Pendientes por revisar del archivo">
                     @for (warning of fileWarnings(); track $index) {
                       <li>
                         <button type="button" class="line-link" (click)="openSource(item.path, warning.line)" [attr.aria-label]="'Abrir ' + item.path + ', línea ' + warning.line">{{ warning.line }}</button>
@@ -146,13 +146,13 @@
                     }
                   </ul>
                 } @else {
-                  <p class="muted">Sin advertencias en este archivo.</p>
+                  <p class="muted">Sin pendientes en este archivo.</p>
                 }
               </section>
             }
 
             <section class="block global" aria-labelledby="warnings-title">
-              <p class="eyebrow" id="warnings-title">Advertencias del proyecto · {{ warnings().length }}</p>
+              <p class="eyebrow" id="warnings-title">Pendientes por revisar del proyecto · {{ warnings().length }}</p>
               @if (warnings().length) {
                 <ul class="warnings">
                   @for (warning of warnings(); track $index) {
@@ -165,7 +165,7 @@
                   }
                 </ul>
               } @else {
-                <p class="muted">Sin advertencias: todo se tradujo.</p>
+                <p class="muted">Sin pendientes: todo se tradujo.</p>
               }
             </section>
           </div>

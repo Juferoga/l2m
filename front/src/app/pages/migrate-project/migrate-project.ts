@@ -29,6 +29,7 @@ import { DropZone } from '../../shared/drop-zone';
 import { FileBrowser } from '../../shared/file-browser';
 import { formatCount, formatMs } from '../../shared/format';
 import { MIGRATE_MODES, ModeSwitch } from '../../shared/mode-switch';
+import { injectProjectDownload } from '../../shared/project-download';
 import { ProjectStats } from '../../shared/project-stats';
 import type { RunPhase } from '../migrate/migrate';
 
@@ -85,6 +86,8 @@ export class MigrateProject {
     return this.attempted() ? errors : errors.filter((message) => !message.startsWith('Elige un .zip'));
   });
   readonly busy = computed(() => this.phase() === 'submitting' || this.phase() === 'polling');
+  readonly hasInput = computed(() => !!this.file() || !!this.sample());
+  protected readonly zip = injectProjectDownload();
 
   readonly statusLine = computed(() => {
     const project = this.project();

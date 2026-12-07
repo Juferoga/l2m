@@ -63,7 +63,8 @@ Lista cerrada en el tipo `AnalyticsEvent` y en la constante `ANALYTICS_EVENTS`. 
 | `proyecto/terminado/<done\|failed>` | El proyecto llega a estado terminal | `proyecto/terminado/failed` |
 | `proyecto/cache` | Proyecto terminado desde caché | `proyecto/cache` |
 | `ejemplo/<archivo\|proyecto>/<origen>` | Se carga un ejemplo del menú | `ejemplo/proyecto/cobol` |
-| `descargar/<archivo\|proyecto>` | Descarga del resultado (Migrar, Detalle o Detalle de proyecto) | `descargar/archivo` |
+| `descargar/<archivo\|proyecto>` | Descarga del resultado (Migrar, Detalle, Migrar proyecto o Detalle de proyecto) | `descargar/archivo` |
+| `descargar/reporte` | Descarga del reporte en Markdown desde Migrar | `descargar/reporte` |
 | `copiar-resultado` | Copia del código generado (Migrar o Detalle) | `copiar-resultado` |
 | `regla/ver/<origen>` | Clic en una regla del catálogo distinta a la abierta | `regla/ver/cobol` |
 | `trazabilidad/abrir` | El usuario fija el popover de trazabilidad (clic en una línea trazada o en un botón de línea del reporte). La fijación automática de la demo de la landing no cuenta | `trazabilidad/abrir` |

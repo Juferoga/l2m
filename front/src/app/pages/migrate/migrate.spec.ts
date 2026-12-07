@@ -128,9 +128,49 @@ describe('Migrate', () => {
     component.code.set('A\nB\nC');
     component.job.set(makeJob());
     await fixture.whenStable();
-    const lineButton = [...element.querySelectorAll<HTMLButtonElement>('.rule .line-link')].find((button) => button.textContent?.trim() === '2');
+    const lineButton = [...element.querySelectorAll<HTMLButtonElement>('table.warnings .line-link')].find((button) => button.textContent?.trim() === '3');
     lineButton!.click();
     await fixture.whenStable();
-    expect(element.querySelector('mg-code-editor .cm-flash-line')?.textContent).toBe('B');
+    expect(element.querySelector('mg-code-editor .cm-flash-line')?.textContent).toBe('C');
+  });
+
+  it('keeps Migrar disabled until there is code and places it in the setup strip', async () => {
+    const run = () => element.querySelector<HTMLButtonElement>('.setup button.run')!;
+    expect(element.querySelector('.head button.run')).toBeNull();
+    expect(run().disabled).toBe(true);
+    component.code.set('   \n\t ');
+    await fixture.whenStable();
+    expect(run().disabled).toBe(true);
+    component.code.set('DISPLAY "X".');
+    await fixture.whenStable();
+    expect(run().disabled).toBe(false);
+  });
+
+  it('shows the empty state outside the editor and pastes from the clipboard', async () => {
+    expect(element.querySelector('mg-code-editor')?.textContent).not.toContain('Pega');
+    expect(element.querySelector('.empty-input')?.textContent).toContain('Pega tu programa COBOL o carga un ejemplo.');
+    const readText = vi.fn().mockResolvedValue('DISPLAY "X".');
+    Object.defineProperty(navigator, 'clipboard', { value: { readText }, configurable: true });
+    element.querySelector<HTMLButtonElement>('.empty-action')!.click();
+    await vi.waitFor(() => expect(component.code()).toBe('DISPLAY "X".'));
+    await fixture.whenStable();
+    expect(element.querySelector('.empty-input')).toBeNull();
+    delete (navigator as { clipboard?: unknown }).clipboard;
+  });
+
+  it('downloads the report once there is a result', async () => {
+    const download = () => element.querySelector<HTMLButtonElement>('button.report-download')!;
+    expect(download().disabled).toBe(true);
+    component.code.set('IF A > 0\nEND-IF');
+    component.submit();
+    http.expectOne('/api/migrations').flush(makeJob());
+    await fixture.whenStable();
+    const created = vi.fn((_blob: Blob) => 'blob:report');
+    Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() });
+    download().click();
+    expect(created).toHaveBeenCalledOnce();
+    const text = await created.mock.calls[0][0].text();
+    expect(text).toContain('## Pendientes por revisar (2)');
+    expect(text).toContain('| 3 | COBOL-ALTER | Error | ALTER no soportado |');
   });
 });

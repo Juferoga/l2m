@@ -61,6 +61,7 @@ export type AnalyticsEvent =
   | 'proyecto/cache'
   | `ejemplo/${DownloadKind}/${SourceLanguage}`
   | `descargar/${DownloadKind}`
+  | 'descargar/reporte'
   | 'copiar-resultado'
   | `regla/ver/${SourceLanguage}`
   | 'trazabilidad/abrir'
@@ -86,6 +87,7 @@ export const ANALYTICS_EVENTS: readonly AnalyticsEvent[] = [
   'proyecto/cache',
   ...kinds.flatMap((kind) => sources.map((source) => `ejemplo/${kind}/${source}`)),
   ...kinds.map((kind) => `descargar/${kind}`),
+  'descargar/reporte',
   'copiar-resultado',
   ...sources.map((source) => `regla/ver/${source}`),
   'trazabilidad/abrir',
