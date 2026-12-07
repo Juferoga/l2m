@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use super::ast::{
     self, ArithOp, ClassTest, DivideMode, ExitKind, Fig, IssueKind, Literal, Loop, Object, RelOp,
@@ -15,6 +15,7 @@ use crate::engine::rules::{Code, Rule, Tracker};
 use crate::engine::{Budget, EngineError};
 use crate::model::SourceLanguage;
 
+pub(crate) mod dynamic;
 mod picture;
 
 use picture::{
@@ -109,6 +110,7 @@ struct Lower<'a> {
     cursors: HashMap<String, (String, Vec<Host>)>,
     sqlcode: Option<VarId>,
     sqlstate: Option<VarId>,
+    dynamic: BTreeMap<String, Option<BTreeSet<String>>>,
 }
 
 pub fn lower(
@@ -147,6 +149,11 @@ pub fn lower_with(
         cursors: HashMap::new(),
         sqlcode: None,
         sqlstate: None,
+        dynamic: if env.project {
+            dynamic::targets(ast)
+        } else {
+            BTreeMap::new()
+        },
     };
     lower.program.name = name
         .map(str::to_string)
@@ -928,12 +935,7 @@ impl Lower<'_> {
 
     fn call(&mut self, line: usize, call: &ast::Call) -> R<Vec<Stmt>> {
         if let Some(name) = &call.dynamic {
-            return skip(
-                Code::CobolCall,
-                format!(
-                    "CALL dinámico a través de {name}: el programa se decide al ejecutar; no se tradujo"
-                ),
-            );
+            return self.dynamic_call(line, name, call);
         }
         let Some(program) = &call.program else {
             return skip(Code::CobolCall, "CALL sin nombre de programa reconocible");
@@ -941,6 +943,142 @@ impl Lower<'_> {
         if !self.env.project {
             return self.standalone_call(line, program, call);
         }
+        let stmt = self.linked_call(line, program, call)?;
+        if call.handlers {
+            self.tracker.warn(
+                Code::CobolCall,
+                line,
+                format!(
+                    "CALL {program}: ON EXCEPTION se ignora porque el programa está en el proyecto"
+                ),
+            );
+        }
+        self.tracker.translated(Rule::CobolCall, line);
+        Ok(vec![stmt])
+    }
+
+    fn dynamic_call(&mut self, line: usize, name: &str, call: &ast::Call) -> R<Vec<Stmt>> {
+        if !self.env.project {
+            return skip(
+                Code::CobolCall,
+                format!(
+                    "CALL dinámico a través de {name}: el programa se decide al ejecutar; no se tradujo"
+                ),
+            );
+        }
+        let resolved = self.dynamic.get(name).cloned().flatten();
+        let candidates: Vec<String> = match &resolved {
+            Some(values) => values.iter().cloned().collect(),
+            None => {
+                let mut all: Vec<String> = self
+                    .env
+                    .callees
+                    .keys()
+                    .filter(|id| **id != self.program.name)
+                    .cloned()
+                    .collect();
+                all.sort();
+                all
+            }
+        };
+        let mut branches = Vec::new();
+        let mut missing = Vec::new();
+        for program in candidates {
+            if !self.env.callees.contains_key(&program) {
+                missing.push(program);
+                continue;
+            }
+            let fixed = ast::Call {
+                program: Some(program.clone()),
+                dynamic: None,
+                ..call.clone()
+            };
+            match self.linked_call(line, &program, &fixed) {
+                Ok(stmt) => branches.push((program, stmt)),
+                Err(Fail::Skip(code, message)) if resolved.is_some() => {
+                    return Err(Fail::Skip(code, message));
+                }
+                Err(Fail::Skip(..)) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        if branches.is_empty() {
+            return match resolved {
+                Some(_) if !missing.is_empty() => skip(
+                    Code::CobolCallMissing,
+                    format!(
+                        "CALL a través de {name}: {} no está en el proyecto; la llamada quedó como TODO",
+                        missing.join(", ")
+                    ),
+                ),
+                Some(_) => skip(
+                    Code::CobolCall,
+                    format!("CALL a través de {name}: {name} nunca recibe un nombre de programa"),
+                ),
+                None => skip(
+                    Code::CobolCall,
+                    format!(
+                        "CALL dinámico a través de {name}: ningún programa del proyecto recibe esos parámetros; no se tradujo"
+                    ),
+                ),
+            };
+        }
+        let mut chain = vec![Stmt::Fail(format!(
+            "CALL a través de {name}: el programa pedido no está en el proyecto"
+        ))];
+        for (program, stmt) in branches.iter().rev() {
+            let cond = self.condition(&ast::Expr::Rel(
+                RelOp::Eq,
+                Box::new(ast::Expr::Ref(ast::Ref {
+                    name: name.to_string(),
+                    subscripts: Vec::new(),
+                    refmod: false,
+                    slice: None,
+                    line,
+                })),
+                Box::new(ast::Expr::Lit(Literal::Str(program.clone()))),
+            ))?;
+            chain = vec![Stmt::If {
+                cond,
+                then_body: vec![stmt.clone()],
+                else_body: chain,
+            }];
+        }
+        let listed: Vec<&str> = branches
+            .iter()
+            .map(|(program, _)| program.as_str())
+            .collect();
+        if resolved.is_none() {
+            self.tracker.warn(
+                Code::CobolCallDynamic,
+                line,
+                format!(
+                    "CALL a través de {name}: {name} no recibe solo literales en el programa; se despacha por tabla entre {}",
+                    listed.join(", ")
+                ),
+            );
+        }
+        for program in &missing {
+            self.tracker.warn(
+                Code::CobolCallMissing,
+                line,
+                format!(
+                    "CALL a través de {name}: {program} no está en el proyecto; con ese valor la llamada falla al ejecutarse"
+                ),
+            );
+        }
+        if call.handlers {
+            self.tracker.warn(
+                Code::CobolCall,
+                line,
+                format!("CALL a través de {name}: ON EXCEPTION se ignora"),
+            );
+        }
+        self.tracker.translated(Rule::CobolCall, line);
+        Ok(chain)
+    }
+
+    fn linked_call(&mut self, line: usize, program: &str, call: &ast::Call) -> R<Stmt> {
         let Some(callee) = self.env.callees.get(program).cloned() else {
             return skip(
                 Code::CobolCallMissing,
@@ -1011,15 +1149,6 @@ impl Lower<'_> {
                 }
             }
         }
-        if call.handlers {
-            self.tracker.warn(
-                Code::CobolCall,
-                line,
-                format!(
-                    "CALL {program}: ON EXCEPTION se ignora porque el programa está en el proyecto"
-                ),
-            );
-        }
         let pattern: String = by_content
             .iter()
             .map(|content| if *content { 'c' } else { 'r' })
@@ -1061,8 +1190,7 @@ impl Lower<'_> {
                 id
             }
         };
-        self.tracker.translated(Rule::CobolCall, line);
-        Ok(vec![Stmt::Call { routine, args }])
+        Ok(Stmt::Call { routine, args })
     }
 
     fn call_args(&mut self, program: &str, call: &ast::Call) -> R<(Vec<Expr>, Vec<bool>)> {
