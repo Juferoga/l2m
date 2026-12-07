@@ -1,4 +1,4 @@
-import { MAX_CODE_BYTES, MAX_CODE_LINES, codeStats, formatBytes, validateRequest } from './validation';
+import { MAX_CODE_BYTES, MAX_CODE_LINES, PROJECT_NAME_PATTERN, codeStats, defaultProjectName, formatBytes, validateProjectName, validateRequest } from './validation';
 
 describe('validation', () => {
   it('counts utf-8 bytes and lines', () => {
@@ -40,5 +40,21 @@ describe('validation', () => {
     expect(validateRequest({ code: 'DISPLAY "A"\u202E' }).join()).toContain('caracteres invisibles');
     expect(validateRequest({ code: 'DISPLAY "A"\u0007' }).join()).toContain('caracteres invisibles');
     expect(validateRequest({ code: 'IF A\n\tDISPLAY B\r\n' })).toEqual([]);
+  });
+
+  it('derives the default project name from the zip like the API', () => {
+    expect(defaultProjectName('cooperativa-cobol.zip')).toBe('cooperativa-cobol');
+    expect(defaultProjectName('C:\\Users\\x\\mi proyecto (final).zip')).toBe('mi-proyecto-final');
+    expect(defaultProjectName('...zip')).toBe('proyecto');
+    expect(defaultProjectName('ñññ.zip')).toBe('proyecto');
+    expect(defaultProjectName('a'.repeat(80) + '.zip')).toHaveLength(60);
+    expect(defaultProjectName('../../etc/passwd')).toMatch(PROJECT_NAME_PATTERN);
+  });
+
+  it('validates the project name the same way everywhere', () => {
+    expect(validateProjectName('')).toBeNull();
+    expect(validateProjectName(' demo_1.v2-x ')).toBeNull();
+    expect(validateProjectName('con espacio')).toContain('de 1 a 60');
+    expect(validateProjectName('x'.repeat(61))).toContain('de 1 a 60');
   });
 });

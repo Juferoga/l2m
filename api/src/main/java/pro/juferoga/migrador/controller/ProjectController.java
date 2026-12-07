@@ -34,6 +34,7 @@ import pro.juferoga.migrador.model.Page;
 import pro.juferoga.migrador.model.ProjectDownload;
 import pro.juferoga.migrador.model.ProjectJob;
 import pro.juferoga.migrador.model.ProjectUpload;
+import pro.juferoga.migrador.model.RemigrateRequest;
 import pro.juferoga.migrador.service.IdempotencyService;
 import pro.juferoga.migrador.service.MultipartForm;
 import pro.juferoga.migrador.service.Identities;
@@ -148,6 +149,53 @@ public class ProjectController {
         boolean all = Identities.scope(scope, identity) == ReadScope.ALL;
         CachedBody cached = all ? service.detailAnyOwner(id) : service.detail(id, identity.user());
         return MigrationController.respond(cached, ifNoneMatch, all);
+    }
+
+    @POST
+    @Path("/{id}/remigrate")
+    @RateLimited
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Operation(summary = "Migrar un proyecto a otro lenguaje",
+            description = "Crea un proyecto nuevo con los mismos archivos fuente, el mismo origen y el mismo nombre "
+                    + "del original, pero con otro destino, sin volver a subir el zip. Sirve también para proyectos "
+                    + "creados desde un ejemplo. Aplica las mismas reglas de acceso que el detalle (scope=all para "
+                    + "admin) y el proyecto nuevo queda a nombre de quien lo pide.")
+    @RequestBody(required = true, content = @Content(mediaType = MediaType.APPLICATION_JSON,
+            schema = @Schema(implementation = RemigrateRequest.class),
+            examples = @ExampleObject(name = "a-node", value = ApiExamples.REMIGRATE_REQUEST)))
+    @APIResponse(responseCode = "202", description = "Proyecto nuevo aceptado",
+            headers = @Header(name = IdempotencyService.REPLAYED_HEADER,
+                    description = "true si la misma Idempotency-Key ya había creado este proyecto"),
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(implementation = ProjectJob.class),
+                    examples = @ExampleObject(name = "encolado", value = ApiExamples.REMIGRATED)))
+    @APIResponse(responseCode = "400", description = "Destino inválido o igual al del original",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(implementation = ErrorResponse.class),
+                    examples = @ExampleObject(name = "mismo-destino", value = ApiExamples.SAME_TARGET)))
+    @APIResponse(responseCode = "403", description = "El rol auditor no puede crear proyectos")
+    @APIResponse(responseCode = "404", description = "No existe o es de otro dueño",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(implementation = ErrorResponse.class),
+                    examples = @ExampleObject(name = "no-existe", value = ApiExamples.PROJECT_NOT_FOUND)))
+    @APIResponse(responseCode = "409", description = "Idempotency-Key en proceso")
+    @APIResponse(responseCode = "422", description = "Idempotency-Key reutilizada con otro cuerpo")
+    @APIResponse(responseCode = "429", description = "Límite de peticiones por minuto superado")
+    @APIResponse(responseCode = "503", description = "Demasiadas cargas a la vez; reintentar tras Retry-After",
+            headers = @Header(name = "Retry-After", description = "Segundos de espera"))
+    public Response remigrate(
+            @Parameter(description = "Id del proyecto original", example = "P20261205-1a2b3c4d5e6f7a8b")
+            @PathParam("id") String id, RemigrateRequest request,
+            @Parameter(description = "all para partir de un proyecto de otro dueño (admin)")
+            @QueryParam("scope") String scope,
+            @Parameter(description = "Clave opcional para reintentar sin duplicar el proyecto")
+            @HeaderParam(IdempotencyService.HEADER) String idempotencyKey, @Context HttpServerRequest http) {
+        Identity identity = Identities.requireWriter(identities.of(http));
+        boolean all = Identities.scope(scope, identity) == ReadScope.ALL;
+        String key = IdempotencyService.validate(idempotencyKey);
+        String target = request == null ? null : request.targetLanguage();
+        return MigrationController.accepted(
+                gate.run(() -> service.remigrate(id, target, identity.user(), all, key)));
     }
 
     @GET

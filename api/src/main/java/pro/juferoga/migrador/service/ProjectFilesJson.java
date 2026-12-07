@@ -3,6 +3,7 @@ package pro.juferoga.migrador.service;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
@@ -19,6 +20,7 @@ public final class ProjectFilesJson {
     public static final int ENTRY_OVERHEAD = 32;
 
     private static final JsonFactory FACTORY = JsonFactory.builder().build();
+    private static final ObjectMapper MAPPER = new ObjectMapper(FACTORY);
 
     private ProjectFilesJson() {
     }
@@ -62,6 +64,17 @@ public final class ProjectFilesJson {
             throw new UncheckedIOException(exception);
         }
         return buffer.toString();
+    }
+
+    public static List<ProjectFile> read(String json) {
+        if (json == null || json.isBlank()) {
+            return new ArrayList<>();
+        }
+        try {
+            return read(MAPPER.readTree(json));
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
     }
 
     public static List<ProjectFile> read(JsonNode files) {

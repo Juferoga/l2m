@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -7,12 +7,13 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Subscription, switchMap, of } from 'rxjs';
 import { Analytics } from '../../core/analytics';
 import { Api, newIdempotencyKey } from '../../core/api';
 import { type UiError, describeError } from '../../core/errors';
 import { Favicon } from '../../core/favicon';
+import { PendingZip, carriesFiles, droppedZip } from '../../core/pending-zip';
 import {
   type Job,
   type Sample,
@@ -54,7 +55,7 @@ export type RunPhase = 'idle' | 'submitting' | 'polling' | 'done' | 'failed';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './migrate.html',
   styleUrl: './migrate.scss',
-  host: { '(keydown)': 'onKeydown($event)' },
+  host: { '(keydown)': 'onKeydown($event)', '(dragover)': 'onDragOver($event)' },
 })
 export class Migrate {
   private readonly api = inject(Api);
@@ -62,6 +63,8 @@ export class Migrate {
   private readonly analytics = inject(Analytics);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private readonly pendingZip = inject(PendingZip);
   private run?: Subscription;
 
   protected readonly modes = MIGRATE_MODES;
@@ -127,6 +130,27 @@ export class Migrate {
       this.run?.unsubscribe();
       favicon.set('idle');
     });
+    const host: HTMLElement = inject(ElementRef).nativeElement;
+    const onDrop = (event: Event) => this.onDrop(event);
+    host.addEventListener('drop', onDrop, true);
+    this.destroyRef.onDestroy(() => host.removeEventListener('drop', onDrop, true));
+  }
+
+  openAsProject(file: File): void {
+    this.pendingZip.put({ file, sourceLanguage: this.source(), targetLanguage: this.target() });
+    void this.router.navigateByUrl('/migrar/proyecto');
+  }
+
+  private onDrop(event: Event): void {
+    const file = droppedZip(event);
+    if (!file) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.busy()) this.openAsProject(file);
+  }
+
+  protected onDragOver(event: Event): void {
+    if (carriesFiles(event)) event.preventDefault();
   }
 
   setSource(value: SourceLanguage): void {

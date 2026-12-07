@@ -72,7 +72,7 @@
     </label>
     <label class="cell grow">
       <span class="cell-label">Nombre del proyecto</span>
-      <input name="projectName" [ngModel]="projectName()" (ngModelChange)="projectName.set($event)" maxlength="60" autocomplete="off" spellcheck="false" [placeholder]="(sample()?.id ?? 'cooperativa') + ' (opcional)'" />
+      <input name="projectName" [ngModel]="projectName()" (ngModelChange)="projectName.set($event)" maxlength="60" autocomplete="off" spellcheck="false" [placeholder]="namePlaceholder()" />
     </label>
     <div class="cell run-cell">
       <button mat-flat-button class="run" type="button" (click)="submit()" [disabled]="busy() || !hasInput()">

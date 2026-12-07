@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -11,6 +12,7 @@ import { Analytics } from '../../core/analytics';
 import { Api, newIdempotencyKey } from '../../core/api';
 import { type UiError, describeError } from '../../core/errors';
 import { Favicon } from '../../core/favicon';
+import { PendingZip } from '../../core/pending-zip';
 import {
   type ProjectJob,
   type ProjectSample,
@@ -24,12 +26,13 @@ import {
 } from '../../core/models';
 import { pollJob } from '../../core/polling';
 import { Telemetry } from '../../core/telemetry';
-import { acceptedExtensions, validateProject } from '../../core/validation';
+import { acceptedExtensions, defaultProjectName, validateProject, validateZip } from '../../core/validation';
 import { DropZone } from '../../shared/drop-zone';
 import { FileBrowser } from '../../shared/file-browser';
 import { formatCount, formatMs } from '../../shared/format';
 import { MIGRATE_MODES, ModeSwitch } from '../../shared/mode-switch';
 import { injectProjectDownload } from '../../shared/project-download';
+import { openProjectNameDialog } from '../../shared/project-name-dialog';
 import { ProjectStats } from '../../shared/project-stats';
 import type { RunPhase } from '../migrate/migrate';
 
@@ -49,6 +52,7 @@ export class MigrateProject {
   private readonly telemetry = inject(Telemetry);
   private readonly analytics = inject(Analytics);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialog = inject(MatDialog);
   private run?: Subscription;
 
   protected readonly modes = MIGRATE_MODES;
@@ -76,6 +80,10 @@ export class MigrateProject {
   protected readonly countLabel = (sample: ProjectSample) =>
     `${counted(sample.archivos ?? sample.files.length, 'archivo', 'archivos')}${sample.lineas === undefined ? '' : ' · ' + counted(sample.lineas, 'línea', 'líneas')}`;
   protected readonly hint = computed(() => `Máximo 5 MiB · ${acceptedExtensions(this.source())}`);
+  protected readonly namePlaceholder = computed(() => {
+    const file = this.file();
+    return `${file ? defaultProjectName(file.name) : (this.sample()?.id ?? 'cooperativa')} (opcional)`;
+  });
 
   readonly validationErrors = computed(() => {
     const errors = validateProject({
@@ -111,6 +119,13 @@ export class MigrateProject {
       this.run?.unsubscribe();
       favicon.set('idle');
     });
+    const pending = inject(PendingZip).take();
+    if (pending) {
+      this.source.set(pending.sourceLanguage);
+      this.target.set(pending.targetLanguage);
+      this.file.set(pending.file);
+      afterNextRender(() => this.setFile(pending.file));
+    }
   }
 
   setSource(value: SourceLanguage): void {
@@ -120,7 +135,17 @@ export class MigrateProject {
 
   setFile(file: File | null): void {
     this.file.set(file);
-    if (file) this.sample.set(null);
+    if (!file) return;
+    this.sample.set(null);
+    if (!validateZip(file).length) this.askName(file);
+  }
+
+  private askName(file: File): void {
+    openProjectNameDialog(this.dialog, file)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((name) => {
+        if (this.file() === file) this.projectName.set(name ?? '');
+      });
   }
 
   selectSample(sample: ProjectSample): void {
