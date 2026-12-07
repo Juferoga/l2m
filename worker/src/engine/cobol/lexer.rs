@@ -508,9 +508,11 @@ mod tests {
         assert!(notes.is_empty());
         assert_eq!(tokens[0].text, "IDENTIFICATION");
         assert_eq!(tokens[0].line, 2);
-        assert!(tokens.iter().all(|token| token.text != "SOURCE"
-            && token.text != "FREE"
-            && token.kind != Kind::Op));
+        assert!(
+            tokens.iter().all(|token| token.text != "SOURCE"
+                && token.text != "FREE"
+                && token.kind != Kind::Op)
+        );
     }
 
     #[test]

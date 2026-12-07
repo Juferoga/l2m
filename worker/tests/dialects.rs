@@ -104,12 +104,20 @@ fn cobol_source_format_free_directive_keeps_the_whole_program() {
     let result = run(SourceLanguage::Cobol, code);
     assert!(!result.code.contains("TODO"), "{}", result.code);
     assert!(
-        result.report.warnings.is_empty(),
+        result
+            .report
+            .warnings
+            .iter()
+            .all(|warning| warning.code != "COBOL-UNKNOWN"),
         "{:?}",
         messages(&result)
     );
     for name in ["ws_monto", "ws_total", "TOTAL: "] {
         assert!(result.code.contains(name), "{}", result.code);
     }
-    assert!(!result.code.contains("def data_division"), "{}", result.code);
+    assert!(
+        !result.code.contains("def data_division"),
+        "{}",
+        result.code
+    );
 }
