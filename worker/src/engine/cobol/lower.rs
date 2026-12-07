@@ -3031,9 +3031,6 @@ impl Lower<'_> {
         })
     }
 
-    /// Resuelve la variable que evalúa una condición de nivel 88. Si la
-    /// variable padre es un elemento de una tabla OCCURS, la condición debe
-    /// llevar el subíndice (`TIPO-RETAIL(WS-I)`) y se aplica al padre.
     fn cond_target(&mut self, reference: &ast::Ref, parent: &str) -> R<Place> {
         let name = &reference.name;
         if reference.refmod || reference.slice.is_some() {

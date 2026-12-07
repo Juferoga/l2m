@@ -1,6 +1,5 @@
        IDENTIFICATION DIVISION.
        PROGRAM-ID. TABLA88.
-      * Pedidos en una tabla OCCURS con niveles 88 por elemento.
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01  WS-TOTAL-PEDIDOS    PIC 9(2) VALUE 6.
