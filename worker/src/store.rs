@@ -29,25 +29,17 @@ fn to_json<T: Serialize>(value: &T) -> Result<String> {
     serde_json::to_string(value).context("serializar JSON")
 }
 
-pub struct Finish<'a> {
+pub struct Finish<'a, M = JobMetrics, R = JobResult> {
     pub job_id: &'a str,
     pub lease: Option<&'a str>,
     pub status: JobStatus,
-    pub metrics: &'a JobMetrics,
-    pub result: Option<&'a JobResult>,
+    pub metrics: &'a M,
+    pub result: Option<&'a R>,
     pub error: Option<&'a str>,
     pub cache_hit: bool,
 }
 
-pub struct ProjectFinish<'a> {
-    pub job_id: &'a str,
-    pub lease: Option<&'a str>,
-    pub status: JobStatus,
-    pub metrics: &'a ProjectMetrics,
-    pub result: Option<&'a ProjectResult>,
-    pub error: Option<&'a str>,
-    pub cache_hit: bool,
-}
+pub type ProjectFinish<'a> = Finish<'a, ProjectMetrics, ProjectResult>;
 
 #[derive(sqlx::FromRow)]
 struct ProjectRow {

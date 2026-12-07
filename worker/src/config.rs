@@ -39,10 +39,7 @@ impl Config {
         let suffix = uuid::Uuid::new_v4().simple().to_string();
         Self {
             worker_id: format!("{host}-{}", &suffix[..6]),
-            database_url: var_or(
-                "DATABASE_URL",
-                "mysql://migrador:migrador@localhost:3306/migrador",
-            ),
+            database_url: var_or("DATABASE_URL", "mysql://localhost:3306/migrador"),
             valkey_url: var_or("VALKEY_URL", "redis://localhost:6379"),
             concurrency: parsed("WORKER_CONCURRENCY", 2usize).max(1),
             metrics_port: parsed("METRICS_PORT", 9091u16),

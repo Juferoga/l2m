@@ -5,16 +5,19 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use opentelemetry::KeyValue;
 use opentelemetry::trace::TraceContextExt;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tracing::Instrument;
 
 use crate::config::Config;
 use crate::engine::project::{self, ProjectRequest, ProjectTranslation};
-use crate::engine::{self, EngineError, Options, Phase, Request, Translation};
+use crate::engine::{self, EngineError, Options, Phase, PhaseRecord, Request, Translation};
 use crate::model::{
-    CachedProject, CachedResult, ENGINE_VERSION, JobMetrics, JobStatus, ProjectEntry, ProjectFile,
-    ProjectJob, ProjectMetrics, Severity, SourceLanguage, TargetLanguage,
+    CachedProject, CachedResult, ENGINE_VERSION, Job, JobMetrics, JobResult, JobStatus,
+    ProjectEntry, ProjectFile, ProjectJob, ProjectMetrics, ProjectResult, RuleUsage, Severity,
+    SourceLanguage, TargetLanguage,
 };
 use crate::store::{Event, Finish, ProjectFinish, Store, Table};
 use crate::telemetry::{self, METRICS};
@@ -113,6 +116,338 @@ fn error_phase(error: &EngineError) -> Option<&'static str> {
     }
 }
 
+struct Header<'a> {
+    id: &'a str,
+    status: JobStatus,
+    source: &'a str,
+    target: &'a str,
+}
+
+struct Notice<'a> {
+    severity: Severity,
+    code: &'a str,
+    text: String,
+}
+
+type Work<T> = Box<dyn FnOnce(Instant) -> Result<T, EngineError> + Send>;
+
+struct Prepared<T> {
+    lines_in: u64,
+    announce: String,
+    timeout: Duration,
+    work: Work<T>,
+}
+
+trait Kind {
+    type Job: Send + Sync;
+    type Metrics: Default + Clone + Serialize + Send + Sync;
+    type Output: Clone + Serialize + Send + Sync;
+    type Cached: Serialize + DeserializeOwned + Send + Sync;
+    type Translation: Send + 'static;
+    const TABLE: Table;
+    const SPAN: &'static str;
+    const CACHE: &'static str;
+    const MISSING: &'static str;
+    const FINISHED: &'static str;
+    const LEASED: &'static str;
+    const CACHE_READ: &'static str;
+    const CACHE_WRITE: &'static str;
+    const CRASH: &'static str;
+    const FAILED: &'static str;
+    const DONE: &'static str;
+
+    fn header(job: &Self::Job) -> Header<'_>;
+    fn load(store: &Store, id: &str) -> impl Future<Output = Result<Option<Self::Job>>> + Send;
+    fn finish(
+        store: &Store,
+        finish: Finish<'_, Self::Metrics, Self::Output>,
+    ) -> impl Future<Output = Result<bool>> + Send;
+    fn cache_key(job: &Self::Job, source: SourceLanguage, target: TargetLanguage) -> String;
+    fn prepare(
+        job: &Self::Job,
+        source: SourceLanguage,
+        target: TargetLanguage,
+        config: &Config,
+    ) -> Result<Prepared<Self::Translation>, String>;
+    fn split(translation: Self::Translation) -> (Self::Output, Self::Metrics, Vec<PhaseRecord>);
+    fn unpack(cached: &Self::Cached) -> (&Self::Output, &Self::Metrics);
+    fn pack(output: Self::Output, metrics: Self::Metrics) -> Self::Cached;
+    fn summary(output: &Self::Output) -> &str;
+    fn rules(output: &Self::Output) -> &[RuleUsage];
+    fn notices(output: &Self::Output) -> Vec<Notice<'_>>;
+    fn failure(lines_in: u64, total_ms: u64) -> Self::Metrics;
+    fn total_ms(metrics: &mut Self::Metrics) -> &mut u64;
+    fn tally(metrics: &Self::Metrics) -> (u64, u64, f64);
+}
+
+struct FileKind;
+
+impl Kind for FileKind {
+    type Job = Job;
+    type Metrics = JobMetrics;
+    type Output = JobResult;
+    type Cached = CachedResult;
+    type Translation = Translation;
+    const TABLE: Table = Table::Job;
+    const SPAN: &'static str = "migrador.job";
+    const CACHE: &'static str = "result";
+    const MISSING: &'static str = "el job no existe en la base; se descarta el mensaje";
+    const FINISHED: &'static str = "job ya terminado; se descarta el mensaje";
+    const LEASED: &'static str =
+        "otro worker tiene el lease vigente o el job ya terminó; se descarta el mensaje";
+    const CACHE_READ: &'static str = "no se pudo consultar la caché de resultados";
+    const CACHE_WRITE: &'static str = "no se pudo guardar el resultado en caché";
+    const CRASH: &'static str = "el motor no pudo procesar la entrada";
+    const FAILED: &'static str = "traducción fallida";
+    const DONE: &'static str = "traducción terminada";
+
+    fn header(job: &Job) -> Header<'_> {
+        Header {
+            id: &job.id,
+            status: job.status,
+            source: &job.source_language,
+            target: &job.target_language,
+        }
+    }
+
+    fn load(store: &Store, id: &str) -> impl Future<Output = Result<Option<Job>>> + Send {
+        store.load_job(id)
+    }
+
+    fn finish(store: &Store, finish: Finish<'_>) -> impl Future<Output = Result<bool>> + Send {
+        store.finish(finish)
+    }
+
+    fn cache_key(job: &Job, source: SourceLanguage, target: TargetLanguage) -> String {
+        format!(
+            "{RESULT_PREFIX}{}",
+            cache_key(source.as_str(), target.as_str(), &job.source_code)
+        )
+    }
+
+    fn prepare(
+        job: &Job,
+        source: SourceLanguage,
+        target: TargetLanguage,
+        config: &Config,
+    ) -> Result<Prepared<Translation>, String> {
+        let lines_in = job.source_code.lines().count() as u64;
+        let code = job.source_code.clone();
+        let file_name = job.file_name.clone();
+        Ok(Prepared {
+            lines_in,
+            announce: format!(
+                "Traducción {} a {} iniciada ({} líneas)",
+                source.as_str(),
+                target.as_str(),
+                lines_in
+            ),
+            timeout: config.job_timeout,
+            work: Box::new(move |deadline| {
+                engine::translate_isolated(
+                    Request {
+                        source,
+                        target,
+                        code: &code,
+                        file_name: file_name.as_deref(),
+                    },
+                    Options {
+                        fragment: false,
+                        deadline: Some(deadline),
+                    },
+                )
+            }),
+        })
+    }
+
+    fn split(translation: Translation) -> (JobResult, JobMetrics, Vec<PhaseRecord>) {
+        (translation.result, translation.metrics, translation.phases)
+    }
+
+    fn unpack(cached: &CachedResult) -> (&JobResult, &JobMetrics) {
+        (&cached.result, &cached.metrics)
+    }
+
+    fn pack(result: JobResult, metrics: JobMetrics) -> CachedResult {
+        CachedResult { result, metrics }
+    }
+
+    fn summary(output: &JobResult) -> &str {
+        &output.report.summary
+    }
+
+    fn rules(output: &JobResult) -> &[RuleUsage] {
+        &output.report.rules_applied
+    }
+
+    fn notices(output: &JobResult) -> Vec<Notice<'_>> {
+        output
+            .report
+            .warnings
+            .iter()
+            .map(|warning| Notice {
+                severity: warning.severity,
+                code: &warning.code,
+                text: format!(
+                    "Línea {}: {} {}",
+                    warning.line, warning.code, warning.message
+                ),
+            })
+            .collect()
+    }
+
+    fn failure(lines_in: u64, total_ms: u64) -> JobMetrics {
+        JobMetrics {
+            lines_in,
+            total_ms,
+            ..JobMetrics::default()
+        }
+    }
+
+    fn total_ms(metrics: &mut JobMetrics) -> &mut u64 {
+        &mut metrics.total_ms
+    }
+
+    fn tally(metrics: &JobMetrics) -> (u64, u64, f64) {
+        (metrics.lines_in, metrics.lines_out, metrics.coverage)
+    }
+}
+
+struct ProjectKind;
+
+impl Kind for ProjectKind {
+    type Job = ProjectJob;
+    type Metrics = ProjectMetrics;
+    type Output = ProjectResult;
+    type Cached = CachedProject;
+    type Translation = ProjectTranslation;
+    const TABLE: Table = Table::Project;
+    const SPAN: &'static str = "migrador.project";
+    const CACHE: &'static str = "project";
+    const MISSING: &'static str = "el proyecto no existe en la base; se descarta el mensaje";
+    const FINISHED: &'static str = "proyecto ya terminado; se descarta el mensaje";
+    const LEASED: &'static str =
+        "otro worker tiene el lease vigente o el proyecto ya terminó; se descarta el mensaje";
+    const CACHE_READ: &'static str = "no se pudo consultar la caché de proyectos";
+    const CACHE_WRITE: &'static str = "no se pudo guardar el proyecto en caché";
+    const CRASH: &'static str = "el motor no pudo procesar el proyecto";
+    const FAILED: &'static str = "proyecto fallido";
+    const DONE: &'static str = "proyecto terminado";
+
+    fn header(job: &ProjectJob) -> Header<'_> {
+        Header {
+            id: &job.id,
+            status: job.status,
+            source: &job.source_language,
+            target: &job.target_language,
+        }
+    }
+
+    fn load(store: &Store, id: &str) -> impl Future<Output = Result<Option<ProjectJob>>> + Send {
+        store.load_project(id)
+    }
+
+    fn finish(
+        store: &Store,
+        finish: ProjectFinish<'_>,
+    ) -> impl Future<Output = Result<bool>> + Send {
+        store.finish_project(finish)
+    }
+
+    fn cache_key(job: &ProjectJob, source: SourceLanguage, target: TargetLanguage) -> String {
+        format!(
+            "{PROJECT_RESULT_PREFIX}{}",
+            project_cache_key(
+                source.as_str(),
+                target.as_str(),
+                &job.project_name,
+                &job.files_json
+            )
+        )
+    }
+
+    fn prepare(
+        job: &ProjectJob,
+        source: SourceLanguage,
+        target: TargetLanguage,
+        _config: &Config,
+    ) -> Result<Prepared<ProjectTranslation>, String> {
+        let request = project_request(source, target, &job.project_name, &job.files_json)?;
+        let lines_in: u64 = request
+            .files
+            .iter()
+            .map(|file| file.content.lines().count() as u64)
+            .sum();
+        Ok(Prepared {
+            lines_in,
+            announce: format!(
+                "Proyecto {} a {} iniciado ({} archivos, {} ignorados, {} líneas)",
+                source.as_str(),
+                target.as_str(),
+                request.files.len(),
+                request.ignored.len(),
+                lines_in
+            ),
+            timeout: project::TIMEOUT,
+            work: Box::new(move |deadline| {
+                project::translate_project_isolated(request, Some(deadline))
+            }),
+        })
+    }
+
+    fn split(translation: ProjectTranslation) -> (ProjectResult, ProjectMetrics, Vec<PhaseRecord>) {
+        (translation.result, translation.metrics, translation.phases)
+    }
+
+    fn unpack(cached: &CachedProject) -> (&ProjectResult, &ProjectMetrics) {
+        (&cached.result, &cached.metrics)
+    }
+
+    fn pack(result: ProjectResult, metrics: ProjectMetrics) -> CachedProject {
+        CachedProject { result, metrics }
+    }
+
+    fn summary(output: &ProjectResult) -> &str {
+        &output.report.summary
+    }
+
+    fn rules(output: &ProjectResult) -> &[RuleUsage] {
+        &output.report.rules_applied
+    }
+
+    fn notices(output: &ProjectResult) -> Vec<Notice<'_>> {
+        output
+            .report
+            .warnings
+            .iter()
+            .map(|warning| Notice {
+                severity: warning.severity,
+                code: &warning.code,
+                text: format!(
+                    "{}:{}: {} {}",
+                    warning.path, warning.line, warning.code, warning.message
+                ),
+            })
+            .collect()
+    }
+
+    fn failure(lines_in: u64, total_ms: u64) -> ProjectMetrics {
+        ProjectMetrics {
+            lines_in,
+            total_ms,
+            ..ProjectMetrics::default()
+        }
+    }
+
+    fn total_ms(metrics: &mut ProjectMetrics) -> &mut u64 {
+        &mut metrics.total_ms
+    }
+
+    fn tally(metrics: &ProjectMetrics) -> (u64, u64, f64) {
+        (metrics.lines_in, metrics.lines_out, metrics.coverage)
+    }
+}
+
 impl Pipeline {
     fn lease_token(&self) -> String {
         let suffix = uuid::Uuid::new_v4().simple().to_string();
@@ -148,415 +483,36 @@ impl Pipeline {
     }
 
     pub async fn run(&self, job_id: &str, traceparent: Option<&str>) -> Result<RunOutcome> {
-        let Some(job) = self.store.load_job(job_id).await? else {
-            tracing::warn!(job = %job_id, "el job no existe en la base; se descarta el mensaje");
-            return Ok(RunOutcome::Missing);
-        };
-        if matches!(job.status, JobStatus::Done | JobStatus::Failed) {
-            tracing::info!(job = %job_id, status = job.status.as_str(), "job ya terminado; se descarta el mensaje");
-            return Ok(RunOutcome::Finished);
-        }
-        let started = Instant::now();
-        let parent = telemetry::extract_parent(traceparent);
-        let cx = telemetry::child(
-            &parent,
-            "migrador.job".into(),
-            vec![
-                KeyValue::new("migrador.job.id", job.id.clone()),
-                KeyValue::new("migrador.source", job.source_language.clone()),
-                KeyValue::new("migrador.target", job.target_language.clone()),
-            ],
-        );
-        let trace_id = telemetry::trace_id(&cx);
-        let lease = self.lease_token();
-        if !self
-            .store
-            .claim(
-                Table::Job,
-                &job.id,
-                &lease,
-                self.config.lease,
-                trace_id.as_deref(),
-            )
-            .await?
-        {
-            telemetry::end(&cx);
-            tracing::info!(job = %job_id, "otro worker tiene el lease vigente o el job ya terminó; se descarta el mensaje");
-            return Ok(RunOutcome::Leased);
-        }
-        let _guard = InFlight::start();
-        let outcome = self
-            .process(&job, &cx, started, &lease)
-            .instrument(telemetry::log_span(&cx))
-            .await;
-        if let Err(error) = &outcome {
-            telemetry::fail(&cx, &error.to_string());
-        }
-        telemetry::end(&cx);
-        if let Err(error) = self.valkey.delete(SUMMARY_KEY).await {
-            tracing::warn!(%error, "no se pudo invalidar el resumen del API");
-        }
-        outcome.map(|()| RunOutcome::Processed)
+        self.run_kind::<FileKind>(job_id, traceparent).await
     }
 
-    async fn process(
-        &self,
-        job: &crate::model::Job,
-        cx: &opentelemetry::Context,
-        started: Instant,
-        lease: &str,
-    ) -> Result<()> {
-        let source = SourceLanguage::parse(&job.source_language);
-        let target = TargetLanguage::parse(&job.target_language);
-        let (Some(source), Some(target)) = (source, target) else {
-            let message = format!(
-                "Combinación de lenguajes no soportada: {} a {}",
-                job.source_language, job.target_language
-            );
-            return self
-                .fail(
-                    job,
-                    cx,
-                    started,
-                    lease,
-                    &message,
-                    None,
-                    JobMetrics::default(),
-                )
-                .await;
-        };
-        let key = format!(
-            "{RESULT_PREFIX}{}",
-            cache_key(source.as_str(), target.as_str(), &job.source_code)
-        );
-        match self.valkey.get_string(&key).await {
-            Ok(Some(text)) => {
-                if let Ok(cached) = serde_json::from_str::<CachedResult>(&text) {
-                    METRICS
-                        .cache_requests
-                        .with_label_values(&["result", "hit"])
-                        .inc();
-                    return self
-                        .cached(job, source, target, cached, started, lease)
-                        .await;
-                }
-                METRICS
-                    .cache_requests
-                    .with_label_values(&["result", "miss"])
-                    .inc();
-            }
-            Ok(None) => METRICS
-                .cache_requests
-                .with_label_values(&["result", "miss"])
-                .inc(),
-            Err(error) => {
-                METRICS
-                    .cache_requests
-                    .with_label_values(&["result", "error"])
-                    .inc();
-                tracing::warn!(%error, "no se pudo consultar la caché de resultados");
-            }
-        }
-        self.event(
-            &job.id,
-            None,
-            "info",
-            &format!(
-                "Traducción {} a {} iniciada ({} líneas)",
-                source.as_str(),
-                target.as_str(),
-                job.source_code.lines().count()
-            ),
-            None,
-        )
-        .await?;
-        let timeout = self.config.job_timeout;
-        let code = job.source_code.clone();
-        let file_name = job.file_name.clone();
-        let deadline = Instant::now() + timeout;
-        let work = tokio::task::spawn_blocking(move || {
-            engine::translate_isolated(
-                Request {
-                    source,
-                    target,
-                    code: &code,
-                    file_name: file_name.as_deref(),
-                },
-                Options {
-                    fragment: false,
-                    deadline: Some(deadline),
-                },
-            )
-        });
-        let outcome = match tokio::time::timeout(timeout + Duration::from_secs(1), work).await {
-            Ok(Ok(result)) => result,
-            Ok(Err(_)) => Err(EngineError::syntax(
-                1,
-                1,
-                "el motor no pudo procesar la entrada",
-            )),
-            Err(_) => Err(EngineError::Timeout),
-        };
-        match outcome {
-            Ok(translation) => {
-                self.done(job, cx, source, target, translation, &key, started, lease)
-                    .await
-            }
-            Err(error) => {
-                let metrics = JobMetrics {
-                    lines_in: job.source_code.lines().count() as u64,
-                    total_ms: started.elapsed().as_millis() as u64,
-                    ..JobMetrics::default()
-                };
-                let message = error.to_string();
-                let phase = error_phase(&error);
-                METRICS
-                    .jobs
-                    .with_label_values(&["failed", source.as_str(), target.as_str()])
-                    .inc();
-                self.fail(job, cx, started, lease, &message, phase, metrics)
-                    .await
-            }
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    async fn fail(
-        &self,
-        job: &crate::model::Job,
-        cx: &opentelemetry::Context,
-        started: Instant,
-        lease: &str,
-        message: &str,
-        phase: Option<&str>,
-        metrics: JobMetrics,
-    ) -> Result<()> {
-        telemetry::fail(cx, message);
-        self.event(&job.id, phase, "error", message, None).await?;
-        let kept = self
-            .store
-            .finish(Finish {
-                job_id: &job.id,
-                lease: Some(lease),
-                status: JobStatus::Failed,
-                metrics: &metrics,
-                result: None,
-                error: Some(message),
-                cache_hit: false,
-            })
-            .await?;
-        if !kept {
-            self.lost_lease(&job.id);
-            return Ok(());
-        }
-        METRICS
-            .job_duration
-            .with_label_values(&["failed"])
-            .observe(started.elapsed().as_secs_f64());
-        tracing::warn!(job = %job.id, error = %message, "traducción fallida");
-        Ok(())
-    }
-
-    async fn cached(
-        &self,
-        job: &crate::model::Job,
-        source: SourceLanguage,
-        target: TargetLanguage,
-        cached: CachedResult,
-        started: Instant,
-        lease: &str,
-    ) -> Result<()> {
-        self.event(
-            &job.id,
-            Some(Phase::Report.as_str()),
-            "info",
-            &format!(
-                "Resultado tomado de la caché: {}",
-                cached.result.report.summary
-            ),
-            Some(0),
-        )
-        .await?;
-        let kept = self
-            .store
-            .finish(Finish {
-                job_id: &job.id,
-                lease: Some(lease),
-                status: JobStatus::Done,
-                metrics: &cached.metrics,
-                result: Some(&cached.result),
-                error: None,
-                cache_hit: true,
-            })
-            .await?;
-        if !kept {
-            self.lost_lease(&job.id);
-            return Ok(());
-        }
-        METRICS
-            .jobs
-            .with_label_values(&["done", source.as_str(), target.as_str()])
-            .inc();
-        METRICS
-            .job_duration
-            .with_label_values(&["done"])
-            .observe(started.elapsed().as_secs_f64());
-        Ok(())
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    async fn done(
-        &self,
-        job: &crate::model::Job,
-        cx: &opentelemetry::Context,
-        source: SourceLanguage,
-        target: TargetLanguage,
-        translation: Translation,
-        key: &str,
-        started: Instant,
-        lease: &str,
-    ) -> Result<()> {
-        for record in &translation.phases {
-            let phase = record.phase.as_str();
-            let duration_ms = record.duration.as_millis() as u64;
-            self.store
-                .append_event(Event {
-                    job_id: &job.id,
-                    ts: Some(record.started.into()),
-                    phase: Some(phase),
-                    level: "info",
-                    message: &record.detail,
-                    duration_ms: Some(duration_ms),
-                })
-                .await?;
-            telemetry::timed_child(
-                cx,
-                format!("migrador.{phase}"),
-                record.started,
-                record.started + record.duration,
-                vec![KeyValue::new("migrador.phase", phase)],
-            );
-            METRICS
-                .phase_duration
-                .with_label_values(&[phase])
-                .observe(record.duration.as_secs_f64());
-        }
-        let report = &translation.result.report;
-        for warning in report.warnings.iter().take(MAX_WARNING_EVENTS) {
-            let level = match warning.severity {
-                Severity::Info => "info",
-                Severity::Warning => "warn",
-                Severity::Error => "error",
-            };
-            self.event(
-                &job.id,
-                Some(Phase::Report.as_str()),
-                level,
-                &format!(
-                    "Línea {}: {} {}",
-                    warning.line, warning.code, warning.message
-                ),
-                None,
-            )
-            .await?;
-        }
-        if report.warnings.len() > MAX_WARNING_EVENTS {
-            self.event(
-                &job.id,
-                Some(Phase::Report.as_str()),
-                "info",
-                &format!(
-                    "{} warnings más en el reporte",
-                    report.warnings.len() - MAX_WARNING_EVENTS
-                ),
-                None,
-            )
-            .await?;
-        }
-        let mut metrics = translation.metrics.clone();
-        metrics.total_ms = metrics.total_ms.max(started.elapsed().as_millis() as u64);
-        let kept = self
-            .store
-            .finish(Finish {
-                job_id: &job.id,
-                lease: Some(lease),
-                status: JobStatus::Done,
-                metrics: &metrics,
-                result: Some(&translation.result),
-                error: None,
-                cache_hit: false,
-            })
-            .await?;
-        if !kept {
-            self.lost_lease(&job.id);
-            return Ok(());
-        }
-        let cached = CachedResult {
-            result: translation.result.clone(),
-            metrics: metrics.clone(),
-        };
-        if let Err(error) = self
-            .valkey
-            .set_json(key, &cached, Some(self.config.result_cache_ttl_seconds))
-            .await
-        {
-            tracing::warn!(%error, "no se pudo guardar el resultado en caché");
-        }
-        for rule in &report.rules_applied {
-            METRICS
-                .rules_applied
-                .with_label_values(&[rule.id.as_str()])
-                .inc_by(rule.count);
-        }
-        for warning in &report.warnings {
-            METRICS
-                .warnings
-                .with_label_values(&[warning.code.as_str()])
-                .inc();
-        }
-        METRICS
-            .lines_processed
-            .with_label_values(&["in"])
-            .inc_by(metrics.lines_in);
-        METRICS
-            .lines_processed
-            .with_label_values(&["out"])
-            .inc_by(metrics.lines_out);
-        METRICS.coverage.observe(metrics.coverage);
-        METRICS
-            .jobs
-            .with_label_values(&["done", source.as_str(), target.as_str()])
-            .inc();
-        METRICS
-            .job_duration
-            .with_label_values(&["done"])
-            .observe(started.elapsed().as_secs_f64());
-        cx.span()
-            .set_attribute(KeyValue::new("migrador.coverage", metrics.coverage));
-        tracing::info!(job = %job.id, summary = %report.summary, "traducción terminada");
-        Ok(())
-    }
-}
-
-impl Pipeline {
     pub async fn run_project(&self, job_id: &str, traceparent: Option<&str>) -> Result<RunOutcome> {
-        let Some(job) = self.store.load_project(job_id).await? else {
-            tracing::warn!(job = %job_id, "el proyecto no existe en la base; se descarta el mensaje");
+        self.run_kind::<ProjectKind>(job_id, traceparent).await
+    }
+
+    async fn run_kind<K: Kind>(
+        &self,
+        job_id: &str,
+        traceparent: Option<&str>,
+    ) -> Result<RunOutcome> {
+        let Some(job) = K::load(&self.store, job_id).await? else {
+            tracing::warn!(job = %job_id, "{}", K::MISSING);
             return Ok(RunOutcome::Missing);
         };
-        if matches!(job.status, JobStatus::Done | JobStatus::Failed) {
-            tracing::info!(job = %job_id, status = job.status.as_str(), "proyecto ya terminado; se descarta el mensaje");
+        let header = K::header(&job);
+        if matches!(header.status, JobStatus::Done | JobStatus::Failed) {
+            tracing::info!(job = %job_id, status = header.status.as_str(), "{}", K::FINISHED);
             return Ok(RunOutcome::Finished);
         }
         let started = Instant::now();
         let parent = telemetry::extract_parent(traceparent);
         let cx = telemetry::child(
             &parent,
-            "migrador.project".into(),
+            K::SPAN.into(),
             vec![
-                KeyValue::new("migrador.job.id", job.id.clone()),
-                KeyValue::new("migrador.source", job.source_language.clone()),
-                KeyValue::new("migrador.target", job.target_language.clone()),
+                KeyValue::new("migrador.job.id", header.id.to_string()),
+                KeyValue::new("migrador.source", header.source.to_string()),
+                KeyValue::new("migrador.target", header.target.to_string()),
             ],
         );
         let trace_id = telemetry::trace_id(&cx);
@@ -564,8 +520,8 @@ impl Pipeline {
         if !self
             .store
             .claim(
-                Table::Project,
-                &job.id,
+                K::TABLE,
+                header.id,
                 &lease,
                 self.config.lease,
                 trace_id.as_deref(),
@@ -573,12 +529,12 @@ impl Pipeline {
             .await?
         {
             telemetry::end(&cx);
-            tracing::info!(job = %job_id, "otro worker tiene el lease vigente o el proyecto ya terminó; se descarta el mensaje");
+            tracing::info!(job = %job_id, "{}", K::LEASED);
             return Ok(RunOutcome::Leased);
         }
         let _guard = InFlight::start();
         let outcome = self
-            .process_project(&job, &cx, started, &lease)
+            .process::<K>(&job, &cx, started, &lease)
             .instrument(telemetry::log_span(&cx))
             .await;
         if let Err(error) = &outcome {
@@ -591,136 +547,118 @@ impl Pipeline {
         outcome.map(|()| RunOutcome::Processed)
     }
 
-    async fn process_project(
+    async fn lookup<K: Kind>(&self, key: &str) -> Option<K::Cached> {
+        match self.valkey.get_string(key).await {
+            Ok(Some(text)) => {
+                if let Ok(cached) = serde_json::from_str::<K::Cached>(&text) {
+                    METRICS
+                        .cache_requests
+                        .with_label_values(&[K::CACHE, "hit"])
+                        .inc();
+                    return Some(cached);
+                }
+                METRICS
+                    .cache_requests
+                    .with_label_values(&[K::CACHE, "miss"])
+                    .inc();
+            }
+            Ok(None) => METRICS
+                .cache_requests
+                .with_label_values(&[K::CACHE, "miss"])
+                .inc(),
+            Err(error) => {
+                METRICS
+                    .cache_requests
+                    .with_label_values(&[K::CACHE, "error"])
+                    .inc();
+                tracing::warn!(%error, "{}", K::CACHE_READ);
+            }
+        }
+        None
+    }
+
+    async fn process<K: Kind>(
         &self,
-        job: &ProjectJob,
+        job: &K::Job,
         cx: &opentelemetry::Context,
         started: Instant,
         lease: &str,
     ) -> Result<()> {
-        let source = SourceLanguage::parse(&job.source_language);
-        let target = TargetLanguage::parse(&job.target_language);
+        let header = K::header(job);
+        let source = SourceLanguage::parse(header.source);
+        let target = TargetLanguage::parse(header.target);
         let (Some(source), Some(target)) = (source, target) else {
             let message = format!(
                 "Combinación de lenguajes no soportada: {} a {}",
-                job.source_language, job.target_language
+                header.source, header.target
             );
             return self
-                .fail_project(
-                    job,
+                .fail::<K>(
+                    header.id,
                     cx,
                     started,
                     lease,
                     &message,
                     None,
-                    ProjectMetrics::default(),
+                    K::Metrics::default(),
                 )
                 .await;
         };
-        let key = format!(
-            "{PROJECT_RESULT_PREFIX}{}",
-            project_cache_key(
-                source.as_str(),
-                target.as_str(),
-                &job.project_name,
-                &job.files_json
-            )
-        );
-        match self.valkey.get_string(&key).await {
-            Ok(Some(text)) => match serde_json::from_str::<CachedProject>(&text) {
-                Ok(cached) => {
-                    METRICS
-                        .cache_requests
-                        .with_label_values(&["project", "hit"])
-                        .inc();
-                    return self
-                        .cached_project(job, source, target, cached, started, lease)
-                        .await;
-                }
-                Err(_) => METRICS
-                    .cache_requests
-                    .with_label_values(&["project", "miss"])
-                    .inc(),
-            },
-            Ok(None) => METRICS
-                .cache_requests
-                .with_label_values(&["project", "miss"])
-                .inc(),
-            Err(error) => {
-                METRICS
-                    .cache_requests
-                    .with_label_values(&["project", "error"])
-                    .inc();
-                tracing::warn!(%error, "no se pudo consultar la caché de proyectos");
-            }
+        let key = K::cache_key(job, source, target);
+        if let Some(cached) = self.lookup::<K>(&key).await {
+            return self
+                .cached::<K>(header.id, source, target, &cached, started, lease)
+                .await;
         }
-        let request = match project_request(source, target, &job.project_name, &job.files_json) {
-            Ok(request) => request,
+        let prepared = match K::prepare(job, source, target, &self.config) {
+            Ok(prepared) => prepared,
             Err(message) => {
                 return self
-                    .fail_project(
-                        job,
+                    .fail::<K>(
+                        header.id,
                         cx,
                         started,
                         lease,
                         &message,
                         Some(Phase::Lex.as_str()),
-                        ProjectMetrics::default(),
+                        K::Metrics::default(),
                     )
                     .await;
             }
         };
-        let lines_in: u64 = request
-            .files
-            .iter()
-            .map(|file| file.content.lines().count() as u64)
-            .sum();
-        self.event(
-            &job.id,
-            None,
-            "info",
-            &format!(
-                "Proyecto {} a {} iniciado ({} archivos, {} ignorados, {} líneas)",
-                source.as_str(),
-                target.as_str(),
-                request.files.len(),
-                request.ignored.len(),
-                lines_in
-            ),
-            None,
-        )
-        .await?;
-        let deadline = Instant::now() + project::TIMEOUT;
-        let work = tokio::task::spawn_blocking(move || {
-            project::translate_project_isolated(request, Some(deadline))
-        });
-        let outcome =
-            match tokio::time::timeout(project::TIMEOUT + Duration::from_secs(1), work).await {
-                Ok(Ok(result)) => result,
-                Ok(Err(_)) => Err(EngineError::syntax(
-                    1,
-                    1,
-                    "el motor no pudo procesar el proyecto",
-                )),
-                Err(_) => Err(EngineError::Timeout),
-            };
+        self.event(header.id, None, "info", &prepared.announce, None)
+            .await?;
+        let timeout = prepared.timeout;
+        let deadline = Instant::now() + timeout;
+        let run = prepared.work;
+        let work = tokio::task::spawn_blocking(move || run(deadline));
+        let outcome = match tokio::time::timeout(timeout + Duration::from_secs(1), work).await {
+            Ok(Ok(result)) => result,
+            Ok(Err(_)) => Err(EngineError::syntax(1, 1, K::CRASH)),
+            Err(_) => Err(EngineError::Timeout),
+        };
         match outcome {
             Ok(translation) => {
-                self.done_project(job, cx, source, target, translation, &key, started, lease)
-                    .await
+                self.done::<K>(
+                    header.id,
+                    cx,
+                    source,
+                    target,
+                    translation,
+                    &key,
+                    started,
+                    lease,
+                )
+                .await
             }
             Err(error) => {
-                let metrics = ProjectMetrics {
-                    lines_in,
-                    total_ms: started.elapsed().as_millis() as u64,
-                    ..ProjectMetrics::default()
-                };
+                let metrics = K::failure(prepared.lines_in, started.elapsed().as_millis() as u64);
                 METRICS
                     .jobs
                     .with_label_values(&["failed", source.as_str(), target.as_str()])
                     .inc();
-                self.fail_project(
-                    job,
+                self.fail::<K>(
+                    header.id,
                     cx,
                     started,
                     lease,
@@ -734,76 +672,76 @@ impl Pipeline {
     }
 
     #[allow(clippy::too_many_arguments)]
-    async fn fail_project(
+    async fn fail<K: Kind>(
         &self,
-        job: &ProjectJob,
+        job_id: &str,
         cx: &opentelemetry::Context,
         started: Instant,
         lease: &str,
         message: &str,
         phase: Option<&str>,
-        metrics: ProjectMetrics,
+        metrics: K::Metrics,
     ) -> Result<()> {
         telemetry::fail(cx, message);
-        self.event(&job.id, phase, "error", message, None).await?;
-        let kept = self
-            .store
-            .finish_project(ProjectFinish {
-                job_id: &job.id,
+        self.event(job_id, phase, "error", message, None).await?;
+        let kept = K::finish(
+            &self.store,
+            Finish {
+                job_id,
                 lease: Some(lease),
                 status: JobStatus::Failed,
                 metrics: &metrics,
                 result: None,
                 error: Some(message),
                 cache_hit: false,
-            })
-            .await?;
+            },
+        )
+        .await?;
         if !kept {
-            self.lost_lease(&job.id);
+            self.lost_lease(job_id);
             return Ok(());
         }
         METRICS
             .job_duration
             .with_label_values(&["failed"])
             .observe(started.elapsed().as_secs_f64());
-        tracing::warn!(job = %job.id, error = %message, "proyecto fallido");
+        tracing::warn!(job = %job_id, error = %message, "{}", K::FAILED);
         Ok(())
     }
 
-    async fn cached_project(
+    async fn cached<K: Kind>(
         &self,
-        job: &ProjectJob,
+        job_id: &str,
         source: SourceLanguage,
         target: TargetLanguage,
-        cached: CachedProject,
+        cached: &K::Cached,
         started: Instant,
         lease: &str,
     ) -> Result<()> {
+        let (output, metrics) = K::unpack(cached);
         self.event(
-            &job.id,
+            job_id,
             Some(Phase::Report.as_str()),
             "info",
-            &format!(
-                "Resultado tomado de la caché: {}",
-                cached.result.report.summary
-            ),
+            &format!("Resultado tomado de la caché: {}", K::summary(output)),
             Some(0),
         )
         .await?;
-        let kept = self
-            .store
-            .finish_project(ProjectFinish {
-                job_id: &job.id,
+        let kept = K::finish(
+            &self.store,
+            Finish {
+                job_id,
                 lease: Some(lease),
                 status: JobStatus::Done,
-                metrics: &cached.metrics,
-                result: Some(&cached.result),
+                metrics,
+                result: Some(output),
                 error: None,
                 cache_hit: true,
-            })
-            .await?;
+            },
+        )
+        .await?;
         if !kept {
-            self.lost_lease(&job.id);
+            self.lost_lease(job_id);
             return Ok(());
         }
         METRICS
@@ -818,23 +756,24 @@ impl Pipeline {
     }
 
     #[allow(clippy::too_many_arguments)]
-    async fn done_project(
+    async fn done<K: Kind>(
         &self,
-        job: &ProjectJob,
+        job_id: &str,
         cx: &opentelemetry::Context,
         source: SourceLanguage,
         target: TargetLanguage,
-        translation: ProjectTranslation,
+        translation: K::Translation,
         key: &str,
         started: Instant,
         lease: &str,
     ) -> Result<()> {
-        for record in &translation.phases {
+        let (output, mut metrics, phases) = K::split(translation);
+        for record in &phases {
             let phase = record.phase.as_str();
             let duration_ms = record.duration.as_millis() as u64;
             self.store
                 .append_event(Event {
-                    job_id: &job.id,
+                    job_id,
                     ts: Some(record.started.into()),
                     phase: Some(phase),
                     level: "info",
@@ -854,88 +793,81 @@ impl Pipeline {
                 .with_label_values(&[phase])
                 .observe(record.duration.as_secs_f64());
         }
-        let report = &translation.result.report;
-        for warning in report.warnings.iter().take(MAX_WARNING_EVENTS) {
-            let level = match warning.severity {
+        let notices = K::notices(&output);
+        for notice in notices.iter().take(MAX_WARNING_EVENTS) {
+            let level = match notice.severity {
                 Severity::Info => "info",
                 Severity::Warning => "warn",
                 Severity::Error => "error",
             };
             self.event(
-                &job.id,
+                job_id,
                 Some(Phase::Report.as_str()),
                 level,
-                &format!(
-                    "{}:{}: {} {}",
-                    warning.path, warning.line, warning.code, warning.message
-                ),
+                &notice.text,
                 None,
             )
             .await?;
         }
-        if report.warnings.len() > MAX_WARNING_EVENTS {
+        if notices.len() > MAX_WARNING_EVENTS {
             self.event(
-                &job.id,
+                job_id,
                 Some(Phase::Report.as_str()),
                 "info",
                 &format!(
                     "{} warnings más en el reporte",
-                    report.warnings.len() - MAX_WARNING_EVENTS
+                    notices.len() - MAX_WARNING_EVENTS
                 ),
                 None,
             )
             .await?;
         }
-        let mut metrics = translation.metrics.clone();
-        metrics.total_ms = metrics.total_ms.max(started.elapsed().as_millis() as u64);
-        let kept = self
-            .store
-            .finish_project(ProjectFinish {
-                job_id: &job.id,
+        let total_ms = K::total_ms(&mut metrics);
+        *total_ms = (*total_ms).max(started.elapsed().as_millis() as u64);
+        let kept = K::finish(
+            &self.store,
+            Finish {
+                job_id,
                 lease: Some(lease),
                 status: JobStatus::Done,
                 metrics: &metrics,
-                result: Some(&translation.result),
+                result: Some(&output),
                 error: None,
                 cache_hit: false,
-            })
-            .await?;
+            },
+        )
+        .await?;
         if !kept {
-            self.lost_lease(&job.id);
+            self.lost_lease(job_id);
             return Ok(());
         }
-        let cached = CachedProject {
-            result: translation.result.clone(),
-            metrics: metrics.clone(),
-        };
+        let cached = K::pack(output.clone(), metrics.clone());
         if let Err(error) = self
             .valkey
             .set_json(key, &cached, Some(self.config.result_cache_ttl_seconds))
             .await
         {
-            tracing::warn!(%error, "no se pudo guardar el proyecto en caché");
+            tracing::warn!(%error, "{}", K::CACHE_WRITE);
         }
-        for rule in &report.rules_applied {
+        for rule in K::rules(&output) {
             METRICS
                 .rules_applied
                 .with_label_values(&[rule.id.as_str()])
                 .inc_by(rule.count);
         }
-        for warning in &report.warnings {
-            METRICS
-                .warnings
-                .with_label_values(&[warning.code.as_str()])
-                .inc();
+        for notice in &notices {
+            METRICS.warnings.with_label_values(&[notice.code]).inc();
         }
+        let (lines_in, lines_out, coverage) = K::tally(&metrics);
         METRICS
             .lines_processed
             .with_label_values(&["in"])
-            .inc_by(metrics.lines_in);
+            .inc_by(lines_in);
         METRICS
             .lines_processed
             .with_label_values(&["out"])
-            .inc_by(metrics.lines_out);
-        METRICS.coverage.observe(metrics.coverage);
+            .inc_by(lines_out);
+        METRICS.coverage.observe(coverage);
         METRICS
             .jobs
             .with_label_values(&["done", source.as_str(), target.as_str()])
@@ -945,8 +877,8 @@ impl Pipeline {
             .with_label_values(&["done"])
             .observe(started.elapsed().as_secs_f64());
         cx.span()
-            .set_attribute(KeyValue::new("migrador.coverage", metrics.coverage));
-        tracing::info!(job = %job.id, summary = %report.summary, "proyecto terminado");
+            .set_attribute(KeyValue::new("migrador.coverage", coverage));
+        tracing::info!(job = %job_id, summary = %K::summary(&output), "{}", K::DONE);
         Ok(())
     }
 }
@@ -960,37 +892,31 @@ async fn acknowledge(pipeline: &Pipeline, message: &Message, reason: Option<&str
     }
 }
 
+async fn exhaust<K: Kind>(pipeline: &Pipeline, job_id: &str, reason: &str) -> Result<bool> {
+    K::finish(
+        &pipeline.store,
+        Finish {
+            job_id,
+            lease: None,
+            status: JobStatus::Failed,
+            metrics: &K::Metrics::default(),
+            result: None,
+            error: Some(reason),
+            cache_hit: false,
+        },
+    )
+    .await
+}
+
 async fn dead_letter(pipeline: &Pipeline, message: &Message) {
     let reason = format!(
         "Se agotaron {} intentos de procesamiento",
         pipeline.config.max_deliveries
     );
     let closed = if message.project {
-        pipeline
-            .store
-            .finish_project(ProjectFinish {
-                job_id: &message.job_id,
-                lease: None,
-                status: JobStatus::Failed,
-                metrics: &ProjectMetrics::default(),
-                result: None,
-                error: Some(&reason),
-                cache_hit: false,
-            })
-            .await
+        exhaust::<ProjectKind>(pipeline, &message.job_id, &reason).await
     } else {
-        pipeline
-            .store
-            .finish(Finish {
-                job_id: &message.job_id,
-                lease: None,
-                status: JobStatus::Failed,
-                metrics: &JobMetrics::default(),
-                result: None,
-                error: Some(&reason),
-                cache_hit: false,
-            })
-            .await
+        exhaust::<FileKind>(pipeline, &message.job_id, &reason).await
     };
     match closed {
         Ok(true) => {
@@ -1167,5 +1093,189 @@ mod tests {
         assert_eq!(request.files.len(), 1);
         assert_eq!(request.ignored, vec!["notas.txt".to_string()]);
         assert!(project_request(SourceLanguage::Cobol, TargetLanguage::Java, "demo", "{").is_err());
+    }
+
+    const WARNED: &str = include_str!("../tests/fixtures/case-cobol-occurs-unknown/input.cbl");
+
+    fn config() -> Config {
+        Config::from_env()
+    }
+
+    fn file_job(source: &str, target: &str) -> Job {
+        Job {
+            id: "job-1".into(),
+            status: JobStatus::Queued,
+            source_language: source.into(),
+            target_language: target.into(),
+            file_name: Some("input.cbl".into()),
+            source_code: WARNED.into(),
+        }
+    }
+
+    fn project_job(files_json: String) -> ProjectJob {
+        ProjectJob {
+            id: "job-2".into(),
+            status: JobStatus::Running,
+            source_language: "cobol".into(),
+            target_language: "python".into(),
+            project_name: "demo".into(),
+            files_json,
+        }
+    }
+
+    fn run_work<T>(prepared: Prepared<T>) -> T {
+        let deadline = Instant::now() + prepared.timeout;
+        (prepared.work)(deadline).expect("traducción")
+    }
+
+    #[test]
+    fn file_kind_translates_and_reports_like_before() {
+        let job = file_job("cobol", "java");
+        let header = FileKind::header(&job);
+        assert_eq!(
+            (header.id, header.status, header.source, header.target),
+            ("job-1", JobStatus::Queued, "cobol", "java")
+        );
+        assert_eq!(
+            FileKind::cache_key(&job, SourceLanguage::Cobol, TargetLanguage::Java),
+            format!("{RESULT_PREFIX}{}", cache_key("cobol", "java", WARNED))
+        );
+        let config = config();
+        let prepared =
+            FileKind::prepare(&job, SourceLanguage::Cobol, TargetLanguage::Java, &config)
+                .expect("prepare");
+        assert_eq!(prepared.lines_in, WARNED.lines().count() as u64);
+        assert_eq!(
+            prepared.announce,
+            format!(
+                "Traducción cobol a java iniciada ({} líneas)",
+                WARNED.lines().count()
+            )
+        );
+        assert_eq!(prepared.timeout, config.job_timeout);
+        let (output, mut metrics, phases) = FileKind::split(run_work(prepared));
+        assert!(!phases.is_empty());
+        let notices = FileKind::notices(&output);
+        assert!(!notices.is_empty());
+        let first = &output.report.warnings[0];
+        assert_eq!(notices[0].code, first.code);
+        assert_eq!(notices[0].severity, first.severity);
+        assert_eq!(
+            notices[0].text,
+            format!("Línea {}: {} {}", first.line, first.code, first.message)
+        );
+        assert_eq!(FileKind::summary(&output), output.report.summary);
+        assert_eq!(
+            FileKind::rules(&output),
+            output.report.rules_applied.as_slice()
+        );
+        *FileKind::total_ms(&mut metrics) = 7;
+        assert_eq!(metrics.total_ms, 7);
+        assert_eq!(
+            FileKind::tally(&metrics),
+            (metrics.lines_in, metrics.lines_out, metrics.coverage)
+        );
+        let cached = FileKind::pack(output.clone(), metrics.clone());
+        let (result, stored) = FileKind::unpack(&cached);
+        assert_eq!(result.code, output.code);
+        assert_eq!(stored.total_ms, 7);
+        let failed = FileKind::failure(3, 9);
+        assert_eq!(
+            (failed.lines_in, failed.total_ms, failed.lines_out),
+            (3, 9, 0)
+        );
+    }
+
+    #[test]
+    fn project_kind_translates_and_reports_like_before() {
+        let files = serde_json::json!([
+            {"path": "A.cbl", "content": WARNED},
+            {"path": "notas.txt", "ignored": true}
+        ])
+        .to_string();
+        let job = project_job(files.clone());
+        let header = ProjectKind::header(&job);
+        assert_eq!(
+            (header.id, header.status, header.source, header.target),
+            ("job-2", JobStatus::Running, "cobol", "python")
+        );
+        assert_eq!(
+            ProjectKind::cache_key(&job, SourceLanguage::Cobol, TargetLanguage::Python),
+            format!(
+                "{PROJECT_RESULT_PREFIX}{}",
+                project_cache_key("cobol", "python", "demo", &files)
+            )
+        );
+        let prepared = ProjectKind::prepare(
+            &job,
+            SourceLanguage::Cobol,
+            TargetLanguage::Python,
+            &config(),
+        )
+        .expect("prepare");
+        assert_eq!(prepared.lines_in, WARNED.lines().count() as u64);
+        assert_eq!(
+            prepared.announce,
+            format!(
+                "Proyecto cobol a python iniciado (1 archivos, 1 ignorados, {} líneas)",
+                WARNED.lines().count()
+            )
+        );
+        assert_eq!(prepared.timeout, project::TIMEOUT);
+        let (output, mut metrics, phases) = ProjectKind::split(run_work(prepared));
+        assert!(!phases.is_empty());
+        let notices = ProjectKind::notices(&output);
+        assert!(!notices.is_empty());
+        let first = &output.report.warnings[0];
+        assert_eq!(notices[0].code, first.code);
+        assert_eq!(
+            notices[0].text,
+            format!(
+                "{}:{}: {} {}",
+                first.path, first.line, first.code, first.message
+            )
+        );
+        assert_eq!(ProjectKind::summary(&output), output.report.summary);
+        assert_eq!(
+            ProjectKind::rules(&output),
+            output.report.rules_applied.as_slice()
+        );
+        *ProjectKind::total_ms(&mut metrics) = 11;
+        assert_eq!(
+            ProjectKind::tally(&metrics),
+            (metrics.lines_in, metrics.lines_out, metrics.coverage)
+        );
+        let cached = ProjectKind::pack(output.clone(), metrics.clone());
+        let (result, stored) = ProjectKind::unpack(&cached);
+        assert_eq!(result.entrypoint, output.entrypoint);
+        assert_eq!(stored.total_ms, 11);
+        let failed = ProjectKind::failure(4, 12);
+        assert_eq!((failed.lines_in, failed.total_ms, failed.files), (4, 12, 0));
+        let broken = project_job("{".into());
+        assert!(
+            ProjectKind::prepare(
+                &broken,
+                SourceLanguage::Cobol,
+                TargetLanguage::Python,
+                &config()
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn kinds_keep_their_names_and_messages() {
+        assert!(matches!(FileKind::TABLE, Table::Job));
+        assert!(matches!(ProjectKind::TABLE, Table::Project));
+        assert_eq!(
+            (FileKind::SPAN, FileKind::CACHE),
+            ("migrador.job", "result")
+        );
+        assert_eq!(
+            (ProjectKind::SPAN, ProjectKind::CACHE),
+            ("migrador.project", "project")
+        );
+        assert_eq!(FileKind::DONE, "traducción terminada");
+        assert_eq!(ProjectKind::FAILED, "proyecto fallido");
     }
 }

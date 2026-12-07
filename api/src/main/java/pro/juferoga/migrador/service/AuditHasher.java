@@ -52,9 +52,11 @@ public class AuditHasher {
         return value.getBytes(StandardCharsets.UTF_8);
     }
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     static byte[] randomKey() {
         byte[] bytes = new byte[MIN_KEY_LENGTH];
-        new SecureRandom().nextBytes(bytes);
+        RANDOM.nextBytes(bytes);
         return bytes;
     }
 

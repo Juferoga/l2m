@@ -2,17 +2,16 @@ use std::collections::BTreeSet;
 
 use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
 use super::{
-    DIVISION_SCALE, Names, Piece, Style, Writer, assign_names, concat_parts, constant_scale,
-    exact_tree, literal_labels, literal_number, literal_scale, log_pieces, natural_scale,
-    power_exponent, power_of_ten, quote_rust, read_vars, scaled_literal, switch_to_if,
+    DIVISION_SCALE, Names, Piece, SqlSyntax, Style, Writer, assign_names, concat_parts,
+    constant_scale, exact_tree, format_pieces, literal_labels, literal_number, literal_scale,
+    log_pieces, natural_scale, power_exponent, power_of_ten, quote_rust, read_vars, scaled_literal,
+    sql_outcome, substr_bounds, switch_to_if, write_sql_outcome,
 };
 use crate::engine::ir::{
-    BinOp, Builtin, ClassId, Dispatch, Expr, Label, MethodKind, Part, Place, Program, ProgramKind,
-    Round, RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, VarId, VarKind, has_sql,
-    walk_stmts,
+    BinOp, Builtin, ClassId, Dispatch, Expr, Label, MethodKind, Place, Program, ProgramKind, Round,
+    RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, VarId, VarKind, has_sql, walk_stmts,
 };
 use crate::engine::names::{pascal, snake};
-use crate::engine::transform::fold;
 use crate::model::SourceLanguage;
 
 mod flujo;
@@ -34,96 +33,15 @@ pub(crate) fn reserved() -> &'static [&'static str] {
     })
 }
 
-pub(crate) const RESERVED: &[&str] = &[
-    "sql",
-    "use_db",
-    "sql_result",
-    "sql_params",
-    "SqlSession",
-    "SqlResult",
-    "SqlValue",
-    "Db",
-    "sql_failure",
-    "sql_scaled",
-    "sql_text",
-    "as",
-    "async",
-    "await",
-    "break",
-    "const",
-    "continue",
-    "crate",
-    "dyn",
-    "else",
-    "enum",
-    "extern",
-    "false",
-    "fn",
-    "for",
-    "if",
-    "impl",
-    "in",
-    "let",
-    "loop",
-    "match",
-    "mod",
-    "move",
-    "mut",
-    "pub",
-    "ref",
-    "return",
-    "self",
-    "static",
-    "struct",
-    "super",
-    "trait",
-    "true",
-    "type",
-    "unsafe",
-    "use",
-    "where",
-    "while",
-    "abstract",
-    "become",
-    "box",
-    "do",
-    "final",
-    "gen",
-    "macro",
-    "override",
-    "priv",
-    "try",
-    "typeof",
-    "unsized",
-    "virtual",
-    "yield",
-    "union",
-    "std",
-    "core",
-    "main",
-    "new",
-    "run",
-    "i64",
-    "i128",
-    "f64",
-    "bool",
-    "str",
-    "usize",
-    "atoi",
-    "atof",
-    "is_numeric",
-    "round_div",
-    "narrow",
-    "dec_add",
-    "dec_sub",
-    "dec_mul",
-    "dec_div",
-    "dec_rem",
-    "format_scaled",
-    "format_float",
-    "fmt_pic",
-    "same_object",
-];
+const RESERVED: &str = "
+    sql use_db sql_result sql_params SqlSession SqlResult SqlValue Db sql_failure sql_scaled
+    sql_text as async await break const continue crate dyn else enum extern false fn for if
+    impl in let loop match mod move mut pub ref return self static struct super trait true
+    type unsafe use where while abstract become box do final gen macro override priv try
+    typeof unsized virtual yield union std core main new run i64 i128 f64 bool str usize
+    atoi atof is_numeric round_div narrow dec_add dec_sub dec_mul dec_div dec_rem
+    format_scaled format_float fmt_pic same_object
+";
 
 const P_OR: u8 = 1;
 const P_AND: u8 = 2;
@@ -1607,40 +1525,10 @@ impl Rust<'_> {
             return;
         }
         self.w.line(format!("let sql_result = {call};"));
-        if let Some(place) = &sql.code {
-            let target = self.place(place).print();
-            self.w.line(format!("{target} = sql_result.code;"));
-        }
-        if let Some(place) = &sql.state {
-            let target = self.place(place).print();
-            self.w.line(format!("{target} = sql_result.state.clone();"));
-        }
-        if sql.into.is_empty() {
-            return;
-        }
-        self.w.open("if sql_result.code == 0 {");
-        for (column, target) in sql.into.iter().enumerate() {
-            let value = format!("sql_result.row[{column}]");
-            let place = self.place(&target.place).print();
-            let converted = match target.place.ty(self.program) {
-                Type::Decimal(scale) => format!("sql_scaled(&{value}, {scale})"),
-                Type::Int | Type::Long => format!("sql_scaled(&{value}, 0)"),
-                _ => format!("sql_text(&{value}, {})", target.width),
-            };
-            match &target.indicator {
-                Some(indicator) => {
-                    let indicator = self.place(indicator).print();
-                    self.w.open(format!("if {value}.is_none() {{"));
-                    self.w.line(format!("{indicator} = -1;"));
-                    self.w.close_open("} else {");
-                    self.w.line(format!("{indicator} = 0;"));
-                    self.w.line(format!("{place} = {converted};"));
-                    self.w.close("}");
-                }
-                None => self.w.line(format!("{place} = {converted};")),
-            }
-        }
-        self.w.close("}");
+        let program = self.program;
+        let syntax = SqlSyntax::new(SQL_SYNTAX);
+        let outcome = sql_outcome(sql, program, &syntax, |place| self.place(place).print());
+        write_sql_outcome(&mut self.w, outcome, &syntax);
     }
 
     fn place(&mut self, place: &Place) -> Code {
@@ -2147,21 +2035,7 @@ impl Rust<'_> {
 
     fn call(&mut self, routine: RoutineId, args: &[Expr]) -> Code {
         let (prelude, code, postlude) = self.call_parts(routine, args);
-        if prelude.is_empty() && postlude.is_empty() {
-            return code;
-        }
-        let mut text = String::from("{ ");
-        for line in prelude {
-            text.push_str(&line);
-            text.push(' ');
-        }
-        text.push_str(&format!("let returned = {}; ", code.print()));
-        for line in postlude {
-            text.push_str(&line);
-            text.push(' ');
-        }
-        text.push_str("returned }");
-        atom(text)
+        Self::wrapped(prelude, code, postlude)
     }
 
     fn scale_of(&self, expr: &Expr, want: u32) -> u32 {
@@ -2478,16 +2352,7 @@ impl Rust<'_> {
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
             Expr::Builtin(builtin, args) => self.builtin(*builtin, args),
-            Expr::Format(parts) => {
-                let mut pieces = Vec::new();
-                for part in parts {
-                    match part {
-                        Part::Text(text) => pieces.push(Piece::Text(text.clone())),
-                        Part::Value(value, spec) => pieces.push(Piece::Value(value, *spec)),
-                    }
-                }
-                self.format_string(&pieces)
-            }
+            Expr::Format(parts) => self.format_string(&format_pieces(parts)),
         }
     }
 
@@ -2718,11 +2583,7 @@ impl Rust<'_> {
             Builtin::Trunc => self.coerce(first, &Type::Int, Round::Truncate),
             Builtin::Sqrt => call("f64::sqrt", vec![self.as_float(first)]),
             Builtin::Substr => {
-                let program = self.program;
-                let start = args.get(1).cloned().unwrap_or(Expr::Int(1));
-                let length = args.get(2).cloned().unwrap_or(Expr::Int(0));
-                let begin = fold(program, Expr::binary(BinOp::Sub, start, Expr::Int(1)));
-                let end = fold(program, Expr::binary(BinOp::Add, begin.clone(), length));
+                let (begin, end) = substr_bounds(self.program, args);
                 let begin = self.usize_of(&begin).print();
                 let end = self.usize_of(&end).print();
                 let slice = index(self.expr(first), atom(format!("{begin}..{end}")));
@@ -2774,3 +2635,18 @@ impl Rust<'_> {
         }
     }
 }
+
+const SQL_SYNTAX: [&str; 12] = [
+    "sql_result.row",
+    "sql_result.code",
+    "sql_result.state.clone()",
+    "if sql_result.code == 0 {",
+    "if {value}.is_none() {",
+    "} else {",
+    ";",
+    "}",
+    "sql_scaled(&{value}, {scale})",
+    "sql_scaled(&{value}, 0)",
+    "sql_scaled(&{value}, 0)",
+    "sql_text(&{value}, {width})",
+];

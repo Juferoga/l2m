@@ -2,19 +2,18 @@ use std::collections::BTreeSet;
 
 use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
 use super::{
-    DIVISION_SCALE, Names, Piece, Style, Writer, arm_condition, assign_names, compound_op,
-    concat_parts, constant_literal, division_scale, exact_scale, is_library, literal_labels,
-    literal_number, literal_scale, log_pieces, may_exceed, natural_scale, picture_width,
-    power_exponent, power_of_ten, quote, read_vars, scaled_literal, store_picture,
-    switch_has_break, switch_to_if,
+    DIVISION_SCALE, Names, Piece, SqlSyntax, Style, Writer, arm_condition, assign_names,
+    compound_line, compound_op, concat_parts, constant_literal, division_scale, exact_scale,
+    format_pieces, global_lines, holder_lines, indexed, is_library, literal_labels, literal_number,
+    literal_scale, log_pieces, may_exceed, natural_scale, picture_width, power_exponent,
+    power_of_ten, quote, read_vars, scaled_literal, sql_head, sql_outcome, store_picture,
+    substr_bounds, switch_has_break, switch_to_if, write_globals, write_holders, write_sql_outcome,
 };
 use crate::engine::ir::{
-    BinOp, Builtin, ClassId, Expr, Label, MethodKind, Part, Picture, Place, Program, ProgramKind,
-    Round, RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, VarKind, has_cursor, has_sql,
-    walk_stmts,
+    BinOp, Builtin, ClassId, Expr, Label, MethodKind, Picture, Place, Program, ProgramKind, Round,
+    RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, has_cursor, has_sql, walk_stmts,
 };
 use crate::engine::names::snake;
-use crate::engine::transform::fold;
 
 mod sql;
 
@@ -33,103 +32,16 @@ pub(crate) fn reserved() -> &'static [&'static str] {
     })
 }
 
-pub(crate) const RESERVED: &[&str] = &[
-    "db",
-    "UseDB",
-    "sql",
-    "sqlOutcome",
-    "sqlResult",
-    "sqlCursors",
-    "sqlQuery",
-    "sqlUpdate",
-    "sqlCommand",
-    "sqlOpen",
-    "sqlFetch",
-    "sqlClose",
-    "sqlFailure",
-    "sqlString",
-    "sqlScaled",
-    "sqlInt",
-    "sqlText",
-    "break",
-    "case",
-    "chan",
-    "const",
-    "continue",
-    "default",
-    "defer",
-    "else",
-    "fallthrough",
-    "for",
-    "func",
-    "go",
-    "goto",
-    "if",
-    "import",
-    "interface",
-    "map",
-    "package",
-    "range",
-    "return",
-    "select",
-    "struct",
-    "switch",
-    "type",
-    "var",
-    "bool",
-    "byte",
-    "complex64",
-    "complex128",
-    "error",
-    "float32",
-    "float64",
-    "int",
-    "int8",
-    "int16",
-    "int32",
-    "int64",
-    "rune",
-    "string",
-    "uint",
-    "uint8",
-    "uint16",
-    "uint32",
-    "uint64",
-    "uintptr",
-    "true",
-    "false",
-    "iota",
-    "nil",
-    "append",
-    "cap",
-    "clear",
-    "close",
-    "complex",
-    "copy",
-    "delete",
-    "imag",
-    "len",
-    "make",
-    "max",
-    "min",
-    "new",
-    "panic",
-    "print",
-    "println",
-    "real",
-    "recover",
-    "any",
-    "fmt",
-    "log",
-    "math",
-    "os",
-    "strconv",
-    "strings",
-    "main",
-    "atoi",
-    "atof",
-    "isNumeric",
-];
+const RESERVED: &str = "
+    db UseDB sql sqlOutcome sqlResult sqlCursors sqlQuery sqlUpdate sqlCommand sqlOpen
+    sqlFetch sqlClose sqlFailure sqlString sqlScaled sqlInt sqlText break case chan const
+    continue default defer else fallthrough for func go goto if import interface map package
+    range return select struct switch type var bool byte complex64 complex128 error float32
+    float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr
+    true false iota nil append cap clear close complex copy delete imag len make max min new
+    panic print println real recover any fmt log math os strconv strings main atoi atof
+    isNumeric
+";
 
 const P_OR: u8 = 1;
 const P_AND: u8 = 2;
@@ -347,6 +259,10 @@ pub fn generate(program: &Program, fragment: bool) -> String {
     for holder in &program.link.holders {
         imports.insert(holder.import.clone());
     }
+    go_file(&package, &imports, &body)
+}
+
+fn go_file<T: std::fmt::Display>(package: &str, imports: &BTreeSet<T>, body: &str) -> String {
     let mut out = format!("package {package}\n\n");
     match imports.len() {
         0 => {}
@@ -357,7 +273,7 @@ pub fn generate(program: &Program, fragment: bool) -> String {
         }
         _ => {
             out.push_str("import (\n");
-            for import in &imports {
+            for import in imports {
                 out.push_str(&format!("\t\"{import}\"\n"));
             }
             out.push_str(")\n\n");
@@ -407,25 +323,11 @@ impl Go<'_> {
 
     fn module(&mut self, fragment: bool) {
         let program = self.program;
-        super::write_notes(&mut self.w, "//", program);
-        self.w.blank();
-        for id in &program.globals {
-            let var = program.var(*id);
-            if var.kind == VarKind::Const {
-                let name = self.names.var(*id).to_string();
-                let line = self.declaration("const", &name, var);
-                self.w.line(line);
-            }
-        }
-        self.w.blank();
-        for id in &program.globals {
-            let var = program.var(*id);
-            if var.kind != VarKind::Const {
-                let name = self.names.var(*id).to_string();
-                let line = self.declaration("var", &name, var);
-                self.w.line(line);
-            }
-        }
+        let globals = global_lines(program, |id, var, constant| {
+            let name = self.names.var(id).to_string();
+            self.declaration(if constant { "const" } else { "var" }, &name, var)
+        });
+        write_globals(&mut self.w, "//", program, globals);
         if has_sql(program) {
             self.helpers.insert(Helper::Sql);
             self.w.blank();
@@ -441,20 +343,14 @@ impl Go<'_> {
             self.w.close("}");
         }
         self.class_types();
-        if !program.link.holders.is_empty() {
-            self.w.blank();
-        }
-        for holder in &program.link.holders {
-            let name = self.names.var(holder.var).to_string();
+        let holders = holder_lines(program, &self.names, |name, holder| {
             if holder.linkage {
-                self.w.line(format!("var {name} *{}", holder.type_name));
+                format!("var {name} *{}", holder.type_name)
             } else {
-                self.w.line(format!(
-                    "var {name} = {}()",
-                    go_constructor(&holder.type_name)
-                ));
+                format!("var {name} = {}()", go_constructor(&holder.type_name))
             }
-        }
+        });
+        write_holders(&mut self.w, holders);
         if fragment && program.kind == ProgramKind::Program {
             self.w.blank();
             self.block(&program.entry);
@@ -1011,22 +907,17 @@ impl Go<'_> {
         }
     }
 
+    fn place(&mut self, place: &Place) -> Code {
+        let name = atom(self.names.var(place.var));
+        let idx = place.index.as_ref();
+        indexed(
+            name,
+            idx.map(|idx| self.coerce(idx, &Type::Int, Round::Truncate)),
+        )
+    }
+
     fn sql(&mut self, sql: &Sql) {
-        let mut args: Vec<String> = Vec::new();
-        if let Some(cursor) = sql.cursor() {
-            args.push(quote(cursor, false));
-        }
-        let name = match &sql.action {
-            SqlAction::Query => "sqlQuery",
-            SqlAction::Update => "sqlUpdate",
-            SqlAction::Commit | SqlAction::Rollback => "sqlCommand",
-            SqlAction::Open(_) => "sqlOpen",
-            SqlAction::Fetch(_) => "sqlFetch",
-            SqlAction::Close(_) => "sqlClose",
-        };
-        if !matches!(sql.action, SqlAction::Fetch(_) | SqlAction::Close(_)) {
-            args.push(quote(&sql.text, false));
-        }
+        let (name, mut args) = sql_head(sql, false);
         if matches!(sql.action, SqlAction::Query | SqlAction::Fetch(_)) {
             args.push(sql.into.len().to_string());
         }
@@ -1039,48 +930,10 @@ impl Go<'_> {
         }
         self.w
             .line(format!("sqlResult = {name}({})", args.join(", ")));
-        if let Some(place) = &sql.code {
-            let target = self.place(place).print_go();
-            self.w.line(format!("{target} = sqlResult.code"));
-        }
-        if let Some(place) = &sql.state {
-            let target = self.place(place).print_go();
-            self.w.line(format!("{target} = sqlResult.state"));
-        }
-        if sql.into.is_empty() {
-            return;
-        }
-        self.w.open("if sqlResult.code == 0 {");
-        for (column, target) in sql.into.iter().enumerate() {
-            let value = format!("sqlResult.row[{column}]");
-            let place = self.place(&target.place).print_go();
-            let converted = match target.place.ty(self.program) {
-                Type::Decimal(scale) => format!("sqlScaled({value}, {scale})"),
-                Type::Int | Type::Long => format!("sqlInt({value})"),
-                _ => format!("sqlText({value}, {})", target.width),
-            };
-            match &target.indicator {
-                Some(indicator) => {
-                    let indicator = self.place(indicator).print_go();
-                    self.w.open(format!("if {value} == nil {{"));
-                    self.w.line(format!("{indicator} = -1"));
-                    self.w.close_open("} else {");
-                    self.w.line(format!("{indicator} = 0"));
-                    self.w.line(format!("{place} = {converted}"));
-                    self.w.close("}");
-                }
-                None => self.w.line(format!("{place} = {converted}")),
-            }
-        }
-        self.w.close("}");
-    }
-
-    fn place(&mut self, place: &Place) -> Code {
-        let name = atom(self.names.var(place.var));
-        match &place.index {
-            Some(idx) => index(name, self.coerce(idx, &Type::Int, Round::Truncate)),
-            None => name,
-        }
+        let program = self.program;
+        let syntax = SqlSyntax::new(SQL_SYNTAX);
+        let outcome = sql_outcome(sql, program, &syntax, |place| self.place(place).print_go());
+        write_sql_outcome(&mut self.w, outcome, &syntax);
     }
 
     fn stmt(&mut self, stmt: &Stmt) {
@@ -1121,23 +974,17 @@ impl Go<'_> {
                     .filter(|_| *round == Round::Truncate || ty.is_integral())
                     .filter(|_| !decimal);
                 if let Some((op, rhs)) = compound {
-                    if *rhs == Expr::Int(1) && op != BinOp::Mul && !decimal {
-                        let suffix = if op == BinOp::Add { "++" } else { "--" };
-                        self.w.line(format!("{target}{suffix}"));
+                    let rhs = if *rhs == Expr::Int(1) && op != BinOp::Mul && !decimal {
+                        None
                     } else {
-                        let symbol = match op {
-                            BinOp::Add => "+=",
-                            BinOp::Sub => "-=",
-                            _ => "*=",
-                        };
                         let rhs_ty = if ty == Type::Str {
                             Type::Str
                         } else {
                             ty.clone()
                         };
-                        let rhs = self.coerce(rhs, &rhs_ty, Round::Truncate).print_go();
-                        self.w.line(format!("{target} {symbol} {rhs}"));
-                    }
+                        Some(self.coerce(rhs, &rhs_ty, Round::Truncate).print_go())
+                    };
+                    self.w.line(compound_line(&target, op, rhs, ""));
                 } else {
                     let value = self.coerce(value, &ty, *round).print_go();
                     self.w.line(format!("{target} = {value}"));
@@ -1388,20 +1235,7 @@ impl Go<'_> {
     }
 
     fn arguments(&mut self, routine: RoutineId, args: &[Expr]) -> Vec<Code> {
-        let program = self.program;
-        let target = program.routine(routine);
-        let mut codes = Vec::new();
-        for (position, arg) in args.iter().enumerate() {
-            let mut code = match target.params.get(position) {
-                Some(param) => self.coerce(arg, &program.var(*param).ty, Round::Truncate),
-                None => self.expr(arg),
-            };
-            if program.link.by_content(routine, position) {
-                code = method(code, "Clone", vec![]);
-            }
-            codes.push(code);
-        }
-        codes
+        lowered_args!(self, routine, args, code => method(code, "Clone", vec![]))
     }
 
     fn call(&mut self, routine: RoutineId, args: &[Expr]) -> Code {
@@ -1768,16 +1602,7 @@ impl Go<'_> {
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
             Expr::Builtin(builtin, args) => self.builtin(*builtin, args),
-            Expr::Format(parts) => {
-                let mut pieces = Vec::new();
-                for part in parts {
-                    match part {
-                        Part::Text(text) => pieces.push(Piece::Text(text.clone())),
-                        Part::Value(value, spec) => pieces.push(Piece::Value(value, *spec)),
-                    }
-                }
-                self.sprintf(&pieces)
-            }
+            Expr::Format(parts) => self.sprintf(&format_pieces(parts)),
         }
     }
 
@@ -2023,11 +1848,7 @@ impl Go<'_> {
                 call("math.Sqrt", vec![self.as_float(first)])
             }
             Builtin::Substr => {
-                let program = self.program;
-                let start = args.get(1).cloned().unwrap_or(Expr::Int(1));
-                let length = args.get(2).cloned().unwrap_or(Expr::Int(0));
-                let begin = fold(program, Expr::binary(BinOp::Sub, start, Expr::Int(1)));
-                let end = fold(program, Expr::binary(BinOp::Add, begin.clone(), length));
+                let (begin, end) = substr_bounds(self.program, args);
                 let begin = self.expr(&begin).print_go();
                 let end = self.expr(&end).print_go();
                 index(self.expr(first), atom(format!("{begin}:{end}")))
@@ -2148,22 +1969,20 @@ pub fn records(program: &Program, package: &str, defs: &[crate::engine::ir::Reco
         .into_iter()
         .filter(|item| *item != "math/big" || body.contains("big."))
         .collect();
-    let mut out = format!("package {package}\n\n");
-    match imports.len() {
-        0 => {}
-        1 => {
-            if let Some(import) = imports.iter().next() {
-                out.push_str(&format!("import \"{import}\"\n\n"));
-            }
-        }
-        _ => {
-            out.push_str("import (\n");
-            for import in &imports {
-                out.push_str(&format!("\t\"{import}\"\n"));
-            }
-            out.push_str(")\n\n");
-        }
-    }
-    out.push_str(body.trim_start_matches('\n'));
-    out
+    go_file(package, &imports, &body)
 }
+
+const SQL_SYNTAX: [&str; 12] = [
+    "sqlResult.row",
+    "sqlResult.code",
+    "sqlResult.state",
+    "if sqlResult.code == 0 {",
+    "if {value} == nil {",
+    "} else {",
+    "",
+    "}",
+    "sqlScaled({value}, {scale})",
+    "sqlInt({value})",
+    "sqlInt({value})",
+    "sqlText({value}, {width})",
+];

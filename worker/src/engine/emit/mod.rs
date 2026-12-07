@@ -1,3 +1,15 @@
+macro_rules! lowered_args {
+    ($emitter:expr, $routine:expr, $args:expr, $code:ident => $copy:expr) => {
+        super::routine_args($emitter.program, $routine, $args, |arg, ty, copied| {
+            let $code = match ty {
+                Some(ty) => $emitter.coerce(arg, ty, crate::engine::ir::Round::Truncate),
+                None => $emitter.expr(arg),
+            };
+            if copied { $copy } else { $code }
+        })
+    };
+}
+
 pub mod code;
 pub mod go;
 pub mod java;
@@ -8,12 +20,14 @@ pub mod rust;
 use std::collections::{BTreeSet, HashSet};
 
 use crate::model::TargetLanguage;
+use code::{Assoc, Code, atom, bin};
 
 use super::ir::{
-    Arm, BinOp, Builtin, Expr, Label, Part, Picture, Place, Program, ProgramKind, Spec, Stmt, Type,
-    VarId, VarKind, walk_stmts,
+    Arm, BinOp, Builtin, Expr, Holder, Label, Part, Picture, Place, Program, ProgramKind,
+    RoutineId, Spec, Sql, SqlAction, Stmt, Type, Var, VarId, VarKind, walk_stmts,
 };
 use super::names;
+use super::transform::fold;
 
 pub fn generate(program: &Program, target: TargetLanguage, fragment: bool) -> String {
     match target {
@@ -149,14 +163,287 @@ impl Writer {
     }
 }
 
+fn counted_for(name: &str, from: &str, to: Code, step: i64, relational: u8) -> String {
+    let compare = bin(
+        if step > 0 { "<=" } else { ">=" },
+        relational,
+        Assoc::None,
+        atom(name),
+        to,
+    )
+    .print();
+    let increment = match step {
+        1 => format!("{name}++"),
+        -1 => format!("{name}--"),
+        step if step > 0 => format!("{name} += {step}"),
+        step => format!("{name} -= {}", step.unsigned_abs()),
+    };
+    format!("for ({name} = {from}; {compare}; {increment}) {{")
+}
+
+struct SqlSyntax {
+    row: &'static str,
+    code: &'static str,
+    state: &'static str,
+    guard: &'static str,
+    absent: &'static str,
+    otherwise: &'static str,
+    end: &'static str,
+    close: &'static str,
+    decimal: &'static str,
+    int: &'static str,
+    long: &'static str,
+    text: &'static str,
+}
+
+impl SqlSyntax {
+    fn new(
+        [
+            row,
+            code,
+            state,
+            guard,
+            absent,
+            otherwise,
+            end,
+            close,
+            decimal,
+            int,
+            long,
+            text,
+        ]: [&'static str; 12],
+    ) -> Self {
+        Self {
+            row,
+            code,
+            state,
+            guard,
+            absent,
+            otherwise,
+            end,
+            close,
+            decimal,
+            int,
+            long,
+            text,
+        }
+    }
+
+    fn convert(&self, ty: Type, value: &str, width: u32) -> String {
+        let template = match ty {
+            Type::Decimal(_) => self.decimal,
+            Type::Int => self.int,
+            Type::Long => self.long,
+            _ => self.text,
+        };
+        let scale = match ty {
+            Type::Decimal(scale) => scale,
+            _ => 0,
+        };
+        template
+            .replace("{value}", value)
+            .replace("{scale}", &scale.to_string())
+            .replace("{width}", &width.to_string())
+    }
+}
+
+struct SqlFetch {
+    place: String,
+    indicator: Option<String>,
+    value: String,
+    converted: String,
+}
+
+struct SqlOutcome {
+    code: Option<String>,
+    state: Option<String>,
+    rows: Vec<SqlFetch>,
+}
+
+fn global_lines(
+    program: &Program,
+    mut line: impl FnMut(VarId, &Var, bool) -> String,
+) -> [Vec<String>; 2] {
+    let mut lines = [Vec::new(), Vec::new()];
+    for (slot, constant) in [true, false].into_iter().enumerate() {
+        for id in &program.globals {
+            let var = program.var(*id);
+            if (var.kind == VarKind::Const) == constant {
+                lines[slot].push(line(*id, var, constant));
+            }
+        }
+    }
+    lines
+}
+
+fn write_globals(w: &mut Writer, prefix: &str, program: &Program, globals: [Vec<String>; 2]) {
+    write_notes(w, prefix, program);
+    for group in globals {
+        w.blank();
+        for line in group {
+            w.line(line);
+        }
+    }
+}
+
+fn holder_lines(
+    program: &Program,
+    names: &Names,
+    mut line: impl FnMut(&str, &Holder) -> String,
+) -> Vec<String> {
+    program
+        .link
+        .holders
+        .iter()
+        .map(|holder| line(names.var(holder.var), holder))
+        .collect()
+}
+
+fn write_holders(w: &mut Writer, holders: Vec<String>) {
+    if !holders.is_empty() {
+        w.blank();
+    }
+    for line in holders {
+        w.line(line);
+    }
+}
+
+fn compound_line(target: &str, op: BinOp, rhs: Option<String>, end: &str) -> String {
+    match rhs {
+        None => {
+            let suffix = if op == BinOp::Add { "++" } else { "--" };
+            format!("{target}{suffix}{end}")
+        }
+        Some(rhs) => {
+            let symbol = match op {
+                BinOp::Add => "+=",
+                BinOp::Sub => "-=",
+                _ => "*=",
+            };
+            format!("{target} {symbol} {rhs}{end}")
+        }
+    }
+}
+
+fn indexed(name: Code, idx: Option<Code>) -> Code {
+    match idx {
+        Some(idx) => code::index(name, idx),
+        None => name,
+    }
+}
+
+fn substr_bounds(program: &Program, args: &[Expr]) -> (Expr, Expr) {
+    let start = args.get(1).cloned().unwrap_or(Expr::Int(1));
+    let length = args.get(2).cloned().unwrap_or(Expr::Int(0));
+    let begin = fold(program, Expr::binary(BinOp::Sub, start, Expr::Int(1)));
+    let end = fold(program, Expr::binary(BinOp::Add, begin.clone(), length));
+    (begin, end)
+}
+
+fn routine_args(
+    program: &Program,
+    routine: RoutineId,
+    args: &[Expr],
+    mut lower: impl FnMut(&Expr, Option<&Type>, bool) -> Code,
+) -> Vec<Code> {
+    let target = program.routine(routine);
+    let mut codes = Vec::new();
+    for (position, arg) in args.iter().enumerate() {
+        let ty = target
+            .params
+            .get(position)
+            .map(|param| &program.var(*param).ty);
+        codes.push(lower(arg, ty, program.link.by_content(routine, position)));
+    }
+    codes
+}
+
+fn sql_head(sql: &Sql, java: bool) -> (&'static str, Vec<String>) {
+    let mut args: Vec<String> = Vec::new();
+    if let Some(cursor) = sql.cursor() {
+        args.push(quote(cursor, java));
+    }
+    let name = match &sql.action {
+        SqlAction::Query => "sqlQuery",
+        SqlAction::Update => "sqlUpdate",
+        SqlAction::Commit | SqlAction::Rollback => "sqlCommand",
+        SqlAction::Open(_) => "sqlOpen",
+        SqlAction::Fetch(_) => "sqlFetch",
+        SqlAction::Close(_) => "sqlClose",
+    };
+    if !matches!(sql.action, SqlAction::Fetch(_) | SqlAction::Close(_)) {
+        args.push(quote(&sql.text, java));
+    }
+    (name, args)
+}
+
+fn sql_outcome(
+    sql: &Sql,
+    program: &Program,
+    syntax: &SqlSyntax,
+    mut place: impl FnMut(&Place) -> String,
+) -> SqlOutcome {
+    SqlOutcome {
+        code: sql.code.as_ref().map(&mut place),
+        state: sql.state.as_ref().map(&mut place),
+        rows: sql
+            .into
+            .iter()
+            .enumerate()
+            .map(|(column, target)| {
+                let value = format!("{}[{column}]", syntax.row);
+                SqlFetch {
+                    converted: syntax.convert(target.place.ty(program), &value, target.width),
+                    place: place(&target.place),
+                    indicator: target.indicator.as_ref().map(&mut place),
+                    value,
+                }
+            })
+            .collect(),
+    }
+}
+
+fn write_sql_outcome(w: &mut Writer, outcome: SqlOutcome, syntax: &SqlSyntax) {
+    let end = syntax.end;
+    let close = |w: &mut Writer| match syntax.close {
+        "" => w.dedent(),
+        text => w.close(text),
+    };
+    if let Some(target) = outcome.code {
+        w.line(format!("{target} = {}{end}", syntax.code));
+    }
+    if let Some(target) = outcome.state {
+        w.line(format!("{target} = {}{end}", syntax.state));
+    }
+    if outcome.rows.is_empty() {
+        return;
+    }
+    w.open(syntax.guard);
+    for row in outcome.rows {
+        let assign = format!("{} = {}{end}", row.place, row.converted);
+        match row.indicator {
+            Some(indicator) => {
+                w.open(syntax.absent.replace("{value}", &row.value));
+                w.line(format!("{indicator} = -1{end}"));
+                w.close_open(syntax.otherwise);
+                w.line(format!("{indicator} = 0{end}"));
+                w.line(assign);
+                close(w);
+            }
+            None => w.line(assign),
+        }
+    }
+    close(w);
+}
+
 pub fn harvest(
     source: &'static str,
-    base: &[&'static str],
+    base: &'static str,
     definitions: &[&str],
     imports: &[&str],
     separator: char,
 ) -> Vec<&'static str> {
-    let mut words: Vec<&'static str> = base.to_vec();
+    let mut words: Vec<&'static str> = base.split_whitespace().collect();
     let identifier = |text: &'static str| {
         let end = text
             .find(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_'))
@@ -590,6 +877,17 @@ pub fn entry_uses_sql(program: &Program, routines: &BTreeSet<super::ir::RoutineI
 pub enum Piece<'a> {
     Text(String),
     Value(&'a Expr, Spec),
+}
+
+fn format_pieces(parts: &[Part]) -> Vec<Piece<'_>> {
+    let mut pieces = Vec::new();
+    for part in parts {
+        match part {
+            Part::Text(text) => pieces.push(Piece::Text(text.clone())),
+            Part::Value(value, spec) => pieces.push(Piece::Value(value, *spec)),
+        }
+    }
+    pieces
 }
 
 fn push_text(out: &mut Vec<Piece<'_>>, text: String) {
