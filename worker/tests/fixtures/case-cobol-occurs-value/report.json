@@ -1,0 +1,412 @@
+{
+  "java": {
+    "fileName": "Semana.java",
+    "engineVersion": "3.0.8",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            18
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            22,
+            23
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            17
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 8,
+          "lines": [
+            5,
+            6,
+            9,
+            10,
+            11,
+            12,
+            13,
+            15
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            24
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS en el grupo WS-VENTA se tradujo como arreglos paralelos"
+        }
+      ],
+      "summary": "14 de 14 sentencias traducidas, 6 reglas, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 24,
+      "linesOut": 62,
+      "statements": 14,
+      "statementsTranslated": 14,
+      "rulesApplied": 6
+    }
+  },
+  "node": {
+    "fileName": "semana.mjs",
+    "engineVersion": "3.0.8",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            18
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            22,
+            23
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            17
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 8,
+          "lines": [
+            5,
+            6,
+            9,
+            10,
+            11,
+            12,
+            13,
+            15
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            24
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS en el grupo WS-VENTA se tradujo como arreglos paralelos"
+        }
+      ],
+      "summary": "14 de 14 sentencias traducidas, 6 reglas, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 24,
+      "linesOut": 45,
+      "statements": 14,
+      "statementsTranslated": 14,
+      "rulesApplied": 6
+    }
+  },
+  "python": {
+    "fileName": "semana.py",
+    "engineVersion": "3.0.8",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            18
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            22,
+            23
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            17
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 8,
+          "lines": [
+            5,
+            6,
+            9,
+            10,
+            11,
+            12,
+            13,
+            15
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            24
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS en el grupo WS-VENTA se tradujo como arreglos paralelos"
+        }
+      ],
+      "summary": "14 de 14 sentencias traducidas, 6 reglas, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 24,
+      "linesOut": 42,
+      "statements": 14,
+      "statementsTranslated": 14,
+      "rulesApplied": 6
+    }
+  },
+  "go": {
+    "fileName": "semana.go",
+    "engineVersion": "3.0.8",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            18
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            22,
+            23
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            17
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 8,
+          "lines": [
+            5,
+            6,
+            9,
+            10,
+            11,
+            12,
+            13,
+            15
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            24
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS en el grupo WS-VENTA se tradujo como arreglos paralelos"
+        }
+      ],
+      "summary": "14 de 14 sentencias traducidas, 6 reglas, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 24,
+      "linesOut": 77,
+      "statements": 14,
+      "statementsTranslated": 14,
+      "rulesApplied": 6
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.8",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            18
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            22,
+            23
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            19
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            17
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 8,
+          "lines": [
+            5,
+            6,
+            9,
+            10,
+            11,
+            12,
+            13,
+            15
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            24
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 8,
+          "code": "COBOL-OCCURS",
+          "severity": "warning",
+          "message": "OCCURS en el grupo WS-VENTA se tradujo como arreglos paralelos"
+        }
+      ],
+      "summary": "14 de 14 sentencias traducidas, 6 reglas, 1 advertencia"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "warnings": 1,
+      "linesIn": 24,
+      "linesOut": 66,
+      "statements": 14,
+      "statementsTranslated": 14,
+      "rulesApplied": 6
+    }
+  }
+}

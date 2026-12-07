@@ -21,6 +21,8 @@ El catálogo vive en `rules.rs`, el worker lo publica en Valkey al arrancar y el
 
 En un archivo suelto, `COBOL-CALL` genera un stub que falla al ejecutarse; en un proyecto enlaza el módulo. `CALL WS-PROG` (nombre en una variable) se resuelve en modo proyecto: si `WS-PROG` solo recibe literales del mismo programa (`VALUE` y `MOVE` de un literal, sin `REDEFINES`, `OCCURS` ni escrituras al grupo que la contiene), se despacha entre esos programas; si no, entre todos los programas del proyecto que aceptan los parámetros, con `COBOL-CALL-DYNAMIC`. El despacho compara el valor con cada nombre, como `IF WS-PROG = "SUMAR"`, y un valor desconocido falla al ejecutarse.
 
+En `COBOL-DATA`, un `VALUE` dentro de una tabla `OCCURS` de una dimensión (`10 WS-ESTADO PIC X VALUE "P".` bajo `05 WS-VENTA OCCURS 7 TIMES`, o `PIC 9 OCCURS 5 VALUE 1`) se copia en cada elemento del arreglo; los campos sin `VALUE` quedan con el valor por defecto del destino.
+
 ## Warnings
 
 | Código | Severidad | Motivo |

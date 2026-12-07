@@ -11,7 +11,7 @@ use super::{
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Expr, Label, MethodKind, Picture, Place, Program, ProgramKind, Round,
-    RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, has_cursor, has_sql, walk_stmts,
+    RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, VarId, has_cursor, has_sql, walk_stmts,
 };
 use crate::engine::names::snake;
 
@@ -40,7 +40,7 @@ const RESERVED: &str = "
     float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr
     true false iota nil append cap clear close complex copy delete imag len make max min new
     panic print println real recover any fmt log math os strconv strings main atoi atof
-    isNumeric
+    isNumeric init
 ";
 
 const P_OR: u8 = 1;
@@ -437,10 +437,21 @@ impl Go<'_> {
         }
     }
 
+    fn fill(&mut self, target: &str, var: &Var) {
+        let (Some(init), Type::Array(inner, _)) = (&var.init, &var.ty) else {
+            return;
+        };
+        let value = self.coerce(init, inner, Round::Truncate).print_go();
+        self.w.open(format!("for i := range {target} {{"));
+        self.w.line(format!("{target}[i] = {value}"));
+        self.w.close("}");
+    }
+
     fn declaration(&mut self, keyword: &str, name: &str, var: &Var) -> String {
         let ty = self.type_name(&var.ty);
-        let Some(init) = &var.init else {
-            return format!("{keyword} {name} {ty}");
+        let init = match (&var.init, &var.ty) {
+            (Some(_), Type::Array(..)) | (None, _) => return format!("{keyword} {name} {ty}"),
+            (Some(init), _) => init,
         };
         let natural = matches!(
             (&var.ty, init),
@@ -464,6 +475,24 @@ impl Go<'_> {
             self.declaration(if constant { "const" } else { "var" }, &name, var)
         });
         write_globals(&mut self.w, "//", program, globals);
+        let filled: Vec<VarId> = program
+            .globals
+            .iter()
+            .copied()
+            .filter(|id| {
+                let var = program.var(*id);
+                var.init.is_some() && matches!(var.ty, Type::Array(..))
+            })
+            .collect();
+        if !filled.is_empty() {
+            self.w.blank();
+            self.w.open("func init() {");
+            for id in filled {
+                let name = self.names.var(id).to_string();
+                self.fill(&name, program.var(id));
+            }
+            self.w.close("}");
+        }
         if has_sql(program) {
             self.helpers.insert(Helper::Sql);
             self.w.blank();
@@ -533,6 +562,7 @@ impl Go<'_> {
                 let name = self.names.var(*id).to_string();
                 let line = self.declaration("var", &name, var);
                 self.w.line(line);
+                self.fill(&name, var);
                 if !read.contains(id) {
                     unused.push(name);
                 }
@@ -859,10 +889,14 @@ impl Go<'_> {
                 }
                 for field in program.all_fields(id) {
                     let var = program.var(field);
-                    if let Some(init) = &var.init {
-                        let value = self.coerce(init, &var.ty, Round::Truncate).print_go();
-                        let field = self.names.var(field).to_string();
-                        self.w.line(format!("{object}.{field} = {value}"));
+                    let target = format!("{object}.{}", self.names.var(field));
+                    match &var.init {
+                        Some(_) if matches!(var.ty, Type::Array(..)) => self.fill(&target, var),
+                        Some(init) => {
+                            let value = self.coerce(init, &var.ty, Round::Truncate).print_go();
+                            self.w.line(format!("{target} = {value}"));
+                        }
+                        None => {}
                     }
                 }
                 if let Some(ctor) = ctor {
@@ -2097,27 +2131,43 @@ pub fn records(program: &Program, package: &str, defs: &[crate::engine::ir::Reco
         generator.w.blank();
         generator.w.open(format!("type {class} struct {{"));
         let mut inits = Vec::new();
+        let mut arrays = Vec::new();
         for id in &def.fields {
             let var = program.var(*id);
             let name = generator.names.var(*id).to_string();
             let ty = generator.type_name(&var.ty);
             generator.w.line(format!("{name} {ty}"));
-            if let Some(init) = &var.init {
-                let value = generator.coerce(init, &var.ty, Round::Truncate).print_go();
-                inits.push(format!("{name}: {value},"));
+            match &var.init {
+                Some(_) if matches!(var.ty, Type::Array(..)) => arrays.push((name, var)),
+                Some(init) => {
+                    let value = generator.coerce(init, &var.ty, Round::Truncate).print_go();
+                    inits.push(format!("{name}: {value},"));
+                }
+                None => {}
             }
         }
         generator.w.close("}");
         generator.w.blank();
         generator.w.open(format!("func New{class}() *{class} {{"));
-        if inits.is_empty() {
-            generator.w.line(format!("return &{class}{{}}"));
+        let head = if arrays.is_empty() {
+            "return &"
         } else {
-            generator.w.open(format!("return &{class}{{"));
+            "record := &"
+        };
+        if inits.is_empty() {
+            generator.w.line(format!("{head}{class}{{}}"));
+        } else {
+            generator.w.open(format!("{head}{class}{{"));
             for line in inits {
                 generator.w.line(line);
             }
             generator.w.close("}");
+        }
+        if !arrays.is_empty() {
+            for (name, var) in arrays {
+                generator.fill(&format!("record.{name}"), var);
+            }
+            generator.w.line("return record");
         }
         generator.w.close("}");
         generator.w.blank();
