@@ -130,6 +130,21 @@ jobs:
     timeout-minutes: 40
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    services:
+      mysql:
+        image: mysql:8.4.13
+        env:
+          MYSQL_ROOT_PASSWORD: migrador-root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pmigrador-root"
+          --health-interval 3s
+          --health-retries 40
+      valkey:
+        image: valkey/valkey:9.2.1-alpine
+        ports:
+          - 6379:6379
     defaults:
       run:
         working-directory: worker
@@ -153,6 +168,9 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Test with coverage
         run: cargo llvm-cov --locked --lcov --output-path lcov.info
+        env:
+          TEST_MYSQL_ADMIN_URL: mysql://root:migrador-root@127.0.0.1:3306
+          TEST_VALKEY_URL: redis://127.0.0.1:6379
       - name: SonarCloud
         if: ${{ env.SONAR_TOKEN != '' }}
         uses: SonarSource/sonarqube-scan-action@v8
