@@ -56,6 +56,9 @@ jobs:
             front:
               - 'front/**'
             equivalence:
+              - 'worker/src/**'
+              - 'worker/tests/**'
+              - 'worker/Cargo.*'
               - 'tools/**'
               - 'samples/**'
             infra:
@@ -253,8 +256,8 @@ jobs:
 
   equivalence:
     name: equivalence
-    needs: [cambios, worker]
-    if: ${{ !cancelled() && (needs.worker.result == 'success' || needs.worker.result == 'skipped') && needs.cambios.result == 'success' && needs.cambios.outputs.equivalence == 'true' && needs.cambios.outputs.equivalence_existe == 'true' }}
+    needs: cambios
+    if: ${{ needs.cambios.outputs.equivalence == 'true' && needs.cambios.outputs.equivalence_existe == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -277,19 +280,6 @@ jobs:
       - name: Equivalence of projects
         if: ${{ success() || failure() }}
         run: make -C tools/equivalence -o image equivalence-projects
-      - name: Pruebas ignoradas del motor (cargo test -- --ignored)
-        if: ${{ success() || failure() }}
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: tools/legacy-runner/Dockerfile
-          target: ignoradas
-          push: false
-          outputs: type=cacheonly
-          cache-from: |
-            type=gha,scope=legacy-runner
-            type=gha,scope=legacy-runner-ignoradas
-          cache-to: type=gha,mode=max,scope=legacy-runner-ignoradas
       - name: Summary
         if: ${{ !cancelled() }}
         run: |
@@ -311,6 +301,28 @@ jobs:
             out/projects.json
           if-no-files-found: warn
           retention-days: 30
+
+  ignoradas:
+    name: ignoradas
+    needs: cambios
+    if: ${{ needs.cambios.outputs.equivalence == 'true' && needs.cambios.outputs.equivalence_existe == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Pruebas ignoradas del motor (cargo test -- --ignored)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: tools/legacy-runner/Dockerfile
+          target: ignoradas
+          push: false
+          outputs: type=cacheonly
+          cache-from: type=gha,scope=legacy-runner-ignoradas
+          cache-to: type=gha,mode=max,scope=legacy-runner-ignoradas
 
   infra:
     name: infra (${{ matrix.dir }})
@@ -514,7 +526,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [cambios, api, worker, front, equivalence, infra, compose, imagen, security]
+    needs: [cambios, api, worker, front, equivalence, ignoradas, infra, compose, imagen, security]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2

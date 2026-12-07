@@ -27,8 +27,8 @@ Las pruebas se cuentan como casos ejecutados, no como anotaciones: un `@Paramete
 | --- | --- | --- |
 | Unitarias del lexer, parser, nombres y emisores | `worker/src/engine/**` | Cada pieza por separado |
 | Golden | `worker/tests/golden.rs`, `worker/tests/fixtures/`; proyectos en `project_golden.rs` y `worker/tests/proyectos/` | La salida exacta no cambia sin querer; cada regla tiene su caso |
-| Entradas hostiles y tipo fuzz | `worker/tests/robustness.rs`, `hostile.rs` | 3000 entradas basura y samples mutados sin pánico; un `TODO` no puede inyectar código. Las de `hostile.rs` que ejecutan en los cinco destinos son `#[ignore]` y corren en el job `equivalence` de CI |
-| Compilación de lo generado | `worker/tests/compile_check.rs` | Lo generado compila en los cinco destinos. Es `#[ignore]`: corre en el job `equivalence` de CI con `cargo test -- --ignored` |
+| Entradas hostiles y tipo fuzz | `worker/tests/robustness.rs`, `hostile.rs` | 3000 entradas basura y samples mutados sin pánico; un `TODO` no puede inyectar código. Las de `hostile.rs` que ejecutan en los cinco destinos son `#[ignore]` y corren en el job `ignoradas` de CI |
+| Compilación de lo generado | `worker/tests/compile_check.rs` | Lo generado compila en los cinco destinos. Es `#[ignore]`: corre en el job `ignoradas` de CI con `cargo test -- --ignored` |
 | Idempotencia y lease | `worker/tests/idempotency.rs`, con MySQL y Valkey reales | Un mensaje duplicado se ejecuta una vez |
 | API | `api/src/test/` | Validación, límites, roles, outbox, idempotencia, correos, zip hostiles |
 | Front | `front/` (`npm test`) | Interceptores, guardas, errores HTTP, sondeo y páginas |
@@ -131,7 +131,7 @@ Al guardar, COBOL trunca los dígitos altos (`PIC 9(3)` con 1000 queda en 000). 
 
 ### Código generado hostil
 
-Las marcas `TODO(legacy2modern)` copian texto del original a un comentario. `javac` interpreta `\u000a` incluso en comentarios, así que ese texto se limita a ASCII imprimible y se neutralizan `\` y `*/`. Los literales escapan controles y caracteres bidi. `-(-x)` nunca sale como `--x`. Los nombres que generan los emisores (`fitPic`, `roundDiv`, `big`, `logging`...) están reservados. El modo proyecto tiene presupuesto de tokens expandidos y de tamaño de salida. `worker/tests/hostile.rs` ejecuta fixtures adversarios en los cinco destinos y verifica que no aparezca `PWNED` y que las cinco salidas coincidan. Esas pruebas son `#[ignore]` porque necesitan los cinco toolchains; el job `equivalence` de CI las corre con `cargo test -- --ignored` en el stage `ignoradas` de `tools/legacy-runner/Dockerfile`, con los mismos paquetes de Debian que la imagen del runner.
+Las marcas `TODO(legacy2modern)` copian texto del original a un comentario. `javac` interpreta `\u000a` incluso en comentarios, así que ese texto se limita a ASCII imprimible y se neutralizan `\` y `*/`. Los literales escapan controles y caracteres bidi. `-(-x)` nunca sale como `--x`. Los nombres que generan los emisores (`fitPic`, `roundDiv`, `big`, `logging`...) están reservados. El modo proyecto tiene presupuesto de tokens expandidos y de tamaño de salida. `worker/tests/hostile.rs` ejecuta fixtures adversarios en los cinco destinos y verifica que no aparezca `PWNED` y que las cinco salidas coincidan. Esas pruebas son `#[ignore]` porque necesitan los cinco toolchains; el job `ignoradas` de CI, en paralelo con `equivalence`, las corre con `cargo test -- --ignored` en el stage `ignoradas` de `tools/legacy-runner/Dockerfile`, con los mismos paquetes de Debian que la imagen del runner.
 
 ### Agregar un sample
 
