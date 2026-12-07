@@ -51,7 +51,7 @@ services:
       - --real-client-ip-header=X-Real-IP
       - --set-xauthrequest
       - --skip-provider-button
-      - --approval-prompt=auto
+      - --approval-prompt=${OAUTH2_PROXY_APPROVAL_PROMPT:-auto}
       - --cookie-name=_l2m_auth
       - --cookie-secure
       - --cookie-httponly
@@ -59,6 +59,8 @@ services:
       - --cookie-expire=8h
       - --silence-ping-logging
       - --pass-access-token=false
+      - --set-authorization-header=${L2M_ID_TOKEN:-false}
+      - --cookie-refresh=${OAUTH2_PROXY_COOKIE_REFRESH:-0s}
     environment:
       OAUTH2_PROXY_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:?GOOGLE_OAUTH_CLIENT_ID}
       OAUTH2_PROXY_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:?GOOGLE_OAUTH_CLIENT_SECRET}
@@ -116,6 +118,8 @@ services:
       MIGRADOR_AUTH_REQUIRED: ${MIGRADOR_AUTH_REQUIRED:-true}
       MIGRADOR_DEFAULT_ROLE: ${MIGRADOR_DEFAULT_ROLE:-migrador}
       ADMIN_EMAILS: ${ADMIN_EMAILS:?ADMIN_EMAILS}
+      MIGRADOR_ID_TOKEN_ENABLED: ${L2M_ID_TOKEN:-false}
+      MIGRADOR_ID_TOKEN_AUDIENCE: ${GOOGLE_OAUTH_CLIENT_ID:-}
       MAILTRAP_API_TOKEN: ${MAILTRAP_API_TOKEN:-}
       MAIL_FROM: ${MAIL_FROM:-Legacy2Modern <no-reply@juferoga.pro>}
       MAIL_ENABLED: ${MAIL_ENABLED:-true}

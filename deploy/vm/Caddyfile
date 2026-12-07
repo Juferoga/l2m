@@ -46,7 +46,7 @@
 		forward_auth {$OAUTH2_PROXY_UPSTREAM:oauth2-proxy:4180} {
 			uri /oauth2/auth
 			header_up X-Real-IP {remote_host}
-			copy_headers X-Auth-Request-Email>Remote-User X-Auth-Request-Preferred-Username>Remote-Name
+			copy_headers X-Auth-Request-Email>Remote-User X-Auth-Request-Preferred-Username>Remote-Name Authorization>X-Auth-Request-Id-Token
 
 			@unauthorized status 401
 			handle_response @unauthorized {

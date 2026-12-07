@@ -96,6 +96,25 @@ public interface MigradorConfig {
     @WithDefault("300")
     long touchInterval();
 
+    @WithName("auth.id-token.enabled")
+    @WithDefault("false")
+    boolean idTokenEnabled();
+
+    @WithName("auth.id-token.audience")
+    Optional<String> idTokenAudience();
+
+    @WithName("auth.id-token.issuers")
+    @WithDefault("https://accounts.google.com,accounts.google.com")
+    List<String> idTokenIssuers();
+
+    @WithName("auth.id-token.jwks-url")
+    @WithDefault("https://www.googleapis.com/oauth2/v3/certs")
+    String idTokenJwksUrl();
+
+    @WithName("auth.id-token.jwks-ttl")
+    @WithDefault("3600")
+    long idTokenJwksTtl();
+
     @WithName("retention.enabled")
     @WithDefault("true")
     boolean retentionEnabled();
