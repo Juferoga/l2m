@@ -2,7 +2,7 @@
 
 Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/). La versión del motor (`worker/Cargo.toml`) es aparte y va en cada entrada.
 
-## [1.1.0] - Sin publicar
+## [1.1.0] - 2026-12-07
 
 Motor 3.0.8. Pruebas: API 323, worker 143, front 187. Equivalencia 95/95 por archivo y 20/20 por proyecto.
 
