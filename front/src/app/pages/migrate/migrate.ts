@@ -142,7 +142,6 @@ export class Migrate {
     this.analytics.event(`ejemplo/archivo/${sample.sourceLanguage}`);
   }
 
-  /** Deja el banco de trabajo como recién abierto: entrada, resultado y errores. */
   clear(): void {
     if (this.busy()) return;
     this.run?.unsubscribe();

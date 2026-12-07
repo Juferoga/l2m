@@ -2,10 +2,12 @@ package pro.juferoga.migrador.service;
 
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.io.Writer;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import pro.juferoga.migrador.exception.UploadRejectedException;
@@ -25,7 +27,7 @@ public final class ProjectFilesJson {
         long raw = 2;
         for (ProjectFile file : files) {
             raw += ENTRY_OVERHEAD + 2L * file.path().length();
-            if (!file.isIgnored()) {
+            if (file.content() != null) {
                 raw += 2L * file.content().length();
             }
         }
@@ -46,7 +48,8 @@ public final class ProjectFilesJson {
                 json.writeStringField("path", file.path());
                 if (file.isIgnored()) {
                     json.writeBooleanField("ignored", true);
-                } else {
+                }
+                if (file.content() != null) {
                     json.writeStringField("content", file.content());
                 }
                 json.writeEndObject();
@@ -59,6 +62,29 @@ public final class ProjectFilesJson {
             throw new UncheckedIOException(exception);
         }
         return buffer.toString();
+    }
+
+    public static List<ProjectFile> read(JsonNode files) {
+        List<ProjectFile> out = new ArrayList<>();
+        if (files == null || !files.isArray()) {
+            return out;
+        }
+        for (JsonNode file : files) {
+            JsonNode path = file.get("path");
+            if (path == null || !path.isTextual()) {
+                continue;
+            }
+            JsonNode content = file.get("content");
+            boolean ignored = file.path("ignored").asBoolean(false);
+            if (content == null || !content.isTextual()) {
+                out.add(ProjectFile.ignored(path.asText()));
+            } else if (ignored) {
+                out.add(ProjectFile.data(path.asText(), content.asText()));
+            } else {
+                out.add(ProjectFile.accepted(path.asText(), content.asText()));
+            }
+        }
+        return out;
     }
 
     private static final class TooLarge extends IOException {

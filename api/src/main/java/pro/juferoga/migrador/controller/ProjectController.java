@@ -153,7 +153,8 @@ public class ProjectController {
     @GET
     @Path("/{id}/download")
     @Produces({ZIP, MediaType.APPLICATION_JSON})
-    @Operation(summary = "Descargar el proyecto traducido", description = "Zip con el código generado y el reporte.")
+    @Operation(summary = "Descargar el proyecto traducido", description = "Zip con el código generado y el reporte, "
+            + "los fuentes originales en legacy/ y los archivos de datos del zip subido en su ruta original.")
     @APIResponse(responseCode = "200", description = "Zip",
             headers = @Header(name = "Content-Disposition", description = "attachment con el nombre del zip"),
             content = @Content(mediaType = ZIP, schema = @Schema(type = SchemaType.STRING, format = "binary")))

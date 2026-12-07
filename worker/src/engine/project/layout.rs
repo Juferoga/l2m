@@ -688,7 +688,12 @@ impl Layout {
         } else {
             text.push_str("El proyecto no tiene un programa principal: sus módulos se importan desde otro código.\n\n");
         }
-        text.push_str("## Módulos\n\n| Origen | Tipo | Llama o usa |\n| --- | --- | --- |\n");
+        text.push_str(
+            "## Archivos de datos\n\nLos archivos de datos de texto que venían en el zip (`.csv`, `.txt`, `.dat` y `.json`, como los que un programa abre con `ASSIGN TO`) se copian con su ruta original desde la raíz de este proyecto: ejecútelo desde esa carpeta para que los encuentre. Los binarios, los que pasen de 256 KiB y lo que supere 1 MiB entre todos no se copian.\n\n",
+        );
+        text.push_str(
+            "## Módulos de origen\n\nEsta tabla es el mapa del código de origen, no del generado. Los fuentes originales (programas, copybooks o units) vienen en `legacy/`, con las mismas rutas del zip subido, para compararlos con el código traducido.\n\n| Origen | Tipo | Llama o usa |\n| --- | --- | --- |\n",
+        );
         for state in &built.sources {
             let kind = match state.kind {
                 super::Kind::Program => "programa",
