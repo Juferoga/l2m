@@ -21,7 +21,7 @@ Legacy2Modern recibe código de terceros, lo guarda y devuelve código nuevo. La
 | R4 | Denegación de servicio | Rate limit por IP y dueño, timeouts, DLQ, semáforo de subidas |
 | R5 | Cadena de suministro | Lockfiles, imágenes fijadas, runner propio |
 | R6 | Secretos | Variables de entorno, generados al preparar, Secrets Manager |
-| R7 | XSS | CodeMirror, escape de Angular, cabeceras |
+| R7 | XSS | CodeMirror, escape de Angular, CSP estricta en scripts con nonce para estilos |
 | R8 | Privacidad del código | TLS, cifrado en AWS, TTL de caché, retención de jobs |
 | R9 | Zip malicioso | Lectura en memoria con conteo real de bytes |
 | R10 | Login abierto | Aislamiento en servidor, cupo por dueño, rol por defecto configurable |
@@ -100,7 +100,29 @@ Pendiente: que el API se niegue a arrancar con las credenciales de desarrollo fu
 
 El código se muestra en CodeMirror 6 como texto; no hay `innerHTML` ni `bypassSecurityTrust*` en `front/src`, y el resto usa la interpolación de Angular. El API responde con `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `nosniff`, `X-Frame-Options: DENY` y `Referrer-Policy: no-referrer`. Caddy y CloudFront agregan HSTS y `Permissions-Policy` al front.
 
-Pendiente: CSP del front. `script-src 'self'` hoy rompe la carga de estilos porque Angular inserta el CSS crítico con un `onload` en línea; hay que activar `security.autoCsp` o desactivar `inlineCritical` primero.
+### CSP del front
+
+El nginx del front envía con cada `index.html`:
+
+```
+default-src 'self';
+script-src 'self' https://gc.zgo.at;
+style-src 'self' 'nonce-<aleatorio por petición>';
+style-src-attr 'unsafe-inline';
+img-src 'self' data: https://legacy2modern.goatcounter.com;
+font-src 'self';
+connect-src 'self' https://legacy2modern.goatcounter.com;
+worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+```
+
+- **Scripts:** solo los archivos del propio build y `count.js` de GoatCounter, sin `'unsafe-inline'` ni `'unsafe-eval'`. El build de producción desactiva `inlineCritical`, que metía el CSS crítico con un `onload` en línea; así `index.html` no tiene ningún script ni manejador en línea y no hace falta `autoCsp` ni hashes.
+- **Estilos:** Angular inserta los estilos de cada componente como `<style>`. nginx reemplaza `__CSP_NONCE__` en `index.html` (atributo `ngCspNonce` de `mg-root`) por `$request_id`, 128 bits aleatorios por petición, y pone el mismo valor en la cabecera; `index.html` nunca se cachea. Angular lo lee con `CSP_NONCE` y se lo pone a sus `<style>`. CodeMirror lo recibe por `EditorView.cspNonce` (lo usa si el navegador no tiene `adoptedStyleSheets`) y Plotly escribe sus reglas con `insertRule` en una hoja `plotly.js-style-global` que el front crea antes con el nonce. Los atributos `style` sí quedan permitidos (`style-src-attr`), porque Plotly y d3 los ponen en cada elemento de la gráfica; un atributo `style` no puede cargar recursos fuera de `img-src` y `font-src` ni usar selectores.
+- **Conexiones:** el API y la telemetría propia son del mismo origen (`/api`, `/api/telemetry`); GoatCounter cuenta con `sendBeacon` o con una imagen. No hay Grafana Faro, OTLP desde el navegador, web workers ni URLs `blob:` cargadas como recurso; las descargas usan `blob:` solo como destino de un enlace, que la CSP no restringe. Las fuentes (IBM Plex, JetBrains Mono, Material Symbols) salen del build.
+- **Caddy:** en el sitio del front (`deploy/vm/Caddyfile` y `deploy/local/Caddyfile`, incluida la ruta pública del favicon) pone `?Content-Security-Policy` con la misma política pero `style-src 'self' 'unsafe-inline'`. El `?` hace que solo se use si la respuesta no trae una: con el nginx del repo nunca se aplica, y protege si alguien sirve el front con otra imagen. Grafana, Jaeger, oauth2-proxy y el API conservan sus propias cabeceras.
+
+Verificación: `tools/csp/csp.sh up|correr|down` levanta un stack desechable con el front construido detrás de los dos Caddyfiles (el de la VM con TLS interno) y un proxy de login falso que responde 202 con un correo de admin, crea un trabajo y un proyecto y recorre con Playwright en Chromium, Firefox y WebKit las páginas `/`, `/ingresar`, `/privacidad`, `/migrar`, `/migrar/proyecto`, `/historial`, `/historial/proyectos`, `/reglas`, `/metricas`, `/admin/usuarios` y los dos detalles. Falla si hay un evento `securitypolicyviolation`, un mensaje de CSP en la consola, un `<style>` sin el nonce o `'unsafe-inline'` en `script-src`. `count.js` se sirve con un doble que hace las mismas llamadas, para no contar visitas reales.
+
+Pendiente: `require-trusted-types-for 'script'`, que necesita revisar Plotly y CodeMirror, y la misma política en CloudFront para el despliegue de AWS.
 
 ## R8. Privacidad del código enviado
 

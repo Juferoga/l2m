@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { Data } from 'plotly.js-basic-dist-min';
-import { PLOTLY_LOADER, Plot, type PlotlyApi } from './plot';
+import { PLOTLY_LOADER, Plot, type PlotlyApi, plotlyStyleSheet } from './plot';
 
 @Component({
   imports: [Plot],
@@ -76,5 +76,22 @@ describe('Plot', () => {
     await fixture.whenStable();
     expect(fixture.nativeElement.textContent).toContain('No se pudo cargar la gráfica');
     expect(fake.react).not.toHaveBeenCalled();
+  });
+});
+
+describe('plotlyStyleSheet', () => {
+  afterEach(() => document.getElementById('plotly.js-style-global')?.remove());
+
+  it('creates the Plotly stylesheet once with the CSP nonce', () => {
+    plotlyStyleSheet(document, 'abc123');
+    plotlyStyleSheet(document, 'otro');
+    const styles = document.querySelectorAll('#plotly\\.js-style-global');
+    expect(styles.length).toBe(1);
+    expect(styles[0].getAttribute('nonce')).toBe('abc123');
+  });
+
+  it('leaves Plotly alone without a nonce', () => {
+    plotlyStyleSheet(document, null);
+    expect(document.getElementById('plotly.js-style-global')).toBeNull();
   });
 });
