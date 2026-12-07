@@ -55,6 +55,31 @@ describe('ReportPanel', () => {
     ]);
   });
 
+  it('separates blocking pending items and says the code does not behave the same', async () => {
+    const fixture = TestBed.createComponent(ReportPanel);
+    const job = makeJob();
+    const warnings = [
+      ...job.result!.report.warnings,
+      { line: 9, code: 'COBOL-UNKNOWN', severity: 'blocking' as const, message: 'IF con EXIT PARAGRAPH sin traducir' },
+    ];
+    fixture.componentRef.setInput('job', makeJob({ result: { ...job.result!, report: { ...job.result!.report, warnings } } }));
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('.blocking-note')?.textContent?.trim()).toBe(
+      'La migración tiene 1 pendiente bloqueante: el código generado no se comporta igual al original.',
+    );
+    const first = element.querySelector('table.warnings .mat-mdc-row');
+    expect([...first!.querySelectorAll('td')].map((cell) => cell.textContent?.trim())).toEqual(['Bloqueante', 'COBOL-UNKNOWN', '9', 'IF con EXIT PARAGRAPH sin traducir']);
+  });
+
+  it('does not warn about blocking items in reports that have none', async () => {
+    const fixture = TestBed.createComponent(ReportPanel);
+    fixture.componentRef.setInput('job', makeJob());
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.blocking-note')).toBeNull();
+  });
+
   it('shows an empty state without a job', async () => {
     const fixture = TestBed.createComponent(ReportPanel);
     await fixture.whenStable();

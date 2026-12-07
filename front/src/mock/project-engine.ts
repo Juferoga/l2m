@@ -208,7 +208,7 @@ function cobolProcedure(module: Module, lines: string[], from: number): Op[] {
     else {
       const code = /^GO\b/i.test(clean) ? 'COBOL-GOTO' : /^ALTER\b/i.test(clean) ? 'COBOL-ALTER' : 'COBOL-UNSUPPORTED';
       statement(module, ops, { op: 'todo', code }, code, line);
-      module.warnings.push({ line, code, severity: 'warning', message: `${clean.split(/\s+/)[0]} no tiene equivalente directo; se dejó como TODO` });
+      module.warnings.push({ line, code, severity: code === 'COBOL-GOTO' ? 'blocking' : 'warning', message: `${clean.split(/\s+/)[0]} no tiene equivalente directo; se dejó como TODO` });
     }
   }
   return ops;

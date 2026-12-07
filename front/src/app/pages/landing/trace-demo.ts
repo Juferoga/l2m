@@ -42,7 +42,7 @@ export const DEMO_REPORT: Pick<MigrationReport, 'rulesApplied' | 'warnings'> = {
     { id: 'COBOL-PERFORM', title: 'PERFORM a llamadas y ciclos', count: 1, lines: [8] },
     { id: 'COBOL-DISPLAY', title: 'DISPLAY a logger', count: 1, lines: [12] },
   ],
-  warnings: [{ line: 4, code: 'COBOL-GOTO', severity: 'warning', message: 'GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break' }],
+  warnings: [{ line: 4, code: 'COBOL-GOTO', severity: 'blocking', message: 'GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break' }],
 };
 
 export const DEMO_PINNED_LINE = 10;

@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "NominaInteres.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -120,17 +120,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 2,
+      "blocking": 0,
       "linesIn": 47,
       "linesOut": 81,
       "statements": 31,
       "statementsTranslated": 31,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 2
     }
   },
   "node": {
     "fileName": "nomina-interes.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -249,17 +250,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 2,
+      "blocking": 0,
       "linesIn": 47,
       "linesOut": 78,
       "statements": 31,
       "statementsTranslated": 31,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 2
     }
   },
   "python": {
     "fileName": "nomina_interes.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -378,17 +380,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 2,
+      "blocking": 0,
       "linesIn": 47,
       "linesOut": 72,
       "statements": 31,
       "statementsTranslated": 31,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 2
     }
   },
   "go": {
     "fileName": "nomina_interes.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -507,17 +510,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 2,
+      "blocking": 0,
       "linesIn": 47,
       "linesOut": 122,
       "statements": 31,
       "statementsTranslated": 31,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 2
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -636,12 +640,13 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 2,
+      "blocking": 0,
       "linesIn": 47,
       "linesOut": 122,
       "statements": 31,
       "statementsTranslated": 31,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 2
     }
   }
 }

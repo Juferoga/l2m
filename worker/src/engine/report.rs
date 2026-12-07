@@ -1,4 +1,4 @@
-use crate::model::{JobMetrics, Report};
+use crate::model::{JobMetrics, Report, Severity};
 
 use super::rules::Tracker;
 
@@ -18,21 +18,39 @@ pub fn coverage(translated: u64, statements: u64) -> f64 {
     (ratio * 10_000.0).round() / 10_000.0
 }
 
+/// Pendientes que cambian el flujo de control del programa.
+pub fn blocking<'a>(severities: impl IntoIterator<Item = &'a Severity>) -> u64 {
+    severities
+        .into_iter()
+        .filter(|severity| severity.is_blocking())
+        .count() as u64
+}
+
+/// Cola del resumen cuando hay pendientes bloqueantes; vacía si no hay.
+pub fn blocking_note(count: u64) -> String {
+    if count == 0 {
+        return String::new();
+    }
+    format!(" ({})", plural(count, "bloqueante", "bloqueantes"))
+}
+
 pub fn build(tracker: Tracker, source: &str, code: &str) -> (Report, JobMetrics) {
     let outcome = tracker.finish();
     let rules = outcome.rules.len() as u64;
     let warnings = outcome.warnings.len() as u64;
+    let blocking = blocking(outcome.warnings.iter().map(|warning| &warning.severity));
     let noun = if outcome.statements == 1 {
         "sentencia traducida"
     } else {
         "sentencias traducidas"
     };
     let summary = format!(
-        "{} de {} {noun}, {}, {}",
+        "{} de {} {noun}, {}, {}{}",
         outcome.translated,
         outcome.statements,
         plural(rules, "regla", "reglas"),
-        plural(warnings, "advertencia", "advertencias")
+        plural(warnings, "advertencia", "advertencias"),
+        blocking_note(blocking)
     );
     let metrics = JobMetrics {
         lines_in: source.lines().count() as u64,
@@ -41,6 +59,7 @@ pub fn build(tracker: Tracker, source: &str, code: &str) -> (Report, JobMetrics)
         statements_translated: outcome.translated,
         rules_applied: rules,
         warnings,
+        blocking,
         coverage: coverage(outcome.translated, outcome.statements),
         ..JobMetrics::default()
     };
@@ -82,9 +101,10 @@ mod tests {
         let (report, metrics) = build(tracker, "", "");
         assert_eq!(metrics.coverage, 0.3333);
         assert_eq!(report.warnings.len(), 2);
+        assert_eq!(metrics.blocking, 2);
         assert_eq!(
             report.summary,
-            "1 de 3 sentencias traducidas, 1 regla, 2 advertencias"
+            "1 de 3 sentencias traducidas, 1 regla, 2 advertencias (2 bloqueantes)"
         );
     }
 }

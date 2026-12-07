@@ -206,8 +206,23 @@ h1 {
 }
 
 .status.failed,
-.status.error {
+.status.error,
+.status.blocking {
   color: var(--mat-sys-error);
+}
+
+.status.blocking {
+  font-weight: 700;
+}
+
+// Aviso de pendientes bloqueantes: el código generado no se comporta igual al original.
+.blocking-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--mat-sys-error);
+  border-radius: var(--mat-sys-corner-small);
+  color: var(--mat-sys-error);
+  font: 500 13px/1.5 var(--mat-sys-body-medium-font);
 }
 
 .status.queued,

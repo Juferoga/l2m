@@ -8,7 +8,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
 import { describeError } from '../../core/errors';
-import { type ProjectFileReport, SOURCE_EXTENSIONS, isTerminal, languageLabel, phaseLabel, statusLabel } from '../../core/models';
+import { type ProjectFileReport, SOURCE_EXTENSIONS, blockingCount, blockingSummary, isTerminal, languageLabel, phaseLabel, statusLabel } from '../../core/models';
 import { poll } from '../../core/polling';
 import { DependencyGraph } from '../../shared/dependency-graph';
 import { type FileFocus, FileBrowser } from '../../shared/file-browser';
@@ -56,6 +56,8 @@ export class ProjectDetail {
   protected readonly perFile = computed(() => this.report()?.perFile ?? []);
   protected readonly selectedReport = computed<ProjectFileReport | null>(() => this.perFile().find((item) => item.path === this.reportPath()) ?? this.perFile()[0] ?? null);
   protected readonly warnings = computed(() => [...(this.report()?.warnings ?? [])].sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line));
+  protected readonly blocking = computed(() => blockingCount(this.report()?.warnings));
+  protected readonly blockingSummary = blockingSummary;
   protected readonly fileWarnings = computed(() => sortWarnings(this.selectedReport()?.warnings ?? []));
   protected readonly entrySource = computed(() => {
     const entry = this.result()?.entrypoint;

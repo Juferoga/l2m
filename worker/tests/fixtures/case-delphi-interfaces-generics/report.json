@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Interfaces.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -141,17 +141,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 157,
       "linesOut": 160,
       "statements": 69,
       "statementsTranslated": 69,
-      "rulesApplied": 6
+      "rulesApplied": 6,
+      "warnings": 0
     }
   },
   "node": {
     "fileName": "interfaces.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -291,17 +292,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 157,
       "linesOut": 159,
       "statements": 69,
       "statementsTranslated": 69,
-      "rulesApplied": 6
+      "rulesApplied": 6,
+      "warnings": 0
     }
   },
   "python": {
     "fileName": "interfaces.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -441,17 +443,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 157,
       "linesOut": 142,
       "statements": 69,
       "statementsTranslated": 69,
-      "rulesApplied": 6
+      "rulesApplied": 6,
+      "warnings": 0
     }
   },
   "go": {
     "fileName": "interfaces.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -591,17 +594,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 157,
       "linesOut": 211,
       "statements": 69,
       "statementsTranslated": 69,
-      "rulesApplied": 6
+      "rulesApplied": 6,
+      "warnings": 0
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -741,12 +745,13 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 157,
       "linesOut": 229,
       "statements": 69,
       "statementsTranslated": 69,
-      "rulesApplied": 6
+      "rulesApplied": 6,
+      "warnings": 0
     }
   }
 }

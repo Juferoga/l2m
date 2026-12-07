@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
-import { type Job, type ReportWarning, statusLabel } from '../core/models';
+import { blockingCount, blockingSummary, type Job, type ReportWarning, statusLabel } from '../core/models';
 import { formatCount, formatMs, formatPercent } from './format';
 
 export interface MetricChip {
@@ -24,7 +24,7 @@ export function metricChips(job: Job | null): MetricChip[] {
 
 export const PENDING_TAB = 1;
 
-const SEVERITY_ORDER: Record<ReportWarning['severity'], number> = { error: 0, warning: 1, info: 2 };
+const SEVERITY_ORDER: Record<ReportWarning['severity'], number> = { blocking: 0, error: 1, warning: 2, info: 3 };
 
 export function sortWarnings<T extends ReportWarning>(warnings: readonly T[]): T[] {
   return [...warnings].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || a.line - b.line);
@@ -44,6 +44,8 @@ export class ReportPanel {
   protected readonly chips = computed(() => metricChips(this.job()));
   protected readonly report = computed(() => this.job()?.result?.report ?? null);
   protected readonly warnings = computed(() => sortWarnings(this.report()?.warnings ?? []));
+  protected readonly blocking = computed(() => blockingCount(this.report()?.warnings));
+  protected readonly blockingSummary = blockingSummary;
   protected readonly tab = linkedSignal({ source: this.report, computation: (report): number => (report?.warnings.length ? PENDING_TAB : 0) });
 
   protected readonly statusLabel = statusLabel;

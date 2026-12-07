@@ -97,6 +97,15 @@ pub enum Severity {
     Info,
     Warning,
     Error,
+    /// Pendiente que cambia el flujo de control: el código generado no se
+    /// comporta igual al original hasta que se resuelva.
+    Blocking,
+}
+
+impl Severity {
+    pub fn is_blocking(self) -> bool {
+        self == Self::Blocking
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -120,6 +129,8 @@ pub struct JobMetrics {
     pub statements_translated: u64,
     pub rules_applied: u64,
     pub warnings: u64,
+    #[serde(default)]
+    pub blocking: u64,
     pub coverage: f64,
 }
 
@@ -258,6 +269,8 @@ pub struct ProjectMetrics {
     pub statements_translated: u64,
     pub rules_applied: u64,
     pub warnings: u64,
+    #[serde(default)]
+    pub blocking: u64,
     pub coverage: f64,
 }
 

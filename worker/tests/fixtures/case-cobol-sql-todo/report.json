@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "SqlTodo.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -60,17 +60,18 @@
     },
     "metrics": {
       "coverage": 0.5,
-      "warnings": 4,
+      "blocking": 0,
       "linesIn": 75,
       "linesOut": 91,
       "statements": 8,
       "statementsTranslated": 4,
-      "rulesApplied": 3
+      "rulesApplied": 3,
+      "warnings": 4
     }
   },
   "node": {
     "fileName": "sql-todo.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -129,17 +130,18 @@
     },
     "metrics": {
       "coverage": 0.5,
-      "warnings": 4,
+      "blocking": 0,
       "linesIn": 75,
       "linesOut": 82,
       "statements": 8,
       "statementsTranslated": 4,
-      "rulesApplied": 3
+      "rulesApplied": 3,
+      "warnings": 4
     }
   },
   "python": {
     "fileName": "sql_todo.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -198,17 +200,18 @@
     },
     "metrics": {
       "coverage": 0.5,
-      "warnings": 4,
+      "blocking": 0,
       "linesIn": 75,
       "linesOut": 81,
       "statements": 8,
       "statementsTranslated": 4,
-      "rulesApplied": 3
+      "rulesApplied": 3,
+      "warnings": 4
     }
   },
   "go": {
     "fileName": "sql_todo.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -267,17 +270,18 @@
     },
     "metrics": {
       "coverage": 0.5,
-      "warnings": 4,
+      "blocking": 0,
       "linesIn": 75,
       "linesOut": 90,
       "statements": 8,
       "statementsTranslated": 4,
-      "rulesApplied": 3
+      "rulesApplied": 3,
+      "warnings": 4
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -336,12 +340,13 @@
     },
     "metrics": {
       "coverage": 0.5,
-      "warnings": 4,
+      "blocking": 0,
       "linesIn": 75,
       "linesOut": 95,
       "statements": 8,
       "statementsTranslated": 4,
-      "rulesApplied": 3
+      "rulesApplied": 3,
+      "warnings": 4
     }
   }
 }

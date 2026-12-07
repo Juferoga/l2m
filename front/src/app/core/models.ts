@@ -1,7 +1,7 @@
 export type SourceLanguage = 'cobol' | 'delphi';
 export type TargetLanguage = 'java' | 'node' | 'python' | 'go' | 'rust';
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
-export type Severity = 'info' | 'warning' | 'error';
+export type Severity = 'info' | 'warning' | 'error' | 'blocking';
 export type Phase = 'lex' | 'parse' | 'transform' | 'generate' | 'report';
 export type Scope = 'mine' | 'all';
 export type Role = 'admin' | 'migrador' | 'auditor';
@@ -30,6 +30,8 @@ export interface JobMetrics {
   statementsTranslated: number;
   rulesApplied: number;
   warnings: number;
+  /** Pendientes bloqueantes; no viene en los reportes anteriores al motor 3.0.9. */
+  blocking?: number;
   coverage: number;
 }
 
@@ -109,6 +111,8 @@ export interface ProjectMetrics {
   statementsTranslated: number;
   rulesApplied: number;
   warnings: number;
+  /** Pendientes bloqueantes; no viene en los reportes anteriores al motor 3.0.9. */
+  blocking?: number;
   coverage: number;
 }
 
@@ -328,11 +332,23 @@ const STATUS_LABELS: Readonly<Record<string, string>> = {
   submitting: 'Enviando',
   polling: 'En curso',
   error: 'Error',
+  blocking: 'Bloqueante',
   warning: 'Advertencia',
   warn: 'Advertencia',
   info: 'Info',
   debug: 'Detalle',
 };
+
+/** Pendientes que cambian el flujo de control del programa migrado. */
+export function blockingCount(warnings: readonly Pick<ReportWarning, 'severity'>[] | null | undefined): number {
+  return (warnings ?? []).filter((warning) => warning.severity === 'blocking').length;
+}
+
+export function blockingSummary(count: number): string {
+  return count === 1
+    ? 'La migración tiene 1 pendiente bloqueante: el código generado no se comporta igual al original.'
+    : `La migración tiene ${count} pendientes bloqueantes: el código generado no se comporta igual al original.`;
+}
 
 export function statusLabel(value: string): string {
   return STATUS_LABELS[value] ?? value;

@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Misc.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -154,25 +154,26 @@
         {
           "line": 77,
           "code": "DELPHI-GOTO",
-          "severity": "warning",
+          "severity": "blocking",
           "message": "goto rompe el flujo estructurado; se dejó como TODO"
         }
       ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias"
+      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.9423,
-      "warnings": 5,
+      "blocking": 1,
       "linesIn": 79,
       "linesOut": 96,
       "statements": 52,
       "statementsTranslated": 49,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 5
     }
   },
   "node": {
     "fileName": "misc.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -325,25 +326,26 @@
         {
           "line": 77,
           "code": "DELPHI-GOTO",
-          "severity": "warning",
+          "severity": "blocking",
           "message": "goto rompe el flujo estructurado; se dejó como TODO"
         }
       ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias"
+      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.9423,
-      "warnings": 5,
+      "blocking": 1,
       "linesIn": 79,
       "linesOut": 88,
       "statements": 52,
       "statementsTranslated": 49,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 5
     }
   },
   "python": {
     "fileName": "misc.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -496,25 +498,26 @@
         {
           "line": 77,
           "code": "DELPHI-GOTO",
-          "severity": "warning",
+          "severity": "blocking",
           "message": "goto rompe el flujo estructurado; se dejó como TODO"
         }
       ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias"
+      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.9423,
-      "warnings": 5,
+      "blocking": 1,
       "linesIn": 79,
       "linesOut": 80,
       "statements": 52,
       "statementsTranslated": 49,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 5
     }
   },
   "go": {
     "fileName": "misc.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -667,25 +670,26 @@
         {
           "line": 77,
           "code": "DELPHI-GOTO",
-          "severity": "warning",
+          "severity": "blocking",
           "message": "goto rompe el flujo estructurado; se dejó como TODO"
         }
       ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias"
+      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.9423,
-      "warnings": 5,
+      "blocking": 1,
       "linesIn": 79,
       "linesOut": 95,
       "statements": 52,
       "statementsTranslated": 49,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 5
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -832,20 +836,21 @@
         {
           "line": 77,
           "code": "DELPHI-GOTO",
-          "severity": "warning",
+          "severity": "blocking",
           "message": "goto rompe el flujo estructurado; se dejó como TODO"
         }
       ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 4 advertencias"
+      "summary": "49 de 52 sentencias traducidas, 9 reglas, 4 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.9423,
-      "warnings": 4,
+      "blocking": 1,
       "linesIn": 79,
       "linesOut": 112,
       "statements": 52,
       "statementsTranslated": 49,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 4
     }
   }
 }

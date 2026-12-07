@@ -56,6 +56,7 @@ const markers: Record<TraceTone, TracedLineMarker> = {
   info: new TracedLineMarker('info'),
   warning: new TracedLineMarker('warning'),
   error: new TracedLineMarker('error'),
+  blocking: new TracedLineMarker('blocking'),
 };
 
 const pinnedLine = Decoration.line({ class: 'cm-trace-pinned' });

@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Cuotas.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -53,17 +53,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 25,
       "linesOut": 28,
       "statements": 5,
       "statementsTranslated": 5,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   },
   "node": {
     "fileName": "cuotas.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -115,17 +116,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 25,
       "linesOut": 21,
       "statements": 5,
       "statementsTranslated": 5,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   },
   "python": {
     "fileName": "cuotas.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -177,17 +179,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 25,
       "linesOut": 24,
       "statements": 5,
       "statementsTranslated": 5,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   },
   "go": {
     "fileName": "cuotas.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -239,17 +242,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 25,
       "linesOut": 56,
       "statements": 5,
       "statementsTranslated": 5,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   },
   "rust": {
     "fileName": "cuotas.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -301,12 +305,13 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 25,
       "linesOut": 52,
       "statements": 5,
       "statementsTranslated": 5,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   }
 }

@@ -13,6 +13,15 @@ describe('reportMarkdown', () => {
     expect(text).toContain('| COBOL-IF | IF / ELSE / END-IF a if/else | 2 | 1, 4 |');
   });
 
+  it('opens with the blocking summary when the migration has blocking items', () => {
+    const job = makeJob();
+    const warnings = [{ line: 4, code: 'COBOL-GOTO', severity: 'blocking' as const, message: 'GO TO sin traducir' }, ...job.result!.report.warnings];
+    const text = reportMarkdown(makeJob({ result: { ...job.result!, report: { ...job.result!.report, warnings } } }));
+    expect(text).toContain('> **La migración tiene 1 pendiente bloqueante: el código generado no se comporta igual al original.**');
+    expect(text).toContain('| 4 | COBOL-GOTO | Bloqueante | GO TO sin traducir |\n| 3 | COBOL-ALTER | Error |');
+    expect(reportMarkdown(makeJob())).not.toContain('bloqueante');
+  });
+
   it('escapes table separators and says when nothing is pending', () => {
     const job = makeJob();
     const report = { ...job.result!.report, warnings: [], rulesApplied: [{ id: 'R', title: 'a | b', count: 1, lines: [1] }] };

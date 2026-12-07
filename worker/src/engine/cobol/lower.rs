@@ -15,6 +15,7 @@ use crate::engine::rules::{Code, Rule, Tracker};
 use crate::engine::{Budget, EngineError};
 use crate::model::SourceLanguage;
 
+mod blocking;
 pub(crate) mod dynamic;
 mod picture;
 
@@ -181,6 +182,7 @@ pub fn lower_with(
             lower.program.pictures.insert(*var, *picture);
         }
     }
+    blocking::loops(&lower.program, &lower.syms, &mut lower.tracker);
     Ok((lower.program, lower.tracker))
 }
 
@@ -1676,6 +1678,10 @@ impl Lower<'_> {
                 ),
             };
             self.tracker.untranslated(code, issue.line, message, 1);
+            if matches!(issue.kind, IssueKind::Declaratives | IssueKind::Unknown) {
+                self.tracker
+                    .escalate(code.id(), issue.line, blocking::UNKNOWN_REASON);
+            }
             self.note(code, issue.line, &issue.text);
         }
     }
@@ -2406,6 +2412,13 @@ impl Lower<'_> {
             Err(Fail::Skip(code, message)) => {
                 self.tracker
                     .untranslated(code, stmt.line, message, stmt.count());
+                if let Some(jump) = blocking::control_flow(stmt) {
+                    self.tracker.escalate(
+                        code.id(),
+                        stmt.line,
+                        &format!("contiene {jump}; {}", blocking::FLOW_REASON),
+                    );
+                }
                 Ok(vec![Stmt::TodoAt(
                     Todo {
                         code: code.id(),

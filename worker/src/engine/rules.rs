@@ -291,7 +291,7 @@ pub const CODES: &[CodeInfo] = &[
         code: Code::CobolGoto,
         id: "COBOL-GOTO",
         source: Cobol,
-        severity: Severity::Warning,
+        severity: Severity::Blocking,
         message: "GO TO no tiene equivalente directo; se deja como TODO y el flujo sigue de largo, así que hay que revisar si corresponde un return o un break",
     },
     CodeInfo {
@@ -368,7 +368,7 @@ pub const CODES: &[CodeInfo] = &[
         code: Code::DelphiGoto,
         id: "DELPHI-GOTO",
         source: Delphi,
-        severity: Severity::Warning,
+        severity: Severity::Blocking,
         message: "goto y label no tienen equivalente directo; no se tradujo",
     },
     CodeInfo {
@@ -509,6 +509,23 @@ impl Tracker {
         }
         let dropped = self.dropped.get_or_insert((code, 0));
         dropped.1 += 1;
+    }
+
+    /// Marca como bloqueante el pendiente `code` de la línea `line`: el
+    /// código generado no se comporta igual al original hasta resolverlo.
+    pub fn escalate(&mut self, code: &str, line: usize, reason: &str) {
+        for warning in &mut self.warnings {
+            if warning.line == line as u64
+                && warning.code == code
+                && !warning.severity.is_blocking()
+            {
+                warning.severity = Severity::Blocking;
+                warning.message = format!(
+                    "{}. Bloqueante: {reason}",
+                    warning.message.trim_end_matches('.')
+                );
+            }
+        }
     }
 
     pub fn forgive(&mut self, code: Code) {

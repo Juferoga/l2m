@@ -11,13 +11,13 @@ export interface LineTrace {
 
 export type TraceIndex = ReadonlyMap<number, LineTrace>;
 
-const SEVERITY_RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
+const SEVERITY_RANK: Record<Severity, number> = { blocking: 0, error: 1, warning: 2, info: 3 };
 
 const isLine = (line: number) => Number.isInteger(line) && line > 0;
 
 export function traceTone(rules: readonly AppliedRule[], warnings: readonly ReportWarning[]): TraceTone {
   const worst = [...warnings].sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])[0]?.severity;
-  if (worst === 'error' || worst === 'warning') return worst;
+  if (worst === 'blocking' || worst === 'error' || worst === 'warning') return worst;
   return rules.length || !worst ? 'rule' : worst;
 }
 

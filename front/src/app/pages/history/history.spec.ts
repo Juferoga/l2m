@@ -17,6 +17,22 @@ describe('History', () => {
     expect(sortJobs([newer, older], { active: 'id', direction: '' }).map((job) => job.id)).toEqual([newer.id, older.id]);
   });
 
+  it('marks migrations with blocking pending items and sorts them first', async () => {
+    const blocked = makeJob({ id: '20261205-00000003', metrics: { ...older.metrics!, warnings: 2, blocking: 1 } });
+    expect(sortJobs([older, blocked], { active: 'warnings', direction: 'desc' }).map((job) => job.id)).toEqual([blocked.id, older.id]);
+
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(History);
+    fixture.detectChanges();
+    http.expectOne('/api/migrations?limit=200').flush([older, blocked]);
+    await fixture.whenStable();
+    const marks = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.status.blocking')];
+    expect(marks.length).toBe(1);
+    expect(marks[0].textContent).toContain('1 bloqueante');
+    expect(marks[0].getAttribute('title')).toBe('La migración tiene 1 pendiente bloqueante: el código generado no se comporta igual al original.');
+  });
+
   it('renders rows and shows the offline state', async () => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     const http = TestBed.inject(HttpTestingController);
