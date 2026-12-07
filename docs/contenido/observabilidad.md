@@ -1,6 +1,6 @@
 # Observabilidad con Grafana Cloud
 
-Métricas, trazas y logs salen hacia Grafana Cloud (plan gratuito) por un solo colector, Grafana Alloy. Se ensayó en el servidor de pruebas con `deployment.environment=pruebas`; Oracle usa la misma configuración con `oracle`.
+Métricas, trazas y logs salen hacia Grafana Cloud (plan gratuito) por un solo colector, Grafana Alloy. Se ensayó en el servidor de pruebas con `deployment.environment=pruebas`; producción, en la VM de Google Cloud, usa la misma configuración con `gcp`.
 
 [![Telemetría hacia Grafana Cloud: fuentes del host Docker, pipeline de Grafana Alloy por señal y backends Tempo, Mimir y Loki](diagramas/observabilidad-telemetria.svg)](diagramas/observabilidad-telemetria.svg)
 
@@ -25,7 +25,7 @@ Credenciales: `GRAFANA_OTLP_ENDPOINT` (termina en `/otlp`), `GRAFANA_INSTANCE_ID
 | `otelcol.processor.transform "privacidad"` | Fija `deployment.environment` y limpia atributos de trazas |
 | `otelcol.processor.batch`, `otelcol.exporter.otlphttp` | Lotes de hasta 10 s, envío con `otelcol.auth.basic` |
 
-Alloy cubre las tres señales en un proceso y habla OTLP de forma nativa. En Oracle tiene 256 MB de límite, frente a 1920 MB de Jaeger, Prometheus y Grafana. La imagen va fijada por versión y digest (`grafana/alloy:v1.22.0@sha256:9acc…3189`) y es multiarquitectura.
+Alloy cubre las tres señales en un proceso y habla OTLP de forma nativa. En la VM (`deploy/vm`) tiene 256 MB de límite, frente a 1920 MB de Jaeger, Prometheus y Grafana. La imagen va fijada por versión y digest (`grafana/alloy:v1.22.0@sha256:9acc…3189`) y es multiarquitectura.
 
 ### Logs desde archivos
 
@@ -73,7 +73,7 @@ El montaje de `/var/lib/docker/containers` sigue: lo necesitan Caddy, MySQL, Val
 
 El front no habla con Grafana Cloud. Manda sus eventos a `POST /api/telemetry` y el API los convierte en métricas de cardinalidad acotada (listas cerradas, máximo 512 combinaciones). El navegador no necesita token y no salen URLs ni IPs.
 
-`service.name` lo fija `OTEL_SERVICE_NAME` en el Compose y, en métricas, el `job_name` del scrape. `deployment.environment` lo pone Alloy desde `L2M_ENVIRONMENT` (`local`, `pruebas`, `oracle`), y en métricas también como etiqueta `deployment_environment` en cada serie, porque Grafana Cloud deja casi todos los atributos de recurso en `target_info`.
+`service.name` lo fija `OTEL_SERVICE_NAME` en el Compose y, en métricas, el `job_name` del scrape. `deployment.environment` lo pone Alloy desde `L2M_ENVIRONMENT` (`local`, `pruebas`, `gcp`; `oracle` es el valor por omisión de `deploy/vm`), y en métricas también como etiqueta `deployment_environment` en cada serie, porque Grafana Cloud deja casi todos los atributos de recurso en `target_info`.
 
 Las métricas llegan sin tipo: `prometheus.relabel` de Alloy 1.22 no pasa los `# TYPE` al receptor OTLP, ni con `honor_metadata`. Todas son gauges `unknown` con su nombre de Prometheus (`migrador_jobs_total`, `http_server_requests_seconds_bucket`). `rate()`, `increase()` y `histogram_quantile()` funcionan igual; solo se pierde el tipo en el explorador. Sin `relabel` se conservarían los tipos, pero no se podrían recortar cubetas y los web vitals solos pasarían de 10 000 series.
 
@@ -98,7 +98,7 @@ Qué queda en Loki:
 | Dato | Tipo en Loki | Valores |
 | --- | --- | --- |
 | `service_name` | etiqueta (índice) | `l2m-api`, `l2m-worker`, `l2m-mysql`, … |
-| `deployment_environment` (`$entorno`) | etiqueta (índice) | `local`, `pruebas`, `oracle` |
+| `deployment_environment` (`$entorno`) | etiqueta (índice) | `local`, `pruebas`, `gcp`, `oracle` |
 | `level` | structured metadata | `debug`, `info`, `warn`, `error`; también `severity_text`, `severity_number` y `detected_level` |
 | `trace_id`, `span_id` | structured metadata | Líneas del API dentro de una petición y del worker mientras procesa un trabajo |
 | `job_id` | structured metadata | Líneas del worker con `fields.job` |
@@ -179,7 +179,7 @@ Sin `cloud`, el API y el worker mandan a Jaeger. Docker Desktop en macOS no expo
 
 En un servidor de pruebas compartido conviene un proyecto Compose propio y un override que publique `alloy` en otro puerto si el 12345 está ocupado. El `.env` (600) lleva las credenciales, `OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318` y `L2M_ENVIRONMENT=pruebas`.
 
-En Oracle, Alloy reemplaza la pila local: [despliegue en Oracle](despliegue-oracle.md#observabilidad).
+En la VM (`deploy/vm`), en Google Cloud o en Oracle, Alloy reemplaza la pila local: [despliegue en Oracle](despliegue-oracle.md#observabilidad) y [despliegue en Google Cloud](despliegue-gcp.md).
 
 ## Verificación
 

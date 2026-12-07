@@ -22,7 +22,7 @@ final class ApiExamples {
             + "\"metrics\":{\"totalMs\":3,\"phasesMs\":{\"lex\":0,\"parse\":1,\"transform\":1,\"generate\":1,"
             + "\"report\":0},\"linesIn\":3,\"linesOut\":3,\"statements\":2,\"statementsTranslated\":2,"
             + "\"rulesApplied\":2,\"warnings\":0,\"coverage\":1.0},"
-            + "\"result\":{\"engineVersion\":\"3.0.5\",\"fileName\":\"Valida.java\","
+            + "\"result\":{\"engineVersion\":\"3.0.8\",\"fileName\":\"Valida.java\","
             + "\"code\":\"if (amount > 0) {\\n    approve();\\n}\","
             + "\"report\":{\"rulesApplied\":[{\"id\":\"COBOL-IF\",\"title\":\"IF / ELSE / END-IF a if/else\","
             + "\"count\":1,\"lines\":[1]}],\"warnings\":[],"
@@ -57,7 +57,7 @@ final class ApiExamples {
     static final String ME = "{\"user\":\"ana@ejemplo.test\",\"role\":\"migrador\",\"authenticated\":true,"
             + "\"displayName\":\"Ana\"}";
 
-    static final String RULES = "{\"engineVersion\":\"3.0.5\","
+    static final String RULES = "{\"engineVersion\":\"3.0.8\","
             + "\"rules\":[{\"id\":\"COBOL-IF\",\"sourceLanguage\":\"cobol\","
             + "\"title\":\"IF / ELSE / END-IF a if/else\","
             + "\"description\":\"Condicionales con ELSE opcional y END-IF\","
