@@ -168,6 +168,7 @@ El login no es una frontera de seguridad: con registro abierto, autenticado solo
 - `scope=all` exige `auditor` o `admin` y usa métodos de repositorio separados, nunca un `owner` nulo.
 - `MIGRADOR_DEFAULT_ROLE=auditor` deja entrar a mirar sin crear. `admin` no puede ser el rol por defecto.
 - Sesión de 8 h, scopes mínimos, `--trusted-proxy-ip` y `--whitelist-domain`.
+- Los scopes son solo `openid email profile`. La URL de login lleva además `access_type=offline`, que no es un scope: el proveedor `google` de oauth2-proxy lo pone siempre en su URL por omisión para recibir un refresh token. Se deja porque `L2M_ID_TOKEN=true` lo necesita: el ID token de Google vence a la hora y la cookie dura 8 h, y con `OAUTH2_PROXY_COOKIE_REFRESH` oauth2-proxy lo renueva con ese refresh token; sin él, el API respondería 401 a la hora de entrar ([token firmado del proxy](autenticacion.md#token-firmado-del-proxy)). El refresh token viaja cifrado dentro de la cookie de sesión con `OAUTH2_PROXY_COOKIE_SECRET`, no se guarda en el servidor y `--pass-access-token=false` no lo reenvía.
 - `last_seen_at` se escribe como máximo cada 5 minutos y la caché de roles tiene tope de 10 000.
 
 Si aparece abuso: cerrar el registro por dominio o lista de correos, rol por defecto `auditor`, y cupo diario por dueño. Hoy una cuenta se bloquea bajándola a `auditor`.
