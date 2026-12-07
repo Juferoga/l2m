@@ -39,6 +39,7 @@ func mainLogic() {
 	}
 	if big.NewInt(wsBalance).Cmp(big.NewInt(0)) < 0 {
 		// TODO(legacy2modern): COBOL-GOTO (linea 28) GO TO ERROR-EXIT
+		//   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
 	}
 	wsMonthTotal[wsIndex-1] = fitPic(big.NewInt(wsBalance), 9, false)
 	log.Printf("SALDO CUENTA %s: %s", fmtPic(big.NewInt(int64(wsAccountId)), 8, 0, false), fmtPic(big.NewInt(wsBalance), 9, 2, true))

@@ -292,7 +292,7 @@ pub const CODES: &[CodeInfo] = &[
         id: "COBOL-GOTO",
         source: Cobol,
         severity: Severity::Warning,
-        message: "GO TO no tiene equivalente directo; se dejó como comentario TODO",
+        message: "GO TO no tiene equivalente directo; se deja como TODO y el flujo sigue de largo, así que hay que revisar si corresponde un return o un break",
     },
     CodeInfo {
         code: Code::CobolRedefines,

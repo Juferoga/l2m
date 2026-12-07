@@ -779,6 +779,23 @@ fn source_lines(text: &str) -> Vec<String> {
 }
 
 pub fn todo_lines(todo: &super::ir::Todo, line: Option<usize>) -> Vec<String> {
+    let mut out = todo_body(todo, line);
+    if let Some(hint) = todo_hint(todo.code) {
+        out.push(format!("  {hint}"));
+    }
+    out
+}
+
+fn todo_hint(code: &str) -> Option<&'static str> {
+    match code {
+        "COBOL-GOTO" => {
+            Some("sin el salto, el flujo sigue de largo; revisar si corresponde return o break")
+        }
+        _ => None,
+    }
+}
+
+fn todo_body(todo: &super::ir::Todo, line: Option<usize>) -> Vec<String> {
     let mut header = format!("TODO(legacy2modern): {}", todo.code);
     if let Some(line) = line {
         header.push_str(&format!(" (linea {line})"));

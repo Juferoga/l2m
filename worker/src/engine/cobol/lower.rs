@@ -2664,7 +2664,7 @@ impl Lower<'_> {
             }
             StmtKind::GoTo => skip(
                 Code::CobolGoto,
-                "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control",
+                "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break",
             ),
             StmtKind::Set {
                 targets,

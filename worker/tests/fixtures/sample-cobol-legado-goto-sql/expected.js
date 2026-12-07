@@ -30,6 +30,7 @@ async function mainLogic() {
   }
   if (wsBalance < 0n) {
     // TODO(legacy2modern): COBOL-GOTO (linea 28) GO TO ERROR-EXIT
+    //   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
   }
   wsMonthTotal[wsIndex - 1] = fitPic(wsBalance, 9);
   logger.info(`SALDO CUENTA ${fmtPic(wsAccountId, 8, 0)}: ${fmtPic(wsBalance, 9, 2, true)}`);

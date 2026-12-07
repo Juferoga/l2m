@@ -99,7 +99,7 @@
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         },
         {
           "line": 32,
@@ -114,7 +114,7 @@
       "coverage": 0.7,
       "warnings": 6,
       "linesIn": 37,
-      "linesOut": 161,
+      "linesOut": 162,
       "statements": 20,
       "statementsTranslated": 14,
       "rulesApplied": 7
@@ -220,7 +220,7 @@
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         },
         {
           "line": 32,
@@ -235,7 +235,7 @@
       "coverage": 0.7,
       "warnings": 6,
       "linesIn": 37,
-      "linesOut": 138,
+      "linesOut": 139,
       "statements": 20,
       "statementsTranslated": 14,
       "rulesApplied": 7
@@ -341,7 +341,7 @@
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         },
         {
           "line": 32,
@@ -356,7 +356,7 @@
       "coverage": 0.7,
       "warnings": 6,
       "linesIn": 37,
-      "linesOut": 148,
+      "linesOut": 149,
       "statements": 20,
       "statementsTranslated": 14,
       "rulesApplied": 7
@@ -462,7 +462,7 @@
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         },
         {
           "line": 32,
@@ -477,7 +477,7 @@
       "coverage": 0.7,
       "warnings": 6,
       "linesIn": 37,
-      "linesOut": 202,
+      "linesOut": 203,
       "statements": 20,
       "statementsTranslated": 14,
       "rulesApplied": 7
@@ -583,7 +583,7 @@
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         },
         {
           "line": 32,
@@ -598,7 +598,7 @@
       "coverage": 0.7,
       "warnings": 6,
       "linesIn": 37,
-      "linesOut": 235,
+      "linesOut": 236,
       "statements": 20,
       "statementsTranslated": 14,
       "rulesApplied": 7
