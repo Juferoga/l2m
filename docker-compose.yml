@@ -23,7 +23,7 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
     volumes:
-      - ./observability/local/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/local/${L2M_PROMETHEUS_CONFIG:-prometheus.yml}:/etc/prometheus/prometheus.yml:ro
       - ./observability/local/alertas.yml:/etc/prometheus/alertas.yml:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
