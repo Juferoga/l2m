@@ -51,6 +51,29 @@ Licencias verificadas con `gh api repos/<r> --jq .license.spdx_id`. SHA completo
 
 proleap-tests aporta 759 de los 1016 archivos COBOL, y es material de pruebas de un parser, no código de negocio. Por eso conviene leer los resultados por repositorio.
 
+### Corpus ampliado por nivel
+
+Código que el motor nunca vio, agrupado por dificultad (campo `nivel` del manifiesto). Se miden aparte de los siete repos de arriba para que la serie histórica siga siendo comparable: en `progreso.json` van en `reposAmpliados`. Varios son GPL o AGPL: solo se descargan y se miden en el servidor de pruebas, no se redistribuyen y no pueden entrar al catálogo de la app.
+
+| Nivel | Nombre | Repositorio | Licencia | Lenguaje | Qué se usa | Proyectos |
+| --- | --- | --- | --- | --- | --- | --- |
+| normal | bank-of-z | IBM/Bank-of-Z | Apache-2.0 | COBOL | `src/` (CICS, IMS, batch y API) | 4 |
+| normal | cash-account-cobol | IBMStockTrader/cash-account-cobol | Apache-2.0 | COBOL | `COBOL/` (CICS) | 1 |
+| normal | core-banking-system | fzn0x/core-banking-system | MIT | COBOL | Todo | 1 |
+| normal | cob-simpleinventory | arctic-stoat/cob-simpleinventory | MIT | COBOL | Todo | 1 |
+| normal | heidisql | HeidiSQL/HeidiSQL | GPL-2.0 | Delphi | `source/` y `components/` | 3 |
+| raro | cobol-on-wheelchair | azac/cobol-on-wheelchair | MIT | COBOL | Todo (framework web en COBOL) | 1 |
+| raro | tictactobol | ShaunLawrie/TicTacTOBOL | MIT | COBOL | Todo | 0 |
+| raro | transgui | transmission-remote-gui/transgui | GPL-2.0 | Free Pascal (Lazarus) | Todo | 1 |
+| loco | cisp | lauryndbrown/Cisp | MIT | COBOL | Intérprete de Lisp | 1 |
+| loco | cbi | shamrice/cbi | GPL-3.0 | COBOL | Intérprete de BASIC, `source/` | 1 |
+| loco | cobol-brainfuck | mikebharris/COBOL-brainfuck | GPL-3.0 | COBOL | Intérprete de Brainfuck | 0 |
+| loco | cobol-roguelike | shamrice/COBOL-Roguelike | GPL-3.0 | COBOL | `src/` (motor, editor y creador de ítems) | 3 |
+| loco | kam-remake | Kromster80/kam_remake | AGPL-3.0 | Delphi | `src/` | 2 |
+| loco | fpps4 | red-prig/fpPS4 | LGPL-2.1 | Free Pascal | Todo | 2 |
+
+En los repos de Lazarus y Free Pascal solo se toman `.pas`, `.dpr` e `.inc`, igual que en Delphi; los `.lpr` y `.pp` quedan fuera.
+
 ## Resultados por repositorio
 
 Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, último registro. Archivo suelto, destino `java`; los estados son iguales en los cinco destinos porque lo que falla, falla en el lexer o el parser.
