@@ -28,6 +28,7 @@ pub enum Rule {
     CobolString,
     DelphiUnit,
     CobolSql,
+    CobolFile,
 }
 
 pub struct RuleInfo {
@@ -234,6 +235,14 @@ pub const RULES: &[RuleInfo] = &[
         description: "SELECT INTO de una fila, INSERT, UPDATE, DELETE, COMMIT, ROLLBACK y cursores (DECLARE, OPEN, FETCH INTO, CLOSE) se traducen a consultas con parámetros posicionales (?), nunca concatenando texto: JdbcTemplate inyectado en Java, un objeto db con query(sql, params) en Node, DB-API en Python, database/sql en Go y un trait Db propio en Rust. Las variables host :X pasan como parámetros en orden y los valores leídos se asignan con el decimal exacto. SQLCODE (y SQLSTATE si el programa lo usa) es una variable del programa: 0 si hubo fila, 100 si no la hubo o si UPDATE o DELETE no tocaron filas, negativo ante un error. Un indicador :X:IND recibe -1 si la columna es NULL. WHENEVER, SQL dinámico e INCLUDE de miembros quedan como TODO con la sentencia completa; INCLUDE SQLCA se ignora con un warning.",
         example: "IDENTIFICATION DIVISION.\nPROGRAM-ID. CLIENTES.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n    EXEC SQL INCLUDE SQLCA END-EXEC.\n01  WS-ID       PIC 9(6) VALUE 1001.\n01  WS-NOMBRE   PIC X(20).\n01  WS-SALDO    PIC S9(7)V99.\nPROCEDURE DIVISION.\n    EXEC SQL\n        SELECT NOMBRE, SALDO\n          INTO :WS-NOMBRE, :WS-SALDO\n          FROM CLIENTES\n         WHERE ID = :WS-ID\n    END-EXEC\n    IF SQLCODE = 100\n        DISPLAY \"NO EXISTE\"\n    ELSE\n        ADD 10 TO WS-SALDO\n        EXEC SQL\n            UPDATE CLIENTES SET SALDO = :WS-SALDO\n             WHERE ID = :WS-ID\n        END-EXEC\n        EXEC SQL COMMIT END-EXEC\n    END-IF\n    STOP RUN.",
     },
+    RuleInfo {
+        rule: Rule::CobolFile,
+        id: "COBOL-FILE",
+        source: Cobol,
+        title: "Archivos LINE SEQUENTIAL a E/S de texto",
+        description: "SELECT ... ASSIGN TO (literal o campo) con ORGANIZATION IS LINE SEQUENTIAL y FILE STATUS, el FD con sus registros de nivel 01 (campos alfanuméricos, numéricos DISPLAY con signo incrustado y FILLER), OPEN INPUT, OUTPUT y EXTEND, READ [INTO] con AT END y NOT AT END, WRITE [FROM] con BEFORE o AFTER ADVANCING y CLOSE se traducen a funciones de E/S de texto de la biblioteca estándar de cada destino, con la semántica de GnuCOBOL 3.2: al leer se quita el salto de línea (y un \\r final), el registro se rellena con espacios y una línea más larga que el registro se parte en varios registros con estado 06; al escribir se quitan los espacios finales y se agrega un salto de línea. FILE STATUS toma los códigos de GnuCOBOL: 00, 05 (OPTIONAL que no existe), 06, 10 (fin de archivo), 30, 35 (no existe), 37 (sin permiso), 41, 42, 46, 47 y 48. Sin FILE STATUS, un error termina el programa como lo hace GnuCOBOL. La ruta es la del ASSIGN, relativa al directorio de trabajo; si no tiene separadores de directorio, las variables de entorno DD_nombre o dd_nombre la reemplazan. INDEXED, RELATIVE, el secuencial de registros fijos, I-O, REWRITE, DELETE, START, acceso RANDOM o DYNAMIC, LINAGE, SORT y registros con OCCURS, REDEFINES o campos COMP quedan como TODO con el motivo.",
+        example: "IDENTIFICATION DIVISION.\nPROGRAM-ID. COPIA.\nENVIRONMENT DIVISION.\nINPUT-OUTPUT SECTION.\nFILE-CONTROL.\n    SELECT ENTRADA ASSIGN TO \"entrada.txt\"\n        ORGANIZATION IS LINE SEQUENTIAL\n        FILE STATUS IS WS-ESTADO.\n    SELECT SALIDA ASSIGN TO \"salida.txt\"\n        ORGANIZATION IS LINE SEQUENTIAL.\nDATA DIVISION.\nFILE SECTION.\nFD  ENTRADA.\n01  REG-ENTRADA.\n    05  CODIGO      PIC X(4).\n    05  MONTO       PIC 9(5)V99.\nFD  SALIDA.\n01  REG-SALIDA      PIC X(40).\nWORKING-STORAGE SECTION.\n01  WS-ESTADO       PIC XX.\n01  WS-FIN          PIC X VALUE \"N\".\n01  WS-TOTAL        PIC 9(7)V99 VALUE 0.\nPROCEDURE DIVISION.\n    OPEN INPUT ENTRADA OUTPUT SALIDA\n    IF WS-ESTADO NOT = \"00\"\n        DISPLAY \"NO SE PUDO ABRIR: \" WS-ESTADO\n        STOP RUN\n    END-IF\n    PERFORM UNTIL WS-FIN = \"S\"\n        READ ENTRADA\n            AT END MOVE \"S\" TO WS-FIN\n            NOT AT END\n                ADD MONTO TO WS-TOTAL\n                WRITE REG-SALIDA FROM CODIGO\n        END-READ\n    END-PERFORM\n    CLOSE ENTRADA SALIDA\n    DISPLAY \"TOTAL: \" WS-TOTAL\n    STOP RUN.",
+    },
 ];
 
 impl Rule {
@@ -320,7 +329,7 @@ pub const CODES: &[CodeInfo] = &[
         id: "COBOL-FILE-IO",
         source: Cobol,
         severity: Severity::Warning,
-        message: "Manejo de archivos (FD, OPEN, READ, WRITE, CLOSE) no se traduce",
+        message: "Archivo o sentencia de E/S fuera de lo soportado (solo LINE SEQUENTIAL con OPEN, READ, WRITE y CLOSE); no se traduce",
     },
     CodeInfo {
         code: Code::CobolOccurs,

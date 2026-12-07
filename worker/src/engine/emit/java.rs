@@ -13,15 +13,21 @@ use crate::engine::ir::{
 };
 use crate::engine::names::pascal;
 
+mod archivos;
 mod sql;
 
+use archivos::{FILE_HELPERS, RECORD_HELPERS};
 use sql::{SQL_CURSORS, SQL_HELPERS};
 
 pub(crate) fn reserved() -> &'static [&'static str] {
     static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     WORDS.get_or_init(|| {
         super::harvest(
-            concat!(include_str!("java.rs"), include_str!("java/sql.rs")),
+            concat!(
+                include_str!("java.rs"),
+                include_str!("java/sql.rs"),
+                include_str!("java/archivos.rs")
+            ),
             RESERVED,
             &[
                 "private static BigDecimal ",
@@ -45,7 +51,8 @@ const RESERVED: &str = "
     RoundingMode MathContext Locale Arrays System Integer Long Double Object main equals
     hashCode toString getClass notify notifyAll wait clone finalize jdbcTemplate sqlCursors
     sqlResult SqlResult sqlQuery sqlUpdate sqlCommand sqlOpen sqlFetch sqlClose sqlFailure
-    sqlRow sqlDecimal sqlInt sqlLong sqlText
+    sqlRow sqlDecimal sqlInt sqlLong sqlText CobFile cobFiles filePath fileStatus fileOpen
+    fileClose fileRead fileRecord fileWrite recNum recDigits Map HashMap
 ";
 
 const P_OR: u8 = 3;
@@ -192,6 +199,8 @@ enum Helper {
     TestNumVal,
     Sql,
     SqlCursors,
+    Files,
+    Records,
 }
 
 struct Java<'a> {
@@ -300,6 +309,16 @@ impl Java<'_> {
                     self.imports.insert("java.util.List");
                     self.imports.insert("java.util.Iterator");
                     self.w.source(SQL_CURSORS);
+                }
+                Helper::Files => {
+                    self.imports.insert("java.util.HashMap");
+                    self.imports.insert("java.util.Map");
+                    self.w.source(FILE_HELPERS);
+                }
+                Helper::Records => {
+                    self.imports.insert("java.math.BigDecimal");
+                    self.imports.insert("java.math.RoundingMode");
+                    self.w.source(RECORD_HELPERS);
                 }
                 Helper::FitPicture => {
                     self.imports.insert("java.math.BigDecimal");
@@ -1534,6 +1553,66 @@ impl Java<'_> {
                         value,
                         atom(picture.digits.to_string()),
                         atom(picture.scale.to_string()),
+                        atom(picture.signed.to_string()),
+                    ],
+                )
+            }
+            Builtin::FileOpen(mode) => {
+                self.helpers.insert(Helper::Files);
+                let codes = vec![
+                    self.expr(first),
+                    self.as_text(&args[1]),
+                    atom(quote(mode.letter(), true)),
+                    self.expr(&args[2]),
+                    self.expr(&args[3]),
+                ];
+                call("fileOpen", codes)
+            }
+            Builtin::FileClose | Builtin::FileRecord => {
+                self.helpers.insert(Helper::Files);
+                let codes = args.iter().map(|arg| self.expr(arg)).collect();
+                let name = if builtin == Builtin::FileClose {
+                    "fileClose"
+                } else {
+                    "fileRecord"
+                };
+                call(name, codes)
+            }
+            Builtin::FileRead => {
+                self.helpers.insert(Helper::Files);
+                let codes = vec![
+                    self.expr(first),
+                    self.coerce(&args[1], &Type::Int, Round::Truncate),
+                    self.expr(&args[2]),
+                    self.expr(&args[3]),
+                ];
+                call("fileRead", codes)
+            }
+            Builtin::FileWrite => {
+                self.helpers.insert(Helper::Files);
+                let codes = vec![
+                    self.expr(first),
+                    self.as_text(&args[1]),
+                    self.coerce(&args[2], &Type::Int, Round::Truncate),
+                    self.coerce(&args[3], &Type::Int, Round::Truncate),
+                    self.expr(&args[4]),
+                ];
+                call("fileWrite", codes)
+            }
+            Builtin::RecordNum(picture) => {
+                self.helpers.insert(Helper::Records);
+                let text = self.expr(first);
+                call("recNum", vec![text, atom(picture.scale.to_string())])
+            }
+            Builtin::RecordDigits(picture) => {
+                self.helpers.insert(Helper::Records);
+                let value = self.dec(first);
+                call(
+                    "recDigits",
+                    vec![
+                        value,
+                        atom(picture.scale.to_string()),
+                        atom((picture.digits + picture.scale).to_string()),
                         atom(picture.signed.to_string()),
                     ],
                 )

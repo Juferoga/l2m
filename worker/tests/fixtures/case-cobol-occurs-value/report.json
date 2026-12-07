@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Semana.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -73,17 +73,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 1,
+      "blocking": 0,
       "linesIn": 24,
       "linesOut": 62,
       "statements": 14,
       "statementsTranslated": 14,
-      "rulesApplied": 6
+      "rulesApplied": 6,
+      "warnings": 1
     }
   },
   "node": {
     "fileName": "semana.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -155,17 +156,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 1,
+      "blocking": 0,
       "linesIn": 24,
       "linesOut": 45,
       "statements": 14,
       "statementsTranslated": 14,
-      "rulesApplied": 6
+      "rulesApplied": 6,
+      "warnings": 1
     }
   },
   "python": {
     "fileName": "semana.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -237,17 +239,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 1,
+      "blocking": 0,
       "linesIn": 24,
       "linesOut": 42,
       "statements": 14,
       "statementsTranslated": 14,
-      "rulesApplied": 6
+      "rulesApplied": 6,
+      "warnings": 1
     }
   },
   "go": {
     "fileName": "semana.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -319,17 +322,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 1,
+      "blocking": 0,
       "linesIn": 24,
       "linesOut": 77,
       "statements": 14,
       "statementsTranslated": 14,
-      "rulesApplied": 6
+      "rulesApplied": 6,
+      "warnings": 1
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -401,12 +405,13 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 1,
+      "blocking": 0,
       "linesIn": 24,
       "linesOut": 66,
       "statements": 14,
       "statementsTranslated": 14,
-      "rulesApplied": 6
+      "rulesApplied": 6,
+      "warnings": 1
     }
   }
 }

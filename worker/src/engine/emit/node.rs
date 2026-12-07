@@ -12,18 +12,24 @@ use super::{
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Expr, Label, MethodKind, Picture, Place, Program, ProgramKind, Round,
-    RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, has_cursor, has_sql, negate,
+    RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, has_cursor, has_files, has_sql, negate,
 };
 
+mod archivos;
 mod sql;
 
+use archivos::{FILE_HELPERS, RECORD_HELPERS};
 use sql::{SQL_CURSORS, SQL_HELPERS};
 
 pub(crate) fn reserved() -> &'static [&'static str] {
     static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     WORDS.get_or_init(|| {
         super::harvest(
-            concat!(include_str!("node.rs"), include_str!("node/sql.rs")),
+            concat!(
+                include_str!("node.rs"),
+                include_str!("node/sql.rs"),
+                include_str!("node/archivos.rs")
+            ),
             RESERVED,
             &["function "],
             &[],
@@ -39,7 +45,8 @@ const RESERVED: &str = "
     package protected interface private public arguments eval undefined NaN Infinity db
     useDb sqlCursors sqlResult sqlQuery sqlUpdate sqlCommand sqlOpen sqlFetch sqlClose
     sqlFailure sqlScaled sqlInt sqlText logger console process Math Number String Array
-    Object pathToFileURL main
+    Object pathToFileURL main nodeFs cobFiles filePath fileStatus fileOpen fileClose fileRead
+    fileRecord fileWrite recNum recDigits
 ";
 
 const P_OR: u8 = 3;
@@ -237,6 +244,8 @@ enum Helper {
     TestNumVal,
     Sql,
     SqlCursors,
+    Files,
+    Records,
 }
 
 struct Node<'a> {
@@ -290,6 +299,9 @@ pub fn generate(program: &Program, fragment: bool) -> String {
                 ));
             }
         }
+        if has_files(program) {
+            generator.w.line("import * as nodeFs from \"node:fs\";");
+        }
         if !library {
             generator
                 .w
@@ -338,6 +350,8 @@ impl Node<'_> {
                 Helper::TestNumVal => TEST_NUMVAL,
                 Helper::Sql => SQL_HELPERS,
                 Helper::SqlCursors => SQL_CURSORS,
+                Helper::Files => FILE_HELPERS,
+                Helper::Records => RECORD_HELPERS,
             });
         }
     }
@@ -1339,6 +1353,54 @@ impl Node<'_> {
                     args.push(atom("true"));
                 }
                 call("fmtPic", args)
+            }
+            Builtin::FileOpen(mode) => {
+                self.helpers.insert(Helper::Files);
+                let codes = vec![
+                    self.plain(first),
+                    self.coerce(&args[1], &Type::Str, Round::Truncate),
+                    atom(quote(mode.letter(), false)),
+                    self.plain(&args[2]),
+                    self.plain(&args[3]),
+                ];
+                call("fileOpen", codes)
+            }
+            Builtin::FileClose | Builtin::FileRecord | Builtin::FileRead => {
+                self.helpers.insert(Helper::Files);
+                let codes = args.iter().map(|arg| self.plain(arg)).collect();
+                let name = match builtin {
+                    Builtin::FileClose => "fileClose",
+                    Builtin::FileRead => "fileRead",
+                    _ => "fileRecord",
+                };
+                call(name, codes)
+            }
+            Builtin::FileWrite => {
+                self.helpers.insert(Helper::Files);
+                let codes = vec![
+                    self.plain(first),
+                    self.coerce(&args[1], &Type::Str, Round::Truncate),
+                    self.coerce(&args[2], &Type::Int, Round::Truncate),
+                    self.coerce(&args[3], &Type::Int, Round::Truncate),
+                    self.plain(&args[4]),
+                ];
+                call("fileWrite", codes)
+            }
+            Builtin::RecordNum(_) => {
+                self.helpers.insert(Helper::Records);
+                call("recNum", vec![self.plain(first)])
+            }
+            Builtin::RecordDigits(picture) => {
+                self.helpers.insert(Helper::Records);
+                let value = self.at_scale(first, picture.scale, Round::Truncate);
+                call(
+                    "recDigits",
+                    vec![
+                        value,
+                        atom((picture.digits + picture.scale).to_string()),
+                        atom(picture.signed.to_string()),
+                    ],
+                )
             }
             Builtin::Pad(width) => {
                 let cut = method(

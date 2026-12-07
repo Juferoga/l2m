@@ -3,8 +3,8 @@ import { pathToFileURL } from "node:url";
 const logger = console;
 
 // TODO(legacy2modern): COBOL-REDEFINES (linea 15) 01 WS-BALANCE-TEXT REDEFINES WS-BALANCE PIC X(11).
-// TODO(legacy2modern): COBOL-FILE-IO (linea 9) FD CLIENTES.
 // TODO(legacy2modern): COBOL-COPY (linea 12) COPY PARAMETROS.
+// TODO(legacy2modern): COBOL-FILE-IO (linea 9) FD CLIENTES.
 
 let regCliente = "                                                                                ";
 let wsAccountId = 12345678;

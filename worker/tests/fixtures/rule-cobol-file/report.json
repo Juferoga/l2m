@@ -1,0 +1,497 @@
+{
+  "java": {
+    "fileName": "Copia.java",
+    "engineVersion": "3.0.9",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            25
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            26,
+            38
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            31,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            33
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            15,
+            16,
+            18,
+            20,
+            21,
+            22
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 2,
+          "lines": [
+            27,
+            39
+          ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "count": 8,
+          "lines": [
+            6,
+            9,
+            13,
+            17,
+            24,
+            30,
+            34,
+            37
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "23 de 23 sentencias traducidas, 8 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 39,
+      "linesOut": 302,
+      "statements": 23,
+      "statementsTranslated": 23,
+      "rulesApplied": 8,
+      "warnings": 0
+    }
+  },
+  "node": {
+    "fileName": "copia.mjs",
+    "engineVersion": "3.0.9",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            25
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            26,
+            38
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            31,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            33
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            15,
+            16,
+            18,
+            20,
+            21,
+            22
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 2,
+          "lines": [
+            27,
+            39
+          ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "count": 8,
+          "lines": [
+            6,
+            9,
+            13,
+            17,
+            24,
+            30,
+            34,
+            37
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "23 de 23 sentencias traducidas, 8 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 39,
+      "linesOut": 238,
+      "statements": 23,
+      "statementsTranslated": 23,
+      "rulesApplied": 8,
+      "warnings": 0
+    }
+  },
+  "python": {
+    "fileName": "copia.py",
+    "engineVersion": "3.0.9",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            25
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            26,
+            38
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            31,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            33
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            15,
+            16,
+            18,
+            20,
+            21,
+            22
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 2,
+          "lines": [
+            27,
+            39
+          ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "count": 8,
+          "lines": [
+            6,
+            9,
+            13,
+            17,
+            24,
+            30,
+            34,
+            37
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "23 de 23 sentencias traducidas, 8 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 39,
+      "linesOut": 211,
+      "statements": 23,
+      "statementsTranslated": 23,
+      "rulesApplied": 8,
+      "warnings": 0
+    }
+  },
+  "go": {
+    "fileName": "copia.go",
+    "engineVersion": "3.0.9",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            25
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            26,
+            38
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            31,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            33
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            15,
+            16,
+            18,
+            20,
+            21,
+            22
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 2,
+          "lines": [
+            27,
+            39
+          ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "count": 8,
+          "lines": [
+            6,
+            9,
+            13,
+            17,
+            24,
+            30,
+            34,
+            37
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "23 de 23 sentencias traducidas, 8 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 39,
+      "linesOut": 331,
+      "statements": 23,
+      "statementsTranslated": 23,
+      "rulesApplied": 8,
+      "warnings": 0
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.0.9",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            25
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            26,
+            38
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 2,
+          "lines": [
+            31,
+            34
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 1,
+          "lines": [
+            33
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            29
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 6,
+          "lines": [
+            15,
+            16,
+            18,
+            20,
+            21,
+            22
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 2,
+          "lines": [
+            27,
+            39
+          ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "count": 8,
+          "lines": [
+            6,
+            9,
+            13,
+            17,
+            24,
+            30,
+            34,
+            37
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "23 de 23 sentencias traducidas, 8 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 39,
+      "linesOut": 344,
+      "statements": 23,
+      "statementsTranslated": 23,
+      "rulesApplied": 8,
+      "warnings": 0
+    }
+  }
+}

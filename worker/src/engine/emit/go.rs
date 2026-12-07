@@ -15,7 +15,10 @@ use crate::engine::ir::{
 };
 use crate::engine::names::snake;
 
+mod archivos;
 mod sql;
+
+use archivos::{FILE_HELPERS, RECORD_HELPERS};
 
 use sql::{SQL_CURSORS, SQL_HELPERS};
 
@@ -23,7 +26,11 @@ pub(crate) fn reserved() -> &'static [&'static str] {
     static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     WORDS.get_or_init(|| {
         super::harvest(
-            concat!(include_str!("go.rs"), include_str!("go/sql.rs")),
+            concat!(
+                include_str!("go.rs"),
+                include_str!("go/sql.rs"),
+                include_str!("go/archivos.rs")
+            ),
             RESERVED,
             &["\"func ", "open(\"func "],
             &["imports.insert(\""],
@@ -40,7 +47,8 @@ const RESERVED: &str = "
     float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr
     true false iota nil append cap clear close complex copy delete imag len make max min new
     panic print println real recover any fmt log math os strconv strings main atoi atof
-    isNumeric init
+    isNumeric init bufio errors io cobFile cobFiles filePath fileStatus fileFailure fileOpen
+    fileClose fileRead fileRecord fileWrite recNum recDigits big
 ";
 
 const P_OR: u8 = 1;
@@ -79,6 +87,8 @@ enum Helper {
     TestNumVal,
     Sql,
     SqlCursors,
+    Files,
+    Records,
 }
 
 const NUMVAL: &str = "func numval(text string, scale int) *big.Int {
@@ -960,6 +970,17 @@ impl Go<'_> {
                     self.w.source(SQL_HELPERS);
                 }
                 Helper::SqlCursors => self.w.source(SQL_CURSORS),
+                Helper::Files => {
+                    for import in ["bufio", "errors", "fmt", "io", "os", "strings"] {
+                        self.imports.insert(import);
+                    }
+                    self.w.source(FILE_HELPERS);
+                }
+                Helper::Records => {
+                    self.imports.insert("math/big");
+                    self.imports.insert("strings");
+                    self.w.source(RECORD_HELPERS);
+                }
                 Helper::CurrentDate => {
                     self.imports.insert("time");
                     self.imports.insert("fmt");
@@ -2080,6 +2101,50 @@ impl Go<'_> {
                         value,
                         atom(picture.digits.to_string()),
                         atom(picture.scale.to_string()),
+                        atom(picture.signed.to_string()),
+                    ],
+                )
+            }
+            Builtin::FileOpen(mode) => {
+                self.use_helper(Helper::Files);
+                let codes = vec![
+                    self.plain(first),
+                    self.coerce(&args[1], &Type::Str, Round::Truncate),
+                    atom(quote(mode.letter(), false)),
+                    self.plain(&args[2]),
+                    self.plain(&args[3]),
+                ];
+                call("fileOpen", codes)
+            }
+            Builtin::FileClose | Builtin::FileRecord | Builtin::FileRead | Builtin::FileWrite => {
+                self.use_helper(Helper::Files);
+                let codes = args
+                    .iter()
+                    .map(|arg| match arg.ty(self.program) {
+                        Type::Str | Type::Bool => self.plain(arg),
+                        _ => self.coerce(arg, &Type::Int, Round::Truncate),
+                    })
+                    .collect();
+                let name = match builtin {
+                    Builtin::FileClose => "fileClose",
+                    Builtin::FileRead => "fileRead",
+                    Builtin::FileWrite => "fileWrite",
+                    _ => "fileRecord",
+                };
+                call(name, codes)
+            }
+            Builtin::RecordNum(_) => {
+                self.use_helper(Helper::Records);
+                call("recNum", vec![self.plain(first)])
+            }
+            Builtin::RecordDigits(picture) => {
+                self.use_helper(Helper::Records);
+                let value = self.at_scale(first, picture.scale, Round::Truncate);
+                call(
+                    "recDigits",
+                    vec![
+                        value,
+                        atom((picture.digits + picture.scale).to_string()),
                         atom(picture.signed.to_string()),
                     ],
                 )

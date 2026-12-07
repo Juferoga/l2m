@@ -1,0 +1,6 @@
+ESTADO 00
+LEIDO [uno       ] 00
+LEIDO [dos largo ] 06
+LEIDO [xx        ] 00
+FIN 10 03
+libcob: error: file does not exist (status = 35) for file FALTA
