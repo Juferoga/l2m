@@ -21,8 +21,21 @@ variable "private_subnet_ids" {
   type = list(string)
 }
 
-variable "public_subnet_ids" {
+variable "private_route_table_ids" {
   type = list(string)
+}
+
+variable "alb_certificate_arn" {
+  type = string
+}
+
+variable "api_origin_domain" {
+  type = string
+}
+
+variable "api_egress_cidrs" {
+  type    = list(string)
+  default = []
 }
 
 variable "image_tag" {
