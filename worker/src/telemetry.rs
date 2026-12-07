@@ -1,18 +1,27 @@
 use std::collections::HashMap;
+use std::fmt::Debug;
 use std::sync::LazyLock;
 use std::time::{Instant, SystemTime};
 
+use opentelemetry::logs::{AnyValue, LogRecord, Logger, LoggerProvider, Severity};
 use opentelemetry::propagation::TextMapPropagator;
-use opentelemetry::trace::{Span, Status, TraceContextExt, Tracer};
+use opentelemetry::trace::{Span, SpanId, Status, TraceContextExt, TraceFlags, TraceId, Tracer};
 use opentelemetry::{Context, KeyValue, global};
 use opentelemetry_otlp::WithExportConfig;
 use opentelemetry_sdk::Resource;
+use opentelemetry_sdk::logs::SdkLoggerProvider;
 use opentelemetry_sdk::propagation::TraceContextPropagator;
 use opentelemetry_sdk::trace::SdkTracerProvider;
 use prometheus::{
     Encoder, Histogram, HistogramOpts, HistogramVec, IntCounterVec, IntGauge, Opts, Registry,
     TextEncoder,
 };
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id};
+use tracing::{Event, Level, Subscriber};
+use tracing_subscriber::Layer;
+use tracing_subscriber::layer;
+use tracing_subscriber::registry::LookupSpan;
 
 use crate::config::Config;
 
@@ -167,6 +176,16 @@ impl Metrics {
 
 pub static METRICS: LazyLock<Metrics> = LazyLock::new(Metrics::new);
 
+fn resource(config: &Config) -> Resource {
+    Resource::builder()
+        .with_service_name(config.service_name.clone())
+        .with_attribute(KeyValue::new(
+            "deployment.environment",
+            config.environment.clone(),
+        ))
+        .build()
+}
+
 pub fn start_tracing(config: &Config) -> Option<SdkTracerProvider> {
     global::set_text_map_propagator(TraceContextPropagator::new());
     let endpoint = config.otlp_endpoint.as_ref()?;
@@ -175,19 +194,165 @@ pub fn start_tracing(config: &Config) -> Option<SdkTracerProvider> {
         .with_endpoint(format!("{}/v1/traces", endpoint.trim_end_matches('/')))
         .build()
         .ok()?;
-    let resource = Resource::builder()
-        .with_service_name(config.service_name.clone())
-        .with_attribute(KeyValue::new(
-            "deployment.environment",
-            config.environment.clone(),
-        ))
-        .build();
     let provider = SdkTracerProvider::builder()
         .with_batch_exporter(exporter)
-        .with_resource(resource)
+        .with_resource(resource(config))
         .build();
     global::set_tracer_provider(provider.clone());
     Some(provider)
+}
+
+pub fn logs_otlp_enabled() -> bool {
+    std::env::var("L2M_LOGS_OTLP").is_ok_and(|value| value.trim().eq_ignore_ascii_case("true"))
+}
+
+pub fn start_logs(config: &Config) -> Option<SdkLoggerProvider> {
+    if !logs_otlp_enabled() {
+        return None;
+    }
+    let endpoint = config.otlp_endpoint.as_ref()?;
+    let exporter = opentelemetry_otlp::LogExporter::builder()
+        .with_http()
+        .with_endpoint(format!("{}/v1/logs", endpoint.trim_end_matches('/')))
+        .build()
+        .ok()?;
+    Some(
+        SdkLoggerProvider::builder()
+            .with_batch_exporter(exporter)
+            .with_resource(resource(config))
+            .build(),
+    )
+}
+
+pub fn otlp_logs<P: LoggerProvider>(provider: &P) -> OtlpLogs<P::Logger> {
+    OtlpLogs {
+        logger: provider.logger("migrador-worker"),
+    }
+}
+
+pub struct OtlpLogs<L> {
+    logger: L,
+}
+
+struct Ids(TraceId, SpanId);
+
+#[derive(Default)]
+struct IdFields {
+    trace_id: Option<TraceId>,
+    span_id: Option<SpanId>,
+}
+
+impl Visit for IdFields {
+    fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
+        let text = format!("{value:?}");
+        match field.name() {
+            "trace_id" => self.trace_id = TraceId::from_hex(&text).ok(),
+            "span_id" => self.span_id = SpanId::from_hex(&text).ok(),
+            _ => {}
+        }
+    }
+}
+
+struct Fields<'a, R> {
+    record: &'a mut R,
+}
+
+impl<R: LogRecord> Fields<'_, R> {
+    fn put(&mut self, field: &Field, value: AnyValue) {
+        if field.name() == "message" {
+            self.record.set_body(value);
+        } else {
+            self.record.add_attribute(field.name(), value);
+        }
+    }
+}
+
+impl<R: LogRecord> Visit for Fields<'_, R> {
+    fn record_str(&mut self, field: &Field, value: &str) {
+        self.put(field, AnyValue::from(value.to_string()));
+    }
+
+    fn record_i64(&mut self, field: &Field, value: i64) {
+        self.put(field, AnyValue::from(value));
+    }
+
+    fn record_u64(&mut self, field: &Field, value: u64) {
+        self.put(
+            field,
+            AnyValue::from(i64::try_from(value).unwrap_or(i64::MAX)),
+        );
+    }
+
+    fn record_f64(&mut self, field: &Field, value: f64) {
+        self.put(field, AnyValue::from(value));
+    }
+
+    fn record_bool(&mut self, field: &Field, value: bool) {
+        self.put(field, AnyValue::from(value));
+    }
+
+    fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
+        self.put(field, AnyValue::from(format!("{value:?}")));
+    }
+}
+
+fn severity(level: &Level) -> (Severity, &'static str) {
+    match *level {
+        Level::ERROR => (Severity::Error, "ERROR"),
+        Level::WARN => (Severity::Warn, "WARN"),
+        Level::INFO => (Severity::Info, "INFO"),
+        Level::DEBUG => (Severity::Debug, "DEBUG"),
+        Level::TRACE => (Severity::Trace, "TRACE"),
+    }
+}
+
+fn own_noise(target: &str) -> bool {
+    ["opentelemetry", "reqwest", "hyper", "h2"]
+        .iter()
+        .any(|prefix| target.starts_with(prefix))
+}
+
+impl<S, L> Layer<S> for OtlpLogs<L>
+where
+    S: Subscriber + for<'a> LookupSpan<'a>,
+    L: Logger + Send + Sync + 'static,
+{
+    fn on_new_span(&self, attrs: &Attributes<'_>, id: &Id, ctx: layer::Context<'_, S>) {
+        let mut fields = IdFields::default();
+        attrs.record(&mut fields);
+        if let (Some(trace_id), Some(span_id), Some(span)) =
+            (fields.trace_id, fields.span_id, ctx.span(id))
+        {
+            span.extensions_mut().insert(Ids(trace_id, span_id));
+        }
+    }
+
+    fn on_event(&self, event: &Event<'_>, ctx: layer::Context<'_, S>) {
+        let metadata = event.metadata();
+        if own_noise(metadata.target()) {
+            return;
+        }
+        let mut record = self.logger.create_log_record();
+        let (number, text) = severity(metadata.level());
+        record.set_severity_number(number);
+        record.set_severity_text(text);
+        record.set_target(metadata.target().to_string());
+        let now = SystemTime::now();
+        record.set_timestamp(now);
+        record.set_observed_timestamp(now);
+        event.record(&mut Fields {
+            record: &mut record,
+        });
+        let ids = ctx.event_scope(event).and_then(|scope| {
+            scope
+                .into_iter()
+                .find_map(|span| span.extensions().get::<Ids>().map(|ids| (ids.0, ids.1)))
+        });
+        if let Some((trace_id, span_id)) = ids {
+            record.set_trace_context(trace_id, span_id, Some(TraceFlags::SAMPLED));
+        }
+        self.logger.emit(record);
+    }
 }
 
 pub fn extract_parent(traceparent: Option<&str>) -> Context {
@@ -260,7 +425,11 @@ mod tests {
         SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState,
     };
 
-    use super::{METRICS, log_span};
+    use opentelemetry::logs::{AnyValue, Severity};
+    use opentelemetry_sdk::logs::{InMemoryLogExporter, SdkLoggerProvider};
+    use tracing_subscriber::layer::SubscriberExt;
+
+    use super::{METRICS, log_span, otlp_logs};
 
     #[derive(Clone, Default)]
     struct Buffer(Arc<Mutex<Vec<u8>>>);
@@ -312,6 +481,73 @@ mod tests {
         let line = logged(&Context::new());
         assert!(line.contains("traducción terminada"), "{line}");
         assert!(!line.contains("trace_id"), "{line}");
+    }
+
+    #[test]
+    fn otlp_logs_carry_the_trace_ids_and_fields() {
+        let exporter = InMemoryLogExporter::default();
+        let provider = SdkLoggerProvider::builder()
+            .with_simple_exporter(exporter.clone())
+            .build();
+        let cx = Context::new().with_remote_span_context(SpanContext::new(
+            TraceId::from_hex("0af7651916cd43dd8448eb211c80319c").unwrap(),
+            SpanId::from_hex("b7ad6b7169203331").unwrap(),
+            TraceFlags::SAMPLED,
+            true,
+            TraceState::default(),
+        ));
+        let subscriber = tracing_subscriber::registry().with(otlp_logs(&provider));
+        tracing::subscriber::with_default(subscriber, || {
+            let _entered = log_span(&cx).entered();
+            tracing::warn!(
+                job = "20261206-0123456789abcdef",
+                ms = 12u64,
+                "traducción terminada"
+            );
+            tracing::debug!(target: "opentelemetry_sdk", "ruido propio");
+        });
+        let logs = exporter.get_emitted_logs().unwrap();
+        assert_eq!(logs.len(), 1);
+        let record = &logs[0].record;
+        let ids = record.trace_context().unwrap();
+        assert_eq!(ids.trace_id.to_string(), "0af7651916cd43dd8448eb211c80319c");
+        assert_eq!(ids.span_id.to_string(), "b7ad6b7169203331");
+        assert_eq!(record.severity_number(), Some(Severity::Warn));
+        assert_eq!(
+            record.body(),
+            Some(&AnyValue::from("traducción terminada".to_string()))
+        );
+        let attributes: Vec<String> = record
+            .attributes_iter()
+            .map(|(key, value)| format!("{key}={value:?}"))
+            .collect();
+        assert!(
+            attributes
+                .iter()
+                .any(|a| a.starts_with("job=") && a.contains("20261206-0123456789abcdef")),
+            "{attributes:?}"
+        );
+        assert!(
+            attributes.iter().any(|a| a.starts_with("ms=")),
+            "{attributes:?}"
+        );
+    }
+
+    #[test]
+    fn otlp_logs_without_context_have_no_ids() {
+        let exporter = InMemoryLogExporter::default();
+        let provider = SdkLoggerProvider::builder()
+            .with_simple_exporter(exporter.clone())
+            .build();
+        let subscriber = tracing_subscriber::registry().with(otlp_logs(&provider));
+        tracing::subscriber::with_default(subscriber, || {
+            let _entered = log_span(&Context::new()).entered();
+            tracing::info!("worker listo");
+        });
+        let logs = exporter.get_emitted_logs().unwrap();
+        assert_eq!(logs.len(), 1);
+        assert!(logs[0].record.trace_context().is_none());
+        assert_eq!(logs[0].record.severity_number(), Some(Severity::Info));
     }
 
     #[test]
