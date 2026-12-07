@@ -1455,6 +1455,16 @@
         "Desplegar por tag mutable (latest o vX)"
       ],
       "razon": "Un tag se puede reasignar y suplantar una imagen; el digest es inmutable y la firma liga la imagen al workflow del repo desde un tag protegido. Con pull, GitHub no guarda credenciales de la nube"
+    },
+    {
+      "fecha": "2026-12-06",
+      "tema": "Escaneo de imágenes en CI",
+      "eleccion": "Job imagen que construye sin publicar la imagen de cada componente que cambió y la escanea con Trivy, que falla ante HIGH o CRITICAL con versión corregida; SARIF a code scanning en push. cargo audit en el job worker",
+      "alternativas": [
+        "Solo SARIF en code scanning, sin bloquear",
+        "Bloquear toda HIGH y CRITICAL, también sin arreglo"
+      ],
+      "razon": "Lo que tiene versión corregida se arregla en el mismo PR; lo que no la tiene no depende del repo y solo dejaría el CI rojo, así que queda visible en code scanning sin bloquear"
     }
   ]
 }
