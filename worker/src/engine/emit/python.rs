@@ -319,7 +319,8 @@ impl Python<'_> {
         };
         match &var.ty {
             Type::Array(inner, size) => {
-                format!("[{}] * {size}", self.coerce(init, inner, Round::Truncate).print())
+                let value = self.coerce(init, inner, Round::Truncate).print();
+                format!("[{value}] * {size}")
             }
             ty => self.coerce(init, ty, Round::Truncate).print(),
         }
