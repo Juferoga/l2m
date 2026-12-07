@@ -97,3 +97,19 @@ fn delphi_conditional_directives_take_one_branch() {
         messages(&result)
     );
 }
+
+#[test]
+fn cobol_source_format_free_directive_keeps_the_whole_program() {
+    let code = "       >>SOURCE FORMAT FREE\nIDENTIFICATION DIVISION.\nPROGRAM-ID. VENTAS.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 WS-I PIC 9(2) VALUE ZERO.\n01 WS-TOTAL PIC 9(5) VALUE ZERO.\n01 WS-TABLA.\n   05 WS-MONTO PIC 9(3) OCCURS 3 TIMES.\n01 WS-ESTADO PIC X VALUE 'N'.\n   88 ESTADO-LISTO VALUE 'S'.\nPROCEDURE DIVISION.\nPRINCIPAL.\n    MOVE 10 TO WS-MONTO(1)\n    MOVE 20 TO WS-MONTO(2)\n    MOVE 30 TO WS-MONTO(3)\n    PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 3\n        ADD WS-MONTO(WS-I) TO WS-TOTAL\n    END-PERFORM\n    SET ESTADO-LISTO TO TRUE\n    IF ESTADO-LISTO\n        DISPLAY \"TOTAL: \" WS-TOTAL\n    END-IF\n    STOP RUN.\n";
+    let result = run(SourceLanguage::Cobol, code);
+    assert!(!result.code.contains("TODO"), "{}", result.code);
+    assert!(
+        result.report.warnings.is_empty(),
+        "{:?}",
+        messages(&result)
+    );
+    for name in ["ws_monto", "ws_total", "TOTAL: "] {
+        assert!(result.code.contains(name), "{}", result.code);
+    }
+    assert!(!result.code.contains("def data_division"), "{}", result.code);
+}
