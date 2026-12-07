@@ -211,6 +211,20 @@ resource "aws_wafv2_web_acl" "edge" {
   }
 }
 
+resource "aws_cloudfront_vpc_origin" "api" {
+  vpc_origin_endpoint_config {
+    name                   = "${local.name}-api"
+    arn                    = aws_lb.api.arn
+    http_port              = 80
+    https_port             = 443
+    origin_protocol_policy = "https-only"
+    origin_ssl_protocols {
+      items    = ["TLSv1.2"]
+      quantity = 1
+    }
+  }
+}
+
 resource "aws_cloudfront_distribution" "this" {
   enabled             = true
   web_acl_id          = aws_wafv2_web_acl.edge.arn
@@ -225,16 +239,13 @@ resource "aws_cloudfront_distribution" "this" {
 
   origin {
     origin_id   = "api"
-    domain_name = aws_lb.api.dns_name
+    domain_name = var.api_origin_domain
     custom_header {
       name  = "X-Origin-Verify"
       value = var.origin_verify_header
     }
-    custom_origin_config {
-      http_port              = 80
-      https_port             = 443
-      origin_protocol_policy = "http-only"
-      origin_ssl_protocols   = ["TLSv1.2"]
+    vpc_origin_config {
+      vpc_origin_id = aws_cloudfront_vpc_origin.api.id
     }
   }
 

@@ -1,7 +1,9 @@
 environment          = "qa"
 vpc_id               = "vpc-xxxxxxxx"
 private_subnet_ids   = ["subnet-aaaa", "subnet-bbbb"]
-public_subnet_ids    = ["subnet-cccc", "subnet-dddd"]
+private_route_table_ids = ["rtb-aaaa", "rtb-bbbb"]
+alb_certificate_arn     = "arn:aws:acm:us-east-1:123456789012:certificate/xxxxxxxx"
+api_origin_domain       = "origen-api.example.com"
 origin_verify_header = "cambia-esto-por-un-valor-aleatorio"
 aurora_instances     = 1
 aurora_max_acu       = 4

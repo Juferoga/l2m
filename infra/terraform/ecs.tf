@@ -18,8 +18,8 @@ resource "aws_security_group" "alb" {
   name   = "${local.name}-alb"
   vpc_id = var.vpc_id
   ingress {
-    from_port       = 80
-    to_port         = 80
+    from_port       = 443
+    to_port         = 443
     protocol        = "tcp"
     prefix_list_ids = [data.aws_ec2_managed_prefix_list.cloudfront.id]
   }
@@ -41,10 +41,20 @@ resource "aws_security_group" "api" {
     security_groups = [aws_security_group.alb.id]
   }
   egress {
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    from_port       = 443
+    to_port         = 443
+    protocol        = "tcp"
+    security_groups = [aws_security_group.endpoints.id]
+    prefix_list_ids = [aws_vpc_endpoint.s3.prefix_list_id]
+  }
+  dynamic "egress" {
+    for_each = length(var.api_egress_cidrs) > 0 ? [1] : []
+    content {
+      from_port   = 443
+      to_port     = 443
+      protocol    = "tcp"
+      cidr_blocks = var.api_egress_cidrs
+    }
   }
   egress {
     from_port   = 3306
@@ -64,10 +74,11 @@ resource "aws_security_group" "worker" {
   name   = "${local.name}-worker"
   vpc_id = var.vpc_id
   egress {
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    from_port       = 443
+    to_port         = 443
+    protocol        = "tcp"
+    security_groups = [aws_security_group.endpoints.id]
+    prefix_list_ids = [aws_vpc_endpoint.s3.prefix_list_id]
   }
   egress {
     from_port   = 3306
@@ -86,7 +97,8 @@ resource "aws_security_group" "worker" {
 resource "aws_lb" "api" {
   name                       = "${local.name}-api"
   load_balancer_type         = "application"
-  subnets                    = var.public_subnet_ids
+  internal                   = true
+  subnets                    = var.private_subnet_ids
   security_groups            = [aws_security_group.alb.id]
   drop_invalid_header_fields = true
 }
@@ -107,10 +119,12 @@ resource "aws_lb_target_group" "api" {
   }
 }
 
-resource "aws_lb_listener" "http" {
+resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.api.arn
-  port              = 80
-  protocol          = "HTTP"
+  port              = 443
+  protocol          = "HTTPS"
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  certificate_arn   = var.alb_certificate_arn
   default_action {
     type = "fixed-response"
     fixed_response {
@@ -122,7 +136,7 @@ resource "aws_lb_listener" "http" {
 }
 
 resource "aws_lb_listener_rule" "from_cloudfront" {
-  listener_arn = aws_lb_listener.http.arn
+  listener_arn = aws_lb_listener.https.arn
   priority     = 10
   condition {
     http_header {
@@ -137,7 +151,7 @@ resource "aws_lb_listener_rule" "from_cloudfront" {
 }
 
 locals {
-  adot_image = "public.ecr.aws/aws-observability/aws-otel-collector:v0.43.3"
+  adot_image = "${split("/", aws_ecr_repository.api.repository_url)[0]}/${aws_ecr_pull_through_cache_rule.ecr_public.ecr_repository_prefix}/aws-observability/aws-otel-collector:v0.43.3"
 
   adot = {
     for component, scrape in {
