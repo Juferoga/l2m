@@ -9,7 +9,7 @@ Legacy2Modern recibe código de terceros, lo guarda y devuelve código nuevo. La
 | Suplantación | Usar el sistema sin autorización o como otro usuario | oauth2-proxy con Google delante de todo; el API solo cree `Remote-User` si viene del proxy; roles | Implementado en Oracle; falta en el Terraform de AWS |
 | Manipulación | Alterar jobs o resultados en la base o la caché | Base y Valkey en red interna, Valkey con contraseña, claves de caché por SHA-256 | Falta ACL por usuario en Valkey |
 | Repudio | No saber quién envió qué | Cada job guarda dueño, `trace_id`, fecha y eventos; cambios de rol auditados | Sin proxy todos son `anonymous` |
-| Fuga de información | Código en errores, logs o caché; leer jobs ajenos (IDOR) | Errores sin eco, logs sin contenido, filtro por dueño en SQL, ids de 64 bits | Sin cifrado en reposo on-premise ni retención |
+| Fuga de información | Código en errores, logs o caché; leer jobs ajenos (IDOR) | Errores sin eco, logs sin contenido, filtro por dueño en SQL, ids de 64 bits, retención de 30 días | Sin cifrado en reposo on-premise |
 | Denegación de servicio | Entradas que cuelgan el parser, ráfagas, zips maliciosos | Límites de tamaño, líneas, anidamiento y tiempo; rate limit; DLQ; WAF; lector de zip acotado | Implementado |
 | Elevación de privilegios | Que el código enviado se ejecute en el servidor | El motor no ejecuta; contenedores sin root, de solo lectura, sin capabilities ni salida a internet | Implementado |
 
@@ -22,7 +22,7 @@ Legacy2Modern recibe código de terceros, lo guarda y devuelve código nuevo. La
 | R5 | Cadena de suministro | Lockfiles, imágenes fijadas, runner propio |
 | R6 | Secretos | Variables de entorno, generados al preparar, Secrets Manager |
 | R7 | XSS | CodeMirror, escape de Angular, cabeceras |
-| R8 | Privacidad del código | TLS, cifrado en AWS, TTL de caché |
+| R8 | Privacidad del código | TLS, cifrado en AWS, TTL de caché, retención de jobs |
 | R9 | Zip malicioso | Lectura en memoria con conteo real de bytes |
 | R10 | Login abierto | Aislamiento en servidor, cupo por dueño, rol por defecto configurable |
 | R11 | Descifrado futuro | TLS híbrido post-cuántico |
@@ -102,7 +102,17 @@ Pendiente: CSP del front. `script-src 'self'` hoy rompe la carga de estilos porq
 
 El código legado lleva lógica de negocio y a veces datos reales, y queda en la base, la caché y los respaldos. Hay TLS en el borde, a Aurora (`sslMode=REQUIRED`) y a ElastiCache (`rediss://`). En AWS, Aurora y ElastiCache cifran en reposo. La caché de resultados expira a los 7 días y la de jobs a las 24 h. El código no aparece en logs ni en trazas, y el motor no hace llamadas externas.
 
-Pendiente: no hay política de retención; los jobs se guardan indefinidamente. Faltan cifrado en reposo on-premise, TLS entre servicios dentro de la red Docker y una opción de "no guardar".
+### Retención de jobs
+
+El API borra los jobs terminados (`done` o `failed`, incluidos los que el worker mandó a la DLQ, que quedan en `failed`) cuyo `finished_at` tiene más de `MIGRADOR_RETENCION_DIAS` días, 30 por defecto. Con cada job se van su código (`source_code` o `files_json`), su resultado (`result_json`), sus eventos de `migration_event`, su fila de `job_outbox`, su llave de idempotencia y su detalle cacheado en Valkey. Un job `queued` o `running` nunca se toca, por viejo que sea.
+
+Quien no quiera que su código quede guardado envía `retain: false` (JSON en `POST /api/migrations`, campo de texto en `POST /api/projects`). El job se procesa igual y se borra cuando lleva `MIGRADOR_RETENCION_EFIMERA_HORAS` horas terminado, 24 por defecto, tiempo para ver y descargar el resultado. El worker lee el código de la base, así que no se puede evitar guardarlo mientras se procesa.
+
+La purga corre en un hilo del API cada `MIGRADOR_RETENCION_INTERVALO_MIN` minutos. Trabaja en lotes de `MIGRADOR_RETENCION_LOTE` jobs, cada uno en su propia transacción corta: bloquea los candidatos con `FOR UPDATE SKIP LOCKED`, los borra solo si siguen terminados y luego borra lo que cuelga de ellos. Por pasada hace como mucho `MIGRADOR_RETENCION_MAX_LOTES` lotes; lo que sobre queda para la siguiente. Varias réplicas del API pueden correrla a la vez sin pisarse. Cada pasada que borra algo deja una línea `Retencion de jobs: N migraciones y M proyectos purgados` y suma a `migrador_retention_purged_total{kind}`; los fallos de base suman a `migrador_retention_errors_total` y se reintentan en la siguiente pasada. `MIGRADOR_RETENCION_ACTIVA=false` o `MIGRADOR_RETENCION_DIAS=0` la apagan y los jobs se guardan sin límite.
+
+La purga no toca la auditoría. Los eventos `user_registered` y `role_changed` son líneas de log con el correo en HMAC (ver [R13](#r13-telemetría-hacia-grafana-cloud)) y viven en Loki con su propia retención; `app_user` no se borra; la línea de la purga solo lleva conteos, ni ids ni dueños. Tampoco toca la caché de resultados por contenido (`migrador:result:*`), que vence sola a los 7 días, ni los respaldos de la base, que guardan copias hasta que rotan.
+
+Pendiente: cifrado en reposo on-premise, TLS entre servicios dentro de la red Docker y la casilla de "no guardar" en el front.
 
 ## R9. Subida de proyectos en zip
 

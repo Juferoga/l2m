@@ -26,6 +26,13 @@ class MigrationRequestValidatorTest {
     }
 
     @Test
+    void retainIsKeptByDefaultAndCanBeTurnedOff() {
+        assertTrue(validator.validate(new MigrationRequest("cobol", "java", "DISPLAY A.", null)).kept());
+        assertTrue(validator.validate(new MigrationRequest("cobol", "java", "DISPLAY A.", null, true)).kept());
+        assertFalse(validator.validate(new MigrationRequest("cobol", "java", "DISPLAY A.", null, false)).kept());
+    }
+
+    @Test
     void blankFileNameBecomesNull() {
         assertNull(validator.validate(new MigrationRequest("delphi", "go", "begin end.", "   ")).fileName());
     }

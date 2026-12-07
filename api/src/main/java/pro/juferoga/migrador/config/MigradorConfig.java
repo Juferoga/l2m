@@ -96,6 +96,30 @@ public interface MigradorConfig {
     @WithDefault("300")
     long touchInterval();
 
+    @WithName("retention.enabled")
+    @WithDefault("true")
+    boolean retentionEnabled();
+
+    @WithName("retention.days")
+    @WithDefault("30")
+    int retentionDays();
+
+    @WithName("retention.ephemeral-hours")
+    @WithDefault("24")
+    int retentionEphemeralHours();
+
+    @WithName("retention.batch-size")
+    @WithDefault("500")
+    int retentionBatchSize();
+
+    @WithName("retention.max-batches")
+    @WithDefault("20")
+    int retentionMaxBatches();
+
+    @WithName("retention.interval-minutes")
+    @WithDefault("60")
+    long retentionIntervalMinutes();
+
     @WithName("audit.hash-key")
     Optional<String> auditHashKey();
 }

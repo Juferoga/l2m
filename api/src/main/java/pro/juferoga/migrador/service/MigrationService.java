@@ -96,14 +96,14 @@ public class MigrationService {
         if (cached.isPresent()) {
             job = new Job(id, now, now, now, now, JobStatus.DONE.value(), info, request.code(),
                     cached.get().metrics(), cached.get().result(), null, traceId, true, null);
-            repository.insert(job, owner, List.of(new JobEvent(id, now, null, "info",
+            repository.insert(job, owner, request.kept(), List.of(new JobEvent(id, now, null, "info",
                     "Resultado servido desde la cache del motor", 0)), null, claim);
             cache.delete(CacheKeys.SUMMARY);
             cache.delete(CacheKeys.summary(owner));
         } else {
             job = new Job(id, now, now, null, null, JobStatus.QUEUED.value(), info, request.code(),
                     initialMetrics(lines), null, null, traceId, false, null);
-            repository.insert(job, owner, List.of(new JobEvent(id, now, null, "info",
+            repository.insert(job, owner, request.kept(), List.of(new JobEvent(id, now, null, "info",
                     "Migracion encolada (" + request.sourceLanguage() + " -> " + request.targetLanguage() + ")",
                     null)), OutboxMessage.file(id, TraceContext.currentTraceparent().orElse(null)), claim);
             outbox.wake();

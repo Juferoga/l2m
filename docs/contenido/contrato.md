@@ -63,10 +63,11 @@ Siempre `ErrorResponse { error, message, details[] }`, sin eco del código recib
 | `GET /api/migrations?limit&offset&status&scope` | `Job[]` sin `sourceCode` ni `events` |
 | `GET /api/migrations/{id}?scope` | `Job` completo; 404 |
 
-Entrada `MigrationRequest { sourceLanguage, targetLanguage, code, fileName? }`. El API valida y el worker vuelve a validar:
+Entrada `MigrationRequest { sourceLanguage, targetLanguage, code, fileName?, retain? }`. El API valida y el worker vuelve a validar:
 
 - `code` no vacío, máximo 64 KiB en UTF-8 y 5000 líneas, sin caracteres de control salvo tab, `\n`, `\r` y `\f`, sin bidi (U+202A a U+202E, U+2066 a U+2069).
 - `fileName` opcional, hasta 100 caracteres, `^[A-Za-z0-9._-]+$`.
+- `retain` opcional, `true` por defecto. Con `false` el job se borra a las `MIGRADOR_RETENCION_EFIMERA_HORAS` de terminar en vez de a los `MIGRADOR_RETENCION_DIAS`. Ver [retención](seguridad.md#retención-de-jobs).
 
 ```json
 {
@@ -124,7 +125,7 @@ La llave vale por dueño y vence a las 24 h. Se guarda en la misma transacción 
 | `GET /api/projects/{id}/download?scope` | `application/zip`, `Content-Disposition: attachment; filename="<projectName>-<target>.zip"`; 409 si no está `done` |
 | `GET /api/samples/projects` | `[{ id, sourceLanguage, title, files: [{ path, content }] }]` |
 
-Entrada `multipart/form-data`: `sourceLanguage`, `targetLanguage`, `projectName?` (`^[A-Za-z0-9._-]{1,60}$`) y uno de `file` (zip) o `sampleId`. Ambos o ninguno es 400 `validation_error`; un `sampleId` desconocido, 400 `sample_not_found`; el `sourceLanguage` debe coincidir con el del ejemplo. Sin `projectName` se usa el id del ejemplo.
+Entrada `multipart/form-data`: `sourceLanguage`, `targetLanguage`, `projectName?` (`^[A-Za-z0-9._-]{1,60}$`), `retain?` (`true` \| `false`, igual que en migraciones) y uno de `file` (zip) o `sampleId`. Ambos o ninguno es 400 `validation_error`; un `sampleId` desconocido, 400 `sample_not_found`; el `sourceLanguage` debe coincidir con el del ejemplo. Sin `projectName` se usa el id del ejemplo.
 
 El API valida y extrae el zip en memoria; el worker nunca lo ve y nada del zip se ejecuta.
 
@@ -311,16 +312,16 @@ Fuente editable: [`modelo-datos.drawio`](diagramas/modelo-datos.drawio).
 
 | Tabla | Columnas clave |
 | --- | --- |
-| `migration_job` | `id`, `status`, `source_language`, `target_language`, `file_name`, `code_sha256`, `source_code` MEDIUMTEXT, `metrics_json`, `result_json`, `error`, `trace_id`, `cache_hit`, `owner`, `lease_owner`, `lease_until`, `runs`, fechas. Índices `(created_at)`, `(status, created_at)`, `(owner, created_at)`, `(owner, status, created_at)` |
+| `migration_job` | `id`, `status`, `source_language`, `target_language`, `file_name`, `code_sha256`, `source_code` MEDIUMTEXT, `metrics_json`, `result_json`, `error`, `trace_id`, `cache_hit`, `owner`, `lease_owner`, `lease_until`, `runs`, `retain`, fechas. Índices `(created_at)`, `(status, created_at)`, `(status, finished_at)`, `(owner, created_at)`, `(owner, status, created_at)` |
 | `project_job` | Igual, con `project_name`, `archive_sha256`, `files_json` y `result_json` LONGTEXT |
 | `migration_event` | `job_id`, `ts`, `phase`, `level`, `message` (2000), `duration_ms`. Índice `(job_id, id)` |
 | `job_outbox` | `job_id` único, `kind` (`file` \| `project`), `traceparent`, `available_at`, `attempts`, `publications`, `sent_at`, `stream_id`, `last_error` |
-| `idempotency_key` | PK `(owner, idem_key)`, `request_sha256`, `job_id`, `kind`, `expires_at` |
+| `idempotency_key` | PK `(owner, idem_key)`, `request_sha256`, `job_id`, `kind`, `expires_at`. Índice `(job_id)` |
 | `app_user` | PK `email` (minúsculas, collation binaria), `display_name`, `role`, `last_seen_at`, `updated_by` (`registro`, `ADMIN_EMAILS` o el admin) |
 | `mail_outbox` | `event_key` único, `kind` (`user_registered` \| `project_result`), `ref_id`, `recipient`, `status` (`pending`, `sent`, `skipped`, `dropped`, `failed`), `attempts`, `message_id`, `last_error` |
 | `mail_state` | `projects_since`: desde cuándo se notifican proyectos |
 
-`owner`, `lease_*` y `runs` no salen en el JSON, salvo `owner` con `scope=all`. `result_json` se guarda entero porque siempre se lee y escribe entero.
+`owner`, `lease_*`, `runs` y `retain` no salen en el JSON, salvo `owner` con `scope=all`. `result_json` se guarda entero porque siempre se lee y escribe entero.
 
 ## Métricas Prometheus
 
@@ -328,7 +329,7 @@ Prefijo `migrador_`.
 
 | Origen | Métricas |
 | --- | --- |
-| API (`/q/metrics`) | `jobs_submitted_total{source,target}`, `cache_requests_total{cache,result}`, `request_rejected_total{reason}`, `outbox_pending`, `outbox_oldest_seconds`, `outbox_published_total`, `outbox_errors_total{cause}`, `outbox_cleaned_total`, `outbox_redriven_total`, `idempotency_expired_total`, `role_changes_total{from,to}`, `users_registered_total{role}`, `mail_sent_total{kind}`, `mail_failed_total{kind,outcome}`, `mail_dropped_total{reason}`, `mail_enqueued_total{kind}`, `mail_pending`, las de telemetría del front y las HTTP de Quarkus |
+| API (`/q/metrics`) | `jobs_submitted_total{source,target}`, `cache_requests_total{cache,result}`, `request_rejected_total{reason}`, `outbox_pending`, `outbox_oldest_seconds`, `outbox_published_total`, `outbox_errors_total{cause}`, `outbox_cleaned_total`, `outbox_redriven_total`, `idempotency_expired_total`, `role_changes_total{from,to}`, `users_registered_total{role}`, `mail_sent_total{kind}`, `mail_failed_total{kind,outcome}`, `mail_dropped_total{reason}`, `mail_enqueued_total{kind}`, `mail_pending`, `retention_purged_total{kind}`, `retention_errors_total`, las de telemetría del front y las HTTP de Quarkus |
 | Worker (`:9091/metrics`) | `jobs_total{status,source,target}`, `jobs_in_flight`, `queue_depth`, `dlq_depth`, `job_duration_seconds{status}`, `phase_duration_seconds{phase}`, `rules_applied_total{rule}`, `warnings_total{code}`, `lines_processed_total{direction}`, `coverage_ratio`, `cache_requests_total{cache="result",result}`, `db_operation_duration_seconds{operation}`, `jobs_skipped_total{reason}` |
 
 ## Variables del API
@@ -346,6 +347,9 @@ Prefijo `migrador_`.
 | `RATE_LIMIT_PER_MINUTE`, `TELEMETRY_RATE_LIMIT_PER_MINUTE` | `30`, `120` | Cupos |
 | `PROJECT_UPLOAD_CONCURRENCY`, `PROJECT_UPLOAD_RETRY_AFTER` | `4`, `5` | Subidas simultáneas |
 | `OUTBOX_REDRIVE_AFTER_MS`, `OUTBOX_RETENTION_HOURS` | `120000`, `24` | Reconciliador y limpieza |
+| `MIGRADOR_RETENCION_ACTIVA`, `MIGRADOR_RETENCION_DIAS` | `true`, `30` | Purga de jobs terminados; `false` o `0` la apagan. Ver [retención](seguridad.md#retención-de-jobs) |
+| `MIGRADOR_RETENCION_EFIMERA_HORAS` | `24` | Vida de un job terminado con `retain: false` |
+| `MIGRADOR_RETENCION_LOTE`, `MIGRADOR_RETENCION_MAX_LOTES`, `MIGRADOR_RETENCION_INTERVALO_MIN` | `500`, `20`, `60` | Tamaño de lote, lotes por pasada y minutos entre pasadas |
 | `MAILTRAP_API_TOKEN`, `MAIL_ENABLED`, `MAIL_FROM`, `MAIL_DAILY_CAP`, `MAIL_MAX_ATTEMPTS`, `MAIL_PROJECT_LOOKBACK_HOURS`, `MAIL_RETENTION_DAYS`, `MAIL_PREVIEW_DIR`, `DOMAIN` | ver [Correos](correos.md) | Sin token o con `MAIL_ENABLED=false` no se envía nada |
 
 Riesgos y mitigaciones: [Seguridad](seguridad.md).

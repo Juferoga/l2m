@@ -193,6 +193,10 @@ components:
           type: string
         fileName:
           type: string
+        retain:
+          type: boolean
+          description: "false: se borra al pasar la ventana corta de retención"
+          default: true
     ProjectJob:
       type: object
       properties:
@@ -719,6 +723,15 @@ paths:
                   type: string
                   examples:
                   - cooperativa-cobol
+                retain:
+                  description: "false: se borra al pasar la ventana corta de retenció\
+                    n"
+                  type: string
+                  examples:
+                  - "true"
+                  enum:
+                  - "true"
+                  - "false"
         required: true
       responses:
         "202":

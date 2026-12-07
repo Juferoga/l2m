@@ -56,7 +56,8 @@ public class MigrationRequestValidator {
         if (!details.isEmpty()) {
             throw new InvalidRequestException("La solicitud no es valida", details);
         }
-        return new MigrationRequest(request.sourceLanguage(), request.targetLanguage(), request.code(), fileName);
+        return new MigrationRequest(request.sourceLanguage(), request.targetLanguage(), request.code(), fileName,
+                request.retain());
     }
 
     private static String normalizeFileName(String fileName) {
