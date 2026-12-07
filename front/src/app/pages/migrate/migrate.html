@@ -90,6 +90,11 @@
         <span class="lang" id="input-title">{{ label(source()) }}</span>
         <span class="file-name">{{ fileName() || 'entrada' }}</span>
         <span class="meta" [class.over]="overLimit()">{{ stats().lines }} / {{ maxLines }} líneas · {{ formatBytes(stats().bytes) }}</span>
+        <span class="tools">
+          <button type="button" class="tool clear" (click)="clear()" [disabled]="busy() || (!code() && !job())" aria-label="Limpiar el código de entrada y el resultado" matTooltip="Limpiar">
+            <mat-icon>delete_sweep</mat-icon>
+          </button>
+        </span>
       </header>
       <mg-code-editor
         #inputEditor

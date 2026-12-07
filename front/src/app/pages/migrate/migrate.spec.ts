@@ -102,6 +102,20 @@ describe('Migrate', () => {
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('targetLanguage: no soportado');
   });
 
+  it('clears input, result and errors with one click', async () => {
+    component.code.set('IF A > 0\nEND-IF');
+    component.submit();
+    http.expectOne('/api/migrations').flush(makeJob(), { status: 201, statusText: 'Created' });
+    await fixture.whenStable();
+    expect(component.output()).not.toBe('');
+    element.querySelector<HTMLButtonElement>('button.clear')?.click();
+    await fixture.whenStable();
+    expect(component.code()).toBe('');
+    expect(component.output()).toBe('');
+    expect(component.phase()).toBe('idle');
+    expect(element.querySelector<HTMLButtonElement>('button.clear')?.disabled).toBe(true);
+  });
+
   it('submits with Ctrl+Enter', () => {
     component.code.set('DISPLAY "X".');
     element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
