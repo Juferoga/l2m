@@ -50,11 +50,12 @@ terraform apply -var-file=qa.tfvars
 | `alb_certificate_arn` | Certificado ACM, en la región del ALB, para `api_origin_domain` |
 | `api_origin_domain` | Nombre con el que CloudFront presenta SNI y valida el certificado del ALB (por ejemplo `origen-api.<dominio>`). No necesita registro DNS público: CloudFront enruta por el VPC origin |
 | `api_egress_cidrs` | Opcional. Rangos a los que el API puede salir por 443 a través de un NAT |
+| `image_tag` | Obligatoria. Etiqueta de las imágenes en ECR (por ejemplo `1.1.0`). Los repositorios son `IMMUTABLE`, así que `latest` se rechaza en la validación |
 
 La VPC necesita un internet gateway aunque nada salga por él (lo exige el VPC origin) y, en `us-east-1`, subredes fuera de la zona `use1-az3`, que no admite VPC origins.
 
 1. Crear en Aurora el usuario `migrador_worker` y guardar su URL (`mysql://...?ssl-mode=REQUIRED`) en el secreto de la salida `worker_database_url_secret`.
-2. Subir las imágenes ARM64 a `ecr_api` y `ecr_worker` con la etiqueta `image_tag`.
+2. Subir las imágenes ARM64 a `ecr_api` y `ecr_worker` con la etiqueta `image_tag` (una nueva por despliegue; ECR no deja sobrescribirla).
 3. `npm run build` en `front/` y subir `dist/front/browser` a `front_bucket`.
 4. Abrir la salida `url`.
 

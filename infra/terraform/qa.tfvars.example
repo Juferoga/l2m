@@ -8,3 +8,4 @@ origin_verify_header = "cambia-esto-por-un-valor-aleatorio"
 aurora_instances     = 1
 aurora_max_acu       = 4
 worker_max_count     = 4
+image_tag            = "1.1.0"
