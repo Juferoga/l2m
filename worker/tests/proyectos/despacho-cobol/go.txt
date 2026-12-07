@@ -29,44 +29,26 @@ go run .
 
 | Origen | Tipo | Llama o usa |
 | --- | --- | --- |
-| `DESPACHO.cbl` | programa | CALCULO (copy), RESTAR (call), SUMAR (call) |
-| `DOBLAR.cbl` | programa | CALCULO (copy) |
-| `RESTAR.cbl` | programa | CALCULO (copy) |
-| `SUMAR.cbl` | programa | CALCULO (copy) |
-| `copy/CALCULO.cpy` | copybook | - |
+| `DESPACHO.cbl` | programa | OPERANDOS (copy), RESTAR (call), SUMAR (call) |
+| `DOBLAR.cbl` | programa | OPERANDOS (copy) |
+| `RESTAR.cbl` | programa | OPERANDOS (copy) |
+| `SUMAR.cbl` | programa | OPERANDOS (copy) |
+| `copy/OPERANDOS.cpy` | copybook | - |
 
 Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
-
-==== calculo/calculo.go ====
-package calculo
-
-type Calculo struct {
-	CalA int
-	CalB int
-	CalR int
-}
-
-func NewCalculo() *Calculo {
-	return &Calculo{}
-}
-
-func (r *Calculo) Clone() *Calculo {
-	clone := *r
-	return &clone
-}
 
 ==== doblar/doblar.go ====
 package doblar
 
-import "despacho-cobol/calculo"
+import "despacho-cobol/operandos"
 
-var calculo *calculo.Calculo
+var calculo *operandos.Calculo
 
 func doblar() {
 	calculo.CalR = calculo.CalA * 2
 }
 
-func Call(calculoRef *calculo.Calculo) {
+func Call(calculoRef *operandos.Calculo) {
 	calculo = calculoRef
 	doblar()
 }
@@ -80,8 +62,8 @@ go 1.22
 package main
 
 import (
-	"despacho-cobol/calculo"
 	"despacho-cobol/doblar"
+	"despacho-cobol/operandos"
 	"despacho-cobol/restar"
 	"despacho-cobol/sumar"
 	"fmt"
@@ -96,7 +78,7 @@ var wsNombre [3]string
 var wsI int
 var wsREd string
 
-var calculo = calculo.NewCalculo()
+var calculo = operandos.NewCalculo()
 
 func editarWsREd(valor int64) string {
 	var digitos string
@@ -223,18 +205,36 @@ func fmtPic(value *big.Int, digits, scale int, signed bool) string {
 	return text
 }
 
+==== operandos/operandos.go ====
+package operandos
+
+type Calculo struct {
+	CalA int
+	CalB int
+	CalR int
+}
+
+func NewCalculo() *Calculo {
+	return &Calculo{}
+}
+
+func (r *Calculo) Clone() *Calculo {
+	clone := *r
+	return &clone
+}
+
 ==== restar/restar.go ====
 package restar
 
-import "despacho-cobol/calculo"
+import "despacho-cobol/operandos"
 
-var calculo *calculo.Calculo
+var calculo *operandos.Calculo
 
 func restar() {
 	calculo.CalR = calculo.CalA - calculo.CalB
 }
 
-func Call(calculoRef *calculo.Calculo) {
+func Call(calculoRef *operandos.Calculo) {
 	calculo = calculoRef
 	restar()
 }
@@ -242,15 +242,15 @@ func Call(calculoRef *calculo.Calculo) {
 ==== sumar/sumar.go ====
 package sumar
 
-import "despacho-cobol/calculo"
+import "despacho-cobol/operandos"
 
-var calculo *calculo.Calculo
+var calculo *operandos.Calculo
 
 func sumar() {
 	calculo.CalR = calculo.CalA + calculo.CalB
 }
 
-func Call(calculoRef *calculo.Calculo) {
+func Call(calculoRef *operandos.Calculo) {
 	calculo = calculoRef
 	sumar()
 }

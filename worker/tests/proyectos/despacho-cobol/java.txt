@@ -29,11 +29,11 @@ mvn -q spring-boot:run
 
 | Origen | Tipo | Llama o usa |
 | --- | --- | --- |
-| `DESPACHO.cbl` | programa | CALCULO (copy), RESTAR (call), SUMAR (call) |
-| `DOBLAR.cbl` | programa | CALCULO (copy) |
-| `RESTAR.cbl` | programa | CALCULO (copy) |
-| `SUMAR.cbl` | programa | CALCULO (copy) |
-| `copy/CALCULO.cpy` | copybook | - |
+| `DESPACHO.cbl` | programa | OPERANDOS (copy), RESTAR (call), SUMAR (call) |
+| `DOBLAR.cbl` | programa | OPERANDOS (copy) |
+| `RESTAR.cbl` | programa | OPERANDOS (copy) |
+| `SUMAR.cbl` | programa | OPERANDOS (copy) |
+| `copy/OPERANDOS.cpy` | copybook | - |
 
 Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
 

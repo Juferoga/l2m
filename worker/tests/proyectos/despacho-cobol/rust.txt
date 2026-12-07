@@ -37,43 +37,23 @@ cargo run --release
 
 | Origen | Tipo | Llama o usa |
 | --- | --- | --- |
-| `DESPACHO.cbl` | programa | CALCULO (copy), RESTAR (call), SUMAR (call) |
-| `DOBLAR.cbl` | programa | CALCULO (copy) |
-| `RESTAR.cbl` | programa | CALCULO (copy) |
-| `SUMAR.cbl` | programa | CALCULO (copy) |
-| `copy/CALCULO.cpy` | copybook | - |
+| `DESPACHO.cbl` | programa | OPERANDOS (copy), RESTAR (call), SUMAR (call) |
+| `DOBLAR.cbl` | programa | OPERANDOS (copy) |
+| `RESTAR.cbl` | programa | OPERANDOS (copy) |
+| `SUMAR.cbl` | programa | OPERANDOS (copy) |
+| `copy/OPERANDOS.cpy` | copybook | - |
 
 Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
 
-==== src/calculo.rs ====
-#![allow(dead_code)]
-
-#[derive(Clone)]
-pub struct Calculo {
-    pub cal_a: i64,
-    pub cal_b: i64,
-    pub cal_r: i64,
-}
-
-impl Calculo {
-    pub fn new() -> Self {
-        Self {
-            cal_a: 0,
-            cal_b: 0,
-            cal_r: 0,
-        }
-    }
-}
-
 ==== src/doblar.rs ====
 pub struct Doblar {
-    calculo: crate::calculo::Calculo,
+    calculo: crate::operandos::Calculo,
 }
 
 impl Doblar {
     pub fn new() -> Self {
         Self {
-            calculo: crate::calculo::Calculo::new(),
+            calculo: crate::operandos::Calculo::new(),
         }
     }
 
@@ -81,7 +61,7 @@ impl Doblar {
         self.doblar();
     }
 
-    pub fn call(&mut self, calculo_ref: &mut crate::calculo::Calculo) {
+    pub fn call(&mut self, calculo_ref: &mut crate::operandos::Calculo) {
         self.calculo = calculo_ref.clone();
         self.run();
         *calculo_ref = self.calculo.clone();
@@ -93,7 +73,7 @@ impl Doblar {
 }
 
 ==== src/main.rs ====
-mod calculo;
+mod operandos;
 mod doblar;
 mod restar;
 mod sumar;
@@ -104,7 +84,7 @@ pub struct Despacho {
     ws_nombre: [String; 3],
     ws_i: i64,
     ws_r_ed: String,
-    calculo: crate::calculo::Calculo,
+    calculo: crate::operandos::Calculo,
     doblar: crate::doblar::Doblar,
     restar: crate::restar::Restar,
     sumar: crate::sumar::Sumar,
@@ -118,7 +98,7 @@ impl Despacho {
             ws_nombre: std::array::from_fn(|_| String::new()),
             ws_i: 0,
             ws_r_ed: String::new(),
-            calculo: crate::calculo::Calculo::new(),
+            calculo: crate::operandos::Calculo::new(),
             doblar: crate::doblar::Doblar::new(),
             restar: crate::restar::Restar::new(),
             sumar: crate::sumar::Sumar::new(),
@@ -247,15 +227,35 @@ fn fmt_pic(value: i128, digits: usize, scale: usize, signed: bool) -> String {
     }
 }
 
+==== src/operandos.rs ====
+#![allow(dead_code)]
+
+#[derive(Clone)]
+pub struct Calculo {
+    pub cal_a: i64,
+    pub cal_b: i64,
+    pub cal_r: i64,
+}
+
+impl Calculo {
+    pub fn new() -> Self {
+        Self {
+            cal_a: 0,
+            cal_b: 0,
+            cal_r: 0,
+        }
+    }
+}
+
 ==== src/restar.rs ====
 pub struct Restar {
-    calculo: crate::calculo::Calculo,
+    calculo: crate::operandos::Calculo,
 }
 
 impl Restar {
     pub fn new() -> Self {
         Self {
-            calculo: crate::calculo::Calculo::new(),
+            calculo: crate::operandos::Calculo::new(),
         }
     }
 
@@ -263,7 +263,7 @@ impl Restar {
         self.restar();
     }
 
-    pub fn call(&mut self, calculo_ref: &mut crate::calculo::Calculo) {
+    pub fn call(&mut self, calculo_ref: &mut crate::operandos::Calculo) {
         self.calculo = calculo_ref.clone();
         self.run();
         *calculo_ref = self.calculo.clone();
@@ -276,13 +276,13 @@ impl Restar {
 
 ==== src/sumar.rs ====
 pub struct Sumar {
-    calculo: crate::calculo::Calculo,
+    calculo: crate::operandos::Calculo,
 }
 
 impl Sumar {
     pub fn new() -> Self {
         Self {
-            calculo: crate::calculo::Calculo::new(),
+            calculo: crate::operandos::Calculo::new(),
         }
     }
 
@@ -290,7 +290,7 @@ impl Sumar {
         self.sumar();
     }
 
-    pub fn call(&mut self, calculo_ref: &mut crate::calculo::Calculo) {
+    pub fn call(&mut self, calculo_ref: &mut crate::operandos::Calculo) {
         self.calculo = calculo_ref.clone();
         self.run();
         *calculo_ref = self.calculo.clone();

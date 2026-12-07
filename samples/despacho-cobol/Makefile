@@ -1,7 +1,7 @@
 BUILD ?= build
 COBC ?= cobc
 PROGRAMS := DESPACHO.cbl SUMAR.cbl RESTAR.cbl DOBLAR.cbl
-COPYBOOKS := copy/CALCULO.cpy
+COPYBOOKS := copy/OPERANDOS.cpy
 
 .PHONY: build run clean
 

@@ -2,7 +2,7 @@
        PROGRAM-ID. DESPACHO.
        DATA DIVISION.
        WORKING-STORAGE SECTION.
-       COPY CALCULO.
+       COPY OPERANDOS.
        01  WS-OPERACION            PIC X(8) VALUE "SUMAR".
        01  WS-RUTINA               PIC X(8).
        01  WS-TABLA.

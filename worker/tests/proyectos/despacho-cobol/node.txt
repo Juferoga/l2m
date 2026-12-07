@@ -29,11 +29,11 @@ node src/despacho.js
 
 | Origen | Tipo | Llama o usa |
 | --- | --- | --- |
-| `DESPACHO.cbl` | programa | CALCULO (copy), RESTAR (call), SUMAR (call) |
-| `DOBLAR.cbl` | programa | CALCULO (copy) |
-| `RESTAR.cbl` | programa | CALCULO (copy) |
-| `SUMAR.cbl` | programa | CALCULO (copy) |
-| `copy/CALCULO.cpy` | copybook | - |
+| `DESPACHO.cbl` | programa | OPERANDOS (copy), RESTAR (call), SUMAR (call) |
+| `DOBLAR.cbl` | programa | OPERANDOS (copy) |
+| `RESTAR.cbl` | programa | OPERANDOS (copy) |
+| `SUMAR.cbl` | programa | OPERANDOS (copy) |
+| `copy/OPERANDOS.cpy` | copybook | - |
 
 Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
 
@@ -52,28 +52,11 @@ Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tra
   }
 }
 
-==== src/calculo.js ====
-export class Calculo {
-  constructor() {
-    this.calA = 0;
-    this.calB = 0;
-    this.calR = 0;
-  }
-
-  clone() {
-    const copy = new Calculo();
-    copy.calA = this.calA;
-    copy.calB = this.calB;
-    copy.calR = this.calR;
-    return copy;
-  }
-}
-
 ==== src/despacho.js ====
 import * as doblar from "./doblar.js";
 import * as restar from "./restar.js";
 import * as sumar from "./sumar.js";
-import { Calculo } from "./calculo.js";
+import { Calculo } from "./operandos.js";
 import { pathToFileURL } from "node:url";
 
 const logger = console;
@@ -202,7 +185,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 }
 
 ==== src/doblar.js ====
-import { Calculo } from "./calculo.js";
+import { Calculo } from "./operandos.js";
 const logger = console;
 
 let calculo = null;
@@ -216,8 +199,25 @@ export function call(calculoRef) {
   doblar();
 }
 
+==== src/operandos.js ====
+export class Calculo {
+  constructor() {
+    this.calA = 0;
+    this.calB = 0;
+    this.calR = 0;
+  }
+
+  clone() {
+    const copy = new Calculo();
+    copy.calA = this.calA;
+    copy.calB = this.calB;
+    copy.calR = this.calR;
+    return copy;
+  }
+}
+
 ==== src/restar.js ====
-import { Calculo } from "./calculo.js";
+import { Calculo } from "./operandos.js";
 const logger = console;
 
 let calculo = null;
@@ -232,7 +232,7 @@ export function call(calculoRef) {
 }
 
 ==== src/sumar.js ====
-import { Calculo } from "./calculo.js";
+import { Calculo } from "./operandos.js";
 const logger = console;
 
 let calculo = null;
