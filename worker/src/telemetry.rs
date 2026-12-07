@@ -718,7 +718,10 @@ mod tests {
     #[test]
     fn metrics_expose_every_jobs_series() {
         let text = METRICS.render();
-        assert!(text.contains("# TYPE migrador_jobs_total counter"), "{text}");
+        assert!(
+            text.contains("# TYPE migrador_jobs_total counter"),
+            "{text}"
+        );
         assert!(
             text.contains(
                 "migrador_jobs_total{source=\"delphi\",status=\"failed\",target=\"rust\"}"
