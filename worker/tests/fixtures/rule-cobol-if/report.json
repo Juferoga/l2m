@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "LegacyProgram.java",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -37,7 +37,7 @@
   },
   "node": {
     "fileName": "legacy-program.mjs",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -73,7 +73,7 @@
   },
   "python": {
     "fileName": "legacy_program.py",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -109,7 +109,7 @@
   },
   "go": {
     "fileName": "legacy_program.go",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
@@ -145,7 +145,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.7",
+    "engineVersion": "3.0.8",
     "report": {
       "rulesApplied": [
         {
