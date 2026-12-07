@@ -284,6 +284,7 @@ salud_fallida_revierte() {
   afirmar "corre lo anterior" contiene "${FALSO_DIR}/corriendo.env" "$(referencia api 1.0.9)"
   afirmar "ultimo up es lo anterior" test "$(tail -n 1 "${FALSO_DIR}/compose.log")" = "up $(referencia api 1.0.9) $(referencia worker 1.0.9) $(referencia front 1.0.9)"
   afirmar "guarda fallido.env" contiene "${L2M_CD_ESTADO}/fallido.env" "$(referencia api 1.1.0)"
+  afirmar ".env con lo anterior" contiene "${L2M_CD_DIR_VM}/.env" "^L2M_IMAGEN_API=$(referencia api 1.0.9)$"
   : > "${FALSO_DIR}/compose.log"
   correr
   afirmar "no reintenta el fallido" contiene "${BASE}/salida.log" 'evento=release_fallido_omitido tag=v1.1.0'
@@ -300,6 +301,70 @@ salud_fallida_sin_anterior() {
   afirmar "vuelve a las imagenes locales" contiene "${BASE}/salida.log" 'evento=revertido tag=v1.1.0 restaurado=local'
   afirmar "sin actual.env" test ! -f "${L2M_CD_ESTADO}/actual.env"
   afirmar "ultimo up local" test "$(tail -n 1 "${FALSO_DIR}/compose.log")" = "up local local local"
+}
+
+salud_fallida_sin_anterior_respeta_env() {
+  publicar v1.1.0
+  firmar_todo 1.1.0
+  estado_de 1.0.0 | grep '^L2M_IMAGEN_' >> "${L2M_CD_DIR_VM}/.env"
+  cp "${L2M_CD_DIR_VM}/.env" "${BASE}/previo.env"
+  referencia api 1.1.0 > "${FALSO_DIR}/enfermas"
+  echo >> "${FALSO_DIR}/enfermas"
+  correr
+  afirmar "sale con 1" test "$CODIGO" = 1
+  afirmar "registra revertido" contiene "${BASE}/salida.log" 'evento=revertido tag=v1.1.0 restaurado=local'
+  afirmar ".env como estaba" iguales "${L2M_CD_DIR_VM}/.env" "${BASE}/previo.env"
+  afirmar "ultimo up con los digests de .env" test "$(tail -n 1 "${FALSO_DIR}/compose.log")" = "up $(referencia api 1.0.0) $(referencia worker 1.0.0) $(referencia front 1.0.0)"
+}
+
+env_sincronizado() {
+  publicar v1.1.0
+  firmar_todo 1.1.0
+  estado_de 1.0.9 > "${L2M_CD_ESTADO}/actual.env"
+  printf 'AUTH_PROVIDER=oauth2\nL2M_IMAGEN_API=%s\nMIGRADOR_HOST=prueba.local\n' "$(referencia api 1.0.0)" > "${L2M_CD_DIR_VM}/.env"
+  chmod 600 "${L2M_CD_DIR_VM}/.env"
+  correr
+  afirmar "sale con 0" test "$CODIGO" = 0
+  afirmar "registra env_sincronizado" contiene "${BASE}/salida.log" 'evento=env_sincronizado'
+  local componente
+  for componente in api worker front; do
+    afirmar ".env con ${componente} del release" contiene "${L2M_CD_DIR_VM}/.env" "^L2M_IMAGEN_${componente^^}=$(referencia "$componente" 1.1.0)$"
+    afirmar "una sola linea de ${componente}" test "$(grep -c "^L2M_IMAGEN_${componente^^}=" "${L2M_CD_DIR_VM}/.env")" = 1
+  done
+  afirmar "conserva AUTH_PROVIDER" contiene "${L2M_CD_DIR_VM}/.env" '^AUTH_PROVIDER=oauth2$'
+  afirmar "conserva MIGRADOR_HOST" contiene "${L2M_CD_DIR_VM}/.env" '^MIGRADOR_HOST=prueba.local$'
+  afirmar "conserva los permisos" test "$(stat -c %a "${L2M_CD_DIR_VM}/.env")" = 600
+  afirmar "sin temporales" test -z "$(find "$L2M_CD_DIR_VM" -name '.env.*')"
+  : > "${FALSO_DIR}/compose.log"
+  (cd "$L2M_CD_DIR_VM" && docker compose -f docker-compose.yml up -d api)
+  afirmar "recrear a mano usa el release vigente" contiene "${FALSO_DIR}/compose.log" "^up $(referencia api 1.1.0) "
+}
+
+env_viejo_sin_cambios() {
+  publicar v1.1.0
+  firmar_todo 1.1.0
+  estado_de 1.1.0 > "${L2M_CD_ESTADO}/actual.env"
+  estado_de 1.1.0-rc.1 | grep '^L2M_IMAGEN_' >> "${L2M_CD_DIR_VM}/.env"
+  correr
+  afirmar "sale con 0" test "$CODIGO" = 0
+  afirmar "registra sin_cambios" contiene "${BASE}/salida.log" 'evento=sin_cambios'
+  afirmar "registra env_sincronizado" contiene "${BASE}/salida.log" 'evento=env_sincronizado'
+  afirmar ".env con el release vigente" contiene "${L2M_CD_DIR_VM}/.env" "^L2M_IMAGEN_API=$(referencia api 1.1.0)$"
+  afirmar "sin el rc" no_contiene "${L2M_CD_DIR_VM}/.env" "$(referencia api 1.1.0-rc.1)"
+  afirmar "no toca compose" test ! -s "${FALSO_DIR}/compose.log"
+  correr
+  afirmar "no reescribe si ya coincide" no_contiene "${BASE}/salida.log" 'evento=env_sincronizado'
+}
+
+env_no_escribible() {
+  publicar v1.1.0
+  firmar_todo 1.1.0
+  chmod 555 "$L2M_CD_DIR_VM"
+  correr
+  chmod 755 "$L2M_CD_DIR_VM"
+  afirmar "sale con 0" test "$CODIGO" = 0
+  afirmar "registra env_no_escribible" contiene "${BASE}/salida.log" 'evento=env_no_escribible'
+  afirmar "despliega igual" contiene "${BASE}/salida.log" 'evento=desplegado tag=v1.1.0'
 }
 
 concurrencia() {
@@ -329,7 +394,7 @@ ORIGINAL_PATH="$PATH"
 for nombre in sin_release github_caido sin_cambios sin_firma identidad_de_otro_tag identidad_de_fork \
   una_de_tres_sin_firma una_de_tres_sin_procedencia digest_ausente tag_invalido camino_feliz \
   descarga_fallida primer_despliegue canal_prerelease salud_fallida_revierte salud_fallida_sin_anterior concurrencia \
-  sin_configuracion; do
+  sin_configuracion salud_fallida_sin_anterior_respeta_env env_sincronizado env_viejo_sin_cambios env_no_escribible; do
   prueba "$nombre"
 done
 

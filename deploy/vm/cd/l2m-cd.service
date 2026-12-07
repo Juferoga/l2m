@@ -15,6 +15,7 @@ Environment=HOME=/var/lib/l2m-cd DOCKER_CONFIG=/var/lib/l2m-cd/docker TUF_ROOT=/
 StateDirectory=l2m-cd
 StateDirectoryMode=0750
 UMask=0027
+ReadWritePaths=-/opt/migrador/repo/deploy/vm
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only
@@ -33,4 +34,4 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_CHOWN
