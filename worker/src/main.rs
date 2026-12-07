@@ -114,13 +114,14 @@ async fn publish(valkey: &Valkey) -> Result<()> {
 
 async fn serve() -> Result<()> {
     let config = Arc::new(Config::from_env());
-    let logs = start_logs(&config);
+    let logs_on = logs_otlp_enabled();
+    let logs = start_logs(&config, logs_on);
     tracing_subscriber::registry()
         .with(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
         .with(tracing_subscriber::fmt::layer().json())
         .with(logs.as_ref().map(otlp_logs))
         .init();
-    if logs_otlp_enabled() && logs.is_none() {
+    if logs_on && logs.is_none() {
         tracing::warn!(
             "L2M_LOGS_OTLP=true sin OTEL_EXPORTER_OTLP_ENDPOINT: los logs solo salen por stdout"
         );

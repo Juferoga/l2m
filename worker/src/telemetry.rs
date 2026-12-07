@@ -203,11 +203,15 @@ pub fn start_tracing(config: &Config) -> Option<SdkTracerProvider> {
 }
 
 pub fn logs_otlp_enabled() -> bool {
-    std::env::var("L2M_LOGS_OTLP").is_ok_and(|value| value.trim().eq_ignore_ascii_case("true"))
+    switched_on(std::env::var("L2M_LOGS_OTLP").ok().as_deref())
 }
 
-pub fn start_logs(config: &Config) -> Option<SdkLoggerProvider> {
-    if !logs_otlp_enabled() {
+fn switched_on(value: Option<&str>) -> bool {
+    value.is_some_and(|value| value.trim().eq_ignore_ascii_case("true"))
+}
+
+pub fn start_logs(config: &Config, enabled: bool) -> Option<SdkLoggerProvider> {
+    if !enabled {
         return None;
     }
     let endpoint = config.otlp_endpoint.as_ref()?;
@@ -426,10 +430,11 @@ mod tests {
     };
 
     use opentelemetry::logs::{AnyValue, Severity};
-    use opentelemetry_sdk::logs::{InMemoryLogExporter, SdkLoggerProvider};
+    use opentelemetry_sdk::logs::{InMemoryLogExporter, SdkLogRecord, SdkLoggerProvider};
     use tracing_subscriber::layer::SubscriberExt;
 
-    use super::{METRICS, log_span, otlp_logs};
+    use super::{METRICS, log_span, otlp_logs, start_logs, switched_on};
+    use crate::config::Config;
 
     #[derive(Clone, Default)]
     struct Buffer(Arc<Mutex<Vec<u8>>>);
@@ -548,6 +553,129 @@ mod tests {
         assert_eq!(logs.len(), 1);
         assert!(logs[0].record.trace_context().is_none());
         assert_eq!(logs[0].record.severity_number(), Some(Severity::Info));
+    }
+
+    fn captured(emit: impl FnOnce()) -> Vec<SdkLogRecord> {
+        let exporter = InMemoryLogExporter::default();
+        let provider = SdkLoggerProvider::builder()
+            .with_simple_exporter(exporter.clone())
+            .build();
+        let subscriber = tracing_subscriber::registry().with(otlp_logs(&provider));
+        tracing::subscriber::with_default(subscriber, emit);
+        exporter
+            .get_emitted_logs()
+            .unwrap()
+            .into_iter()
+            .map(|log| log.record)
+            .collect()
+    }
+
+    fn attribute(record: &SdkLogRecord, name: &str) -> Option<AnyValue> {
+        record
+            .attributes_iter()
+            .find(|(key, _)| key.as_str() == name)
+            .map(|(_, value)| value.clone())
+    }
+
+    #[test]
+    fn otlp_logs_map_every_level() {
+        let records = captured(|| {
+            tracing::error!("e");
+            tracing::warn!("w");
+            tracing::info!("i");
+            tracing::debug!("d");
+            tracing::trace!("t");
+        });
+        let levels: Vec<_> = records
+            .iter()
+            .map(|record| (record.severity_number(), record.severity_text()))
+            .collect();
+        assert_eq!(
+            levels,
+            vec![
+                (Some(Severity::Error), Some("ERROR")),
+                (Some(Severity::Warn), Some("WARN")),
+                (Some(Severity::Info), Some("INFO")),
+                (Some(Severity::Debug), Some("DEBUG")),
+                (Some(Severity::Trace), Some("TRACE")),
+            ]
+        );
+    }
+
+    #[test]
+    fn otlp_logs_keep_the_field_types() {
+        let records = captured(|| {
+            tracing::info!(
+                texto = "hola",
+                negativo = -3i64,
+                grande = u64::MAX,
+                real = 1.5f64,
+                activo = true,
+                lista = ?vec![1, 2],
+                "campos"
+            );
+        });
+        let record = &records[0];
+        assert_eq!(
+            attribute(record, "texto"),
+            Some(AnyValue::from("hola".to_string()))
+        );
+        assert_eq!(attribute(record, "negativo"), Some(AnyValue::from(-3i64)));
+        assert_eq!(attribute(record, "grande"), Some(AnyValue::from(i64::MAX)));
+        assert_eq!(attribute(record, "real"), Some(AnyValue::from(1.5f64)));
+        assert_eq!(attribute(record, "activo"), Some(AnyValue::from(true)));
+        assert_eq!(
+            attribute(record, "lista"),
+            Some(AnyValue::from("[1, 2]".to_string()))
+        );
+        assert_eq!(record.target().map(|t| t.as_ref()), Some(module_path!()));
+    }
+
+    #[test]
+    fn otlp_logs_skip_the_exporter_noise() {
+        let records = captured(|| {
+            tracing::error!(target: "opentelemetry_otlp", "fallo");
+            tracing::error!(target: "reqwest::connect", "fallo");
+            tracing::error!(target: "hyper_util", "fallo");
+            tracing::error!(target: "h2::proto", "fallo");
+            tracing::error!(target: "migrador_worker::worker", "propio");
+        });
+        assert_eq!(records.len(), 1);
+        assert_eq!(
+            records[0].body(),
+            Some(&AnyValue::from("propio".to_string()))
+        );
+    }
+
+    #[test]
+    fn otlp_logs_ignore_spans_with_bad_ids() {
+        let records = captured(|| {
+            let _entered =
+                tracing::info_span!("otel", trace_id = "nada", span_id = "b7ad6b7169203331")
+                    .entered();
+            tracing::info!("sin ids");
+        });
+        assert!(records[0].trace_context().is_none());
+    }
+
+    #[test]
+    fn the_switch_only_takes_true() {
+        assert!(switched_on(Some("true")));
+        assert!(switched_on(Some(" TRUE ")));
+        assert!(!switched_on(Some("false")));
+        assert!(!switched_on(Some("1")));
+        assert!(!switched_on(None));
+    }
+
+    #[test]
+    fn start_logs_needs_the_switch_and_an_endpoint() {
+        let mut config = Config::from_env();
+        config.otlp_endpoint = None;
+        assert!(start_logs(&config, true).is_none());
+        config.otlp_endpoint = Some("http://127.0.0.1:9/".into());
+        assert!(start_logs(&config, false).is_none());
+        let provider = start_logs(&config, true).expect("proveedor");
+        assert!(provider.shutdown().is_ok());
     }
 
     #[test]
