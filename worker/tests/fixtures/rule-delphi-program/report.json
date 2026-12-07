@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Hello.java",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {
@@ -36,7 +36,7 @@
   },
   "node": {
     "fileName": "hello.mjs",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {
@@ -71,7 +71,7 @@
   },
   "python": {
     "fileName": "hello.py",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {
@@ -106,7 +106,7 @@
   },
   "go": {
     "fileName": "hello.go",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {
@@ -141,7 +141,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "report": {
       "rulesApplied": [
         {

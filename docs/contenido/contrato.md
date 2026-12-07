@@ -79,7 +79,7 @@ Entrada `MigrationRequest { sourceLanguage, targetLanguage, code, fileName?, ret
   "metrics": { "totalMs": 3, "phasesMs": { "lex": 0, "parse": 1, "transform": 1, "generate": 1, "report": 0 },
                "linesIn": 6, "linesOut": 5, "statements": 3, "statementsTranslated": 3, "rulesApplied": 2, "warnings": 0, "coverage": 1.0 },
   "result": {
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "fileName": "Valida.java",
     "code": "...",
     "report": {
@@ -149,7 +149,7 @@ Razones de rechazo (`error` y etiqueta `reason` de `migrador_request_rejected_to
   "metrics": { "totalMs": 40, "files": 6, "linesIn": 420, "linesOut": 610, "statements": 180, "statementsTranslated": 178,
                "rulesApplied": 14, "warnings": 2, "coverage": 0.99 },
   "result": {
-    "engineVersion": "3.0.6",
+    "engineVersion": "3.0.7",
     "files": [ { "path": "pom.xml", "content": "..." }, { "path": "src/main/java/app/migrated/Coopmain.java", "content": "..." } ],
     "entrypoint": "src/main/java/app/migrated/Coopmain.java",
     "report": {

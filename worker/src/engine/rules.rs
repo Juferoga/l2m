@@ -191,7 +191,7 @@ pub const RULES: &[RuleInfo] = &[
         id: "COBOL-CALL",
         source: Cobol,
         title: "CALL USING a llamadas entre módulos",
-        description: "Modo proyecto: CALL \"PROGRAMA\" USING grupo se traduce a una llamada al módulo del programa llamado. BY REFERENCE (por defecto) comparte el mismo objeto, así los cambios del llamado vuelven al llamador; BY CONTENT y BY VALUE pasan una copia. PROCEDURE DIVISION USING recibe los grupos de LINKAGE SECTION. En modo archivo suelto se genera un stub con el nombre normalizado del programa, que recibe los campos pasados y falla al ejecutarse, más un warning COBOL-CALL-MISSING.",
+        description: "Modo proyecto: CALL \"PROGRAMA\" USING grupo se traduce a una llamada al módulo del programa llamado. BY REFERENCE (por defecto) comparte el mismo objeto, así los cambios del llamado vuelven al llamador; BY CONTENT y BY VALUE pasan una copia. PROCEDURE DIVISION USING recibe los grupos de LINKAGE SECTION. En modo archivo suelto se genera un stub con el nombre normalizado del programa, que recibe los campos pasados y falla al ejecutarse, más un warning COBOL-CALL-MISSING. CALL con el nombre en una variable: si la variable solo recibe literales del mismo programa (VALUE y MOVE de un literal), se despacha entre esos programas; si no, se despacha por tabla entre los programas del proyecto que aceptan los parámetros, con un warning COBOL-CALL-DYNAMIC. Un valor que no es un programa del proyecto falla al ejecutarse.",
         example: "IDENTIFICATION DIVISION.\nPROGRAM-ID. PRINCIPAL.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\nCOPY CUENTA.\nPROCEDURE DIVISION.\n    MOVE 2500 TO SALDO\n    CALL \"ABONO\" USING CUENTA\n    DISPLAY \"SALDO: \" SALDO\n    STOP RUN.",
     },
     RuleInfo {
@@ -275,6 +275,7 @@ pub enum Code {
     CobolCopyMissing,
     DelphiUnitMissing,
     CobolSqlPartial,
+    CobolCallDynamic,
 }
 
 pub struct CodeInfo {
@@ -432,6 +433,13 @@ pub const CODES: &[CodeInfo] = &[
         source: Cobol,
         severity: Severity::Warning,
         message: "EXEC SQL traducido con una parte que se ignora o cambia de semántica (INCLUDE SQLCA, cursores FOR UPDATE o WITH HOLD, SQLCODE declarado con otro tipo)",
+    },
+    CodeInfo {
+        code: Code::CobolCallDynamic,
+        id: "COBOL-CALL-DYNAMIC",
+        source: Cobol,
+        severity: Severity::Warning,
+        message: "CALL con el nombre del programa en una variable que no recibe solo literales del mismo programa; se despacha por tabla entre los programas del proyecto que aceptan los parámetros",
     },
 ];
 

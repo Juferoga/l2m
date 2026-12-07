@@ -17,7 +17,7 @@ El catálogo vive en `rules.rs`, el worker lo publica en Valkey al arrancar y el
 | COBOL | `COBOL-IF`, `COBOL-DISPLAY` (a logger), `COBOL-MOVE` (MOVE, SET, INITIALIZE), `COBOL-ARITH` (ADD, SUBTRACT, MULTIPLY, DIVIDE, COMPUTE), `COBOL-PERFORM`, `COBOL-EVALUATE`, `COBOL-DATA` (WORKING-STORAGE a campos tipados), `COBOL-PARAGRAPH`, `COBOL-STOP`, `COBOL-CALL`, `COBOL-COPYBOOK` (solo proyecto), `COBOL-FUNCTION` (intrínsecas y modificación de referencia), `COBOL-STRING` (STRING, UNSTRING), `COBOL-SQL` (EXEC SQL a consultas parametrizadas con SQLCODE) |
 | Delphi | `DELPHI-PROGRAM`, `DELPHI-VAR`, `DELPHI-ASSIGN`, `DELPHI-IF`, `DELPHI-LOOP` (for, while, repeat), `DELPHI-WRITELN` (a logger), `DELPHI-CASE`, `DELPHI-ROUTINE`, `DELPHI-STRING`, `DELPHI-UNIT` (solo proyecto) |
 
-En un archivo suelto, `COBOL-CALL` genera un stub que falla al ejecutarse; en un proyecto enlaza el módulo.
+En un archivo suelto, `COBOL-CALL` genera un stub que falla al ejecutarse; en un proyecto enlaza el módulo. `CALL WS-PROG` (nombre en una variable) se resuelve en modo proyecto: si `WS-PROG` solo recibe literales del mismo programa (`VALUE` y `MOVE` de un literal, sin `REDEFINES`, `OCCURS` ni escrituras al grupo que la contiene), se despacha entre esos programas; si no, entre todos los programas del proyecto que aceptan los parámetros, con `COBOL-CALL-DYNAMIC`. El despacho compara el valor con cada nombre, como `IF WS-PROG = "SUMAR"`, y un valor desconocido falla al ejecutarse.
 
 ## Warnings
 
@@ -27,6 +27,7 @@ En un archivo suelto, `COBOL-CALL` genera un stub que falla al ejecutarse; en un
 | `COBOL-REDEFINES` | warning | Memoria compartida entre campos |
 | `COBOL-COPY` | warning | Copybook no disponible en un archivo suelto |
 | `COBOL-CALL-MISSING`, `COBOL-COPY-MISSING`, `DELPHI-UNIT-MISSING` | warning | El programa, copybook o unit no está en el proyecto |
+| `COBOL-CALL-DYNAMIC` | warning | `CALL` con el nombre en una variable que no recibe solo literales; se despacha por tabla entre los programas del proyecto |
 | `COBOL-EXEC-SQL` | warning | WHENEVER, SQL dinámico, WHERE CURRENT OF o variables host no soportadas |
 | `COBOL-SQL-PARTIAL` | warning | Se ignoró INCLUDE SQLCA, FOR UPDATE o WITH HOLD |
 | `COBOL-FILE-IO` | warning | Requiere capa de archivos |
@@ -94,6 +95,6 @@ Las cifras externas se midieron con `wc -l` sobre el archivo crudo de cada tag e
 
 ## Límites
 
-`CALL` dinámico no se resuelve. `COPY REPLACING` se aplica en modo proyecto; la sentencia `REPLACE` no. `EXEC CICS` y `EXEC DLI` quedan fuera de alcance; la medición y la decisión están en [Corpus](corpus.md#cics-e-imsdli-evaluación). En Delphi quedan fuera interfaces, genéricos, eventos y métodos de clase. El desbordamiento al guardar y `ON SIZE ERROR` sí se modelan.
+`CALL` dinámico se resuelve solo en modo proyecto. `COPY REPLACING` se aplica en modo proyecto; la sentencia `REPLACE` no. `EXEC CICS` y `EXEC DLI` quedan fuera de alcance; la medición y la decisión están en [Corpus](corpus.md#cics-e-imsdli-evaluación). En Delphi quedan fuera interfaces, genéricos, eventos y métodos de clase. El desbordamiento al guardar y `ON SIZE ERROR` sí se modelan.
 
 Cómo se verifica que las reglas funcionan: [Pruebas y calidad](pruebas/index.md).

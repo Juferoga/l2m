@@ -85,7 +85,7 @@ Los reproductores se escribieron desde cero (de 6 a 25 líneas, sin código de t
 
 ## COBOL: CALL, funciones intrínsecas y cadenas
 
-- `CALL "PROG" USING …` en archivo suelto genera un stub con el nombre del programa llamado, que recibe los campos y falla al ejecutarse, con `COBOL-CALL-MISSING`. En modo proyecto enlaza el módulo real.
+- `CALL "PROG" USING …` en archivo suelto genera un stub con el nombre del programa llamado, que recibe los campos y falla al ejecutarse, con `COBOL-CALL-MISSING`. En modo proyecto enlaza el módulo real. `CALL` con el nombre en una variable se despacha entre los programas posibles en modo proyecto ([Motor](motor.md#reglas)). En los proyectos del corpus hay 2 y los dos llaman a programas que no están en el proyecto, así que las cifras no cambian.
 - `COBOL-FUNCTION`: CURRENT-DATE, UPPER-CASE, LOWER-CASE, LENGTH, TRIM, NUMVAL, MOD, REM, INTEGER, INTEGER-PART, MAX, MIN, ABS, REVERSE, ORD, CHAR y SQRT. RANDOM y las desconocidas quedan como `TODO`.
 - `COBOL-STRING`: `STRING` con `DELIMITED BY`, `WITH POINTER` y `ON OVERFLOW`; `UNSTRING` con un delimitador.
 - La modificación de referencia `X(inicio:largo)` se traduce en lectura, también sobre el resultado de una función.

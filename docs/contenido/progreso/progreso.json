@@ -67,6 +67,12 @@
       "motor": "3.0.6",
       "equivalentes": 90,
       "total": 90
+    },
+    {
+      "hora": "2026-12-07T04:00:00Z",
+      "motor": "3.0.7",
+      "equivalentes": 90,
+      "total": 90
     }
   ],
   "equivalenciaProyectos": [
@@ -113,6 +119,13 @@
       "equivalentes": 15,
       "total": 15,
       "nota": "Proyecto nuevo transferencias-cobol con COPY REPLACING (pseudo-texto, etiquetas :P: en nombres y PIC, LEADING); con el motor 3.0.5 daba 0 de 5"
+    },
+    {
+      "hora": "2026-12-07T04:00:00Z",
+      "motor": "3.0.7",
+      "equivalentes": 20,
+      "total": 20,
+      "nota": "Proyecto nuevo despacho-cobol con CALL dinámico: un nombre resuelto por literales y uno despachado por tabla"
     }
   ],
   "pruebas": [
@@ -174,6 +187,12 @@
       "hora": "2026-12-07T03:00:00Z",
       "java": 294,
       "rust": 131,
+      "angular": 183
+    },
+    {
+      "hora": "2026-12-07T04:00:00Z",
+      "java": 294,
+      "rust": 133,
       "angular": 183
     }
   ],
@@ -649,6 +668,59 @@
       "proyectosOk": 47,
       "proyectosTotal": 52,
       "nota": "COPY REPLACING en modo proyecto: avisos de REPLACING sin aplicar 403 a 0; sentencias traducidas en proyectos 13231 a 13464; cobolcraft tests 0,680 a 0,756"
+    },
+    {
+      "motor": "3.0.7",
+      "hora": "2026-12-07T04:00:00Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 81.8,
+          "coberturaMedia": 0.666
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 93.8,
+          "coberturaMedia": 0.804
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100,
+          "coberturaMedia": 0.867
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 93.8,
+          "coberturaMedia": 0.636
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser (tests)",
+          "archivos": 759,
+          "okPct": 73.8,
+          "coberturaMedia": 0.676
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 90.7,
+          "coberturaMedia": 0.145
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 93.0,
+          "coberturaMedia": 0.096
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "nota": "CALL dinámico en modo proyecto: los 2 del corpus en proyectos llaman a programas que no están en el proyecto; cifras sin cambios"
     }
   ],
   "robustez": [

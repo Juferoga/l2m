@@ -1,0 +1,302 @@
+entrada: src/main.rs
+5 archivos, 51 de 51 sentencias traducidas, 9 reglas, 1 advertencia
+[
+  {
+    "path": "DESPACHO.cbl",
+    "line": 30,
+    "code": "COBOL-CALL-DYNAMIC",
+    "severity": "warning",
+    "message": "CALL a través de WS-RUTINA: WS-RUTINA no recibe solo literales en el programa; se despacha por tabla entre DOBLAR, RESTAR, SUMAR"
+  }
+]
+
+==== Cargo.toml ====
+[package]
+name = "despacho-cobol"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+==== README.md ====
+# despacho-cobol
+
+Proyecto generado por Legacy2Modern desde cobol hacia rust.
+
+## Requisitos
+
+Rust 1.85 o superior (edición 2024), sin dependencias.
+
+## Ejecutar
+
+```bash
+cargo run --release
+```
+
+## Módulos
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `DESPACHO.cbl` | programa | OPERANDOS (copy), RESTAR (call), SUMAR (call) |
+| `DOBLAR.cbl` | programa | OPERANDOS (copy) |
+| `RESTAR.cbl` | programa | OPERANDOS (copy) |
+| `SUMAR.cbl` | programa | OPERANDOS (copy) |
+| `copy/OPERANDOS.cpy` | copybook | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== src/doblar.rs ====
+pub struct Doblar {
+    calculo: crate::operandos::Calculo,
+}
+
+impl Doblar {
+    pub fn new() -> Self {
+        Self {
+            calculo: crate::operandos::Calculo::new(),
+        }
+    }
+
+    fn run(&mut self) {
+        self.doblar();
+    }
+
+    pub fn call(&mut self, calculo_ref: &mut crate::operandos::Calculo) {
+        self.calculo = calculo_ref.clone();
+        self.run();
+        *calculo_ref = self.calculo.clone();
+    }
+
+    fn doblar(&mut self) {
+        self.calculo.cal_r = self.calculo.cal_a * 2;
+    }
+}
+
+==== src/main.rs ====
+mod operandos;
+mod doblar;
+mod restar;
+mod sumar;
+
+pub struct Despacho {
+    ws_operacion: String,
+    ws_rutina: String,
+    ws_nombre: [String; 3],
+    ws_i: i64,
+    ws_r_ed: String,
+    calculo: crate::operandos::Calculo,
+    doblar: crate::doblar::Doblar,
+    restar: crate::restar::Restar,
+    sumar: crate::sumar::Sumar,
+}
+
+impl Despacho {
+    pub fn new() -> Self {
+        Self {
+            ws_operacion: String::from("SUMAR   "),
+            ws_rutina: String::from("        "),
+            ws_nombre: std::array::from_fn(|_| String::new()),
+            ws_i: 0,
+            ws_r_ed: String::new(),
+            calculo: crate::operandos::Calculo::new(),
+            doblar: crate::doblar::Doblar::new(),
+            restar: crate::restar::Restar::new(),
+            sumar: crate::sumar::Sumar::new(),
+        }
+    }
+
+    fn run(&mut self) {
+        self.principal();
+    }
+
+    fn editar_ws_r_ed(valor: i64) -> String {
+        let digitos: String = fmt_pic(i128::from(valor), 6, 0, false);
+        let mut result: String = String::from("");
+        if i128::from(valor) < 0 {
+            result += "-";
+        } else {
+            result += " ";
+        }
+        if digitos[0..1].to_string() == "0" {
+            result += " ";
+        } else {
+            result += &digitos[0..1].to_string();
+        }
+        if digitos[0..2].to_string() == "00" {
+            result += " ";
+        } else {
+            result += &digitos[1..2].to_string();
+        }
+        if digitos[0..3].to_string() == "000" {
+            result += " ";
+        } else {
+            result += &digitos[2..3].to_string();
+        }
+        if digitos[0..3].to_string() == "000" {
+            result += " ";
+        } else {
+            result += ",";
+        }
+        if digitos[0..4].to_string() == "0000" {
+            result += " ";
+        } else {
+            result += &digitos[3..4].to_string();
+        }
+        if digitos[0..5].to_string() == "00000" {
+            result += " ";
+        } else {
+            result += &digitos[4..5].to_string();
+        }
+        result += &digitos[5..6].to_string();
+        result
+    }
+
+    fn principal(&mut self) {
+        println!("DESPACHO FICTICIO");
+        self.calculo.cal_a = 120;
+        self.calculo.cal_b = 45;
+        if self.ws_operacion == "RESTAR  " {
+            self.restar.call(&mut self.calculo);
+        } else if self.ws_operacion == "SUMAR   " {
+            self.sumar.call(&mut self.calculo);
+        } else {
+            panic!("CALL a través de WS-OPERACION: el programa pedido no está en el proyecto");
+        }
+        self.ws_r_ed = Self::editar_ws_r_ed(self.calculo.cal_r);
+        println!("{}{}", self.ws_operacion, self.ws_r_ed);
+        self.ws_operacion = String::from("RESTAR  ");
+        if self.ws_operacion == "RESTAR  " {
+            self.restar.call(&mut self.calculo);
+        } else if self.ws_operacion == "SUMAR   " {
+            self.sumar.call(&mut self.calculo);
+        } else {
+            panic!("CALL a través de WS-OPERACION: el programa pedido no está en el proyecto");
+        }
+        self.ws_r_ed = Self::editar_ws_r_ed(self.calculo.cal_r);
+        println!("{}{}", self.ws_operacion, self.ws_r_ed);
+        self.ws_nombre[0] = String::from("RESTAR  ");
+        self.ws_nombre[1] = String::from("DOBLAR  ");
+        self.ws_nombre[2] = String::from("SUMAR   ");
+        self.ws_i = 1;
+        while self.ws_i <= 3 {
+            self.ws_rutina = format!("{:<8.8}", self.ws_nombre[(self.ws_i - 1) as usize]);
+            self.calculo.cal_a = fit_pic(i128::from(self.calculo.cal_r), 5, false);
+            if self.ws_rutina == "DOBLAR  " {
+                self.doblar.call(&mut self.calculo);
+            } else if self.ws_rutina == "RESTAR  " {
+                self.restar.call(&mut self.calculo);
+            } else if self.ws_rutina == "SUMAR   " {
+                self.sumar.call(&mut self.calculo);
+            } else {
+                panic!("CALL a través de WS-RUTINA: el programa pedido no está en el proyecto");
+            }
+            self.ws_r_ed = Self::editar_ws_r_ed(self.calculo.cal_r);
+            println!("{}{}", self.ws_rutina, self.ws_r_ed);
+            self.ws_i += 1;
+        }
+        println!("FIN DEL DESPACHO");
+    }
+}
+
+fn main() {
+    Despacho::new().run();
+}
+
+fn narrow(value: i128) -> i64 {
+    i64::try_from(value).expect("desbordamiento decimal: el valor no cabe en i64")
+}
+
+fn fit_pic(value: i128, width: u32, signed: bool) -> i64 {
+    let kept = value % 10i128.pow(width);
+    narrow(if signed { kept } else { kept.abs() })
+}
+
+fn fmt_pic(value: i128, digits: usize, scale: usize, signed: bool) -> String {
+    let width = digits + scale;
+    let text = format!("{:0width$}", value.unsigned_abs());
+    let text = &text[text.len() - width..];
+    let body = if scale > 0 {
+        format!("{}.{}", &text[..digits], &text[digits..])
+    } else {
+        text.to_string()
+    };
+    match (signed, value < 0) {
+        (false, _) => body,
+        (true, true) => format!("-{body}"),
+        (true, false) => format!("+{body}"),
+    }
+}
+
+==== src/operandos.rs ====
+#![allow(dead_code)]
+
+#[derive(Clone)]
+pub struct Calculo {
+    pub cal_a: i64,
+    pub cal_b: i64,
+    pub cal_r: i64,
+}
+
+impl Calculo {
+    pub fn new() -> Self {
+        Self {
+            cal_a: 0,
+            cal_b: 0,
+            cal_r: 0,
+        }
+    }
+}
+
+==== src/restar.rs ====
+pub struct Restar {
+    calculo: crate::operandos::Calculo,
+}
+
+impl Restar {
+    pub fn new() -> Self {
+        Self {
+            calculo: crate::operandos::Calculo::new(),
+        }
+    }
+
+    fn run(&mut self) {
+        self.restar();
+    }
+
+    pub fn call(&mut self, calculo_ref: &mut crate::operandos::Calculo) {
+        self.calculo = calculo_ref.clone();
+        self.run();
+        *calculo_ref = self.calculo.clone();
+    }
+
+    fn restar(&mut self) {
+        self.calculo.cal_r = self.calculo.cal_a - self.calculo.cal_b;
+    }
+}
+
+==== src/sumar.rs ====
+pub struct Sumar {
+    calculo: crate::operandos::Calculo,
+}
+
+impl Sumar {
+    pub fn new() -> Self {
+        Self {
+            calculo: crate::operandos::Calculo::new(),
+        }
+    }
+
+    fn run(&mut self) {
+        self.sumar();
+    }
+
+    pub fn call(&mut self, calculo_ref: &mut crate::operandos::Calculo) {
+        self.calculo = calculo_ref.clone();
+        self.run();
+        *calculo_ref = self.calculo.clone();
+    }
+
+    fn sumar(&mut self) {
+        self.calculo.cal_r = self.calculo.cal_a + self.calculo.cal_b;
+    }
+}

@@ -7,7 +7,7 @@ use super::{
 };
 use crate::engine::cobol::ast::{self, StmtKind};
 use crate::engine::cobol::lexer::{Kind as Tok, Token, lex};
-use crate::engine::cobol::lower::{Callee, Env, lower_with};
+use crate::engine::cobol::lower::{Callee, Env, dynamic, lower_with};
 use crate::engine::cobol::parser::parse;
 use crate::engine::ir::Program;
 use crate::engine::{Budget, EngineError, Phase, transform};
@@ -452,6 +452,9 @@ pub(crate) fn build(
         calls(&ast.leading, &mut called);
         for unit in &ast.units {
             calls(&unit.body, &mut called);
+        }
+        for values in dynamic::targets(&ast).into_values().flatten() {
+            called.extend(values);
         }
         parsed.push(Parsed {
             source: position,

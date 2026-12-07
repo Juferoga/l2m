@@ -6,14 +6,14 @@ Esta es la única página con cifras. El resto de la documentación enlaza aquí
 
 | Cifra | Valor | Fuente |
 | --- | --- | --- |
-| Versión del motor | 3.0.6 | `worker/Cargo.toml` |
+| Versión del motor | 3.0.7 | `worker/Cargo.toml` |
 | Reglas de migración | 24 (14 COBOL, 10 Delphi) | `RULES` en `worker/src/engine/rules.rs` |
-| Códigos de warning | 21 | `CODES` en el mismo archivo |
+| Códigos de warning | 22 | `CODES` en el mismo archivo |
 | Destinos | Java, Node, Python, Go y Rust | `worker/src/engine/emit/` |
-| Pruebas | API 294, worker 131, front 183 | `progreso.json`, clave `pruebas` |
-| Casos golden | 46 casos por 5 destinos, más 1 proyecto por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
+| Pruebas | API 294, worker 133, front 183 | `progreso.json`, clave `pruebas` |
+| Casos golden | 46 casos por 5 destinos, más 2 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
 | Equivalencia por archivo | 90/90 (18 programas por 5 destinos) | clave `equivalenciaArchivos` |
-| Equivalencia por proyecto | 15/15 (3 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
+| Equivalencia por proyecto | 20/20 (4 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
 | Corpus, archivo suelto | 1305 de 1568 archivos sin error (83,2 %), 0 pánicos, 0 timeouts | clave `corpus` |
 | Corpus, proyectos | 47 de 52; los otros 5 superan los límites de tamaño | clave `corpus` |
 | Caos | 200 jobs, 0 perdidos, 0 procesados dos veces | clave `robustez` |
@@ -87,7 +87,7 @@ Timeouts de 180 s por compilación y 30 s por ejecución. Como `/work/out` desap
 ```bash
 make equivalence                 # 18 programas por 5 destinos
 make equivalence ONLY=DESAFIO    # un programa
-make equivalence-projects        # cooperativa-cobol, facturacion-delphi y transferencias-cobol
+make equivalence-projects        # cooperativa-cobol, facturacion-delphi, transferencias-cobol y despacho-cobol
 make -C tools/equivalence shell  # bash dentro del sandbox
 ```
 
@@ -120,6 +120,7 @@ Después vinieron Rust como destino, `GRANDES.cbl` (montos de 17 dígitos), `TRU
 | 3.0.3 | 80/80 | 10/10 | Funciones intrínsecas y cadenas |
 | 3.0.4 | 90/90 | 10/10 | Clases y polimorfismo en Delphi |
 | 3.0.6 | 90/90 | 15/15 | `COPY REPLACING` en modo proyecto (`transferencias-cobol`) |
+| 3.0.7 | 90/90 | 20/20 | `CALL` dinámico en modo proyecto (`despacho-cobol`) |
 
 ### Decimales
 

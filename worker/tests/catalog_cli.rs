@@ -3,7 +3,7 @@ use migrador_worker::{catalog, cli, samples};
 #[test]
 fn catalog_lists_every_rule_with_five_examples() {
     let value = catalog::catalog();
-    assert_eq!(value["engineVersion"], "3.0.6");
+    assert_eq!(value["engineVersion"], "3.0.7");
     let rules = value["rules"].as_array().expect("rules");
     assert_eq!(rules.len(), 24);
     for rule in rules {
@@ -44,6 +44,7 @@ fn catalog_lists_every_rule_with_five_examples() {
         "DELPHI-ASM",
         "DELPHI-CLASS",
         "DELPHI-UNKNOWN",
+        "COBOL-CALL-DYNAMIC",
     ] {
         assert!(codes.contains(&code), "falta {code}");
     }
