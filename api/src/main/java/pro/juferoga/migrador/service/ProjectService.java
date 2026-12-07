@@ -23,6 +23,7 @@ import pro.juferoga.migrador.exception.NotFoundException;
 import pro.juferoga.migrador.exception.UploadRejectedException;
 import pro.juferoga.migrador.model.CachedBody;
 import pro.juferoga.migrador.model.CachedResult;
+import pro.juferoga.migrador.model.CodeStats;
 import pro.juferoga.migrador.model.IdempotencyRecord;
 import pro.juferoga.migrador.model.JobEvent;
 import pro.juferoga.migrador.model.JobStatus;
@@ -31,8 +32,10 @@ import pro.juferoga.migrador.model.OutboxMessage;
 import pro.juferoga.migrador.model.Page;
 import pro.juferoga.migrador.model.ProjectArchive;
 import pro.juferoga.migrador.model.ProjectDownload;
+import pro.juferoga.migrador.model.ProjectFile;
 import pro.juferoga.migrador.model.ProjectJob;
 import pro.juferoga.migrador.model.ProjectRequest;
+import pro.juferoga.migrador.model.ProjectSource;
 import pro.juferoga.migrador.model.ProjectUpload;
 import pro.juferoga.migrador.model.Submission;
 import pro.juferoga.migrador.repository.JobRepository;
@@ -109,29 +112,64 @@ public class ProjectService {
         String projectName = requestedName != null ? requestedName
                 : fallbackName != null ? fallbackName : deriveName(upload.fileName());
         String filesJson = ProjectFilesJson.write(archive.files());
-        String id = ids.nextProject(now);
-        IdempotencyRecord claim = idempotency.record(owner, key, fingerprint, id, OutboxMessage.PROJECT, now);
         ProjectRequest info = new ProjectRequest(upload.sourceLanguage(), upload.targetLanguage(), projectName,
                 archive.accepted(), archive.lines());
+        return enqueue(info, owner, Hashing.sha256Hex(zip), filesJson, upload.kept(), now, key, fingerprint,
+                "Proyecto encolado");
+    }
+
+    public Submission<ProjectJob> remigrate(String id, String targetLanguage, String owner, boolean anyOwner,
+            String idempotencyKey) {
+        String key = IdempotencyService.validate(idempotencyKey);
+        String target = targetLanguage == null ? null : targetLanguage.strip();
+        if (!Languages.isTarget(target)) {
+            throw new InvalidRequestException("La solicitud no es valida",
+                    List.of("targetLanguage: debe ser " + String.join(" | ", Languages.TARGETS)));
+        }
+        requireId(id);
+        ProjectSource original = (anyOwner ? repository.findSourceAnyOwner(id) : repository.findSource(id, owner))
+                .orElseThrow(() -> new NotFoundException("No existe el proyecto"));
+        if (target.equals(original.targetLanguage())) {
+            throw new InvalidRequestException("La solicitud no es valida",
+                    List.of("targetLanguage: el proyecto ya esta en " + target + "; elige otro destino"));
+        }
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+        String fingerprint = IdempotencyService.fingerprint("project-remigrate", original.id(), target);
+        return idempotency.create(owner, key, fingerprint, now,
+                jobId -> repository.findById(jobId, owner).map(ProjectJob::withoutContents),
+                () -> {
+                    List<ProjectFile> files = ProjectFilesJson.read(original.filesJson());
+                    List<ProjectFile> accepted = files.stream().filter(file -> !file.isIgnored()).toList();
+                    int lines = accepted.stream().mapToInt(file -> CodeStats.lines(file.content())).sum();
+                    ProjectRequest info = new ProjectRequest(original.sourceLanguage(), target,
+                            original.projectName(), accepted.size(), lines);
+                    return enqueue(info, owner, original.archiveSha256(), original.filesJson(), original.retain(),
+                            now, key, fingerprint, "Proyecto encolado desde " + original.id());
+                });
+    }
+
+    private ProjectJob enqueue(ProjectRequest info, String owner, String archiveSha256, String filesJson,
+            boolean retain, Instant now, String key, String fingerprint, String queuedMessage) {
+        String id = ids.nextProject(now);
+        IdempotencyRecord claim = idempotency.record(owner, key, fingerprint, id, OutboxMessage.PROJECT, now);
         String traceId = TraceContext.currentTraceId().orElse(null);
-        String archiveSha256 = Hashing.sha256Hex(zip);
         Optional<CachedResult> cached = cachedResult(info, filesJson);
         ProjectJob job;
         if (cached.isPresent()) {
             job = new ProjectJob(id, now, now, now, now, JobStatus.DONE.value(), info, cached.get().metrics(),
                     cached.get().result(), null, traceId, true, null);
-            repository.insert(job, owner, archiveSha256, filesJson, upload.kept(), List.of(new JobEvent(id, now,
+            repository.insert(job, owner, archiveSha256, filesJson, retain, List.of(new JobEvent(id, now,
                     null, "info", "Resultado servido desde la cache del motor", 0)), null, claim);
         } else {
             job = new ProjectJob(id, now, now, null, null, JobStatus.QUEUED.value(), info,
-                    initialMetrics(archive), null, null, traceId, false, null);
-            repository.insert(job, owner, archiveSha256, filesJson, upload.kept(), List.of(new JobEvent(id, now,
-                    null, "info", "Proyecto encolado (" + upload.sourceLanguage() + " -> " + upload.targetLanguage() + ", "
-                            + archive.accepted() + " archivos)",
+                    initialMetrics(info), null, null, traceId, false, null);
+            repository.insert(job, owner, archiveSha256, filesJson, retain, List.of(new JobEvent(id, now,
+                    null, "info", queuedMessage + " (" + info.sourceLanguage() + " -> " + info.targetLanguage()
+                            + ", " + info.files() + " archivos)",
                     null)), OutboxMessage.project(id, TraceContext.currentTraceparent().orElse(null)), claim);
             outbox.wake();
         }
-        registry.counter(SUBMITTED_METRIC, "source", upload.sourceLanguage(), "target", upload.targetLanguage())
+        registry.counter(SUBMITTED_METRIC, "source", info.sourceLanguage(), "target", info.targetLanguage())
                 .increment();
         return job.withoutContents();
     }
@@ -313,11 +351,11 @@ public class ProjectService {
         }
     }
 
-    private ObjectNode initialMetrics(ProjectArchive archive) {
+    private ObjectNode initialMetrics(ProjectRequest info) {
         ObjectNode metrics = mapper.createObjectNode();
         metrics.put("totalMs", 0);
-        metrics.put("files", archive.accepted());
-        metrics.put("linesIn", archive.lines());
+        metrics.put("files", info.files());
+        metrics.put("linesIn", info.lines());
         metrics.put("linesOut", 0);
         metrics.put("statements", 0);
         metrics.put("statementsTranslated", 0);

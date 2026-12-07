@@ -16,7 +16,7 @@ El front solo habla con `/api/*` y `/health`. El API es dueño del esquema (Flyw
 | Cabecera | Dirección | Uso |
 | --- | --- | --- |
 | `Remote-User`, `Remote-Name` | proxy → API | Identidad. Solo cuenta si la conexión TCP viene de `HTTP_TRUSTED_PROXIES` |
-| `Idempotency-Key` | cliente → API | Opcional en `POST /api/migrations` y `POST /api/projects`; 1 a 128 caracteres de `[A-Za-z0-9._:-]` |
+| `Idempotency-Key` | cliente → API | Opcional en `POST /api/migrations`, `POST /api/projects` y `POST /api/projects/{id}/remigrate`; 1 a 128 caracteres de `[A-Za-z0-9._:-]` |
 | `Idempotent-Replayed: true` | API → cliente | La respuesta es la de una solicitud anterior con la misma llave |
 | `X-Total-Count` | API → cliente | Total filtrado en las listas paginadas |
 | `Retry-After` | API → cliente | En 429 y en 503 `busy`, en segundos |
@@ -123,11 +123,14 @@ La llave vale por dueño y vence a las 24 h. Se guarda en la misma transacción 
 | `GET /api/projects?limit&offset&status&scope` | Lista sin `result` |
 | `GET /api/projects/{id}?scope` | `ProjectJob` completo con `events` |
 | `GET /api/projects/{id}/download?scope` | `application/zip`, `Content-Disposition: attachment; filename="<projectName>-<target>.zip"`; 409 si no está `done` |
+| `POST /api/projects/{id}/remigrate?scope` | 202 `ProjectJob` nuevo, igual que `POST /api/projects` |
 | `GET /api/samples/projects` | `[{ id, sourceLanguage, title, files: [{ path, content }] }]` |
 
 Entrada `multipart/form-data`: `sourceLanguage`, `targetLanguage`, `projectName?` (`^[A-Za-z0-9._-]{1,60}$`), `retain?` (`true` \| `false`, igual que en migraciones) y uno de `file` (zip) o `sampleId`. Ambos o ninguno es 400 `validation_error`; un `sampleId` desconocido, 400 `sample_not_found`; el `sourceLanguage` debe coincidir con el del ejemplo. Sin `projectName` se usa el id del ejemplo.
 
 El API valida y extrae el zip en memoria; el worker nunca lo ve y nada del zip se ejecuta.
+
+`remigrate` recibe JSON `{ targetLanguage }` y crea un proyecto nuevo con los archivos ya guardados del original (`files_json`), su `sourceLanguage`, su nombre y su `retain`, sin volver a subir el zip; sirve igual para proyectos creados desde un ejemplo. El original debe ser visible con las reglas del detalle (`scope=all` solo para admin) y el nuevo queda a nombre de quien lo pide. Un destino inválido o igual al del original es 400 `validation_error`; un original que no existe o es de otro dueño, 404. Lleva el mismo rate limit, el mismo límite de cargas simultáneas (503 `busy`) y la misma `Idempotency-Key` que la creación.
 
 | Límite | Valor |
 | --- | --- |
@@ -203,7 +206,7 @@ Sin identidad de confianza el usuario es `anonymous`, con el rol de `MIGRADOR_AN
 | Endpoint | `migrador` | `auditor` | `admin` |
 | --- | --- | --- | --- |
 | `GET /api/me` | 200 | 200 | 200 |
-| `POST /api/migrations`, `POST /api/projects` | 202 | 403 | 202 |
+| `POST /api/migrations`, `POST /api/projects`, `POST /api/projects/{id}/remigrate` | 202 | 403 | 202 |
 | Listas, detalle y descarga (`scope=mine`) | lo suyo | lo suyo | lo suyo |
 | Listas, detalle y descarga con `scope=all` | 403 | todos | todos |
 | `GET /api/metrics/summary` | lo suyo | lo suyo | lo suyo |

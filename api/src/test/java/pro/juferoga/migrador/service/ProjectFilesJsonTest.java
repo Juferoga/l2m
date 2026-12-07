@@ -25,6 +25,18 @@ class ProjectFilesJsonTest {
     }
 
     @Test
+    void readsBackWhatItWrites() {
+        List<ProjectFile> files = List.of(
+                ProjectFile.accepted("COOPMAIN.cbl", "STOP RUN.\n"),
+                ProjectFile.ignored("README.txt"),
+                ProjectFile.accepted("copy/SOCIO.cpy", "01 SOCIO.\n   05 NOMBRE PIC X(20) VALUE \"Año\".\t\\"));
+        assertEquals(files, ProjectFilesJson.read(ProjectFilesJson.write(files)));
+        assertEquals(List.of(), ProjectFilesJson.read("[]"));
+        assertEquals(List.of(ProjectFile.accepted("A.cbl", "a")),
+                ProjectFilesJson.read("[{\"path\":\"A.cbl\",\"extra\":{\"x\":[1]},\"content\":\"a\"}]"));
+    }
+
+    @Test
     void isDeterministicRegardlessOfInputOrder() {
         List<ProjectFile> one = List.of(ProjectFile.accepted("B.cbl", "b"), ProjectFile.accepted("A.cbl", "a"),
                 ProjectFile.ignored("x.txt"));

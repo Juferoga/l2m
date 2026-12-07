@@ -98,6 +98,21 @@ class PaginationTest {
     }
 
     @Test
+    void projectSourcesRespectTheOwnerUnlessAllOwnersIsExplicit() {
+        String id = "P20261205-0000000000000001";
+        var mine = projects.findSource(id, "ana").orElseThrow();
+        assertEquals(id, mine.id());
+        assertEquals("cobol", mine.sourceLanguage());
+        assertEquals("java", mine.targetLanguage());
+        assertEquals("p", mine.projectName());
+        assertEquals("[]", mine.filesJson());
+        assertEquals(true, mine.retain());
+        assertEquals(true, projects.findSource(id, "luis").isEmpty());
+        assertEquals(mine, projects.findSourceAnyOwner(id).orElseThrow());
+        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> projects.findSource(id, null));
+    }
+
+    @Test
     void allOwnersReadsAreExplicitAndCarryTheOwner() throws Exception {
         assertEquals(24, jobs.countAllOwners(null));
         assertEquals(18, jobs.countAllOwners("done"));

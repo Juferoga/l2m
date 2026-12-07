@@ -22,6 +22,7 @@ import pro.juferoga.migrador.model.JobEvent;
 import pro.juferoga.migrador.model.OutboxMessage;
 import pro.juferoga.migrador.model.ProjectJob;
 import pro.juferoga.migrador.model.ProjectRequest;
+import pro.juferoga.migrador.model.ProjectSource;
 import pro.juferoga.migrador.model.ProjectSummaryRow;
 
 @ApplicationScoped
@@ -104,6 +105,34 @@ public class ProjectRepository {
             bind(statement, params);
             try (ResultSet rows = statement.executeQuery()) {
                 return rows.next() ? Optional.of(owned(toJob(rows, true), rows, withOwner)) : Optional.empty();
+            }
+        } catch (SQLException exception) {
+            throw new DataAccessException("No se pudo leer el proyecto", exception);
+        }
+    }
+
+    public Optional<ProjectSource> findSource(String id, String owner) {
+        Objects.requireNonNull(owner, "owner");
+        return findSourceWhere("id = ? AND owner = ?", List.of(id, owner));
+    }
+
+    public Optional<ProjectSource> findSourceAnyOwner(String id) {
+        return findSourceWhere("id = ?", List.of(id));
+    }
+
+    private Optional<ProjectSource> findSourceWhere(String where, List<String> params) {
+        String sql = "SELECT id, source_language, target_language, project_name, archive_sha256, files_json, retain "
+                + "FROM project_job WHERE " + where;
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            bind(statement, params);
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new ProjectSource(rows.getString("id"), rows.getString("source_language"),
+                        rows.getString("target_language"), rows.getString("project_name"),
+                        rows.getString("archive_sha256"), rows.getString("files_json"), rows.getBoolean("retain")));
             }
         } catch (SQLException exception) {
             throw new DataAccessException("No se pudo leer el proyecto", exception);

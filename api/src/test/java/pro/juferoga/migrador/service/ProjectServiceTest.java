@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -56,7 +57,9 @@ import pro.juferoga.migrador.model.Page;
 import pro.juferoga.migrador.model.ProjectDownload;
 import pro.juferoga.migrador.model.ProjectJob;
 import pro.juferoga.migrador.model.ProjectRequest;
+import pro.juferoga.migrador.model.ProjectSource;
 import pro.juferoga.migrador.model.ProjectUpload;
+import pro.juferoga.migrador.model.Submission;
 import pro.juferoga.migrador.repository.IdempotencyRepository;
 import pro.juferoga.migrador.repository.JobRepository;
 import pro.juferoga.migrador.repository.ProjectRepository;
@@ -378,6 +381,67 @@ class ProjectServiceTest {
         assertEquals("zip_control_chars", assertThrows(UploadRejectedException.class, () -> projects.create(
                 new ProjectUpload("cobol", "java", null, null, null, "control"), OWNER)).reason());
         verifyNoInteractions(repository, outbox);
+    }
+
+    @Test
+    void remigrateReusesTheStoredFilesWithTheNewTarget() {
+        when(cache.peek(CacheKeys.ENGINE_VERSION)).thenReturn(Optional.empty());
+        String original = "P20261205-1a2b3c4d5e6f7a8b";
+        String filesJson = ProjectFilesJson.write(ProjectArchiveReader.read(archive(), "cobol").files());
+        when(repository.findSource(original, OWNER)).thenReturn(Optional.of(
+                new ProjectSource(original, "cobol", "java", "cooperativa-cobol", "a".repeat(64), filesJson, false)));
+
+        Submission<ProjectJob> submission = projects.remigrate(original, " node ", OWNER, false, null);
+        ProjectJob job = submission.job();
+
+        assertFalse(submission.replayed());
+        assertTrue(job.id().matches(ID_PATTERN), job.id());
+        assertFalse(original.equals(job.id()));
+        assertEquals("queued", job.status());
+        assertEquals(new ProjectRequest("cobol", "node", "cooperativa-cobol", 2, 3), job.request());
+        assertEquals(2, job.metrics().get("files").asInt());
+        assertEquals(3, job.metrics().get("linesIn").asInt());
+        ArgumentCaptor<List<JobEvent>> initial = listCaptor();
+        verify(repository).insert(any(ProjectJob.class), eq(OWNER), eq("a".repeat(64)), eq(filesJson), eq(false),
+                initial.capture(), eq(OutboxMessage.project(job.id(), null)), isNull());
+        assertTrue(initial.getValue().get(0).message().contains("desde " + original), initial.getValue().get(0).message());
+        verify(repository, never()).findSourceAnyOwner(anyString());
+        verify(outbox).wake();
+        assertEquals(1.0, registry.counter(ProjectService.SUBMITTED_METRIC, "source", "cobol", "target", "node")
+                .count());
+    }
+
+    @Test
+    void remigrateFromAnotherOwnerNeedsTheAllScopeAndBelongsToTheCaller() {
+        when(cache.peek(CacheKeys.ENGINE_VERSION)).thenReturn(Optional.empty());
+        String original = "P20261205-1a2b3c4d5e6f7a8b";
+        String filesJson = "[{\"path\":\"A.cbl\",\"content\":\"       PROGRAM-ID. A.\\n\"}]";
+        when(repository.findSourceAnyOwner(original)).thenReturn(Optional.of(
+                new ProjectSource(original, "cobol", "java", "cooperativa-cobol", "b".repeat(64), filesJson, true)));
+
+        ProjectJob job = projects.remigrate(original, "python", "admin@ejemplo.test", true, null).job();
+
+        assertEquals(new ProjectRequest("cobol", "python", "cooperativa-cobol", 1, 1), job.request());
+        verify(repository).insert(any(ProjectJob.class), eq("admin@ejemplo.test"), eq("b".repeat(64)), eq(filesJson),
+                eq(true), anyList(), any(OutboxMessage.class), isNull());
+        verify(repository, never()).findSource(anyString(), anyString());
+    }
+
+    @Test
+    void remigrateRejectsTheSameOrAnInvalidTargetAndUnknownProjects() {
+        String original = "P20261205-1a2b3c4d5e6f7a8b";
+        when(repository.findSource(original, OWNER)).thenReturn(Optional.of(
+                new ProjectSource(original, "cobol", "java", "cooperativa", "a".repeat(64), "[]", true)));
+        InvalidRequestException same = assertThrows(InvalidRequestException.class,
+                () -> projects.remigrate(original, "java", OWNER, false, null));
+        assertTrue(same.details().get(0).contains("ya esta en java"), same.details().toString());
+        assertThrows(InvalidRequestException.class, () -> projects.remigrate(original, "cobol", OWNER, false, null));
+        assertThrows(InvalidRequestException.class, () -> projects.remigrate(original, null, OWNER, false, null));
+        assertThrows(NotFoundException.class, () -> projects.remigrate("../x", "node", OWNER, false, null));
+        assertThrows(NotFoundException.class,
+                () -> projects.remigrate("P20261205-ffffffffffffffff", "node", OWNER, false, null));
+        verify(repository, never()).insert(any(), any(), any(), any(), anyBoolean(), any(), any(), any());
+        verifyNoInteractions(outbox);
     }
 
     @Test

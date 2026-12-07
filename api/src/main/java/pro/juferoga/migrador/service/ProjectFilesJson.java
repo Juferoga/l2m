@@ -2,10 +2,13 @@ package pro.juferoga.migrador.service;
 
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.io.Writer;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import pro.juferoga.migrador.exception.UploadRejectedException;
@@ -59,6 +62,36 @@ public final class ProjectFilesJson {
             throw new UncheckedIOException(exception);
         }
         return buffer.toString();
+    }
+
+    public static List<ProjectFile> read(String json) {
+        List<ProjectFile> files = new ArrayList<>();
+        try (JsonParser parser = FACTORY.createParser(json)) {
+            if (parser.nextToken() != JsonToken.START_ARRAY) {
+                throw new IllegalStateException("files_json no es una lista");
+            }
+            while (parser.nextToken() == JsonToken.START_OBJECT) {
+                String path = null;
+                String content = null;
+                while (parser.nextToken() == JsonToken.FIELD_NAME) {
+                    String field = parser.currentName();
+                    parser.nextToken();
+                    if ("path".equals(field)) {
+                        path = parser.getValueAsString();
+                    } else if ("content".equals(field)) {
+                        content = parser.getValueAsString();
+                    } else {
+                        parser.skipChildren();
+                    }
+                }
+                if (path != null) {
+                    files.add(new ProjectFile(path, content));
+                }
+            }
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+        return files;
     }
 
     private static final class TooLarge extends IOException {
