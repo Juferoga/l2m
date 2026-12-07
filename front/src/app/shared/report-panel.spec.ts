@@ -49,7 +49,10 @@ describe('ReportPanel', () => {
     const element: HTMLElement = fixture.nativeElement;
     expect(element.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('Pendientes por revisar (2)');
     const rows = [...element.querySelectorAll('table.warnings .mat-mdc-row')];
-    expect(rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Error COBOL-ALTER 3 ALTER no soportado', 'Advertencia COBOL-GOTO 7 GO TO sin equivalente directo']);
+    expect(rows.map((row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent?.trim()))).toEqual([
+      ['Error', 'COBOL-ALTER', '3', 'ALTER no soportado'],
+      ['Advertencia', 'COBOL-GOTO', '7', 'GO TO sin equivalente directo'],
+    ]);
   });
 
   it('shows an empty state without a job', async () => {

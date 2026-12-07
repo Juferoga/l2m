@@ -63,7 +63,7 @@ describe('ProjectDetail', () => {
   it('goes back to where the user came from', async () => {
     const router = TestBed.inject(Router);
     const location = TestBed.inject(Location);
-    vi.spyOn(router, 'lastSuccessfulNavigation', 'get').mockReturnValue(signal({ previousNavigation: {} } as Navigation));
+    Object.defineProperty(router, 'lastSuccessfulNavigation', { get: () => signal({ previousNavigation: {} } as Navigation), configurable: true });
     const back = vi.spyOn(location, 'back').mockImplementation(() => undefined);
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     const fixture = await render();

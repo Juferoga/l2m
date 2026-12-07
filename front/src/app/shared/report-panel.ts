@@ -44,7 +44,7 @@ export class ReportPanel {
   protected readonly chips = computed(() => metricChips(this.job()));
   protected readonly report = computed(() => this.job()?.result?.report ?? null);
   protected readonly warnings = computed(() => sortWarnings(this.report()?.warnings ?? []));
-  protected readonly tab = linkedSignal({ source: this.report, computation: (report) => (report?.warnings.length ? PENDING_TAB : 0) });
+  protected readonly tab = linkedSignal({ source: this.report, computation: (report): number => (report?.warnings.length ? PENDING_TAB : 0) });
 
   protected readonly statusLabel = statusLabel;
   protected readonly warningColumns = ['severity', 'code', 'line', 'message'];
