@@ -16,3 +16,4 @@ acme_email    = "admin@example.com"
 
 app_env       = "gcp"
 run_bootstrap = false
+enable_cd     = false

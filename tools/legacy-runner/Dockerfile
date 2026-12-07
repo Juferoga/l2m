@@ -1,4 +1,4 @@
-FROM rust:1.100.1-trixie AS engine
+FROM rust:1.100.1-trixie@sha256:81a87d0b3d296888fc77f27fa8cd09a17b211a77f029254cbd6e67d148ec4539 AS engine
 WORKDIR /src
 COPY worker/Cargo.toml worker/Cargo.lock ./
 RUN mkdir src \
@@ -11,7 +11,7 @@ RUN touch src/main.rs src/lib.rs \
  && cargo build --release --locked --bin migrador-worker \
  && test "$(./target/release/migrador-worker version)" != ""
 
-FROM debian:trixie-slim
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \

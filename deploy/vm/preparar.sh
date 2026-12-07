@@ -5,7 +5,7 @@ umask 077
 
 REVISORES="${REVISORES:-revisor1 revisor2 revisor3}"
 ADMIN="${ADMIN:-admin}"
-AUTHELIA_IMAGE="authelia/authelia:4.39"
+AUTHELIA_IMAGE="authelia/authelia:4.39@sha256:bd97cff4fcbf715b5ff1f9ae286afbe6033afce385302520b0368122d43a6f54"
 AUTH_PROVIDER="${AUTH_PROVIDER:-oauth2}"
 SECRETOS_GOOGLE="${L2M_SECRETS:-$HOME/.config/l2m/secrets.env}"
 
