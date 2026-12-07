@@ -1,5 +1,7 @@
 package pro.juferoga.migrador.service;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.quarkus.redis.datasource.RedisDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Clock;
@@ -12,8 +14,9 @@ public class TelemetryLimiter {
     private final RateLimiter limiter;
 
     @Inject
-    public TelemetryLimiter(MigradorConfig config, Clock clock) {
-        this(new RateLimiter(config.telemetryRateLimitPerMinute(), config.rateLimitMaxClients(), clock));
+    public TelemetryLimiter(MigradorConfig config, Clock clock, RedisDataSource redis, MeterRegistry registry) {
+        this(new RateLimiter("telemetry", config.telemetryRateLimitPerMinute(), config.rateLimitMaxClients(), clock,
+                redis, registry));
     }
 
     public TelemetryLimiter(RateLimiter limiter) {
