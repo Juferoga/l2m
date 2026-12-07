@@ -27,6 +27,7 @@ pub enum Code {
     Method(Box<Code>, String, Vec<Code>),
     Prop(Box<Code>, String),
     Index(Box<Code>, Box<Code>),
+    Slice(Box<Code>, Box<Code>, Box<Code>),
 }
 
 pub fn atom(text: impl Into<String>) -> Code {
@@ -47,6 +48,10 @@ pub fn prop(receiver: Code, name: impl Into<String>) -> Code {
 
 pub fn index(base: Code, idx: Code) -> Code {
     Code::Index(Box::new(base), Box::new(idx))
+}
+
+pub fn slice(base: Code, low: Code, high: Code) -> Code {
+    Code::Slice(Box::new(base), Box::new(low), Box::new(high))
 }
 
 pub fn un(op: &'static str, prec: u8, inner: Code) -> Code {
@@ -113,6 +118,9 @@ impl Code {
             }
             Self::Prop(receiver, name) => format!("{}.{name}", receiver.at(POSTFIX)),
             Self::Index(base, idx) => format!("{}[{}]", base.at(POSTFIX), idx.at(0)),
+            Self::Slice(base, low, high) => {
+                format!("{}[{}:{}]", base.at(POSTFIX), low.at(0), high.at(0))
+            }
         }
     }
 
@@ -165,6 +173,20 @@ fn go_expr(code: &Code, prec1: u8, depth: usize) -> String {
             go_expr(base, POSTFIX, depth),
             go_expr(idx, 0, depth + 1)
         ),
+        Code::Slice(base, low, high) => {
+            let binary = |code: &Code| matches!(code, Code::Bin { .. });
+            let colon = if depth <= 1 && (binary(low) || binary(high)) {
+                " : "
+            } else {
+                ":"
+            };
+            format!(
+                "{}[{}{colon}{}]",
+                go_expr(base, POSTFIX, depth),
+                go_expr(low, 0, depth + 1),
+                go_expr(high, 0, depth + 1)
+            )
+        }
     }
 }
 
@@ -294,6 +316,19 @@ mod tests {
         assert_eq!(
             index(atom("items"), go_bin("-", 4, atom("i"), atom("1"))).print_go(),
             "items[i-1]"
+        );
+        let end = go_bin("-", 4, atom("n"), atom("1"));
+        assert_eq!(
+            slice(atom("text"), atom("0"), end.clone()).print_go(),
+            "text[0 : n-1]"
+        );
+        assert_eq!(
+            call("f", vec![atom("x"), slice(atom("text"), atom("0"), end)]).print_go(),
+            "f(x, text[0:n-1])"
+        );
+        assert_eq!(
+            slice(atom("text"), atom("0"), atom("n")).print_go(),
+            "text[0:n]"
         );
     }
 }

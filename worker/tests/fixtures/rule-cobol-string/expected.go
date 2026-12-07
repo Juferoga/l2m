@@ -24,14 +24,14 @@ func main() {
 	l2mDesborde = false
 	l2mPosicion = strings.Index(wsNombre, " ") + 1
 	if l2mPosicion > 0 {
-		l2mTexto += wsNombre[0:l2mPosicion - 1]
+		l2mTexto += wsNombre[0 : l2mPosicion-1]
 	} else {
 		l2mTexto += wsNombre
 	}
 	l2mTexto += "-"
 	l2mPosicion = strings.Index(wsApellido, " ") + 1
 	if l2mPosicion > 0 {
-		l2mTexto += wsApellido[0:l2mPosicion - 1]
+		l2mTexto += wsApellido[0 : l2mPosicion-1]
 	} else {
 		l2mTexto += wsApellido
 	}
@@ -40,7 +40,7 @@ func main() {
 		l2mLargo = 20
 		l2mDesborde = true
 	}
-	wsSalida = l2mTexto[0:l2mLargo] + wsSalida[l2mLargo:l2mLargo + (20 - l2mLargo)]
+	wsSalida = l2mTexto[0:l2mLargo] + wsSalida[l2mLargo:l2mLargo+(20-l2mLargo)]
 	if l2mDesborde {
 		log.Println("DESBORDE")
 	}
@@ -48,8 +48,8 @@ func main() {
 	if len(l2mResto) > 0 {
 		l2mPosicion = strings.Index(l2mResto, ",") + 1
 		if l2mPosicion > 0 {
-			wsP1 = fmt.Sprintf("%-6.6s", l2mResto[0:l2mPosicion - 1])
-			l2mResto = l2mResto[l2mPosicion:l2mPosicion + (len(l2mResto) - (l2mPosicion + 1) + 1)]
+			wsP1 = fmt.Sprintf("%-6.6s", l2mResto[0:l2mPosicion-1])
+			l2mResto = l2mResto[l2mPosicion : l2mPosicion+(len(l2mResto)-(l2mPosicion+1)+1)]
 		} else {
 			wsP1 = fmt.Sprintf("%-6.6s", l2mResto)
 			l2mResto = ""
@@ -58,8 +58,8 @@ func main() {
 	if len(l2mResto) > 0 {
 		l2mPosicion = strings.Index(l2mResto, ",") + 1
 		if l2mPosicion > 0 {
-			wsP2 = fmt.Sprintf("%-6.6s", l2mResto[0:l2mPosicion - 1])
-			l2mResto = l2mResto[l2mPosicion:l2mPosicion + (len(l2mResto) - (l2mPosicion + 1) + 1)]
+			wsP2 = fmt.Sprintf("%-6.6s", l2mResto[0:l2mPosicion-1])
+			l2mResto = l2mResto[l2mPosicion : l2mPosicion+(len(l2mResto)-(l2mPosicion+1)+1)]
 		} else {
 			wsP2 = fmt.Sprintf("%-6.6s", l2mResto)
 			l2mResto = ""

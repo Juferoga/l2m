@@ -326,9 +326,9 @@ func fmtPic(value *big.Int, digits, scale int, signed bool) string {
 package movto
 
 type Movimiento struct {
-	MovMonto int64
+	MovMonto    int64
 	MovComision int64
-	MovEstado string
+	MovEstado   string
 }
 
 func NewMovimiento() *Movimiento {
