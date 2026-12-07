@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Lc.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -53,17 +53,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 13,
       "linesOut": 48,
       "statements": 7,
       "statementsTranslated": 7,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   },
   "node": {
     "fileName": "lc.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -115,17 +116,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 13,
       "linesOut": 45,
       "statements": 7,
       "statementsTranslated": 7,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   },
   "python": {
     "fileName": "lc.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -177,17 +179,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 13,
       "linesOut": 45,
       "statements": 7,
       "statementsTranslated": 7,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   },
   "go": {
     "fileName": "lc.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -239,17 +242,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 13,
       "linesOut": 80,
       "statements": 7,
       "statementsTranslated": 7,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -301,12 +305,13 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 13,
       "linesOut": 75,
       "statements": 7,
       "statementsTranslated": 7,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   }
 }

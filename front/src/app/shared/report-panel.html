@@ -13,6 +13,9 @@
   <mat-tab label="Reporte">
     <div class="tab-body">
       @if (report(); as current) {
+        @if (blocking()) {
+          <p class="blocking-note">{{ blockingSummary(blocking()) }}</p>
+        }
         <p class="summary">{{ current.summary }}</p>
         @if (current.rulesApplied.length) {
           <ul class="rules" aria-label="Reglas aplicadas">
@@ -43,6 +46,9 @@
   <mat-tab [label]="'Pendientes por revisar (' + warnings().length + ')'">
     <div class="tab-body">
       @if (warnings().length) {
+        @if (blocking()) {
+          <p class="blocking-note">{{ blockingSummary(blocking()) }}</p>
+        }
         <table mat-table [dataSource]="warnings()" class="warnings">
           <caption class="sr-only">Pendientes por revisar de la migración</caption>
           <ng-container matColumnDef="severity">

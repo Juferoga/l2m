@@ -66,7 +66,7 @@ Definido en `src/styles.scss` sobre el tema M3 de Angular Material.
 |---|---|---|
 | `--mg-success` | `#2f6b4f` | Completada, conectada |
 | `tertiary` | `#8a5a12` | Severidad advertencia de los pendientes por revisar |
-| `error` | `#a4332b` | Fallida, sin conexión |
+| `error` | `#a4332b` | Fallida, sin conexión, severidad error y bloqueante (esta en negrita) |
 | Punto de la API | `#3fb37f` / `#d3a64b` / `#e5534b` | En línea / degradada / caída, sobre fondo negro |
 
 ### Código (`--mg-code-*`)
@@ -138,7 +138,7 @@ Las fuentes se cargan con `@fontsource` desde `angular.json`. No dependen de Goo
 - **Hero** a pantalla completa con el shader.
 - **Barra fija:** transparente sobre el hero y negra sólida al bajar. Ingresar siempre queda a mano; con sesión activa (la landing consulta `/api/me` sin bloquear el render), Ingresar y el botón principal pasan a "Ir al panel".
 - **Secciones:** Cómo funciona (`#como`), Lenguajes (`#lenguajes`), Trazabilidad (`#traza`). Estas anclas son estables porque la documentación futura va a enlazarlas.
-- **Trazabilidad en vivo:** `#traza` muestra un workbench de solo lectura (COBOL trazado a la izquierda, Java generado a la derecha; apilados bajo 960 px) con datos fijos de `pages/landing/trace-demo.ts`, sin llamar a la API. Fuente, salida y reporte son la salida real del motor para ese párrafo (seis reglas y un pendiente `COBOL-GOTO`, que explica que el flujo sigue de largo sin el salto); si el motor cambia de formato, se regeneran. Las líneas no se editan a mano: el `GO TO` queda como TODO, igual que en una migración real. Los dos editores usan `wrap` para que las líneas largas se lean completas sin scroll horizontal. Cuando el editor entra en pantalla se fija el popover de la línea 10; la cabecera invita a pasar el cursor, o a tocar en pantallas táctiles (`hover: none`). "Ver en el catálogo" lleva a `/reglas?regla=ID`, que pasa por Ingresar con `?volver=` y regresa a la regla.
+- **Trazabilidad en vivo:** `#traza` muestra un workbench de solo lectura (COBOL trazado a la izquierda, Java generado a la derecha; apilados bajo 960 px) con datos fijos de `pages/landing/trace-demo.ts`, sin llamar a la API. Fuente, salida y reporte son la salida real del motor para ese párrafo (seis reglas y un pendiente bloqueante `COBOL-GOTO`, que explica que el flujo sigue de largo sin el salto); si el motor cambia de formato, se regeneran. Las líneas no se editan a mano: el `GO TO` queda como TODO, igual que en una migración real. Los dos editores usan `wrap` para que las líneas largas se lean completas sin scroll horizontal. Cuando el editor entra en pantalla se fija el popover de la línea 10; la cabecera invita a pasar el cursor, o a tocar en pantallas táctiles (`hover: none`). "Ver en el catálogo" lleva a `/reglas?regla=ID`, que pasa por Ingresar con `?volver=` y regresa a la regla.
 - **Autor** (`#autor`): bloque negro antes del pie con nombre, perfil y enlaces externos (portafolio, LinkedIn, GitHub). El pie repite el crédito.
 - **Anclas:** usan `routerLink="/" fragment="…"` con `anchorScrolling` activado. Un `href="#…"` normal no sirve, porque el router lo toma como navegación y sube al inicio.
 
@@ -243,7 +243,7 @@ Clases globales en `styles.scss`: `.workbench`, `.pane`, `.pane-head`, `.lang`, 
 
 `shared/trace.ts` arma un índice línea → reglas y pendientes a partir de `report.rulesApplied[].lines` y `report.warnings[].line`, que son líneas del código fuente. `shared/editor-trace.ts` lo lleva a CodeMirror y `mg-code-editor` lo recibe por la entrada `trace`. Se usa en Detalle, Migrar y la demo de la landing.
 
-- **Marca:** las líneas trazadas llevan una barra de 2 px en el número de línea. Azul (`accent`) si solo hay reglas, ámbar o rojo si hay un pendiente de severidad advertencia o error, gris si solo hay una nota informativa. Al pasar el puntero, la línea toma el fondo `flash`.
+- **Marca:** las líneas trazadas llevan una barra de 2 px en el número de línea. Azul (`accent`) si solo hay reglas, ámbar o rojo si hay un pendiente de severidad advertencia o error, roja de 4 px si es bloqueante, gris si solo hay una nota informativa. Al pasar el puntero, la línea toma el fondo `flash`.
 - **Popover:** al pasar el puntero por el código de una línea trazada aparece anclado bajo su primer carácter. Cabecera mono ("LÍNEA 27 · 1 REGLA"), y por cada regla su id, el conteo (×n) y el título, con "Ver en el catálogo ↗", que abre `/reglas?regla=ID` en otra pestaña. Los pendientes van con su severidad en color ("LÍNEA 14 · 2 REGLAS · 1 PENDIENTE"). Fondo `--mg-code-line`, borde de 1 px, 2 px de esquina, una franja superior del color de la línea y la misma sombra plana desplazada del modal.
 - **Fijado:** un clic o toque en la línea, o los botones de línea del reporte, fijan el popover con un botón para cerrarlo (también se cierra con Escape). Desde el reporte, la página se desplaza hasta el editor si no está a la vista, y una región `aria-live` lee el mismo contenido.
 - **Movimiento:** entra con una aparición de 120 ms que se apaga con `prefers-reduced-motion`.
@@ -283,8 +283,11 @@ Material se usa para tabla, paginador, toggles, menú, tooltips, diálogo y pest
 | `done` | Completada |
 | `failed` | Fallida |
 | `warning` | Advertencia |
+| `error` | Error |
+| `blocking` | Bloqueante |
 
-- **Pendientes por revisar**, no "advertencias": así se llaman los `warnings` del reporte en toda la interfaz (pestaña del reporte, detalle de proyecto, catálogo, popover). Donde no cabe (cabeceras de tabla, cifras y métricas) se usa "Pendientes". Cada pendiente sigue mostrando su severidad (Error, Advertencia, Info). Los nombres de la API y de los modelos (`warnings`) no cambian.
+- **Pendientes por revisar**, no "advertencias": así se llaman los `warnings` del reporte en toda la interfaz (pestaña del reporte, detalle de proyecto, catálogo, popover). Donde no cabe (cabeceras de tabla, cifras y métricas) se usa "Pendientes". Cada pendiente sigue mostrando su severidad (Bloqueante, Error, Advertencia, Info). Los nombres de la API y de los modelos (`warnings`) no cambian.
+- **Pendientes bloqueantes:** los que cambian el flujo de control (severidad `blocking`). Van primero en las listas y, si hay alguno, el reporte (`mg-report-panel`, pestañas Reporte y Pendientes), el detalle de proyecto y el Markdown abren con el aviso `.blocking-note` (borde de 2 px y texto en `error`): "La migración tiene N pendientes bloqueantes: el código generado no se comporta igual al original." En Historial y Proyectos, la columna Pendientes agrega "· N bloqueantes" en rojo con esa frase como `title`, y ordena primero las migraciones con bloqueantes. Los reportes guardados antes del motor 3.0.9 no traen `blocking` y se ven como antes.
 - Fechas con `es-CO` (`shared/format.ts`): `formatDate` para detalle y `formatShortDate` para tablas.
 - El paginador está traducido con `core/paginator-intl.ts`.
 - Los mensajes son cortos y concretos: "Listo para migrar", "No se pudo migrar", "Trabajo X · 16 ms · desde caché".

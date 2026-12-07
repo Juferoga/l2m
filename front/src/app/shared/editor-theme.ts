@@ -40,6 +40,7 @@ export const editorTheme = EditorView.theme(
     '.cm-traced-gutter.cm-traced-info': { boxShadow: `inset 2px 0 0 ${code('muted')}` },
     '.cm-traced-gutter.cm-traced-warning': { boxShadow: `inset 2px 0 0 ${code('string')}` },
     '.cm-traced-gutter.cm-traced-error': { boxShadow: `inset 2px 0 0 ${code('invalid')}` },
+    '.cm-traced-gutter.cm-traced-blocking': { boxShadow: `inset 4px 0 0 ${code('invalid')}` },
     '.cm-traced:hover, .cm-trace-pinned': { backgroundColor: code('flash') },
     '.cm-tooltip.cm-tooltip-hover': { backgroundColor: 'transparent', border: 'none' },
     '.cm-tooltip.cm-trace, .cm-tooltip-hover .cm-trace': {
@@ -57,7 +58,7 @@ export const editorTheme = EditorView.theme(
     },
     '.cm-trace[data-tone=info]': { '--trace-tone': code('muted') },
     '.cm-trace[data-tone=warning]': { '--trace-tone': code('string') },
-    '.cm-trace[data-tone=error]': { '--trace-tone': code('invalid') },
+    '.cm-trace[data-tone=error], .cm-trace[data-tone=blocking]': { '--trace-tone': code('invalid') },
     '.cm-trace-head': {
       display: 'flex',
       alignItems: 'center',
@@ -104,6 +105,7 @@ export const editorTheme = EditorView.theme(
     '.cm-trace-warning[data-severity=info] .cm-trace-severity': { color: code('muted') },
     '.cm-trace-warning[data-severity=warning] .cm-trace-severity': { color: code('string') },
     '.cm-trace-warning[data-severity=error] .cm-trace-severity': { color: code('invalid') },
+    '.cm-trace-warning[data-severity=blocking] .cm-trace-severity': { color: code('invalid'), fontWeight: '700' },
   },
   { dark: true },
 );

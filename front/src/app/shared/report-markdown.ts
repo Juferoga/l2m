@@ -1,4 +1,4 @@
-import { type Job, languageLabel, statusLabel } from '../core/models';
+import { type Job, blockingCount, blockingSummary, languageLabel, statusLabel } from '../core/models';
 import { formatMs, formatPercent } from './format';
 import { sortWarnings } from './report-panel';
 
@@ -30,6 +30,8 @@ export function reportMarkdown(job: Job): string {
     `- Tiempo: ${formatMs(metrics.totalMs)}`,
   ];
   if (job.result?.engineVersion) lines.push(`- Motor: ${job.result.engineVersion}`);
+  const blocking = blockingCount(warnings);
+  if (blocking) lines.push('', `> **${blockingSummary(blocking)}**`);
   if (report?.summary) lines.push('', report.summary);
 
   lines.push('', `## Pendientes por revisar (${warnings.length})`, '');

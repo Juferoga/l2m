@@ -6,7 +6,8 @@ El front solo habla con `/api/*` y `/health`. El API es dueño del esquema (Flyw
 
 - JSON en camelCase. Fechas en UTC, ISO 8601 con milisegundos. Los campos `null` se omiten en todas las respuestas.
 - `sourceLanguage`: `cobol` | `delphi`. `targetLanguage`: `java` | `node` | `python` | `go` | `rust`.
-- `status`: `queued` | `running` | `done` | `failed`. `severity`: `info` | `warning` | `error`.
+- `status`: `queued` | `running` | `done` | `failed`. `severity`: `info` | `warning` | `error` | `blocking`.
+- `blocking` (desde el motor 3.0.9) marca un pendiente que cambia el flujo de control: un `GO TO` sin traducir; un IF, EVALUATE o bloque sin traducir que contiene `GO TO`, `EXIT PARAGRAPH`/`SECTION`/`PERFORM`/`PROGRAM`, `STOP RUN` o `GOBACK`; el TODO que era el único avance de un `PERFORM UNTIL`, y una división, declaración o `DECLARATIVES` que no se reconoció. El mensaje termina con "Bloqueante: …" y el motivo. `metrics.blocking` los cuenta y `report.summary` termina en "(N bloqueantes)". Los reportes anteriores no traen `metrics.blocking`; se lee como 0.
 - Ids de migración: `YYYYMMDD-<16 hex>` (64 bits de `SecureRandom`). Proyectos: `P` + el mismo formato. Al leer se acepta también el formato viejo de 8 hex. Un id que no cumple `^P?\d{8}-(?:[0-9a-f]{8}|[0-9a-f]{16})$` es 404 sin consultar la base.
 - Cuerpo HTTP máximo: 6 MiB (`HTTP_MAX_BODY_SIZE`; nginx del front con `client_max_body_size 6m` en `/api/`).
 - Rate limit: 30 creaciones por minuto por IP (IPv6 agrupado por /64) y otras 30 por dueño, de modo que rotar IPs no sirve para una misma cuenta. Se aplica por anotación al método, así que cubre variantes de ruta como `/api/projects/` o `//api/projects`. Telemetría: 120 por minuto por IP.
@@ -77,14 +78,14 @@ Entrada `MigrationRequest { sourceLanguage, targetLanguage, code, fileName?, ret
   "request": { "sourceLanguage": "cobol", "targetLanguage": "java", "fileName": "VALIDA.cbl", "codeSha256": "...", "lines": 6 },
   "sourceCode": "IF AMOUNT > 0 ...",
   "metrics": { "totalMs": 3, "phasesMs": { "lex": 0, "parse": 1, "transform": 1, "generate": 1, "report": 0 },
-               "linesIn": 6, "linesOut": 5, "statements": 3, "statementsTranslated": 3, "rulesApplied": 2, "warnings": 0, "coverage": 1.0 },
+               "linesIn": 6, "linesOut": 5, "statements": 3, "statementsTranslated": 3, "rulesApplied": 2, "warnings": 0, "blocking": 0, "coverage": 1.0 },
   "result": {
     "engineVersion": "3.0.8",
     "fileName": "Valida.java",
     "code": "...",
     "report": {
       "rulesApplied": [ { "id": "COBOL-IF", "title": "IF / ELSE / END-IF a if/else", "count": 1, "lines": [1] } ],
-      "warnings": [ { "line": 7, "code": "COBOL-GOTO", "severity": "warning", "message": "..." } ],
+      "warnings": [ { "line": 7, "code": "COBOL-GOTO", "severity": "blocking", "message": "..." } ],
       "summary": "3 de 3 sentencias traducidas, 2 reglas, 0 advertencias"
     }
   },
@@ -150,7 +151,7 @@ Razones de rechazo (`error` y etiqueta `reason` de `migrador_request_rejected_to
   "id": "P20261205-1a2b3c4d5e6f7a8b", "status": "done", "createdAt": "...", "updatedAt": "...", "finishedAt": "...",
   "request": { "sourceLanguage": "cobol", "targetLanguage": "java", "projectName": "cooperativa", "files": 6, "lines": 420 },
   "metrics": { "totalMs": 40, "files": 6, "linesIn": 420, "linesOut": 610, "statements": 180, "statementsTranslated": 178,
-               "rulesApplied": 14, "warnings": 2, "coverage": 0.99 },
+               "rulesApplied": 14, "warnings": 2, "blocking": 0, "coverage": 0.99 },
   "result": {
     "engineVersion": "3.0.8",
     "files": [ { "path": "pom.xml", "content": "..." }, { "path": "src/main/java/app/migrated/Coopmain.java", "content": "..." } ],

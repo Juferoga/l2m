@@ -27,7 +27,7 @@ En `COBOL-DATA`, un `VALUE` dentro de una tabla `OCCURS` de una dimensión (`10 
 
 | Código | Severidad | Motivo |
 | --- | --- | --- |
-| `COBOL-GOTO`, `DELPHI-GOTO` | warning | Sin equivalente estructurado |
+| `COBOL-GOTO`, `DELPHI-GOTO` | blocking | Sin equivalente estructurado; el flujo sigue de largo |
 | `COBOL-REDEFINES` | warning | Memoria compartida entre campos |
 | `COBOL-COPY` | warning | Copybook no disponible en un archivo suelto |
 | `COBOL-CALL-MISSING`, `COBOL-COPY-MISSING`, `DELPHI-UNIT-MISSING` | warning | El programa, copybook o unit no está en el proyecto |
@@ -42,6 +42,17 @@ En `COBOL-DATA`, un `VALUE` dentro de una tabla `OCCURS` de una dimensión (`10 
 | `COBOL-UNKNOWN`, `DELPHI-UNKNOWN` | warning | Sentencia no soportada |
 
 Lo que no se traduce no se pierde: queda como `TODO(legacy2modern): <código> (linea N)` con la sentencia original en un comentario (hasta 40 líneas o 4 KiB) y como warning en el reporte.
+
+### Pendientes bloqueantes
+
+Un pendiente es **bloqueante** (`blocking`) cuando cambia el flujo de control: el código generado no se comporta igual al original hasta resolverlo. El resto son informativos: falta una sentencia, pero el programa sigue el mismo camino. En COBOL el motor sube a `blocking`, con el motivo al final del mensaje ("Bloqueante: …"):
+
+- un `GO TO` sin traducir (`COBOL-GOTO`, siempre bloqueante; igual `DELPHI-GOTO`);
+- un IF, EVALUATE, PERFORM en línea u otro bloque que quedó como TODO y contiene `GO TO`, `EXIT PARAGRAPH`, `EXIT SECTION`, `EXIT PERFORM` (fuera de un PERFORM que también quedó en el TODO), `EXIT PROGRAM`, `STOP RUN` o `GOBACK`. Ejemplo: un IF de guarda con una condición no soportada (como `FUNCTION NUMVAL-C` o `FUNCTION RANDOM`) y `EXIT PARAGRAPH` que no se traduce deja pasar el registro inválido;
+- el TODO que era el único avance de un `PERFORM UNTIL` (en línea o de un párrafo): ni el ciclo ni los párrafos que invoca cambian, ya traducidos, las variables de la condición (o su nivel 88) ni salen de él. Si un TODO del ciclo nombra esas variables, se marca ese; si no, todos los del ciclo. Ejemplo: `PERFORM LEER UNTIL FIN-ARCHIVO` con el `READ … AT END SET FIN-ARCHIVO TO TRUE` como TODO;
+- una división, declaración de datos o `DECLARATIVES` que no se reconoció.
+
+`metrics.blocking` cuenta los bloqueantes y el resumen termina en "(N bloqueantes)". La interfaz los muestra primero y con el aviso "La migración tiene N pendientes bloqueantes: el código generado no se comporta igual al original".
 
 ## Ejemplo del reto
 

@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Punteros.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -107,17 +107,18 @@
     },
     "metrics": {
       "coverage": 0.5263,
-      "warnings": 8,
+      "blocking": 0,
       "linesIn": 38,
       "linesOut": 41,
       "statements": 19,
       "statementsTranslated": 10,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 8
     }
   },
   "node": {
     "fileName": "punteros.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -223,17 +224,18 @@
     },
     "metrics": {
       "coverage": 0.5263,
-      "warnings": 8,
+      "blocking": 0,
       "linesIn": 38,
       "linesOut": 37,
       "statements": 19,
       "statementsTranslated": 10,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 8
     }
   },
   "python": {
     "fileName": "punteros.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -339,17 +341,18 @@
     },
     "metrics": {
       "coverage": 0.5263,
-      "warnings": 8,
+      "blocking": 0,
       "linesIn": 38,
       "linesOut": 37,
       "statements": 19,
       "statementsTranslated": 10,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 8
     }
   },
   "go": {
     "fileName": "punteros.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -455,17 +458,18 @@
     },
     "metrics": {
       "coverage": 0.5263,
-      "warnings": 8,
+      "blocking": 0,
       "linesIn": 38,
       "linesOut": 37,
       "statements": 19,
       "statementsTranslated": 10,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 8
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -571,12 +575,13 @@
     },
     "metrics": {
       "coverage": 0.5263,
-      "warnings": 8,
+      "blocking": 0,
       "linesIn": 38,
       "linesOut": 56,
       "statements": 19,
       "statementsTranslated": 10,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 8
     }
   }
 }

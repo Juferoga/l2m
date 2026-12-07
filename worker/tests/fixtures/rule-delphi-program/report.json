@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Hello.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -26,17 +26,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 4,
       "linesOut": 17,
       "statements": 1,
       "statementsTranslated": 1,
-      "rulesApplied": 2
+      "rulesApplied": 2,
+      "warnings": 0
     }
   },
   "node": {
     "fileName": "hello.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -61,17 +62,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 4,
       "linesOut": 11,
       "statements": 1,
       "statementsTranslated": 1,
-      "rulesApplied": 2
+      "rulesApplied": 2,
+      "warnings": 0
     }
   },
   "python": {
     "fileName": "hello.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -96,17 +98,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 4,
       "linesOut": 12,
       "statements": 1,
       "statementsTranslated": 1,
-      "rulesApplied": 2
+      "rulesApplied": 2,
+      "warnings": 0
     }
   },
   "go": {
     "fileName": "hello.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -131,17 +134,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 4,
       "linesOut": 8,
       "statements": 1,
       "statementsTranslated": 1,
-      "rulesApplied": 2
+      "rulesApplied": 2,
+      "warnings": 0
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -166,12 +170,13 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 4,
       "linesOut": 15,
       "statements": 1,
       "statementsTranslated": 1,
-      "rulesApplied": 2
+      "rulesApplied": 2,
+      "warnings": 0
     }
   }
 }

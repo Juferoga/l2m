@@ -103,6 +103,9 @@
     }
 
     @if (report(); as report) {
+      @if (blocking()) {
+        <p class="blocking-note">{{ blockingSummary(blocking()) }}</p>
+      }
       <p class="summary">{{ report.summary }}</p>
 
       <mat-tab-group mat-stretch-tabs="false" class="tabs" [selectedIndex]="tab()" (selectedIndexChange)="tab.set($event)" animationDuration="0ms">

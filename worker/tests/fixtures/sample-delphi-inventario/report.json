@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Inventario.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -111,17 +111,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 65,
       "linesOut": 79,
       "statements": 33,
       "statementsTranslated": 33,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 0
     }
   },
   "node": {
     "fileName": "inventario.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -231,17 +232,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 65,
       "linesOut": 79,
       "statements": 33,
       "statementsTranslated": 33,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 0
     }
   },
   "python": {
     "fileName": "inventario.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -351,17 +353,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 65,
       "linesOut": 67,
       "statements": 33,
       "statementsTranslated": 33,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 0
     }
   },
   "go": {
     "fileName": "inventario.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -471,17 +474,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 65,
       "linesOut": 115,
       "statements": 33,
       "statementsTranslated": 33,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 0
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.0.9",
     "report": {
       "rulesApplied": [
         {
@@ -591,12 +595,13 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 65,
       "linesOut": 117,
       "statements": 33,
       "statementsTranslated": 33,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 0
     }
   }
 }

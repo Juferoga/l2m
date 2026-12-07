@@ -37,6 +37,7 @@ describe('traceTone', () => {
     expect(traceTone([], [info])).toBe('info');
     expect(traceTone([move], [{ ...info, severity: 'warning' }])).toBe('warning');
     expect(traceTone([move], [info, error])).toBe('error');
+    expect(traceTone([move], [error, { ...error, severity: 'blocking' }])).toBe('blocking');
   });
 });
 
