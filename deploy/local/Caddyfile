@@ -3,6 +3,10 @@
 	auto_https off
 }
 
+(csp_front) {
+	header ?Content-Security-Policy "default-src 'self'; script-src 'self' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://legacy2modern.goatcounter.com; font-src 'self'; connect-src 'self' https://legacy2modern.goatcounter.com; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+}
+
 :4180 {
 	header {
 		X-Content-Type-Options "nosniff"
@@ -23,6 +27,7 @@
 
 	@publico path /favicon.ico /favicon.svg
 	handle @publico {
+		import csp_front
 		reverse_proxy front:8080
 	}
 
@@ -56,6 +61,7 @@
 			}
 		}
 
+		import csp_front
 		reverse_proxy front:8080
 	}
 }
