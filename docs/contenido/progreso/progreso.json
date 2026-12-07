@@ -1838,6 +1838,61 @@
         "Aceptar PRs contra main"
       ],
       "razon": "Con git flow las dependencias entran por develop y llegan a main en un release (#127)"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Validación con usuarios reales",
+      "eleccion": "Ronda de pruebas externas: un programador audita migraciones COBOL → Java y COBOL → Node y un diseñador UI/UX revisa la interfaz; cada hallazgo se verifica contra el código y se clasifica como real, falso positivo o discutible antes de abrir issue",
+      "alternativas": [
+        "Aceptar los informes tal cual",
+        "Probar solo con el corpus interno"
+      ],
+      "razon": "Los informes externos (algunos asistidos por IA) mezclan brechas reales con falsos positivos: el truncamiento PIC por módulo es la semántica de COBOL sin ON SIZE ERROR y STOP RUN también termina con código 0. Salieron 4 brechas reales (#133, #134, #135, #136)"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Congelamiento antes de la defensa",
+      "eleccion": "Las correcciones de la ronda entran a develop por PR con ci-ok; main y producción no cambian sin una decisión explícita",
+      "alternativas": [
+        "Desplegar cada corrección apenas se fusione"
+      ],
+      "razon": "Mantener estable la versión que se presenta (v1.1.1) y agrupar las mejoras en la siguiente versión"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "PRs que tocan los mismos archivos",
+      "eleccion": "Fusionar en orden y actualizar contra develop el PR que queda, para que el CI lo valide junto con lo ya fusionado (#154 tras #147; #152 tras #149, con conflicto resuelto conservando ambas lecturas de files_json y las pruebas de los dos)",
+      "alternativas": [
+        "Fusionar todo porque GitHub los marca sin conflicto"
+      ],
+      "razon": "Sin conflicto textual no significa sin conflicto semántico: dos cambios al motor o al API pueden romperse entre sí aunque cada uno pase solo"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Incidente: correo rechazado por Mailtrap (HTTP 401)",
+      "eleccion": "Rotar el token, validarlo contra la API de Mailtrap antes de reiniciar y probar con un envío real",
+      "alternativas": [
+        "Apagar el correo hasta después de la defensa"
+      ],
+      "razon": "El primer registro después de activar el correo se descartó con 401; el MailPublisher no reintenta errores de autenticación, así que ese correo de bienvenida se perdió"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Incidente: servicio recreado a mano con digests de respaldo",
+      "eleccion": "Recrear exportando /var/lib/l2m-cd/actual.env y sincronizar los L2M_IMAGEN_* de .env con la versión desplegada",
+      "alternativas": [
+        "Esperar al siguiente ciclo del CD"
+      ],
+      "razon": "docker compose up -d api sin el estado del CD levantó la imagen de la rc.1; se corrigió en minutos sin caída y quedó #129 para que el CD actualice los respaldos solo"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Ícono del remitente en Gmail",
+      "eleccion": "Posponer BIMI",
+      "alternativas": [
+        "DMARC p=quarantine más certificado VMC/CMC"
+      ],
+      "razon": "Gmail solo muestra el logo con BIMI y un certificado pago; endurecer DMARC dos días antes de la defensa arriesga rebotes"
     }
   ]
 }
