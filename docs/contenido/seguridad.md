@@ -65,7 +65,9 @@ Aislamiento por dueño:
 
 Riesgo aceptado: la caché de resultados por contenido es compartida. Un usuario que recibe `cacheHit: true` sabe que alguien ya tradujo exactamente ese código, pero no ve quién ni el job, y solo si ya tiene el código completo. Se acepta porque ahorra trabajo repetido entre usuarios. Si un despliegue no lo acepta, puede meter el dueño en la clave u ocultar `cacheHit` y `totalMs`.
 
-Pendiente: si alguien pone una red entera en `HTTP_TRUSTED_PROXIES`, cualquier contenedor de esa red podría fijar `Remote-User`. La caché de roles es por réplica (hasta 30 s de retraso en las demás). El Terraform de AWS no pone login delante del front ([despliegue en AWS](despliegue-cloud-aws.md)).
+Con `L2M_ID_TOKEN=true` el API ya no cree `Remote-User` por la IP: exige el ID token de Google que oauth2-proxy entrega a Caddy y verifica firma, emisor, audiencia y vencimiento; sin token válido la petición es `anonymous` ([token firmado del proxy](autenticacion.md#token-firmado-del-proxy)). La restricción por IP sigue como segunda barrera.
+
+Pendiente: activar `L2M_ID_TOKEN` en la VM (apagado por defecto porque cambia el `.env`); mientras tanto, si alguien pone una red entera en `HTTP_TRUSTED_PROXIES`, cualquier contenedor de esa red podría fijar `Remote-User`. La caché de roles es por réplica (hasta 30 s de retraso en las demás). El Terraform de AWS no pone login delante del front ([despliegue en AWS](despliegue-cloud-aws.md)).
 
 ## R4. Denegación de servicio
 
