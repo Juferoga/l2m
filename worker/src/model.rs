@@ -10,6 +10,8 @@ pub enum SourceLanguage {
 }
 
 impl SourceLanguage {
+    pub const ALL: [SourceLanguage; 2] = [Self::Cobol, Self::Delphi];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Cobol => "cobol",
