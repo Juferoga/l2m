@@ -330,6 +330,367 @@
         "tools",
         "docs"
       ]
+    },
+    {
+      "name": "bank-of-z",
+      "repo": "IBM/Bank-of-Z",
+      "url": "https://github.com/IBM/Bank-of-Z.git",
+      "commit": "04a641164d56c2a4a3e61477e2cab5b5a4c3e99f",
+      "license": "Apache-2.0",
+      "language": "cobol",
+      "nivel": "normal",
+      "single": {
+        "include": [
+          "src"
+        ]
+      },
+      "projects": [
+        {
+          "name": "cics",
+          "root": "src/base",
+          "include": [
+            "cics"
+          ]
+        },
+        {
+          "name": "ims",
+          "root": "src/base",
+          "include": [
+            "ims"
+          ]
+        },
+        {
+          "name": "batch",
+          "root": "src/base",
+          "include": [
+            "batch"
+          ]
+        },
+        {
+          "name": "api",
+          "root": "src/api"
+        }
+      ]
+    },
+    {
+      "name": "cash-account-cobol",
+      "repo": "IBMStockTrader/cash-account-cobol",
+      "url": "https://github.com/IBMStockTrader/cash-account-cobol.git",
+      "commit": "c35db0d1f283367109bcd5dfadd76560cf53b2dc",
+      "license": "Apache-2.0",
+      "language": "cobol",
+      "nivel": "normal",
+      "single": {
+        "include": [
+          "COBOL"
+        ]
+      },
+      "projects": [
+        {
+          "name": "cobol",
+          "root": "COBOL"
+        }
+      ]
+    },
+    {
+      "name": "core-banking-system",
+      "repo": "fzn0x/core-banking-system",
+      "url": "https://github.com/fzn0x/core-banking-system.git",
+      "commit": "770860d4a11f1d203b0369456d867108097a550f",
+      "license": "MIT",
+      "language": "cobol",
+      "nivel": "normal",
+      "single": {
+        "include": [
+          "."
+        ]
+      },
+      "projects": [
+        {
+          "name": "all",
+          "root": "."
+        }
+      ]
+    },
+    {
+      "name": "cob-simpleinventory",
+      "repo": "arctic-stoat/cob-simpleinventory",
+      "url": "https://github.com/arctic-stoat/cob-simpleinventory.git",
+      "commit": "ce44a80cdaf1b7473ea23666a0eeadfc5ccafbf2",
+      "license": "MIT",
+      "language": "cobol",
+      "nivel": "normal",
+      "single": {
+        "include": [
+          "."
+        ]
+      },
+      "projects": [
+        {
+          "name": "all",
+          "root": "."
+        }
+      ]
+    },
+    {
+      "name": "heidisql",
+      "repo": "HeidiSQL/HeidiSQL",
+      "url": "https://github.com/HeidiSQL/HeidiSQL.git",
+      "commit": "74a1a2cde6b7d9a97ce164c4726be19068e17d59",
+      "license": "GPL-2.0",
+      "language": "delphi",
+      "nivel": "normal",
+      "single": {
+        "include": [
+          "source",
+          "components"
+        ]
+      },
+      "projects": [
+        {
+          "name": "source",
+          "root": ".",
+          "include": [
+            "source"
+          ]
+        },
+        {
+          "name": "synedit",
+          "root": "components",
+          "include": [
+            "synedit"
+          ]
+        },
+        {
+          "name": "virtualtreeview",
+          "root": "components",
+          "include": [
+            "virtualtreeview"
+          ]
+        }
+      ],
+      "prune": [
+        "packages",
+        "res",
+        "extra",
+        "out"
+      ]
+    },
+    {
+      "name": "cobol-on-wheelchair",
+      "repo": "azac/cobol-on-wheelchair",
+      "url": "https://github.com/azac/cobol-on-wheelchair.git",
+      "commit": "9eac2bcb0e1f6edfdfefccc85a66270b444f3c48",
+      "license": "MIT",
+      "language": "cobol",
+      "nivel": "raro",
+      "single": {
+        "include": [
+          "."
+        ]
+      },
+      "projects": [
+        {
+          "name": "all",
+          "root": "."
+        }
+      ]
+    },
+    {
+      "name": "tictactobol",
+      "repo": "ShaunLawrie/TicTacTOBOL",
+      "url": "https://github.com/ShaunLawrie/TicTacTOBOL.git",
+      "commit": "085af6b84d3e917bc0aef7e97d7e286503c2c07f",
+      "license": "MIT",
+      "language": "cobol",
+      "nivel": "raro",
+      "single": {
+        "include": [
+          "."
+        ]
+      },
+      "projects": []
+    },
+    {
+      "name": "transgui",
+      "repo": "transmission-remote-gui/transgui",
+      "url": "https://github.com/transmission-remote-gui/transgui.git",
+      "commit": "530c70ff96a8454ca2531675400997f4d35c051c",
+      "license": "GPL-2.0",
+      "language": "delphi",
+      "nivel": "raro",
+      "single": {
+        "include": [
+          "."
+        ]
+      },
+      "projects": [
+        {
+          "name": "app",
+          "root": "."
+        }
+      ]
+    },
+    {
+      "name": "cisp",
+      "repo": "lauryndbrown/Cisp",
+      "url": "https://github.com/lauryndbrown/Cisp.git",
+      "commit": "9364c7392ff903bbb3f2f7d72e188e0126afd89b",
+      "license": "MIT",
+      "language": "cobol",
+      "nivel": "loco",
+      "single": {
+        "include": [
+          "."
+        ]
+      },
+      "projects": [
+        {
+          "name": "all",
+          "root": "."
+        }
+      ]
+    },
+    {
+      "name": "cbi",
+      "repo": "shamrice/cbi",
+      "url": "https://github.com/shamrice/cbi.git",
+      "commit": "ce9408febbc459ff260db8f35af82b3715c61890",
+      "license": "GPL-3.0",
+      "language": "cobol",
+      "nivel": "loco",
+      "single": {
+        "include": [
+          "source"
+        ]
+      },
+      "projects": [
+        {
+          "name": "source",
+          "root": "source"
+        }
+      ]
+    },
+    {
+      "name": "cobol-brainfuck",
+      "repo": "mikebharris/COBOL-brainfuck",
+      "url": "https://github.com/mikebharris/COBOL-brainfuck.git",
+      "commit": "5b593f72ba8080308e6a2cff41a6772c954a871d",
+      "license": "GPL-3.0",
+      "language": "cobol",
+      "nivel": "loco",
+      "single": {
+        "include": [
+          "."
+        ]
+      },
+      "projects": []
+    },
+    {
+      "name": "cobol-roguelike",
+      "repo": "shamrice/COBOL-Roguelike",
+      "url": "https://github.com/shamrice/COBOL-Roguelike.git",
+      "commit": "b0a1c6edad8a668f5097433950e09465cf8ec21d",
+      "license": "GPL-3.0",
+      "language": "cobol",
+      "nivel": "loco",
+      "single": {
+        "include": [
+          "src"
+        ]
+      },
+      "projects": [
+        {
+          "name": "engine",
+          "root": "src",
+          "include": [
+            "engine",
+            "shared"
+          ]
+        },
+        {
+          "name": "editor",
+          "root": "src",
+          "include": [
+            "editor",
+            "shared"
+          ]
+        },
+        {
+          "name": "item_creator",
+          "root": "src",
+          "include": [
+            "item_creator",
+            "shared"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "kam-remake",
+      "repo": "Kromster80/kam_remake",
+      "url": "https://github.com/Kromster80/kam_remake.git",
+      "commit": "b199128f2ce826302a7626463018bfb88cfde032",
+      "license": "AGPL-3.0",
+      "language": "delphi",
+      "nivel": "loco",
+      "single": {
+        "include": [
+          "src"
+        ]
+      },
+      "projects": [
+        {
+          "name": "src",
+          "root": ".",
+          "include": [
+            "src"
+          ]
+        },
+        {
+          "name": "common",
+          "root": "src",
+          "include": [
+            "common"
+          ]
+        }
+      ],
+      "prune": [
+        "Utils",
+        "Docs",
+        "Test",
+        "TestFunctional"
+      ]
+    },
+    {
+      "name": "fpps4",
+      "repo": "red-prig/fpPS4",
+      "url": "https://github.com/red-prig/fpPS4.git",
+      "commit": "04cefd43e6fddd1ab033e7980cd356d14c964905",
+      "license": "LGPL-2.1",
+      "language": "delphi",
+      "nivel": "loco",
+      "single": {
+        "include": [
+          "."
+        ]
+      },
+      "projects": [
+        {
+          "name": "src",
+          "root": ".",
+          "include": [
+            "src"
+          ]
+        },
+        {
+          "name": "spirv",
+          "root": ".",
+          "include": [
+            "spirv"
+          ]
+        }
+      ]
     }
   ]
 }
