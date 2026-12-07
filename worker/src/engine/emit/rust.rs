@@ -1120,7 +1120,16 @@ impl Rust<'_> {
             })
             .collect();
         match arms.as_slice() {
-            [(_, body)] => self.w.line(body),
+            [(_, body)] => {
+                if groups[0].0.is_none() {
+                    let unused = match all.as_slice() {
+                        [only] => only.clone(),
+                        _ => format!("({})", all.join(", ")),
+                    };
+                    self.w.line(format!("let _ = {unused};"));
+                }
+                self.w.line(body)
+            }
             _ => {
                 self.w.line(format!("let kind = this.borrow().{tag};"));
                 self.w.open("match kind {");

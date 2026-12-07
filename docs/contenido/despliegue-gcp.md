@@ -121,3 +121,13 @@ Con `run_bootstrap = true`, cloud-init corre `deploy/vm/arrancar-vm.sh` como en 
 ## Despliegue continuo
 
 Con un release publicado, la VM puede actualizar sola el API, el worker y el front desde GHCR, por digest y con la firma verificada. Instalación y operación en [Despliegue continuo](despliegue-continuo.md).
+
+El CD solo cambia las tres imágenes. Los cambios del `Caddyfile`, del `docker-compose.yml` o del `.env` se aplican a mano en el directorio del Compose (`/opt/migrador/repo/deploy/vm`, o `~/migrador` si se desplegó con `desplegar.sh`):
+
+```
+cd /opt/migrador/repo && git pull --ff-only && cd deploy/vm
+grep -q '^AUDIT_HASH_KEY=' .env || printf 'AUDIT_HASH_KEY=%s\n' "$(openssl rand -hex 32)" >> .env
+docker compose -f docker-compose.yml up -d --no-deps --force-recreate caddy api
+```
+
+`--force-recreate` hace falta para Caddy: el `Caddyfile` está montado como archivo y `git pull` lo reemplaza por otro, así que un `caddy reload` dentro del contenedor seguiría leyendo el viejo. `AUDIT_HASH_KEY` es la clave del HMAC de correos en la auditoría ([seguridad](seguridad.md#r13-telemetría-hacia-grafana-cloud)); sin ella el API usa una clave aleatoria por proceso. `preparar.sh` ya la genera en un `.env` nuevo.

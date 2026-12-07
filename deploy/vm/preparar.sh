@@ -25,6 +25,7 @@ ACME_EMAIL=${ACME_EMAIL:-admin@juferoga.pro}
 TLS_PROFILE=${TLS_PROFILE:-acme}
 AUTH_PROVIDER=${AUTH_PROVIDER}
 OAUTH2_PROXY_COOKIE_SECRET=$(secreto 16)
+AUDIT_HASH_KEY=$(secreto 32)
 MIGRADOR_DEFAULT_ROLE=${MIGRADOR_DEFAULT_ROLE:-migrador}
 AUTHELIA_JWT_SECRET=$(secreto)
 AUTHELIA_SESSION_SECRET=$(secreto)
@@ -39,6 +40,7 @@ ENV
 fi
 
 grep -q '^OAUTH2_PROXY_COOKIE_SECRET=' .env || printf 'OAUTH2_PROXY_COOKIE_SECRET=%s\n' "$(secreto 16)" >> .env
+grep -q '^AUDIT_HASH_KEY=' .env || printf 'AUDIT_HASH_KEY=%s\n' "$(secreto 32)" >> .env
 
 faltan=0
 for variable in GOOGLE_OAUTH_CLIENT_ID GOOGLE_OAUTH_CLIENT_SECRET ADMIN_EMAILS; do

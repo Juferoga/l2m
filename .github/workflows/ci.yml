@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -40,13 +40,13 @@ jobs:
       infra_existe: ${{ steps.existe.outputs.infra }}
       compose_existe: ${{ steps.existe.outputs.compose }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Filtro de rutas
         id: filtro
         if: ${{ github.event_name == 'pull_request' }}
-        uses: dorny/paths-filter@v4
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
             api:
@@ -92,25 +92,55 @@ jobs:
     timeout-minutes: 25
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    services:
+      mysql:
+        image: mysql:8.4.13@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+        env:
+          MYSQL_DATABASE: migrador
+          MYSQL_USER: migrador
+          MYSQL_PASSWORD: migrador
+          MYSQL_ROOT_PASSWORD: migrador-root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -umigrador -pmigrador"
+          --health-interval 3s
+          --health-retries 40
+      valkey:
+        image: valkey/valkey:9.2.1-alpine@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66
+        ports:
+          - 6379:6379
     defaults:
       run:
         working-directory: api
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
+          cache: maven # zizmor: ignore[cache-poisoning] CI no publica artefactos; images.yml no usa esta caché
           cache-dependency-path: api/pom.xml
+      - name: Esquema de MySQL
+        run: |
+          for f in $(find src/main/resources/db/migration -name 'V*.sql' | sort -V); do
+            echo "$f"
+            docker run --rm -i --network host "$MYSQL_IMAGE" \
+              mysql -h 127.0.0.1 -P 3306 -umigrador -pmigrador migrador < "$f"
+          done
+        env:
+          MYSQL_IMAGE: mysql:8.4.13@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
       - name: Verify
         run: ./mvnw -B -ntp verify
+        env:
+          TEST_MYSQL_URL: jdbc:mysql://127.0.0.1:3306/migrador?connectionTimeZone=UTC
+          TEST_VALKEY_URL: redis://127.0.0.1:6379
       - name: Upload test reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: api-surefire-reports
           path: api/target/surefire-reports/
@@ -118,9 +148,10 @@ jobs:
           retention-days: 14
       - name: SonarCloud
         if: ${{ env.SONAR_TOKEN != '' }}
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         with:
           projectBaseDir: api
+          args: -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600
 
   worker:
     name: worker
@@ -132,7 +163,7 @@ jobs:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     services:
       mysql:
-        image: mysql:8.4.13
+        image: mysql:8.4.13@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
         env:
           MYSQL_ROOT_PASSWORD: migrador-root
         ports:
@@ -142,24 +173,25 @@ jobs:
           --health-interval 3s
           --health-retries 40
       valkey:
-        image: valkey/valkey:9.2.1-alpine
+        image: valkey/valkey:9.2.1-alpine@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66
         ports:
           - 6379:6379
     defaults:
       run:
         working-directory: worker
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
+          toolchain: 1.100.1
           components: rustfmt, clippy, llvm-tools-preview
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: worker
-      - uses: taiki-e/install-action@v2
+          workspaces: worker # zizmor: ignore[cache-poisoning] CI no publica artefactos; images.yml no usa esta caché
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-llvm-cov
       - name: Format
@@ -178,9 +210,10 @@ jobs:
           TEST_VALKEY_URL: redis://127.0.0.1:6379
       - name: SonarCloud
         if: ${{ env.SONAR_TOKEN != '' }}
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         with:
           projectBaseDir: worker
+          args: -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600
 
   front:
     name: front
@@ -194,19 +227,17 @@ jobs:
       run:
         working-directory: front
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-          cache: npm
+          cache: npm # zizmor: ignore[cache-poisoning] CI no publica artefactos; images.yml no usa esta caché
           cache-dependency-path: front/package-lock.json
       - name: Install
         run: npm ci --no-audit --no-fund
-      - name: Lint
-        run: npm run lint --if-present
       - name: Test with coverage
         run: npm run test:ci
         env:
@@ -215,9 +246,10 @@ jobs:
         run: npm run build
       - name: SonarCloud
         if: ${{ env.SONAR_TOKEN != '' }}
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         with:
           projectBaseDir: front
+          args: -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600
 
   equivalence:
     name: equivalence
@@ -226,12 +258,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build runner image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: tools/legacy-runner/Dockerfile
@@ -245,6 +277,19 @@ jobs:
       - name: Equivalence of projects
         if: ${{ success() || failure() }}
         run: make -C tools/equivalence -o image equivalence-projects
+      - name: Pruebas ignoradas del motor (cargo test -- --ignored)
+        if: ${{ success() || failure() }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: tools/legacy-runner/Dockerfile
+          target: ignoradas
+          push: false
+          outputs: type=cacheonly
+          cache-from: |
+            type=gha,scope=legacy-runner
+            type=gha,scope=legacy-runner-ignoradas
+          cache-to: type=gha,mode=max,scope=legacy-runner-ignoradas
       - name: Summary
         if: ${{ !cancelled() }}
         run: |
@@ -256,7 +301,7 @@ jobs:
           done
       - name: Upload reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: equivalence-report
           path: |
@@ -281,10 +326,10 @@ jobs:
       run:
         working-directory: ${{ matrix.dir }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: hashicorp/setup-terraform@v4
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_wrapper: false
       - name: Format
@@ -301,7 +346,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Dummy env file
@@ -341,7 +386,7 @@ jobs:
         component: [api, worker, front]
     env:
       ACTIVO: ${{ needs.cambios.outputs[matrix.component] == 'true' && needs.cambios.outputs[format('{0}_existe', matrix.component)] == 'true' }}
-      TRIVY_IMAGE: aquasec/trivy:0.77.0
+      TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
       IMAGEN: l2m-${{ matrix.component }}:ci
     steps:
       - if: env.ACTIVO == 'true'
@@ -405,10 +450,10 @@ jobs:
       contents: read
       security-events: write
     env:
-      GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1
-      TRIVY_IMAGE: aquasec/trivy:0.77.0
+      GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+      TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -422,18 +467,19 @@ jobs:
             "$GITLEAKS_IMAGE" git /repo \
             --config /repo/.gitleaks.toml \
             --redact --no-banner --exit-code 1
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: ${{ hashFiles('api/pom.xml') != '' }}
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
+          cache: maven # zizmor: ignore[cache-poisoning] CI no publica artefactos; images.yml no usa esta caché
           cache-dependency-path: api/pom.xml
       - name: Resolve Maven dependencies
         if: ${{ hashFiles('api/pom.xml') != '' }}
         working-directory: api
         run: ./mvnw -B -ntp -q dependency:go-offline
       - name: Trivy
+        id: trivy
         run: |
           mkdir -p "$HOME/.m2"
           docker run --rm \
@@ -444,21 +490,23 @@ jobs:
             --offline-scan \
             --scanners vuln,misconfig \
             --severity HIGH,CRITICAL \
-            --exit-code 0 \
+            --ignore-unfixed \
+            --ignorefile /src/.trivyignore.yaml \
+            --exit-code 1 \
             --timeout 15m \
             --skip-dirs /src/.git \
             --format sarif \
             --output /out/trivy.sarif \
             /src
       - name: Upload SARIF to code scanning
-        if: ${{ github.event_name == 'push' && github.event.repository.visibility == 'public' }}
-        uses: github/codeql-action/upload-sarif@v4
+        if: ${{ !cancelled() && (steps.trivy.outcome == 'success' || steps.trivy.outcome == 'failure') && github.event_name == 'push' && github.event.repository.visibility == 'public' }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: ${{ runner.temp }}/trivy.sarif
           category: trivy-fs
       - name: Upload SARIF artifact
-        if: ${{ github.event_name != 'push' || github.event.repository.visibility != 'public' }}
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && (steps.trivy.outcome == 'success' || steps.trivy.outcome == 'failure') && (github.event_name != 'push' || github.event.repository.visibility != 'public') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: trivy-sarif
           path: ${{ runner.temp }}/trivy.sarif

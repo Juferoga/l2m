@@ -18,6 +18,7 @@ struct IFigura {
 
 impl IFigura {
     fn area(this: &Rc<RefCell<IFigura>>) -> i64 {
+        let _ = this;
         panic!("llamada a un método abstracto")
     }
 }

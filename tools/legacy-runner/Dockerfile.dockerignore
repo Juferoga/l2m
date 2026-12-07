@@ -2,3 +2,4 @@
 !worker/Cargo.toml
 !worker/Cargo.lock
 !worker/src
+!worker/tests

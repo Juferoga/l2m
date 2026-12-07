@@ -24,6 +24,7 @@ Motor 3.0.8. Pruebas: API 323, worker 143, front 187. Equivalencia 95/95 por arc
 - Grafana 11.3.1 a 13.3.2 en local y en la VM ([#57](https://github.com/Juferoga/l2m/pull/57), [#71](https://github.com/Juferoga/l2m/pull/71)); Caddy, Jaeger y Prometheus del entorno local ([#67](https://github.com/Juferoga/l2m/pull/67)); Jaeger y Caddy 2.11 en la VM ([#69](https://github.com/Juferoga/l2m/pull/69)); plugins de Maven ([#70](https://github.com/Juferoga/l2m/pull/70)).
 - Proveedor `hashicorp/aws` 5 a 6 en `infra/terraform` ([#107](https://github.com/Juferoga/l2m/pull/107)).
 - Documentación: historial del proyecto en el README, pasos 10 a 12 en "Cómo se construyó", cifras de pruebas, despliegue en Google Cloud donde decía Oracle y límites del motor tomados del código; versión 1.1.0 del API y del front ([#108](https://github.com/Juferoga/l2m/pull/108)).
+- La landing, `/ingresar` y `/privacidad` se sirven sin login; el resto del SPA y `/api` siguen detrás de oauth2-proxy. CI: acciones por SHA e imágenes por digest, quality gate de Sonar obligatorio, pruebas con MySQL y Valkey reales en el API, pruebas `#[ignore]` del motor en el job `equivalence`, Trivy fs bloqueante y sin cancelar los push a `develop` y `main`. `image_tag` obligatoria en `infra/terraform` y Prometheus 3.16 en la VM ([#110](https://github.com/Juferoga/l2m/pull/110)).
 
 ### Seguridad
 
@@ -37,6 +38,7 @@ Motor 3.0.8. Pruebas: API 323, worker 143, front 187. Equivalencia 95/95 por arc
 ### Corregido
 
 - Prometheus local lee el API y el worker por la red de Compose; en Linux no alcanzaba los puertos publicados en `127.0.0.1` ([#85](https://github.com/Juferoga/l2m/pull/85)).
+- El Compose de la VM no pasaba `AUDIT_HASH_KEY` al API, que usaba una clave aleatoria por proceso; y el emisor Rust dejaba `this` sin usar en interfaces sin implementación, lo que `generated_code_compiles` rechazaba ([#110](https://github.com/Juferoga/l2m/pull/110)).
 
 ## [1.0.0] - 2026-12-06
 

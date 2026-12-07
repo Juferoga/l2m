@@ -50,3 +50,5 @@ docs/          documentación del front
 | `/reglas` | Catálogo de reglas del motor | Autenticado |
 | `/metricas` | Resumen de uso y rendimiento | Autenticado |
 | `/admin/usuarios` | Roles de los usuarios | Admin |
+
+En producción Caddy sirve sin sesión las tres rutas públicas y los archivos que cargan (bundles con hash, fuentes y favicons); cualquier otra ruta pasa antes por el login de Google ([Autenticación](../docs/contenido/autenticacion.md)).
