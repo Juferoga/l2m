@@ -10,7 +10,7 @@ x-logs: &logs
 
 services:
   jaeger:
-    image: jaegertracing/all-in-one:1.62.0
+    image: jaegertracing/all-in-one:1.76.0
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
     ports:
@@ -18,7 +18,7 @@ services:
       - "127.0.0.1:4318:4318"
 
   prometheus:
-    image: prom/prometheus:v2.55.1
+    image: prom/prometheus:v3.16.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
@@ -174,7 +174,7 @@ services:
 
   caddy:
     <<: *logs
-    image: caddy:2.10-alpine
+    image: caddy:2.11-alpine
     volumes:
       - ./deploy/local/Caddyfile:/etc/caddy/Caddyfile:ro
     networks:
