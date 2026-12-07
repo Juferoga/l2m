@@ -28,6 +28,7 @@ Legacy2Modern recibe código de terceros, lo guarda y devuelve código nuevo. La
 | R11 | Descifrado futuro | TLS híbrido post-cuántico |
 | R12 | Inyección en correos | Escape HTML y limpieza de una línea |
 | R13 | Telemetría hacia Grafana Cloud | Alloy sin socket de Docker, logs filtrados por proyecto, datos personales enmascarados |
+| R14 | URLs de repos públicos | No se aceptan; catálogo fijo. Diseño evaluado para el día que se acepten |
 
 ## R1. Código malicioso en la entrada
 
@@ -225,3 +226,41 @@ La auditoría de `UserDirectory` (`user_registered`, `role_changed`) no escribe 
 | Cualquiera, con menos de 32 caracteres | No arranca (`IllegalStateException`) |
 
 Pendiente: pasar `AUDIT_HASH_KEY` al API en `deploy/vm` (generada con `openssl rand -hex 32`) y retención explícita en Grafana Cloud (el plan gratuito guarda 14 días).
+
+## R14. URLs de repos públicos
+
+Evaluado y no implementado. Hoy el usuario solo elige del [catálogo fijo](corpus.md#catálogo-de-repos-públicos): nada se descarga en tiempo de ejecución y el worker no tiene salida a internet. Esta sección deja el modelo de amenazas y el diseño que tendría que cumplir una versión que acepte un repo público, para no improvisarlo si se retoma.
+
+### Amenazas
+
+| Amenaza | Ejemplo |
+| --- | --- |
+| SSRF a la red interna | `http://mysql:3306`, `http://172.28.10.5`, `http://valkey:6379` con un cuerpo que Valkey interprete como comandos |
+| SSRF a metadatos de la nube | `169.254.169.254`, `metadata.google.internal`, `fd00:ec2::254`; con credenciales temporales de la VM o de la tarea |
+| Evasión del filtro de host | `github.com@evil.tld`, `codeload.github.com.evil.tld`, IP en decimal u octal (`2852039166`, `0251.0376.0251.0376`), IPv6 mapeada (`::ffff:169.254.169.254`), mayúsculas, punto final, puntos Unicode |
+| DNS rebinding | El nombre resuelve a una IP pública al validar y a una privada al conectar |
+| Redirecciones | Una respuesta `302` hacia una dirección interna después de pasar el filtro |
+| Agotar recursos | Tar de gigas, bomba gzip (razón 1000:1), millones de entradas, descarga lenta que retiene conexiones, ráfaga de descargas |
+| Tar malicioso | Rutas `../` o absolutas, symlinks, hardlinks, dispositivos, nombres con controles o marcas bidireccionales |
+| Contenido sin licencia | Código propietario filtrado en un repo público, o un repo sin `LICENSE`, que el servicio copia, guarda y transforma |
+| Abuso del servicio | Usar el API como proxy anónimo hacia GitHub hasta agotar el cupo de la IP del servidor |
+
+### Diseño seguro
+
+1. **El usuario no escribe una URL.** Envía `owner/repo` y un commit de 40 hex, validados con `^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$` y `^[0-9a-f]{40}$`. El servidor arma siempre `https://codeload.github.com/<owner>/<repo>/tar.gz/<commit>`: el host, el esquema y el puerto son constantes, así que no hay parser de URL que engañar. Una rama o tag se rechaza; el commit fijo hace el resultado reproducible y cacheable.
+2. **Un descargador aparte.** Un proceso propio, en una red con salida a internet y sin acceso a la red `app`: no alcanza MySQL, Valkey ni el API por la red. El API le pide `(repo, commit)` y recibe el árbol ya validado. El worker sigue sin salida.
+3. **Solo `codeload.github.com`, con la IP fijada.** El descargador resuelve el nombre una vez, descarta la respuesta si alguna IP cae en loopback, privadas RFC 1918, CGNAT `100.64.0.0/10`, link-local `169.254.0.0/16` y `fe80::/10`, ULA `fc00::/7`, `0.0.0.0/8`, multicast, reservadas, `::ffff:0:0/96` o `64:ff9b::/96`, y conecta a esa IP con SNI y `Host` de `codeload.github.com`, verificando el certificado. Mejor aún, exige que la IP esté en los rangos `web` de `https://api.github.com/meta`, cacheados. Sin seguir redirecciones: cualquier `3xx` es error. Sin variables `HTTP_PROXY`. Como segunda barrera, la red del contenedor solo permite salida TCP 443 y bloquea `169.254.169.254`.
+4. **Topes antes de traducir, contando bytes reales.** Conexión 5 s y descarga 30 s en total, con velocidad mínima; 5 MiB comprimidos (si `Content-Length` es mayor, se corta sin leer); gunzip en flujo con 20 MiB descomprimidos y razón máxima de 100; en el tar solo archivos regulares, sin enlaces, dispositivos ni rutas absolutas o con `..`, hasta 8 niveles y 255 caracteres; solo las extensiones del lenguaje de origen, hasta 100 archivos, 64 KiB por archivo y 5000 líneas en total, los mismos límites de una entrada del motor. Las mismas reglas de controles y marcas bidireccionales de [R9](#r9-subida-de-proyectos-en-zip). Lo descargado nunca toca el disco.
+5. **Licencia antes de guardar nada.** `GET https://api.github.com/repos/<owner>/<repo>/license?ref=<commit>` (host también fijo) y un SPDX en lista blanca: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, MPL-2.0, LGPL, GPL-2.0, GPL-3.0, CC-BY-4.0 y similares. `NOASSERTION`, sin licencia o repo privado se rechazan. El job guarda repo, commit y licencia, y la interfaz los muestra como hoy el catálogo.
+6. **Cupo propio.** Bucket aparte en Valkey de pocas descargas por hora por dueño, semáforo de 2 descargas simultáneas y caché por `(repo, commit)` para no volver a bajar lo mismo. Un `GITHUB_TOKEN` sin permisos sube el cupo de la API de 60 a 5000 por hora.
+7. **Pruebas.** Clasificador de IPs con cada codificación y rango, redirecciones rechazadas contra un servidor TLS falso, rebinding con un resolvedor falso, tars armados (bomba, enlaces, `..`, miles de entradas) y licencias fuera de la lista.
+
+### Decisión
+
+No se implementa por ahora; el catálogo fijo se queda. Razones:
+
+- Los límites del motor (100 archivos, 64 KiB y 5000 líneas) dejan fuera a la mayoría de los repos reales. Del corpus, solo 6 proyectos cupieron y dieron `ok`; los demás se habrían rechazado después de descargarlos.
+- Hace falta un componente nuevo con salida a internet, que agranda la superficie de ataque, para un caso que la subida de zip ([R9](#r9-subida-de-proyectos-en-zip)) ya cubre: quien tenga el código lo baja y lo sube.
+- La licencia SPDX de GitHub describe el repo, no cada archivo; un repo MIT puede traer carpetas con otra licencia. Hoy esa revisión la hace una persona al armar el catálogo.
+
+Se retoma si los límites del motor crecen lo suficiente para proyectos reales o si aparece demanda concreta; en ese caso se implementa el diseño de arriba completo, no por partes.
