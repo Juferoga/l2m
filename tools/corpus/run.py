@@ -18,7 +18,7 @@ MAX_LINES = 5000
 COBOL_CONSTRUCTS = [
     ("EXEC CICS", r"\bEXEC\s+CICS\b"),
     ("EXEC SQL", r"\bEXEC\s+SQL\b"),
-    ("EXEC DLI y otros EXEC", r"\bEXEC\s+(?!CICS\b|SQL\b)[A-Z]+"),
+    ("EXEC DLI y otros EXEC", r"(?<![\w-])EXEC\s+(?!CICS\b|SQL\b)[A-Z]+"),
     ("COPY REPLACING", r"\bCOPY\s+[\w\-\"'.]+\s+(?:(?:OF|IN)\s+[\w\-\"']+\s+)?(?:SUPPRESS\s+)?REPLACING\b"),
     ("REPLACE", r"\bREPLACE\s+(==|OFF\b|LEADING\b|TRAILING\b)"),
     ("COPY", r"\bCOPY\s+[\w\-\"']"),
@@ -968,6 +968,50 @@ def same_failure(kind, signature, record):
     return True
 
 
+EXEC_RX = re.compile(r"(?<![\w-])EXEC(?:UTE)?\s+(CICS|DLI)\b(.*?)(?<![\w-])END-EXEC\b", re.S | re.I)
+EXEC_TWO_WORDS = {"HANDLE", "SEND", "RECEIVE", "IGNORE", "PUSH", "POP", "GET"}
+
+
+def exec_verb(body):
+    words = re.findall(r"[A-Z][\w-]*", body.upper())
+    if not words:
+        return "?"
+    return " ".join(words[:2]) if words[0] in EXEC_TWO_WORDS and len(words) > 1 else words[0]
+
+
+def command_exec(args):
+    manifest = json.load(open(args.manifest))
+    rows = []
+    verbs = {}
+    for repo in manifest["repos"]:
+        if repo["language"] != "cobol" or (args.only and repo["name"] not in args.only.split(",")):
+            continue
+        base = os.path.join(args.corpus, repo["name"])
+        exts = set(manifest["extensions"]["cobol"])
+        row = {"repo": repo["name"], "files": 0, "filesCics": 0, "cics": 0, "filesDli": 0, "dli": 0}
+        counter = {"CICS": collections.Counter(), "DLI": collections.Counter()}
+        for path in walk(base) if os.path.isdir(base) else []:
+            if extension(path) not in exts:
+                continue
+            row["files"] += 1
+            text, _ = decode(open(path, "rb").read())
+            found = collections.Counter()
+            for match in EXEC_RX.finditer("\n".join(clean_cobol(text))):
+                kind = match.group(1).upper()
+                found[kind] += 1
+                counter[kind][exec_verb(match.group(2))] += 1
+            for kind, key in (("CICS", "cics"), ("DLI", "dli")):
+                if found[kind]:
+                    row["files" + kind.capitalize()] += 1
+                    row[key] += found[kind]
+        rows.append(row)
+        verbs[repo["name"]] = {kind: dict(c.most_common()) for kind, c in counter.items() if c}
+    print(md_table(["Repo", "Archivos COBOL", "Con CICS", "EXEC CICS", "Con DLI", "EXEC DLI"],
+                   [[r["repo"], r["files"], r["filesCics"], r["cics"], r["filesDli"], r["dli"]] for r in rows]))
+    print()
+    print(json.dumps(verbs, indent=1, ensure_ascii=False))
+
+
 def command_reduce(args):
     raw = open(args.file, "rb").read()
     text, _ = decode(raw)
@@ -1022,6 +1066,10 @@ def main():
     run.add_argument("--only", default="")
     run.add_argument("--skip-projects", action="store_true")
     run.add_argument("--tar", action="store_true")
+    exec_count = sub.add_parser("exec")
+    exec_count.add_argument("--manifest", required=True)
+    exec_count.add_argument("--corpus", required=True)
+    exec_count.add_argument("--only", default="")
     reduce = sub.add_parser("reduce")
     reduce.add_argument("--file", required=True)
     reduce.add_argument("--source", required=True)
@@ -1031,7 +1079,7 @@ def main():
     reduce.add_argument("--timeout", type=int, default=20)
     reduce.add_argument("--budget", type=int, default=600)
     args = parser.parse_args()
-    {"fetch-list": command_fetch_list, "run": command_run, "reduce": command_reduce}[args.command](args)
+    {"fetch-list": command_fetch_list, "run": command_run, "exec": command_exec, "reduce": command_reduce}[args.command](args)
 
 
 if __name__ == "__main__":
