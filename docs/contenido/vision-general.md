@@ -11,7 +11,7 @@ Fuente editable: [`contexto.drawio`](diagramas/contexto.drawio).
 ## En video
 
 !!! info "Demo en video"
-    Recorrido de 6 minutos por la app, la arquitectura, las pruebas y el despliegue. Disponible pronto en YouTube.
+    Recorrido de 6 minutos por la app, la arquitectura, las pruebas y el despliegue: [video.juferoga.pro](https://video.juferoga.pro) (YouTube).
 
 ## Cómo funciona
 

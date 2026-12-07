@@ -2,13 +2,27 @@
 
 Motor que traduce COBOL y Delphi a Java Spring Boot, Node.js, Python, Go o Rust, por archivo o como proyecto `.zip`.
 
-- App: https://l2m.juferoga.pro
-- Docs: https://docs.l2m.juferoga.pro/
-- Grafana: https://grafana.juferoga.pro
-- Video: próximamente
+| | Enlace |
+| --- | --- |
+| Aplicación | https://l2m.juferoga.pro (ingreso con cuenta de Google) |
+| Documentación | https://docs.l2m.juferoga.pro |
+| Video (6 min) | https://video.juferoga.pro |
+| Observabilidad en vivo | https://grafana.juferoga.pro |
+| Versión actual | [v1.1.0](https://github.com/Juferoga/l2m/releases/tag/v1.1.0), imágenes firmadas con cosign y procedencia SLSA |
+
+[![Video de presentación](https://img.youtube.com/vi/cAl1CH8A2V8/hqdefault.jpg)](https://video.juferoga.pro)
 
 [![CI](https://github.com/Juferoga/l2m/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Juferoga/l2m/actions/workflows/ci.yml?query=branch%3Amain) [![Docs](https://github.com/Juferoga/l2m/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/Juferoga/l2m/actions/workflows/docs.yml) [![Licencia](https://img.shields.io/badge/licencia-GPL--2.0--or--later-blue)](LICENSE)
-[![Quality gate API](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-api&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Juferoga_l2m-api) [![Cobertura API](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-api&metric=coverage)](https://sonarcloud.io/summary/new_code?id=Juferoga_l2m-api) [![Quality gate Motor](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Juferoga_l2m-worker) [![Cobertura Motor](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=coverage)](https://sonarcloud.io/summary/new_code?id=Juferoga_l2m-worker) [![Quality gate Front](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Juferoga_l2m-front) [![Cobertura Front](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=coverage)](https://sonarcloud.io/summary/new_code?id=Juferoga_l2m-front)
+
+### Calidad en SonarCloud (rama `main`)
+
+| Componente | Lenguaje | Quality gate | Cobertura | Duplicación | Pruebas |
+| --- | --- | --- | --- | --- | --- |
+| API | Java (Quarkus) | [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-api&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-api&branch=main) | [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-api&metric=coverage)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-api&branch=main) | [![Duplicación](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-api&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-api&branch=main) | 323 |
+| Motor (worker) | Rust | [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=coverage)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | [![Duplicación](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | 143 |
+| Front | Angular | [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=coverage)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | [![Duplicación](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | 187 |
+
+Cada insignia abre el análisis del componente. La equivalencia (95/95 archivos y 20/20 proyectos ejecutados contra GnuCOBOL o Free Pascal) se mide aparte, en [Pruebas y calidad](docs/contenido/pruebas/index.md#cifras).
 
 Cada traducción trae un reporte con las reglas aplicadas, los warnings y la cobertura. El motor trata la entrada como texto: no la compila ni la ejecuta.
 
