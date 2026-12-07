@@ -26,7 +26,7 @@ FETCH_SANDBOX := --rm --read-only --user 10001:10001 \
 MOUNTS := --mount type=bind,src=$(CORPUS_DIR),dst=/corpus,readonly \
 	--mount type=bind,src=$(HERE),dst=/work/corpus,readonly
 
-.PHONY: corpus image fetch-image fetch run reduce clean-repos catalogo
+.PHONY: corpus image fetch-image fetch run exec reduce clean-repos catalogo
 
 corpus: image fetch run
 
@@ -55,6 +55,10 @@ run:
 			--jobs $(JOBS) --targets "$(TARGETS)" --only "$(ONLY)" --timeout $(TIMEOUT) --tar \
 	| tar -x -C $(OUT)
 	@echo "reporte: $(OUT)/corpus-report.md"
+
+exec:
+	docker run $(SANDBOX) $(MOUNTS) $(IMAGE) \
+		python3 -I /work/corpus/run.py exec --manifest /work/corpus/manifest.json --corpus /corpus --only "$(ONLY)"
 
 reduce:
 	test -n "$(FILE)" && test -n "$(SOURCE)" && test -n "$(TARGET)" && test -n "$(KIND)"

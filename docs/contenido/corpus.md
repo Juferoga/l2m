@@ -132,6 +132,64 @@ Lo no traducido queda como `TODO(legacy2modern): CODIGO (linea N)` con la senten
 
 CICS, IMS/DLI, MQ, BMS y JCL en COBOL; VCL/FMX, COM y RTTI en Delphi. Aparecen en el corpus y bajan los números.
 
+## CICS e IMS/DLI: evaluación
+
+Hoy cada bloque `EXEC CICS` o `EXEC DLI` queda como `TODO` con `COBOL-UNKNOWN` ("Bloque EXEC no SQL"). Antes de escribir una capa de traducción se midió cuánto pesan en el corpus y cuánto subiría la cobertura.
+
+### Cuántos hay
+
+Sentencias completas `EXEC … END-EXEC` fuera de comentarios, en todos los `.cbl`, `.cob` y `.cpy` descargados (`make exec`, 2026-12-06):
+
+| Repo | Archivos COBOL | Con CICS | `EXEC CICS` | Con DLI | `EXEC DLI` |
+| --- | --- | --- | --- | --- | --- |
+| carddemo | 106 | 25 | 240 | 4 | 26 |
+| proleap-tests | 829 | 6 | 16 | 0 | 0 |
+| cobol-programming-course | 32 | 0 | 0 | 0 | 0 |
+| zopeneditor-sample | 13 | 0 | 0 | 0 | 0 |
+| cobolcraft | 268 | 0 | 0 | 0 | 0 |
+
+Verbos en carddemo: `RETURN` 38, `XCTL` 32, `READ` 27, `SEND MAP` 26, `RECEIVE MAP` 21, `SYNCPOINT` 16, `HANDLE ABEND` 10, `SEND TEXT` 9, `STARTBR`/`READPREV`/`ENDBR` 6 cada uno, `ASKTIME`/`FORMATTIME`/`SEND FROM`/`ABEND`/`REWRITE` 5 cada uno, `READNEXT` 4, `RETRIEVE` y `WRITE` 3, y 8 más con 1 o 2. De DLI: `SCHD` 6, `GNP` 5, `TERM` 4, `GU` 3, `DLET`/`REPL`/`ISRT` 2, `GN` y `CHKP` 1. En proleap son 6 programas de prueba del parser con `RETURN`, `RECEIVE INTO` y `SEND FROM`. Solo 8 de los 38 `RETURN` de carddemo van sin opciones; el resto lleva `TRANSID` y `COMMAREA`.
+
+### Cuánto pesan
+
+Archivo suelto, destino `java`, carddemo:
+
+- los 8 archivos de carddemo que no terminan son programas CICS, pero fallan por el límite de 64 KiB o 5000 líneas, no por CICS;
+- de los 36 que terminan, 17 usan CICS; su cobertura media es 0,586 contra 0,666 del repo;
+- los bloques EXEC no SQL son 136 de 7404 sentencias (1,8 %). Si se tradujeran todos, la cobertura media de carddemo pasaría de 0,666 a 0,685. Es el techo: ninguna otra cifra del corpus cambia.
+
+Lo que más baja la cobertura de esos programas es otra cosa: los copybooks BMS (`cpy-bms/`) y `DFHCOMMAREA`, que en archivo suelto dan `COBOL-UNDECLARED`, y el acceso a archivos (`COBOL-FILE-IO`).
+
+### Subconjunto y equivalente en cada destino
+
+Si se implementa, este es el orden propuesto. Cada fila necesita algo que hoy el motor no tiene: un runtime inyectado, como el de SQL.
+
+| CICS | Java | Node | Python | Go | Rust |
+| --- | --- | --- | --- | --- | --- |
+| `RETURN` sin opciones | `return` de `run()` (como `GOBACK`) | `return` | `return` | `return` | `return` |
+| `RETURN TRANSID COMMAREA` | `Transacciones.siguiente(transid, commarea)` inyectado | `useTransacciones(t)` | `use_transacciones(t)` | interfaz `Transacciones` | trait `Transacciones` |
+| `LINK PROGRAM COMMAREA` | Llamada al módulo, como `CALL USING` | Igual | Igual | Igual | Igual |
+| `XCTL PROGRAM COMMAREA` | Llamada al módulo seguida de `return` | Igual | Igual | Igual | Igual |
+| `READ`/`WRITE`/`REWRITE`/`DELETE` `FILE RIDFLD` | Repositorio por archivo inyectado (`Optional<T> read(key)`) | `async read(key)` | `read(key) -> T \| None` | `Read(key) (T, bool, error)` | `fn read(&self, key) -> Result<Option<T>>` |
+| `STARTBR`/`READNEXT`/`READPREV`/`ENDBR` | Iterador del repositorio | Iterador asíncrono | Generador | Cursor | `Iterator` |
+| `SYNCPOINT` | `commit()` de la conexión inyectada de SQL | Igual | Igual | Igual | Igual |
+| `ASKTIME`/`FORMATTIME` | `java.time` | `Date` | `datetime` | `time` | `std::time` y formateo propio |
+| `ABEND`, `HANDLE ABEND` | Excepción y `try` | `throw` | `raise` | `panic` y `recover` | `panic!` |
+| `RESP`/`DFHRESP` | Código devuelto por el runtime | Igual | Igual | Igual | Igual |
+| `SEND`/`RECEIVE MAP`, `SEND TEXT` | Sin equivalente: es la pantalla 3270 (BMS) | | | | |
+
+`EXEC DLI` (`GU`, `GN`, `GNP`, `ISRT`, `REPL`, `DLET`) recorre una base jerárquica IMS. Su equivalente sería un repositorio por segmento con la posición del recorrido, más `SCHD`/`TERM` como apertura y cierre de la sesión. Aparece en 4 archivos de un solo repo.
+
+### Decisión
+
+No se implementa por ahora; queda documentado. Razones:
+
+- el techo medido es +0,019 de cobertura media en un solo repo, y no cambia ningún estado `ok`;
+- GnuCOBOL no trae traductor CICS ni IMS, así que la prueba de equivalencia no puede ejecutar el original: lo traducido no se podría verificar byte a byte, que es el criterio de todo lo demás del motor;
+- el único subconjunto sin runtime (`RETURN` sin opciones) son 8 sentencias.
+
+Se retoma si entra al corpus código CICS con más peso, o si se agrega un runtime de transacciones y archivos con dobles de prueba, como el de SQL. Las cifras se recalculan con `make exec` y `make run ONLY=carddemo TARGETS=java`.
+
 ## Cómo repetirlo
 
 En un servidor Linux con Docker:
@@ -148,6 +206,7 @@ make clean-repos
 | `make fetch` | Descarga y sanea los repos en `CORPUS_DIR` (por defecto `$HOME/l2m-corpus/repos`); no repite si el SHA ya está |
 | `make run` | Traduce todo y deja `out/corpus-report.md` y `out/corpus.json` |
 | `make run ONLY=horse TARGETS=java,python` | Un repo o algunos destinos |
+| `make exec` | Cuenta `EXEC CICS` y `EXEC DLI` por repo y por verbo, fuera de comentarios |
 | `make reduce FILE=… SOURCE=cobol TARGET=java KIND=panic SIGNATURE=…` | Reduce por líneas una entrada que cause pánico o timeout |
 | `make clean-repos` | Borra los repos desde un contenedor (son del uid 10001) |
 
