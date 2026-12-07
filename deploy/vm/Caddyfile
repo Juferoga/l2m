@@ -39,7 +39,7 @@
 	# Landing, login y privacidad se sirven sin sesion, con los bundles con hash,
 	# las fuentes y los favicons que necesitan. El resto de rutas del SPA y /api
 	# siguen detras de forward_auth.
-	@publico_front path_regexp ^/(?:|index\.html|ingresar|privacidad|favicon\.(?:ico|svg)|media/[A-Za-z0-9_-]+\.(?:woff2?|ttf)|(?:main|chunk|polyfills|styles)-[A-Za-z0-9_-]{8}\.(?:js|css))$
+	@publico_front path_regexp ^/(?:|index\.html|ingresar|privacidad|health|favicon\.(?:ico|svg)|media/[A-Za-z0-9_-]+\.(?:woff2?|ttf)|(?:main|chunk|polyfills|styles)-[A-Za-z0-9_-]{8}\.(?:js|css))$
 	handle @publico_front {
 		import csp_front
 		reverse_proxy front:8080
