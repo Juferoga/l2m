@@ -95,7 +95,7 @@ pub const RULES: &[RuleInfo] = &[
         id: "COBOL-DATA",
         source: Cobol,
         title: "WORKING-STORAGE a campos tipados",
-        description: "Niveles 01/05/77 con PIC: 9(n) a int/long, V o S9 con decimales a BigDecimal/Decimal (float en Node y Go), X(n) a String, VALUE como inicializador, OCCURS simple como arreglo, 78 como constante y 88 como comparación (con subíndice si cuelga de un elemento de OCCURS).",
+        description: "Niveles 01/05/77 con PIC: 9(n) a int/long, V o S9 con decimales a BigDecimal/Decimal (float en Node y Go), X(n) a String, VALUE como inicializador, OCCURS simple como arreglo (un VALUE dentro del OCCURS se copia en cada elemento), 78 como constante y 88 como comparación (con subíndice si cuelga de un elemento de OCCURS).",
         example: "WORKING-STORAGE SECTION.\n01 WS-COUNT    PIC 9(4) VALUE 0.\n01 WS-RATE     PIC 9V999 VALUE 0.015.\n01 WS-NAME     PIC X(30) VALUE \"SIN NOMBRE\".\n01 WS-FLAG     PIC X VALUE \"N\".\n   88 WS-DONE  VALUE \"S\".",
     },
     RuleInfo {

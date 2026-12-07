@@ -263,9 +263,23 @@ impl Java<'_> {
     }
 
     fn initializer(&mut self, var: &Var) -> String {
+        match (&var.init, &var.ty) {
+            (Some(_), Type::Array(..)) | (None, _) => self.default_value(&var.ty),
+            (Some(init), ty) => self.coerce(init, ty, Round::Truncate).print(),
+        }
+    }
+
+    /// Valor con el que se llena cada elemento de un arreglo, si hace falta.
+    fn element_fill(&mut self, var: &Var) -> Option<String> {
+        let Type::Array(inner, _) = &var.ty else {
+            return None;
+        };
         match &var.init {
-            Some(init) => self.coerce(init, &var.ty, Round::Truncate).print(),
-            None => self.default_value(&var.ty),
+            Some(init) => Some(self.coerce(init, inner, Round::Truncate).print()),
+            None if matches!(inner.as_ref(), Type::Str | Type::Decimal(_)) => {
+                Some(self.default_value(inner))
+            }
+            None => None,
         }
     }
 
@@ -302,10 +316,7 @@ impl Java<'_> {
             } else {
                 self.w.line(format!("private {ty} {name};"));
             }
-            if let Type::Array(inner, _) = &var.ty
-                && matches!(inner.as_ref(), Type::Str | Type::Decimal(_))
-            {
-                let value = self.default_value(inner);
+            if let Some(value) = self.element_fill(var) {
                 fills.push(format!("Arrays.fill({name}, {value});"));
             }
         }
@@ -1480,9 +1491,8 @@ pub fn record(program: &Program, def: &crate::engine::ir::RecordDef) -> String {
         } else {
             generator.w.line(format!("public {ty} {name};"));
         }
-        if let Type::Array(inner, _) = &var.ty {
-            if matches!(inner.as_ref(), Type::Str | Type::Decimal(_)) {
-                let value = generator.default_value(inner);
+        if let Type::Array(..) = &var.ty {
+            if let Some(value) = generator.element_fill(var) {
                 fills.push(format!("Arrays.fill({name}, {value});"));
             }
             copies.push(format!("copy.{name} = {name}.clone();"));

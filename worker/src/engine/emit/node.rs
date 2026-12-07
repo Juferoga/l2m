@@ -412,9 +412,13 @@ impl Node<'_> {
     }
 
     fn initializer(&mut self, var: &Var) -> String {
-        match &var.init {
-            Some(init) => self.coerce(init, &var.ty, Round::Truncate).print(),
-            None => self.default_value(&var.ty),
+        match (&var.init, &var.ty) {
+            (Some(init), Type::Array(inner, size)) => {
+                let value = self.coerce(init, inner, Round::Truncate).print();
+                format!("new Array({size}).fill({value})")
+            }
+            (Some(init), ty) => self.coerce(init, ty, Round::Truncate).print(),
+            (None, ty) => self.default_value(ty),
         }
     }
 

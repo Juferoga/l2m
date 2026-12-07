@@ -80,6 +80,7 @@ pub struct Var {
     pub display: String,
     pub ty: Type,
     pub kind: VarKind,
+    /// Valor inicial. En un `Type::Array` es el valor de cada elemento.
     pub init: Option<Expr>,
     pub line: usize,
 }

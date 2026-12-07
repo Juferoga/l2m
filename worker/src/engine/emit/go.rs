@@ -301,11 +301,29 @@ impl Go<'_> {
         }
     }
 
+    /// Valor inicial ya impreso. En un arreglo se replica en cada elemento.
+    fn initial(&mut self, init: &Expr, ty: &Type) -> String {
+        match ty {
+            Type::Array(inner, _) => {
+                let value = self.coerce(init, inner, Round::Truncate).print_go();
+                let ty = self.type_name(ty);
+                format!(
+                    "func() (items {ty}) {{ for i := range items {{ items[i] = {value} }}; return }}()"
+                )
+            }
+            _ => self.coerce(init, ty, Round::Truncate).print_go(),
+        }
+    }
+
     fn declaration(&mut self, keyword: &str, name: &str, var: &Var) -> String {
         let ty = self.type_name(&var.ty);
         let Some(init) = &var.init else {
             return format!("{keyword} {name} {ty}");
         };
+        if matches!(var.ty, Type::Array(..)) {
+            let value = self.initial(init, &var.ty);
+            return format!("{keyword} {name} = {value}");
+        }
         let natural = matches!(
             (&var.ty, init),
             (Type::Int | Type::Long, Expr::Int(_))
@@ -724,7 +742,7 @@ impl Go<'_> {
                 for field in program.all_fields(id) {
                     let var = program.var(field);
                     if let Some(init) = &var.init {
-                        let value = self.coerce(init, &var.ty, Round::Truncate).print_go();
+                        let value = self.initial(init, &var.ty);
                         let field = self.names.var(field).to_string();
                         self.w.line(format!("{object}.{field} = {value}"));
                     }
@@ -1937,7 +1955,7 @@ pub fn records(program: &Program, package: &str, defs: &[crate::engine::ir::Reco
             let ty = generator.type_name(&var.ty);
             generator.w.line(format!("{name} {ty}"));
             if let Some(init) = &var.init {
-                let value = generator.coerce(init, &var.ty, Round::Truncate).print_go();
+                let value = generator.initial(init, &var.ty);
                 inits.push(format!("{name}: {value},"));
             }
         }

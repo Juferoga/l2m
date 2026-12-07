@@ -553,7 +553,7 @@ impl Lower<'_> {
             };
             let picture = picture_info(item);
             let init = match (&item.value, size) {
-                (Some(Literal::All(text)), None)
+                (Some(Literal::All(text)), _)
                     if !text.is_empty() && matches!(picture, Some(Pic::Alpha(_))) =>
                 {
                     let width = match picture {
@@ -563,7 +563,7 @@ impl Lower<'_> {
                     let repeated = text.repeat(width as usize / text.chars().count() + 1);
                     Some(Expr::Str(fit_text(&repeated, width)))
                 }
-                (Some(value), None) => {
+                (Some(value), _) => {
                     let converted =
                         literal_value(value, &base).map(|converted| match (picture, converted) {
                             (Some(Pic::Alpha(width)), Expr::Str(text)) => {
@@ -578,24 +578,15 @@ impl Lower<'_> {
                             format!("El valor inicial de {name} no tiene equivalente; se usó el valor por defecto"),
                         );
                     }
-                    converted
-                }
-                (Some(value), Some(_)) => {
-                    let converted = literal_value(value, &base);
-                    if converted.is_some_and(|value| value != default_value(&base)) {
-                        self.tracker.warn(
-                            Code::CobolOccurs,
-                            item.line,
-                            format!("VALUE en el arreglo {name} no se replica en cada elemento"),
-                        );
-                    }
-                    None
+                    // En un arreglo, `init` es el valor de cada elemento: el
+                    // VALUE se replica en todas las ocurrencias.
+                    converted.filter(|value| size.is_none() || *value != default_value(&base))
                 }
                 (None, None) => match picture {
                     Some(Pic::Alpha(width)) => Some(Expr::Str(fit_text("", width))),
                     _ => None,
                 },
-                _ => None,
+                (None, Some(_)) => None,
             };
             let kind = if item.constant {
                 VarKind::Const
