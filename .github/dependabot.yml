@@ -56,7 +56,7 @@ updates:
         update-types: [minor, patch]
     ignore:
       - dependency-name: mysql
-        update-types: [version-update:semver-major]
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: terraform
     directories:
