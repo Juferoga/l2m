@@ -2,13 +2,15 @@ use std::collections::BTreeSet;
 
 use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
 use super::{
-    Names, Piece, Style, Writer, assign_names, assigned_globals, compound_op, concat_parts,
-    decimal_unit, division_scale, exact_scale, has_literal_text, is_library, literal_labels,
-    log_pieces, quote, store_picture, switch_to_if,
+    Names, Piece, SqlSyntax, Style, Writer, assign_names, assigned_globals, compound_op,
+    concat_parts, decimal_unit, division_scale, exact_scale, format_pieces, global_lines,
+    has_literal_text, holder_lines, indexed, is_library, literal_labels, log_pieces, quote,
+    sql_outcome, store_picture, substr_bounds, switch_to_if, write_globals, write_holders,
+    write_sql_outcome,
 };
 use crate::engine::ir::{
-    BinOp, Builtin, Expr, Label, MethodKind, Part, Place, Program, ProgramKind, Round, Spec, Sql,
-    SqlAction, Stmt, Type, UnOp, Var, VarKind, has_cursor, has_sql, walk_stmts,
+    BinOp, Builtin, Expr, Label, MethodKind, Place, Program, ProgramKind, Round, Spec, Sql,
+    SqlAction, Stmt, Type, UnOp, Var, has_cursor, has_sql, walk_stmts,
 };
 use crate::engine::transform::fold;
 
@@ -29,80 +31,13 @@ pub(crate) fn reserved() -> &'static [&'static str] {
     })
 }
 
-pub(crate) const RESERVED: &[&str] = &[
-    "db",
-    "sql_result",
-    "sql_cursors",
-    "SqlResult",
-    "False",
-    "None",
-    "True",
-    "and",
-    "as",
-    "assert",
-    "async",
-    "await",
-    "break",
-    "class",
-    "continue",
-    "def",
-    "del",
-    "elif",
-    "else",
-    "except",
-    "finally",
-    "for",
-    "from",
-    "global",
-    "if",
-    "import",
-    "in",
-    "is",
-    "lambda",
-    "nonlocal",
-    "not",
-    "or",
-    "pass",
-    "raise",
-    "return",
-    "try",
-    "while",
-    "with",
-    "yield",
-    "match",
-    "case",
-    "type",
-    "print",
-    "input",
-    "len",
-    "str",
-    "int",
-    "float",
-    "list",
-    "dict",
-    "set",
-    "sum",
-    "min",
-    "max",
-    "abs",
-    "round",
-    "format",
-    "range",
-    "id",
-    "object",
-    "bool",
-    "open",
-    "map",
-    "filter",
-    "logger",
-    "logging",
-    "sys",
-    "math",
-    "Decimal",
-    "main",
-    "ROUND_DOWN",
-    "ROUND_HALF_UP",
-];
+const RESERVED: &str = "
+    db sql_result sql_cursors SqlResult False None True and as assert async await break
+    class continue def del elif else except finally for from global if import in is lambda
+    nonlocal not or pass raise return try while with yield match case type print input len
+    str int float list dict set sum min max abs round format range id object bool open map
+    filter logger logging sys math Decimal main ROUND_DOWN ROUND_HALF_UP
+";
 
 const P_OR: u8 = 1;
 const P_AND: u8 = 2;
@@ -167,31 +102,25 @@ fn exact_arithmetic(program: &Program, body: &[Stmt]) -> bool {
     found
 }
 
+fn decimal_import(header: &mut String, decimals: BTreeSet<&str>) {
+    if !decimals.is_empty() {
+        let mut list: Vec<&str> = decimals.into_iter().collect();
+        list.sort_by_key(|name| {
+            let kind = if name.chars().all(|ch| !ch.is_ascii_lowercase()) {
+                0
+            } else if name.starts_with(|ch: char| ch.is_ascii_uppercase()) {
+                1
+            } else {
+                2
+            };
+            (kind, *name)
+        });
+        header.push_str(&format!("from decimal import {}\n", list.join(", ")));
+    }
+}
+
 pub fn generate(program: &Program, fragment: bool) -> String {
-    let names = assign_names(
-        program,
-        &Style {
-            snake: true,
-            reserved: reserved(),
-            entry: "main",
-            public_pascal: false,
-        },
-    );
-    let mut generator = Python {
-        program,
-        names,
-        w: Writer::new("    "),
-        imports: BTreeSet::new(),
-        decimals: BTreeSet::new(),
-        format_pic: false,
-        dec_div: false,
-        fit_pic: false,
-        current_date: false,
-        precision: precision(program),
-        in_ctor: false,
-        sql: has_sql(program),
-        cursors: has_cursor(program),
-    };
+    let mut generator = Python::new(program, has_sql(program), has_cursor(program));
     generator.module(fragment);
     generator.helpers();
     let library = is_library(program) || program.link.called();
@@ -218,20 +147,7 @@ pub fn generate(program: &Program, fragment: bool) -> String {
     for import in &imports {
         header.push_str(&format!("import {import}\n"));
     }
-    if !decimals.is_empty() {
-        let mut list: Vec<&str> = decimals.into_iter().collect();
-        list.sort_by_key(|name| {
-            let kind = if name.chars().all(|ch| !ch.is_ascii_lowercase()) {
-                0
-            } else if name.starts_with(|ch: char| ch.is_ascii_uppercase()) {
-                1
-            } else {
-                2
-            };
-            (kind, *name)
-        });
-        header.push_str(&format!("from decimal import {}\n", list.join(", ")));
-    }
+    decimal_import(&mut header, decimals);
     let mut linked = BTreeSet::new();
     for dep in &program.link.deps {
         linked.insert(format!("from {} import {}\n", dep.import, dep.instance));
@@ -264,6 +180,35 @@ pub fn generate(program: &Program, fragment: bool) -> String {
         "\n"
     };
     format!("{header}{separator}{body}")
+}
+
+impl<'a> Python<'a> {
+    fn new(program: &'a Program, sql: bool, cursors: bool) -> Self {
+        let names = assign_names(
+            program,
+            &Style {
+                snake: true,
+                reserved: reserved(),
+                entry: "main",
+                public_pascal: false,
+            },
+        );
+        Python {
+            program,
+            names,
+            w: Writer::new("    "),
+            imports: BTreeSet::new(),
+            decimals: BTreeSet::new(),
+            format_pic: false,
+            dec_div: false,
+            fit_pic: false,
+            current_date: false,
+            precision: precision(program),
+            in_ctor: false,
+            sql,
+            cursors,
+        }
+    }
 }
 
 impl Python<'_> {
@@ -377,34 +322,19 @@ impl Python<'_> {
 
     fn module(&mut self, fragment: bool) {
         let program = self.program;
-        super::write_notes(&mut self.w, "#", program);
-        self.w.blank();
-        for id in &program.globals {
-            let var = program.var(*id);
-            if var.kind == VarKind::Const {
-                let value = self.initializer(var);
-                self.w.line(format!("{} = {value}", self.names.var(*id)));
-            }
-        }
-        self.w.blank();
-        for id in &program.globals {
-            let var = program.var(*id);
-            if var.kind != VarKind::Const {
-                let value = self.initializer(var);
-                self.w.line(format!("{} = {value}", self.names.var(*id)));
-            }
-        }
-        if !program.link.holders.is_empty() {
-            self.w.blank();
-        }
-        for holder in &program.link.holders {
-            let name = self.names.var(holder.var).to_string();
+        let globals = global_lines(program, |id, var, _| {
+            let value = self.initializer(var);
+            format!("{} = {value}", self.names.var(id))
+        });
+        write_globals(&mut self.w, "#", program, globals);
+        let holders = holder_lines(program, &self.names, |name, holder| {
             if holder.linkage {
-                self.w.line(format!("{name} = None"));
+                format!("{name} = None")
             } else {
-                self.w.line(format!("{name} = {}()", holder.type_name));
+                format!("{name} = {}()", holder.type_name)
             }
-        }
+        });
+        write_holders(&mut self.w, holders);
         if self.sql {
             self.w.blank();
             self.w.line("db = None");
@@ -572,6 +502,15 @@ impl Python<'_> {
             .collect()
     }
 
+    fn place(&mut self, place: &Place) -> Code {
+        let name = atom(self.names.var(place.var));
+        let idx = place.index.as_ref();
+        indexed(
+            name,
+            idx.map(|idx| self.coerce(idx, &Type::Int, Round::Truncate)),
+        )
+    }
+
     fn sql(&mut self, sql: &Sql) {
         let mut args: Vec<String> = Vec::new();
         if let Some(cursor) = sql.cursor() {
@@ -603,40 +542,10 @@ impl Python<'_> {
             return;
         }
         self.w.line(format!("sql_result = {call}"));
-        if let Some(place) = &sql.code {
-            let target = self.place(place).print();
-            self.w.line(format!("{target} = sql_result.code"));
-        }
-        if let Some(place) = &sql.state {
-            let target = self.place(place).print();
-            self.w.line(format!("{target} = sql_result.state"));
-        }
-        if sql.into.is_empty() {
-            return;
-        }
-        self.w.open("if sql_result.code == 0:");
-        for (column, target) in sql.into.iter().enumerate() {
-            let value = format!("sql_result.row[{column}]");
-            let place = self.place(&target.place).print();
-            let converted = match target.place.ty(self.program) {
-                Type::Decimal(scale) => format!("sql_decimal({value}, {scale})"),
-                Type::Int | Type::Long => format!("sql_int({value})"),
-                _ => format!("sql_text({value}, {})", target.width),
-            };
-            match &target.indicator {
-                Some(indicator) => {
-                    let indicator = self.place(indicator).print();
-                    self.w.open(format!("if {value} is None:"));
-                    self.w.line(format!("{indicator} = -1"));
-                    self.w.close_open("else:");
-                    self.w.line(format!("{indicator} = 0"));
-                    self.w.line(format!("{place} = {converted}"));
-                    self.w.dedent();
-                }
-                None => self.w.line(format!("{place} = {converted}")),
-            }
-        }
-        self.w.dedent();
+        let program = self.program;
+        let syntax = SqlSyntax::new(SQL_SYNTAX);
+        let outcome = sql_outcome(sql, program, &syntax, |place| self.place(place).print());
+        write_sql_outcome(&mut self.w, outcome, &syntax);
     }
 
     fn globals(&mut self, body: &[Stmt]) {
@@ -670,14 +579,6 @@ impl Python<'_> {
         }
         if needs_pass && self.w.only_comments_since(start, "#") {
             self.w.line("pass");
-        }
-    }
-
-    fn place(&mut self, place: &Place) -> Code {
-        let name = atom(self.names.var(place.var));
-        match &place.index {
-            Some(idx) => index(name, self.coerce(idx, &Type::Int, Round::Truncate)),
-            None => name,
         }
     }
 
@@ -971,20 +872,10 @@ impl Python<'_> {
     }
 
     fn call(&mut self, routine: crate::engine::ir::RoutineId, args: &[Expr]) -> Code {
-        let program = self.program;
-        let target = program.routine(routine);
-        let mut codes = Vec::new();
-        for (position, arg) in args.iter().enumerate() {
-            let mut code = match target.params.get(position) {
-                Some(param) => self.coerce(arg, &program.var(*param).ty, Round::Truncate),
-                None => self.expr(arg),
-            };
-            if program.link.by_content(routine, position) {
-                self.imports.insert("copy");
-                code = call("copy.deepcopy", vec![code]);
-            }
-            codes.push(code);
-        }
+        let codes = lowered_args!(self, routine, args, code => {
+            self.imports.insert("copy");
+            call("copy.deepcopy", vec![code])
+        });
         call(self.names.routine(routine).to_string(), codes)
     }
 
@@ -1114,16 +1005,7 @@ impl Python<'_> {
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
             Expr::Builtin(builtin, args) => self.builtin(*builtin, args),
-            Expr::Format(parts) => {
-                let mut pieces = Vec::new();
-                for part in parts {
-                    match part {
-                        Part::Text(text) => pieces.push(Piece::Text(text.clone())),
-                        Part::Value(value, spec) => pieces.push(Piece::Value(value, *spec)),
-                    }
-                }
-                self.fstring(&pieces)
-            }
+            Expr::Format(parts) => self.fstring(&format_pieces(parts)),
         }
     }
 
@@ -1269,11 +1151,7 @@ impl Python<'_> {
                 call("math.sqrt", vec![self.expr(first)])
             }
             Builtin::Substr => {
-                let program = self.program;
-                let start = args.get(1).cloned().unwrap_or(Expr::Int(1));
-                let length = args.get(2).cloned().unwrap_or(Expr::Int(0));
-                let begin = fold(program, Expr::binary(BinOp::Sub, start, Expr::Int(1)));
-                let end = fold(program, Expr::binary(BinOp::Add, begin.clone(), length));
+                let (begin, end) = substr_bounds(self.program, args);
                 let begin = self.expr(&begin).print();
                 let end = self.expr(&end).print();
                 index(self.expr(first), atom(format!("{begin}:{end}")))
@@ -1312,30 +1190,7 @@ impl Python<'_> {
 }
 
 pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> String {
-    let names = assign_names(
-        program,
-        &Style {
-            snake: true,
-            reserved: reserved(),
-            entry: "main",
-            public_pascal: false,
-        },
-    );
-    let mut generator = Python {
-        program,
-        names,
-        w: Writer::new("    "),
-        imports: BTreeSet::new(),
-        decimals: BTreeSet::new(),
-        format_pic: false,
-        dec_div: false,
-        fit_pic: false,
-        current_date: false,
-        precision: precision(program),
-        in_ctor: false,
-        sql: false,
-        cursors: false,
-    };
+    let mut generator = Python::new(program, false, false);
     let mut uses_field = false;
     for def in defs {
         generator.w.blanks(2);
@@ -1368,19 +1223,21 @@ pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> Stri
     } else {
         header.push_str("from dataclasses import dataclass\n");
     }
-    if !decimals.is_empty() {
-        let mut list: Vec<&str> = decimals.into_iter().collect();
-        list.sort_by_key(|name| {
-            let kind = if name.chars().all(|ch| !ch.is_ascii_lowercase()) {
-                0
-            } else if name.starts_with(|ch: char| ch.is_ascii_uppercase()) {
-                1
-            } else {
-                2
-            };
-            (kind, *name)
-        });
-        header.push_str(&format!("from decimal import {}\n", list.join(", ")));
-    }
+    decimal_import(&mut header, decimals);
     format!("{header}\n\n{}", body.trim_start_matches('\n'))
 }
+
+const SQL_SYNTAX: [&str; 12] = [
+    "sql_result.row",
+    "sql_result.code",
+    "sql_result.state",
+    "if sql_result.code == 0:",
+    "if {value} is None:",
+    "else:",
+    "",
+    "",
+    "sql_decimal({value}, {scale})",
+    "sql_int({value})",
+    "sql_int({value})",
+    "sql_text({value}, {width})",
+];
