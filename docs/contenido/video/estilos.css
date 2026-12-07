@@ -30,19 +30,18 @@ a { color: inherit; }
 
 .eyebrow { margin: 0 0 10px; font: 500 12px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tenue); }
 
-.hero { position: relative; overflow: hidden; background: var(--negro); color: var(--blanco); min-height: 520px; display: flex; flex-direction: column; }
-.fondo { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero { position: relative; overflow: hidden; background: var(--negro); color: var(--blanco); }
+.fondo { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.6; }
 .barra { position: relative; min-height: var(--bar); padding: 0 var(--gutter); display: flex; align-items: center; justify-content: space-between; }
 .marca { display: inline-flex; align-items: center; gap: 10px; font: 600 18px/1 var(--sans); letter-spacing: -0.02em; text-decoration: none; }
 .iso { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
 .enlace-barra { font: 500 14px/1 var(--sans); text-decoration: none; border: 1px solid var(--blanco); border-radius: 2px; padding: 10px 14px; }
 .enlace-barra:hover { background: var(--blanco); color: var(--negro); }
-.hero-texto { position: relative; margin-top: auto; padding: 72px var(--gutter) 64px; max-width: 1100px; }
-.hero .eyebrow { color: rgba(255, 255, 255, 0.7); }
-.hero h1 { margin: 0; font: 600 clamp(36px, 5.2vw, 72px)/1.02 var(--sans); letter-spacing: -0.04em; }
-.bajada { margin: 22px 0 0; max-width: 560px; font-size: 18px; color: rgba(255, 255, 255, 0.78); }
 
-.contenido { padding: 48px var(--gutter) 56px; max-width: 1320px; margin: 0 auto; }
+.contenido { padding: 32px var(--gutter) 56px; max-width: 1320px; margin: 0 auto; }
+.intro { margin-bottom: 28px; }
+.intro h1 { margin: 0; font: 600 32px/1.05 var(--sans); letter-spacing: -0.035em; }
+.bajada { margin: 12px 0 0; max-width: 720px; color: var(--tenue); }
 
 .videos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
 .video { background: var(--blanco); border: 1px solid var(--negro); display: flex; flex-direction: column; }
@@ -87,7 +86,6 @@ a { color: inherit; }
 }
 @media (max-width: 560px) {
   .marca span { display: none; }
-  .hero { min-height: 460px; }
   .cuerpo { padding: 22px 20px 26px; }
   .cifras { grid-template-columns: 1fr; }
   .cifras > div { border-left: 0; border-top: 1px solid var(--divisor); }

@@ -3,7 +3,7 @@
   if (!lienzo) return;
   const ctx = lienzo.getContext("2d");
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const LINEAS = 26;
+  const lineas = () => Math.max(5, Math.round(alto / 11));
   let ancho = 0, alto = 0, dpr = 1;
 
   const medir = () => {
@@ -16,6 +16,7 @@
   const dibujar = (t) => {
     ctx.clearRect(0, 0, ancho, alto);
     ctx.lineWidth = 1;
+    const LINEAS = lineas();
     for (let i = 0; i < LINEAS; i++) {
       const base = alto * (0.08 + 0.84 * (i / (LINEAS - 1)));
       ctx.strokeStyle = `rgba(245, 245, 242, ${0.07 + 0.05 * Math.sin(i * 1.7)})`;
