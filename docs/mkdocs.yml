@@ -137,6 +137,7 @@ nav:
       - Arquitectura: arquitectura.md
       - Motor y reglas: motor.md
       - Recorrido guiado: recorrido.md
+      - Encuesta CES: encuesta.md
       - Diagramas: diagramas/index.md
   - API:
       - Contrato: contrato.md

@@ -88,6 +88,67 @@
     </section>
   }
 
+  @if (cesFigures(); as ces) {
+    <details class="tour-more ces">
+      <summary><mat-icon aria-hidden="true">expand_more</mat-icon>Encuesta CES · versión {{ ces.version }} · {{ ces.responses }} {{ ces.responses === 1 ? 'respuesta' : 'respuestas' }}</summary>
+      @if (ces.enough) {
+        <div class="tour-detail">
+          <ul class="tiles wide" aria-label="Resumen de la encuesta" [style.--count]="ces.figures.length">
+            @for (figure of ces.figures; track figure.label) {
+              <li class="tile">
+                <span class="label">{{ figure.label }}</span>
+                <strong>{{ figure.value }}</strong>
+              </li>
+            }
+          </ul>
+          <div class="tour-block">
+            <h3 class="tour-label" id="ces-distribution">¿Qué tan fácil fue migrar?</h3>
+            <ol class="bars" aria-labelledby="ces-distribution">
+              @for (row of ces.distribution; track row.score) {
+                <li>
+                  <span class="bar-label">{{ row.label }}</span>
+                  <span class="bar" aria-hidden="true"><span [style.width.%]="row.share * 100"></span></span>
+                  <span class="bar-value">{{ row.count }}</span>
+                </li>
+              }
+            </ol>
+          </div>
+          <div class="tour-block">
+            <h3 class="tour-label" id="ces-pairs">Por par de lenguajes</h3>
+            @if (ces.pairs.length) {
+              <ul class="bars" aria-labelledby="ces-pairs">
+                @for (pair of ces.pairs; track pair.key) {
+                  <li>
+                    <span class="bar-label">{{ pair.label }}</span>
+                    <span class="bar" aria-hidden="true"><span [style.width.%]="pair.share * 100"></span></span>
+                    <span class="bar-value">{{ pair.score }} <span class="muted">· {{ pair.responses }} resp.</span></span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted ces-note">Ningún par llega aún a {{ ces.minimum }} respuestas.</p>
+            }
+          </div>
+          @if (ces.comments.length) {
+            <div class="tour-block wide">
+              <h3 class="tour-label" id="ces-comments">Comentarios recientes</h3>
+              <ul class="ces-comments" aria-labelledby="ces-comments">
+                @for (comment of ces.comments; track comment.id) {
+                  <li>
+                    <span class="ces-meta">{{ comment.day }} · {{ comment.score }} / 7</span>
+                    <p>{{ comment.text }}</p>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="ces-note">Aún no hay suficientes respuestas ({{ ces.responses }} de {{ ces.minimum }}). «Ahora no»: {{ ces.dismissed }}.</p>
+      }
+    </details>
+  }
+
   <section class="board" data-tour="usuarios" aria-labelledby="users-title">
     <header class="board-head">
       <p class="eyebrow" id="users-title">{{ total() }} {{ total() === 1 ? 'usuario' : 'usuarios' }}</p>

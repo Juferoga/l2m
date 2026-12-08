@@ -280,6 +280,45 @@ export interface TourSummary {
   activation: { group: ActivationGroup; users: number; withSuccess: number }[];
 }
 
+export type SurveyOutcome = 'answered' | 'dismissed';
+
+export interface SurveyState {
+  due: boolean;
+}
+
+export interface SurveyAnswer {
+  version: number;
+  outcome: SurveyOutcome;
+  score?: number;
+  comment?: string;
+  jobId: string | null;
+  projectId: string | null;
+}
+
+export interface SurveyPair {
+  source: string;
+  target: string;
+  responses: number;
+  score: number;
+}
+
+export interface SurveyComment {
+  on: string;
+  score: number;
+  text: string;
+}
+
+export interface SurveySummary {
+  version: number;
+  responses: number;
+  dismissed: number;
+  score: number | null;
+  easy: number | null;
+  distribution: number[] | null;
+  pairs?: SurveyPair[] | null;
+  comments?: SurveyComment[] | null;
+}
+
 export interface ErrorResponse {
   error: string;
   message: string;

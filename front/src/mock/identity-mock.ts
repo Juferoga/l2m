@@ -1,9 +1,9 @@
 import { HttpErrorResponse, HttpHeaders, type HttpEvent, type HttpInterceptorFn, type HttpRequest, HttpResponse } from '@angular/common/http';
 import { type Observable, catchError, defer, delay, map, of, throwError } from 'rxjs';
 import type { Me } from '../app/core/auth';
-import type { ActivationGroup, JourneyAction, JourneyEvent, JourneyState, RevealedEmail, Role, TourSummary, User, UserActivity } from '../app/core/models';
+import type { ActivationGroup, JourneyAction, JourneyEvent, JourneyState, RevealedEmail, Role, SurveyOutcome, SurveySummary, TourSummary, User, UserActivity } from '../app/core/models';
 import { DEV_PROFILES, chosenProfile, withDevProfile } from './dev-identity';
-import { MockError, fail, missingRoute } from './project-mock';
+import { MockError, fail, getProject, missingRoute } from './project-mock';
 
 const ME_ROUTE = '/api/me';
 const USERS_ROUTE = /^\/api\/users\/?$/;
@@ -11,24 +11,44 @@ const ROLE_ROUTE = /^\/api\/users\/([^/]+)\/role\/?$/;
 const REVEAL_ROUTE = /^\/api\/users\/([^/]+)\/reveal\/?$/;
 const EVENTS_ROUTE = /^\/api\/journeys\/tour\/([^/]+)\/events\/?$/;
 const SUMMARY_ROUTE = /^\/api\/journeys\/tour\/([^/]+)\/summary\/?$/;
+const SURVEY_RESPONSES_ROUTE = /^\/api\/surveys\/([^/]+)\/responses\/?$/;
+const SURVEY_SUMMARY_ROUTE = /^\/api\/surveys\/([^/]+)\/summary\/?$/;
 const LIST_ROUTE = /^\/api\/(migrations|projects)\/?$/;
-const OWN_ROUTES = [USERS_ROUTE, ROLE_ROUTE, REVEAL_ROUTE, EVENTS_ROUTE, SUMMARY_ROUTE];
+const OWN_ROUTES = [USERS_ROUTE, ROLE_ROUTE, REVEAL_ROUTE, EVENTS_ROUTE, SUMMARY_ROUTE, SURVEY_RESPONSES_ROUTE, SURVEY_SUMMARY_ROUTE];
 const LATENCY_MS = 150;
 const ROLES: readonly Role[] = ['admin', 'migrador', 'auditor'];
 const ACTIONS: readonly JourneyAction[] = ['started', 'step', 'completed', 'skipped', 'replayed'];
 const ACTIVATION_GROUPS: readonly ActivationGroup[] = ['completed', 'skipped', 'started', 'none'];
 const TOUR_KEYS = ['principal'];
+const SURVEY_KEYS = ['ces'];
+const OUTCOMES: readonly SurveyOutcome[] = ['answered', 'dismissed'];
+const SURVEY_MINIMUM = 5;
+const SURVEY_COMMENTS = 20;
 const ANONYMOUS: Me = { user: 'anonymous', role: 'migrador', authenticated: false };
 
 interface Account extends Omit<User, 'self' | 'tour'> {
   activity: UserActivity;
 }
 
+interface Answer {
+  score: number;
+  comment: string | null;
+  source: string;
+  target: string;
+  on: string;
+}
+
 const accounts = new Map<string, Account>();
 const tours = new Map<string, JourneyState>();
+const offers = new Map<string, SurveyOutcome>();
+const answers: Answer[] = [];
 
 function daysAgo(days: number): string {
   return new Date(Date.now() - days * 86_400_000).toISOString();
+}
+
+function day(days: number): string {
+  return daysAgo(days).slice(0, 10);
 }
 
 function publicId(index: number): string {
@@ -76,6 +96,15 @@ export function resetIdentityMock(): void {
   tours.set('diana.castro@demo.local', { key: 'principal', version: 1, status: 'completed', step: 6 });
   tours.set('felipe.ortiz@demo.local', { key: 'principal', version: 1, status: 'skipped', step: 2 });
   tours.set('mateo.silva@demo.local', { key: 'principal', version: 1, status: 'started', step: 2 });
+  offers.clear();
+  offers.set('plataforma@demo.local', 'answered').set('diana.castro@demo.local', 'answered').set('felipe.ortiz@demo.local', 'dismissed');
+  answers.length = 0;
+  answers.push(
+    { score: 6, comment: 'El ejemplo de la cooperativa me sirvió de guía.', source: 'cobol', target: 'java', on: day(9) },
+    { score: 7, comment: null, source: 'cobol', target: 'java', on: day(6) },
+    { score: 3, comment: 'Los COPY anidados no quedaron claros en el reporte.', source: 'cobol', target: 'java', on: day(4) },
+    { score: 5, comment: null, source: 'cobol', target: 'java', on: day(2) },
+  );
 }
 
 function byEmail(email: string | undefined): Account | undefined {
@@ -97,8 +126,13 @@ function toView(account: Account, viewer: string | undefined): User {
   };
 }
 
+function surveyDue(email: string): boolean {
+  const role = byEmail(email)?.role;
+  return (role === 'admin' || role === 'migrador') && !offers.has(email);
+}
+
 export function describeMe(me: Me): Me {
-  return { ...me, revealEmails: canReveal(me.user), journeys: { tour: tours.get(me.user) ?? null } };
+  return { ...me, revealEmails: canReveal(me.user), journeys: { tour: tours.get(me.user) ?? null }, surveys: { ces: { due: surveyDue(me.user) } } };
 }
 
 export function listUsers(q: string, limit: number, offset: number, viewer?: string): { items: User[]; total: number } {
@@ -194,6 +228,86 @@ export function tourSummary(key: string, viewer: string | undefined): TourSummar
   };
 }
 
+interface SurveyBody {
+  version?: unknown;
+  outcome?: unknown;
+  score?: unknown;
+  comment?: unknown;
+  jobId?: unknown;
+  projectId?: unknown;
+}
+
+function validAnswer(body: unknown): { outcome: SurveyOutcome; score: number | null; comment: string | null; jobId: string | null; projectId: string | null } {
+  const { version, outcome, score, comment, jobId, projectId } = (body ?? {}) as SurveyBody;
+  const details: string[] = [];
+  if (version !== 1) details.push('version: debe ser 1');
+  if (!OUTCOMES.includes(outcome as SurveyOutcome)) details.push('outcome: debe ser answered | dismissed');
+  if (outcome === 'answered' && !(Number.isInteger(score) && (score as number) >= 1 && (score as number) <= 7)) details.push(score === undefined || score === null ? 'score: es obligatorio con answered' : 'score: entre 1 y 7');
+  if (outcome === 'dismissed' && score !== undefined && score !== null) details.push('score: no va con dismissed');
+  if (comment !== undefined && comment !== null && (typeof comment !== 'string' || comment.length > 500)) details.push('comment: hasta 500 caracteres');
+  const job = typeof jobId === 'string' && jobId ? jobId : null;
+  const project = typeof projectId === 'string' && projectId ? projectId : null;
+  if (!job === !project) details.push('jobId, projectId: debe venir exactamente uno');
+  if (details.length) throw new MockError(400, 'validation_error', 'La solicitud no es valida', details);
+  const text = typeof comment === 'string' ? comment.trim() : '';
+  return { outcome: outcome as SurveyOutcome, score: outcome === 'answered' ? (score as number) : null, comment: text || null, jobId: job, projectId: project };
+}
+
+function surveyPair(projectId: string | null): { source: string; target: string } {
+  if (!projectId) return { source: 'cobol', target: 'java' };
+  let project;
+  try {
+    project = getProject(projectId);
+  } catch {
+    throw new MockError(404, 'survey_target_not_found', 'No existe la migracion o no es tuya');
+  }
+  if (project.status !== 'done') throw new MockError(409, 'survey_target_not_done', 'La migracion no ha terminado');
+  return { source: project.request.sourceLanguage, target: project.request.targetLanguage };
+}
+
+export function recordSurveyResponse(key: string, body: unknown, viewer: string | undefined): void {
+  const role = byEmail(viewer)?.role;
+  if (role !== 'admin' && role !== 'migrador') throw new MockError(403, 'forbidden', 'Se requiere rol migrador o admin');
+  if (!SURVEY_KEYS.includes(key)) throw new MockError(404, 'not_found', 'No existe la encuesta');
+  const answer = validAnswer(body);
+  const pair = surveyPair(answer.projectId);
+  if (!surveyDue(viewer!)) throw new MockError(409, 'survey_not_due', 'La encuesta no esta pendiente');
+  offers.set(viewer!, answer.outcome);
+  if (answer.outcome === 'answered') answers.push({ score: answer.score!, comment: answer.comment, ...pair, on: day(0) });
+}
+
+function average(scores: number[]): number {
+  return Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 10) / 10;
+}
+
+export function surveySummary(key: string, viewer: string | undefined): SurveySummary {
+  if (byEmail(viewer)?.role !== 'admin') throw new MockError(403, 'forbidden', 'Se requiere rol admin');
+  if (!SURVEY_KEYS.includes(key)) throw new MockError(404, 'not_found', 'No existe la encuesta');
+  const responses = answers.length;
+  const dismissals = [...offers.values()].filter((outcome) => outcome === 'dismissed').length;
+  if (responses < SURVEY_MINIMUM) return { version: 1, responses, dismissed: dismissals, score: null, easy: null, distribution: null, pairs: [], comments: [] };
+  const scores = answers.map((answer) => answer.score);
+  const pairs = new Map<string, Answer[]>();
+  for (const answer of answers) pairs.set(`${answer.source}-${answer.target}`, [...(pairs.get(`${answer.source}-${answer.target}`) ?? []), answer]);
+  return {
+    version: 1,
+    responses,
+    dismissed: dismissals,
+    score: average(scores),
+    easy: Math.round((scores.filter((score) => score >= 5).length / responses) * 100) / 100,
+    distribution: Array.from({ length: 7 }, (_, index) => scores.filter((score) => score === index + 1).length),
+    pairs: [...pairs.values()]
+      .filter((group) => group.length >= SURVEY_MINIMUM)
+      .sort((a, b) => b.length - a.length)
+      .map((group) => ({ source: group[0].source, target: group[0].target, responses: group.length, score: average(group.map((answer) => answer.score)) })),
+    comments: answers
+      .filter((answer) => answer.comment)
+      .slice(-SURVEY_COMMENTS)
+      .reverse()
+      .map((answer) => ({ on: answer.on, score: answer.score, text: answer.comment! })),
+  };
+}
+
 function unsupported(error: unknown): boolean {
   if (missingRoute(error)) return true;
   if (!(error instanceof HttpErrorResponse)) return false;
@@ -217,6 +331,13 @@ function respond(request: HttpRequest<unknown>, path: string): Observable<HttpEv
     recordTourEvents(decodeURIComponent(events[1]), request.body, viewer);
     return ok(request, null, 204);
   }
+  const responses = path.match(SURVEY_RESPONSES_ROUTE);
+  if (responses && request.method === 'POST') {
+    recordSurveyResponse(decodeURIComponent(responses[1]), request.body, viewer);
+    return ok(request, null, 204);
+  }
+  const survey = path.match(SURVEY_SUMMARY_ROUTE);
+  if (survey) return ok(request, surveySummary(decodeURIComponent(survey[1]), viewer));
   const summary = path.match(SUMMARY_ROUTE);
   if (summary) return ok(request, tourSummary(decodeURIComponent(summary[1]), viewer));
   const limit = Number(request.params.get('limit') ?? 50) || 50;

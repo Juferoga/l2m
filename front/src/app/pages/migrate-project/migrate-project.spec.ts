@@ -10,6 +10,7 @@ import type { ProjectSample } from '../../core/models';
 import { COVER_DELAY_MS, Loading } from '../../core/loading';
 import { PendingZip } from '../../core/pending-zip';
 import { submitShortcut } from '../../core/shortcut';
+import { Survey } from '../../core/survey';
 import { makeProject } from '../../core/testing';
 import { MigrateProject } from './migrate-project';
 
@@ -102,6 +103,17 @@ describe('MigrateProject', () => {
     expect(track).toHaveBeenCalledWith(expect.anything(), { label: 'Descargando cooperativa-java.zip…', detachable: true });
     http.expectOne(`/api/projects/${makeProject().id}/download`).flush(new Blob(['PK']));
     expect(created).toHaveBeenCalledOnce();
+  });
+
+  it('tells the survey about a done project and nothing about a failed one', () => {
+    const done = vi.spyOn(TestBed.inject(Survey), 'done');
+    component.file.set(new File(['PK'], 'coop.zip', { type: 'application/zip' }));
+    component.submit();
+    http.expectOne('/api/projects').flush(makeProject({}, 'failed'), { status: 202, statusText: 'Accepted' });
+    expect(done).not.toHaveBeenCalled();
+    component.submit();
+    http.expectOne('/api/projects').flush(makeProject(), { status: 202, statusText: 'Accepted' });
+    expect(done).toHaveBeenCalledExactlyOnceWith({ projectId: makeProject().id });
   });
 
   it('sends an idempotency key and a new one on every submit', () => {

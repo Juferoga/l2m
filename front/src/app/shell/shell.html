@@ -44,3 +44,7 @@
 <main id="contenido" tabindex="-1">
   <router-outlet />
 </main>
+
+@if (survey.visible()) {
+  <mg-survey-card class="survey" [stage]="survey.stage()" [error]="survey.error()" (send)="survey.answer($event)" (later)="survey.dismiss()" />
+}

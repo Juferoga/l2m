@@ -3047,6 +3047,17 @@
         "Abrir siempre el recorrido principal"
       ],
       "razon": "La ayuda por pantalla no se repite sola, así que no hace falta recordar si se vio; guardarla obligaría a cambiar el API, que solo acepta principal. El evento de analítica dice dónde se pide ayuda y ya respeta No medirme, DNT y GPC"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Encuesta CES",
+      "eleccion": "Tras una migración propia terminada en done, una tarjeta no modal abajo a la derecha pregunta «¿Qué tan fácil fue migrar tu código?» del 1 al 7, con comentario opcional. El servidor limita a una oferta cada 30 días (responder o «Ahora no» cuentan) y guarda la respuesta sin correo ni id del trabajo; el estado de oferta va en user_journey con kind survey. No se ofrece con No medirme, DNT o GPC, durante el recorrido, con la pantalla de carga ni a auditores. El admin ve solo agregados y desde 5 respuestas",
+      "alternativas": [
+        "Diálogo modal al terminar la migración",
+        "NPS o PMF desde el primer día",
+        "Guardar la respuesta ligada al usuario o al trabajo"
+      ],
+      "razon": "CES mide el esfuerzo de la tarea recién hecha, que es lo que el producto puede mejorar, y no exige antigüedad como NPS o PMF. Una tarjeta que no toma el foco no interrumpe a quien sigue trabajando. Sin correo ni id y con mínimo de 5 respuestas no se puede saber quién respondió qué; el contexto (par de lenguajes, caché, duración, versión del motor) basta para cruzar el puntaje con el motor"
     }
   ]
 }

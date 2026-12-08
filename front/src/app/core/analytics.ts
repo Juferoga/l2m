@@ -4,7 +4,7 @@ import { DestroyRef, Injectable, InjectionToken, computed, inject, isDevMode, si
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { GOATCOUNTER_ENDPOINT } from './goatcounter';
-import { type JobStatus, type Role, SOURCE_LANGUAGES, type SourceLanguage, TARGET_LANGUAGES, type TargetLanguage } from './models';
+import { type JobStatus, type Role, SOURCE_LANGUAGES, type SurveyOutcome, type SourceLanguage, TARGET_LANGUAGES, type TargetLanguage } from './models';
 import { pageName } from './telemetry';
 
 export const GOATCOUNTER_SCRIPT = 'https://gc.zgo.at/count.js';
@@ -26,6 +26,9 @@ export const API_ERROR_CODES = [
   'last_admin',
   'admin_pinned',
   'reveal_forbidden',
+  'survey_not_due',
+  'survey_target_not_found',
+  'survey_target_not_done',
   'invalid_archive',
   'invalid_multipart',
   'payload_too_large',
@@ -76,13 +79,15 @@ export type AnalyticsEvent =
   | 'logout'
   | `rol/${Role}`
   | 'grafana/abrir'
-  | `ayuda/${HelpScreen}`;
+  | `ayuda/${HelpScreen}`
+  | `encuesta/ces/${SurveyOutcome}`;
 
 const sources = SOURCE_LANGUAGES.map((option) => option.value);
 const pairs = sources.flatMap((source) => TARGET_LANGUAGES.map((target) => `${source}-${target.value}`));
 const kinds: DownloadKind[] = ['archivo', 'proyecto'];
 const outcomes: RunOutcome[] = ['done', 'failed'];
 const roles: Role[] = ['admin', 'migrador', 'auditor'];
+const surveyOutcomes: SurveyOutcome[] = ['answered', 'dismissed'];
 
 export const ANALYTICS_EVENTS: readonly AnalyticsEvent[] = [
   ...pairs.map((pair) => `migrar/enviar/${pair}`),
@@ -104,6 +109,7 @@ export const ANALYTICS_EVENTS: readonly AnalyticsEvent[] = [
   ...roles.map((role) => `rol/${role}`),
   'grafana/abrir',
   ...HELP_SCREENS.map((screen) => `ayuda/${screen}`),
+  ...surveyOutcomes.map((outcome) => `encuesta/ces/${outcome}`),
 ] as AnalyticsEvent[];
 
 const known = new Set<string>(ANALYTICS_EVENTS);

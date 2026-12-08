@@ -7,6 +7,7 @@ import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { PendingZip } from '../../core/pending-zip';
 import { submitShortcut } from '../../core/shortcut';
+import { Survey } from '../../core/survey';
 import { makeJob } from '../../core/testing';
 import { backoffDelay } from '../../core/polling';
 import { Migrate } from './migrate';
@@ -88,6 +89,17 @@ describe('Migrate', () => {
     component.submit();
     http.expectOne('/api/migrations').flush(makeJob({ cacheHit: true }), { status: 202, statusText: 'Accepted' });
     expect(component.phase()).toBe('done');
+  });
+
+  it('tells the survey about a done migration and nothing about a failed one', () => {
+    const done = vi.spyOn(TestBed.inject(Survey), 'done');
+    component.code.set('IF A > 0\nEND-IF');
+    component.submit();
+    http.expectOne('/api/migrations').flush(makeJob({}, 'failed'), { status: 202, statusText: 'Accepted' });
+    expect(done).not.toHaveBeenCalled();
+    component.submit();
+    http.expectOne('/api/migrations').flush(makeJob(), { status: 202, statusText: 'Accepted' });
+    expect(done).toHaveBeenCalledExactlyOnceWith({ jobId: makeJob().id });
   });
 
   it('shows a friendly message when the API is down', async () => {
