@@ -6,7 +6,7 @@ use serde::Serialize;
 use sqlx::mysql::{MySqlPool, MySqlPoolOptions};
 
 use crate::model::{
-    Job, JobMetrics, JobResult, JobStatus, ProjectJob, ProjectMetrics, ProjectResult,
+    DisplayMode, Job, JobMetrics, JobResult, JobStatus, ProjectJob, ProjectMetrics, ProjectResult,
 };
 use crate::telemetry::METRICS;
 
@@ -23,6 +23,7 @@ struct JobRow {
     target_language: String,
     file_name: Option<String>,
     source_code: String,
+    display_mode: Option<String>,
 }
 
 fn to_json<T: Serialize>(value: &T) -> Result<String> {
@@ -49,6 +50,7 @@ struct ProjectRow {
     target_language: String,
     project_name: String,
     files_json: String,
+    display_mode: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -150,7 +152,7 @@ impl Store {
     pub async fn load_job(&self, id: &str) -> Result<Option<Job>> {
         let started = Instant::now();
         let row: Option<JobRow> = sqlx::query_as(
-            "SELECT id, status, source_language, target_language, file_name, source_code FROM migration_job WHERE id = ?",
+            "SELECT id, status, source_language, target_language, file_name, source_code, display_mode FROM migration_job WHERE id = ?",
         )
         .bind(id)
         .fetch_optional(&self.pool)
@@ -163,6 +165,7 @@ impl Store {
             target_language: row.target_language,
             file_name: row.file_name,
             source_code: row.source_code,
+            display: DisplayMode::from_column(row.display_mode.as_deref()),
         }))
     }
 
@@ -259,7 +262,7 @@ impl Store {
     pub async fn load_project(&self, id: &str) -> Result<Option<ProjectJob>> {
         let started = Instant::now();
         let row: Option<ProjectRow> = sqlx::query_as(
-            "SELECT id, status, source_language, target_language, project_name, files_json FROM project_job WHERE id = ?",
+            "SELECT id, status, source_language, target_language, project_name, files_json, display_mode FROM project_job WHERE id = ?",
         )
         .bind(id)
         .fetch_optional(&self.pool)
@@ -272,6 +275,7 @@ impl Store {
             target_language: row.target_language,
             project_name: row.project_name,
             files_json: row.files_json,
+            display: DisplayMode::from_column(row.display_mode.as_deref()),
         }))
     }
 

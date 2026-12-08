@@ -53,6 +53,17 @@ impl DisplayMode {
             _ => None,
         }
     }
+
+    pub fn from_column(value: Option<&str>) -> Self {
+        value.and_then(Self::parse).unwrap_or_default()
+    }
+
+    pub fn cache_suffix(self) -> &'static str {
+        match self {
+            Self::Logger => "",
+            Self::Stdout => "|stdout",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -211,6 +222,7 @@ pub struct Job {
     pub target_language: String,
     pub file_name: Option<String>,
     pub source_code: String,
+    pub display: DisplayMode,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -326,4 +338,5 @@ pub struct ProjectJob {
     pub target_language: String,
     pub project_name: String,
     pub files_json: String,
+    pub display: DisplayMode,
 }
