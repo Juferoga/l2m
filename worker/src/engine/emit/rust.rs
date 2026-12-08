@@ -1,16 +1,16 @@
 use std::collections::BTreeSet;
 
 use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
+use super::comun::{self, Branch, Sink};
 use super::{
     DIVISION_SCALE, Names, Piece, SqlSyntax, Style, Writer, assign_names, concat_parts,
     constant_scale, exact_tree, format_pieces, literal_labels, literal_number, literal_scale,
     log_pieces, natural_scale, power_exponent, power_of_ten, quote_rust, read_vars, scaled_literal,
-    sql_outcome, substr_bounds, switch_to_if, write_sql_outcome,
+    sql_arguments, sql_outcome, sql_verb, substr_bounds, switch_to_if, write_sql_outcome,
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Dispatch, Expr, Label, MethodKind, Place, Program, ProgramKind, Round,
-    RoutineId, Spec, Sql, SqlAction, Stmt, StorageView, Type, UnOp, Var, VarId, VarKind, has_sql,
-    walk_stmts,
+    RoutineId, Spec, Sql, Stmt, StorageView, Type, UnOp, Var, VarId, VarKind, has_sql, walk_stmts,
 };
 use crate::engine::names::{pascal, snake};
 use crate::model::SourceLanguage;
@@ -543,6 +543,29 @@ fn symbol_of(op: BinOp) -> &'static str {
 
 fn escape_braces(text: &str) -> String {
     text.replace('{', "{{").replace('}', "}}")
+}
+
+impl Sink for Rust<'_> {
+    fn writer(&mut self) -> &mut Writer {
+        &mut self.w
+    }
+}
+
+impl Branch<()> for Rust<'_> {
+    fn condition(&mut self, expr: &Expr, first: bool) -> String {
+        if first {
+            return self.expr(expr).print();
+        }
+        let prior = self.guard;
+        self.guard = self.hazard(&[expr], false);
+        let cond = self.expr(expr).print();
+        self.guard = prior;
+        cond
+    }
+
+    fn branch(&mut self, body: &[Stmt], _ctx: ()) {
+        self.block(body);
+    }
 }
 
 impl Rust<'_> {
@@ -1699,24 +1722,9 @@ impl Rust<'_> {
             };
             params.push(value);
         }
-        let mut args: Vec<String> = Vec::new();
-        if let Some(cursor) = sql.cursor() {
-            args.push(quote_rust(cursor));
-        }
-        let name = match &sql.action {
-            SqlAction::Query => "query",
-            SqlAction::Update => "update",
-            SqlAction::Commit => "commit",
-            SqlAction::Rollback => "rollback",
-            SqlAction::Open(_) => "open",
-            SqlAction::Fetch(_) => "fetch",
-            SqlAction::Close(_) => "close",
-        };
-        if matches!(
-            sql.action,
-            SqlAction::Query | SqlAction::Update | SqlAction::Open(_)
-        ) {
-            args.push(quote_rust(&sql.text));
+        let (mut args, carries) = sql_arguments(sql, quote_rust);
+        let name = sql_verb(&sql.action);
+        if carries {
             if params.is_empty() {
                 args.push("&[]".into());
             } else {
@@ -1905,7 +1913,14 @@ impl Rust<'_> {
                 cond,
                 then_body,
                 else_body,
-            } => self.if_chain(cond, then_body, else_body),
+            } => comun::if_chain(
+                self,
+                (),
+                |head| format!("if {head} {{"),
+                cond,
+                then_body,
+                else_body,
+            ),
             Stmt::Switch {
                 subject,
                 arms,
@@ -2131,42 +2146,6 @@ impl Rust<'_> {
         self.w.open(format!("{head} => {{"));
         self.block(body);
         self.w.close("}");
-    }
-
-    fn if_chain(&mut self, cond: &Expr, then_body: &[Stmt], else_body: &[Stmt]) {
-        let cond = self.expr(cond).print();
-        self.w.open(format!("if {cond} {{"));
-        self.block(then_body);
-        let mut rest = else_body;
-        loop {
-            if rest.is_empty() {
-                self.w.close("}");
-                return;
-            }
-            if let [
-                Stmt::If {
-                    cond,
-                    then_body,
-                    else_body,
-                },
-            ] = rest
-            {
-                let prior = self.guard;
-                self.guard = self.hazard(&[cond], false);
-                let cond = self.expr(cond).print();
-                self.guard = prior;
-                self.w.dedent();
-                self.w.open(format!("}} else if {cond} {{"));
-                self.block(then_body);
-                rest = else_body;
-                continue;
-            }
-            self.w.dedent();
-            self.w.open("} else {");
-            self.block(rest);
-            self.w.close("}");
-            return;
-        }
     }
 
     fn format_args(&mut self, pieces: &[Piece<'_>]) -> (String, Vec<Code>) {

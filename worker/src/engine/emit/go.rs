@@ -1,13 +1,18 @@
 use std::collections::BTreeSet;
 
 use super::code::{Assoc, Code, atom, bin, call, index, method, prop, slice, un};
+use super::comun::{
+    self, Branch, Group, Grouped, Lowered, Scaling, Sink, StorageApi, entry_bindings,
+    entry_parameters, finish_sql, flag_lower, group_builtin, jump, plain_literal, position,
+    rescaled, scaled_expr, storage_builtin, storage_read, storage_write, substring, unary,
+};
 use super::{
     DIVISION_SCALE, Names, Piece, SqlSyntax, Style, Writer, arm_condition, assign_names,
     compound_line, compound_op, concat_parts, constant_literal, division_scale, exact_scale,
-    format_pieces, global_lines, holder_lines, indexed, is_library, literal_labels, literal_number,
+    format_pieces, global_lines, holder_lines, is_library, literal_labels, literal_number,
     literal_scale, log_pieces, may_exceed, natural_scale, picture_width, power_exponent,
-    power_of_ten, quote, read_vars, scaled_literal, sql_head, sql_outcome, store_picture,
-    substr_bounds, switch_has_break, switch_to_if, write_globals, write_holders, write_sql_outcome,
+    power_of_ten, quote, read_vars, scaled_literal, sql_head, store_picture, switch_has_break,
+    switch_to_if, write_globals, write_holders,
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Expr, Label, MethodKind, Picture, Place, Program, ProgramKind, Round,
@@ -17,30 +22,12 @@ use crate::engine::ir::{
 use crate::engine::names::snake;
 use crate::model::DisplayMode;
 
-mod archivos;
-mod sql;
-mod storage;
-
-use archivos::{FILE_HELPERS, RECORD_HELPERS};
-
-use sql::{SQL_CURSORS, SQL_HELPERS};
-
-pub(crate) fn reserved() -> &'static [&'static str] {
-    static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
-    WORDS.get_or_init(|| {
-        super::harvest(
-            concat!(
-                include_str!("go.rs"),
-                include_str!("go/sql.rs"),
-                include_str!("go/archivos.rs")
-            ),
-            RESERVED,
-            &["\"func ", "open(\"func "],
-            &["imports.insert(\""],
-            '/',
-        )
-    })
-}
+emitter_sources!(
+    "go",
+    &["\"func ", "open(\"func "],
+    &["imports.insert(\""],
+    '/'
+);
 
 const RESERVED: &str = "
     db UseDB sql sqlOutcome sqlResult sqlCursors sqlQuery sqlUpdate sqlCommand sqlOpen
@@ -486,6 +473,96 @@ fn go_file<T: std::fmt::Display>(package: &str, imports: &BTreeSet<T>, body: &st
     out
 }
 
+const STORAGE_API: StorageApi = StorageApi {
+    text: "_cobolText",
+    number: "_cobolNumber",
+    write_text: "_cobolWriteText",
+    write_number: "_cobolWriteNumber",
+    display: "_cobolDisplay",
+    numeric: "_cobolNumeric",
+    flag: flag_lower,
+    slice: Go::storage_slice,
+};
+
+impl Sink for Go<'_> {
+    fn writer(&mut self) -> &mut Writer {
+        &mut self.w
+    }
+}
+
+impl Lowered for Go<'_> {
+    fn expr(&mut self, expr: &Expr) -> Code {
+        scaled_expr(self, expr)
+    }
+
+    fn coerce(&mut self, expr: &Expr, to: &Type, round: Round) -> Code {
+        Go::coerce(self, expr, to, round)
+    }
+
+    fn variable(&self, id: VarId) -> String {
+        self.names.var(id).to_string()
+    }
+
+    fn sql_assign(&mut self, place: &Place, value: &str, end: &str) -> String {
+        let Some(&view) = self.program.views.get(&place.var) else {
+            let target = self.place(place).print_go();
+            return format!("{target} = {value}{end}");
+        };
+        let value = if view.picture.is_some() {
+            self.widen(atom(value), &place.ty(self.program))
+        } else {
+            atom(value)
+        };
+        Self::storage_write_line(view, value)
+    }
+}
+
+impl Scaling for Go<'_> {
+    fn ty(&self, expr: &Expr) -> Type {
+        Go::ty(self, expr)
+    }
+
+    fn scale_of(&self, expr: &Expr) -> u32 {
+        Go::scale_of(self, expr)
+    }
+
+    fn scaled(&mut self, expr: &Expr) -> Code {
+        Go::scaled(self, expr)
+    }
+
+    fn plain(&mut self, expr: &Expr) -> Code {
+        Go::plain(self, expr)
+    }
+
+    fn numval(&mut self, text: &Expr, scale: u32) -> Code {
+        Go::numval(self, text, scale)
+    }
+
+    fn rescale(&mut self, code: Code, from: u32, to: u32, round: Round) -> Code {
+        Go::rescale(self, code, from, to, round)
+    }
+}
+
+impl Grouped for Go<'_> {
+    fn group_helper(&mut self, group: Group) {
+        self.use_helper(match group {
+            Group::Raw => Helper::GroupRaw,
+            Group::Compare => Helper::GroupCompare,
+            Group::Overpunch => Helper::GroupOverpunch,
+        });
+    }
+}
+
+impl Branch<()> for Go<'_> {
+    fn condition(&mut self, expr: &Expr, _first: bool) -> String {
+        self.expr(expr).print_go()
+    }
+
+    fn branch(&mut self, body: &[Stmt], _ctx: ()) {
+        self.block(body);
+    }
+}
+
 impl Go<'_> {
     fn ty(&self, expr: &Expr) -> Type {
         expr.ty(self.program)
@@ -652,24 +729,16 @@ impl Go<'_> {
         if !fragment && program.link.called() {
             self.w.blank();
             let module = program.link.module.clone().unwrap_or_default();
-            let mut params = Vec::new();
-            for param in &program.link.entry_params {
-                let ty = program
-                    .link
-                    .holder(param.holder)
-                    .map(|holder| format!("*{}", holder.type_name))
-                    .unwrap_or_else(|| "any".into());
-                params.push(format!("{} {ty}", param.name));
-            }
+            let params = entry_parameters(program, |name, ty| {
+                let ty = ty.map_or_else(|| "any".into(), |ty| format!("*{ty}"));
+                format!("{name} {ty}")
+            });
             self.w.open(format!(
                 "func {}({}) {{",
                 module.entry_name,
                 params.join(", ")
             ));
-            for param in &program.link.entry_params {
-                let name = self.names.var(param.holder).to_string();
-                self.w.line(format!("{name} = {}", param.name));
-            }
+            entry_bindings(&mut self.w, program, &self.names, "", "");
             self.block(&program.entry);
             self.w.close("}");
         } else if !fragment && program.kind == ProgramKind::Program {
@@ -1194,23 +1263,19 @@ impl Go<'_> {
 
     fn read_storage(&self, id: VarId) -> Code {
         let view = self.program.views[&id];
-        let data = Self::storage_slice(view);
-        let Some(picture) = view.picture else {
-            return call("_cobolText", vec![data]);
-        };
-        let number = call(
-            "_cobolNumber",
-            vec![
-                data,
-                atom(quote(super::storage_mode(view.format), false)),
-                atom(picture.signed.to_string()),
-            ],
-        );
-        if matches!(self.program.var(id).ty, Type::Decimal(_)) {
-            number
-        } else {
-            call("int", vec![method(number, "Int64", vec![])])
-        }
+        let decimal = matches!(self.program.var(id).ty, Type::Decimal(_));
+        storage_read(
+            &STORAGE_API,
+            view,
+            Self::storage_slice(view),
+            |number, _| {
+                if decimal {
+                    number
+                } else {
+                    call("int", vec![method(number, "Int64", vec![])])
+                }
+            },
+        )
     }
 
     fn write_storage(&mut self, view: StorageView, value: &Expr, round: Round) {
@@ -1223,55 +1288,8 @@ impl Go<'_> {
     }
 
     fn storage_write_line(view: StorageView, value: Code) -> String {
-        let mut args = vec![Self::storage_slice(view)];
-        let name = if let Some(picture) = view.picture {
-            args.extend([
-                atom(quote(super::storage_mode(view.format), false)),
-                atom(super::storage_digits(view).to_string()),
-                atom(picture.signed.to_string()),
-                value,
-            ]);
-            "_cobolWriteNumber"
-        } else {
-            args.push(value);
-            "_cobolWriteText"
-        };
-        call(name, args).print_go()
-    }
-
-    fn sql_assign(&mut self, place: &Place, value: &str, end: &str) -> String {
-        let Some(&view) = self.program.views.get(&place.var) else {
-            let target = self.place(place).print_go();
-            return format!("{target} = {value}{end}");
-        };
-        let value = if view.picture.is_some() {
-            self.widen(atom(value), &place.ty(self.program))
-        } else {
-            atom(value)
-        };
-        Self::storage_write_line(view, value)
-    }
-
-    fn storage_builtin(&self, builtin: Builtin, expr: &Expr) -> Code {
-        let view = super::storage_view(self.program, expr);
-        let name = if builtin == Builtin::StorageDisplay {
-            "_cobolDisplay"
-        } else {
-            "_cobolNumeric"
-        };
-        call(
-            name,
-            super::storage_args(view, Self::storage_slice(view), builtin),
-        )
-    }
-
-    fn place(&mut self, place: &Place) -> Code {
-        let name = atom(self.names.var(place.var));
-        let idx = place.index.as_ref();
-        indexed(
-            name,
-            idx.map(|idx| self.coerce(idx, &Type::Int, Round::Truncate)),
-        )
+        let head = vec![Self::storage_slice(view)];
+        storage_write(&STORAGE_API, head, view, value).print_go()
     }
 
     fn sql(&mut self, sql: &Sql) {
@@ -1289,11 +1307,7 @@ impl Go<'_> {
         self.w
             .line(format!("sqlResult = {name}({})", args.join(", ")));
         let program = self.program;
-        let syntax = SqlSyntax::new(SQL_SYNTAX);
-        let outcome = sql_outcome(sql, program, &syntax, |place, value| {
-            self.sql_assign(place, value, syntax.end)
-        });
-        write_sql_outcome(&mut self.w, outcome, &syntax);
+        finish_sql(self, program, sql, &SqlSyntax::new(SQL_SYNTAX));
     }
 
     fn stmt(&mut self, stmt: &Stmt) {
@@ -1363,7 +1377,14 @@ impl Go<'_> {
                 cond,
                 then_body,
                 else_body,
-            } => self.if_chain(cond, then_body, else_body),
+            } => comun::if_chain(
+                self,
+                (),
+                |head| format!("if {head} {{"),
+                cond,
+                then_body,
+                else_body,
+            ),
             Stmt::Switch {
                 subject,
                 arms,
@@ -1474,10 +1495,9 @@ impl Go<'_> {
                 self.imports.insert("os");
                 self.w.line("os.Exit(0)");
             }
-            Stmt::Break => self.w.line("break"),
-            Stmt::Continue => self.w.line("continue"),
-            Stmt::Todo(todo) => super::write_todo(&mut self.w, "//", todo, None),
-            Stmt::TodoAt(todo, line) => super::write_todo(&mut self.w, "//", todo, Some(*line)),
+            Stmt::Break | Stmt::Continue | Stmt::Todo(_) | Stmt::TodoAt(..) => {
+                jump(self, stmt, "", "//");
+            }
             Stmt::Sql(sql) => self.sql(sql),
             Stmt::Fail(text) => self.w.line(format!("panic({})", quote(text, false))),
         }
@@ -1488,39 +1508,6 @@ impl Go<'_> {
         self.w.indent();
         self.block(body);
         self.w.dedent();
-    }
-
-    fn if_chain(&mut self, cond: &Expr, then_body: &[Stmt], else_body: &[Stmt]) {
-        let cond = self.expr(cond).print_go();
-        self.w.open(format!("if {cond} {{"));
-        self.block(then_body);
-        let mut rest = else_body;
-        loop {
-            if rest.is_empty() {
-                self.w.close("}");
-                return;
-            }
-            if let [
-                Stmt::If {
-                    cond,
-                    then_body,
-                    else_body,
-                },
-            ] = rest
-            {
-                let cond = self.expr(cond).print_go();
-                self.w.dedent();
-                self.w.open(format!("}} else if {cond} {{"));
-                self.block(then_body);
-                rest = else_body;
-                continue;
-            }
-            self.w.dedent();
-            self.w.open("} else {");
-            self.block(rest);
-            self.w.close("}");
-            return;
-        }
     }
 
     fn verb(&self, expr: &Expr, spec: Spec) -> String {
@@ -1822,16 +1809,7 @@ impl Go<'_> {
                 vec![value, atom(target.to_string())],
             );
         }
-        if let Expr::Builtin(Builtin::NumVal, args) = expr
-            && let [text] = args.as_slice()
-        {
-            let extra = u32::from(round == Round::HalfUp);
-            let code = self.numval(text, target + extra);
-            return self.rescale(code, target + extra, target, round);
-        }
-        let scale = self.scale_of(expr);
-        let code = self.scaled(expr);
-        self.rescale(code, scale, target, round)
+        rescaled(self, expr, target, round)
     }
 
     fn numval(&mut self, text: &Expr, scale: u32) -> Code {
@@ -1966,13 +1944,6 @@ impl Go<'_> {
         }
     }
 
-    fn expr(&mut self, expr: &Expr) -> Code {
-        if matches!(self.ty(expr), Type::Decimal(_)) {
-            return self.scaled(expr);
-        }
-        self.plain(expr)
-    }
-
     fn plain(&mut self, expr: &Expr) -> Code {
         match expr {
             Expr::SelfRef(_) => atom("self"),
@@ -1981,6 +1952,7 @@ impl Go<'_> {
                 let object = self.expr(object);
                 prop(object, self.names.var(*field))
             }
+            Expr::Index(id, idx) => self.element(*id, idx),
             Expr::New { class, ctor, args } => self.instance(*class, *ctor, args),
             Expr::Method {
                 object,
@@ -1988,18 +1960,12 @@ impl Go<'_> {
                 args,
             } => self.method_call(object, *routine, args),
             Expr::Super { routine, args } => self.super_call(*routine, args),
-            Expr::Int(value) => atom(value.to_string()),
-            Expr::Dec(text) | Expr::Real(text) => atom(text.clone()),
-            Expr::Str(text) => atom(quote(text, false)),
-            Expr::Bool(value) => atom(value.to_string()),
+            Expr::Int(_) | Expr::Dec(_) | Expr::Real(_) | Expr::Str(_) | Expr::Bool(_) => {
+                plain_literal(expr)
+            }
             Expr::Var(id) if self.program.views.contains_key(id) => self.read_storage(*id),
             Expr::Var(id) => atom(self.names.var(*id)),
-            Expr::Index(id, idx) => {
-                let base = atom(self.names.var(*id));
-                index(base, self.coerce(idx, &Type::Int, Round::Truncate))
-            }
-            Expr::Unary(UnOp::Neg, inner) => un("-", P_UNARY, self.expr(inner)),
-            Expr::Unary(UnOp::Not, inner) => un("!", P_UNARY, self.expr(inner)),
+            Expr::Unary(op, inner) => unary(*op, self.expr(inner), P_UNARY),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
             Expr::Builtin(builtin, args) => self.builtin(*builtin, args),
@@ -2132,9 +2098,6 @@ impl Go<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
-        if matches!(builtin, Builtin::StorageDisplay | Builtin::StorageNumeric) {
-            return self.storage_builtin(builtin, &args[0]);
-        }
         if builtin == Builtin::ReadLine {
             return self.helper(Helper::ReadLine, "acceptLine", vec![]);
         }
@@ -2281,25 +2244,21 @@ impl Go<'_> {
                 call("math.Sqrt", vec![self.as_float(first)])
             }
             Builtin::Substr | Builtin::RecordSlice => {
-                let (begin, end) = substr_bounds(self.program, args);
-                let begin = self.expr(&begin);
-                let end = self.expr(&end);
-                let text = self.expr(first);
-                if self.program.storage.is_empty() {
-                    slice(text, begin, end)
-                } else {
-                    let bytes = call("_cobolBytes", vec![text]);
-                    call("_cobolText", vec![slice(bytes, begin, end)])
-                }
+                let program = self.program;
+                substring(self, program, args, |text, begin, end| {
+                    if program.storage.is_empty() {
+                        slice(text, begin, end)
+                    } else {
+                        let bytes = call("_cobolBytes", vec![text]);
+                        call("_cobolText", vec![slice(bytes, begin, end)])
+                    }
+                })
             }
             Builtin::Pos => {
                 self.imports.insert("strings");
-                let haystack = args
-                    .get(1)
-                    .map(|arg| self.expr(arg))
-                    .unwrap_or(atom("\"\""));
-                let found = call("strings.Index", vec![haystack, self.expr(first)]);
-                bin("+", P_ADD, Assoc::Left, found, atom("1"))
+                position(self, args, P_ADD, |haystack, needle| {
+                    call("strings.Index", vec![haystack, needle])
+                })
             }
             Builtin::IsNumeric => {
                 self.helpers.insert(Helper::IsNumeric);
@@ -2352,26 +2311,16 @@ impl Go<'_> {
                 };
                 call(name, codes)
             }
-            Builtin::GroupRaw | Builtin::GroupCompare => {
-                let (helper, name) = match builtin {
-                    Builtin::GroupRaw => (Helper::GroupRaw, "groupRaw"),
-                    _ => (Helper::GroupCompare, "groupCompare"),
-                };
-                self.use_helper(helper);
-                call(name, vec![self.expr(first), self.expr(&args[1])])
-            }
-            Builtin::GroupOverpunch(leading) => {
-                self.use_helper(Helper::GroupOverpunch);
-                call(
-                    "groupOverpunch",
-                    vec![self.expr(first), atom(leading.to_string())],
-                )
+            Builtin::GroupRaw | Builtin::GroupCompare | Builtin::GroupOverpunch(_) => {
+                group_builtin(self, builtin, args)
             }
             Builtin::RecordNum(_) => {
                 self.use_helper(Helper::Records);
                 call("recNum", vec![self.plain(first)])
             }
-            Builtin::StorageDisplay | Builtin::StorageNumeric => unreachable!(),
+            Builtin::StorageDisplay | Builtin::StorageNumeric => {
+                storage_builtin(&STORAGE_API, self.program, builtin, first)
+            }
             Builtin::RecordDigits(picture) => {
                 self.use_helper(Helper::Records);
                 let value = self.at_scale(first, picture.scale, Round::Truncate);

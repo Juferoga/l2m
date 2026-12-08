@@ -10,7 +10,36 @@ macro_rules! lowered_args {
     };
 }
 
+macro_rules! emitter_sources {
+    ($dir:literal, $definitions:expr, $imports:expr, $separator:expr) => {
+        mod archivos;
+        mod sql;
+        mod storage;
+
+        use archivos::{FILE_HELPERS, RECORD_HELPERS};
+        use sql::{SQL_CURSORS, SQL_HELPERS};
+
+        pub(crate) fn reserved() -> &'static [&'static str] {
+            static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+            WORDS.get_or_init(|| {
+                super::harvest(
+                    concat!(
+                        include_str!(concat!($dir, ".rs")),
+                        include_str!(concat!($dir, "/sql.rs")),
+                        include_str!(concat!($dir, "/archivos.rs"))
+                    ),
+                    RESERVED,
+                    $definitions,
+                    $imports,
+                    $separator,
+                )
+            })
+        }
+    };
+}
+
 pub mod code;
+mod comun;
 pub mod go;
 pub mod java;
 pub mod node;
@@ -419,6 +448,33 @@ fn sql_head(sql: &Sql, java: bool) -> (&'static str, Vec<String>) {
         args.push(quote(&sql.text, java));
     }
     (name, args)
+}
+
+fn sql_verb(action: &SqlAction) -> &'static str {
+    match action {
+        SqlAction::Query => "query",
+        SqlAction::Update => "update",
+        SqlAction::Commit => "commit",
+        SqlAction::Rollback => "rollback",
+        SqlAction::Open(_) => "open",
+        SqlAction::Fetch(_) => "fetch",
+        SqlAction::Close(_) => "close",
+    }
+}
+
+fn sql_arguments(sql: &Sql, quote: fn(&str) -> String) -> (Vec<String>, bool) {
+    let mut args: Vec<String> = Vec::new();
+    if let Some(cursor) = sql.cursor() {
+        args.push(quote(cursor));
+    }
+    let carries = matches!(
+        sql.action,
+        SqlAction::Query | SqlAction::Update | SqlAction::Open(_)
+    );
+    if carries {
+        args.push(quote(&sql.text));
+    }
+    (args, carries)
 }
 
 fn sql_outcome(

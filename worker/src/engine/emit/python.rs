@@ -1,43 +1,29 @@
 use std::collections::BTreeSet;
 
 use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
+use super::comun::{
+    Lowered, Sink, StorageApi, entry_bindings, finish_sql, flag_title, jump, position,
+    storage_builtin, storage_chr, storage_line, storage_ord, storage_read, substring,
+};
 use super::{
     Names, Piece, SqlSyntax, Style, Writer, assign_names, assigned_globals, compound_op,
     concat_parts, decimal_unit, division_scale, exact_scale, format_pieces, global_lines,
-    has_literal_text, holder_lines, indexed, is_library, literal_labels, log_pieces, quote,
-    sql_outcome, store_picture, substr_bounds, switch_to_if, write_globals, write_holders,
-    write_sql_outcome,
+    has_literal_text, holder_lines, is_library, literal_labels, log_pieces, quote, sql_arguments,
+    sql_verb, store_picture, switch_to_if, write_globals, write_holders,
 };
 use crate::engine::ir::{
-    BinOp, Builtin, Expr, Label, MethodKind, Place, Program, ProgramKind, Round, Spec, Sql,
-    SqlAction, Stmt, StorageView, Type, UnOp, Var, VarId, has_cursor, has_sql, walk_stmts,
+    BinOp, Builtin, Expr, Label, MethodKind, Place, Program, ProgramKind, Round, Spec, Sql, Stmt,
+    StorageView, Type, UnOp, Var, VarId, has_cursor, has_sql, walk_stmts,
 };
 use crate::engine::transform::fold;
 use crate::model::DisplayMode;
 
-mod archivos;
-mod sql;
-mod storage;
-
-use archivos::{FILE_HELPERS, RECORD_HELPERS};
-use sql::{SQL_CURSORS, SQL_HELPERS};
-
-pub(crate) fn reserved() -> &'static [&'static str] {
-    static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
-    WORDS.get_or_init(|| {
-        super::harvest(
-            concat!(
-                include_str!("python.rs"),
-                include_str!("python/sql.rs"),
-                include_str!("python/archivos.rs")
-            ),
-            RESERVED,
-            &["def "],
-            &["imports.insert(\"", "decimals.insert(\""],
-            '.',
-        )
-    })
-}
+emitter_sources!(
+    "python",
+    &["def "],
+    &["imports.insert(\"", "decimals.insert(\""],
+    '.'
+);
 
 const RESERVED: &str = "
     db sql_result sql_cursors SqlResult False None True and as assert async await break
@@ -247,6 +233,53 @@ impl<'a> Python<'a> {
             group_compare: false,
             group_overpunch: false,
         }
+    }
+}
+
+const STORAGE_API: StorageApi = StorageApi {
+    text: "_cobol_text",
+    number: "_cobol_number",
+    write_text: "_cobol_write_text",
+    write_number: "_cobol_write_number",
+    display: "_cobol_display",
+    numeric: "_cobol_numeric",
+    flag: flag_title,
+    slice: Python::storage_slice,
+};
+
+impl Sink for Python<'_> {
+    fn writer(&mut self) -> &mut Writer {
+        &mut self.w
+    }
+}
+
+impl Lowered for Python<'_> {
+    fn expr(&mut self, expr: &Expr) -> Code {
+        Python::expr(self, expr)
+    }
+
+    fn coerce(&mut self, expr: &Expr, to: &Type, round: Round) -> Code {
+        Python::coerce(self, expr, to, round)
+    }
+
+    fn variable(&self, id: VarId) -> String {
+        self.names.var(id).to_string()
+    }
+
+    fn sql_assign(&mut self, place: &Place, value: &str, end: &str) -> String {
+        let Some(&view) = self.program.views.get(&place.var) else {
+            let target = self.place(place).print();
+            return format!("{target} = {value}{end}");
+        };
+        let value = if let Some(picture) = view
+            .picture
+            .filter(|_| matches!(place.ty(self.program), Type::Decimal(_)))
+        {
+            Self::storage_scaled(atom(value), picture.scale)
+        } else {
+            atom(value)
+        };
+        storage_line(&STORAGE_API, view, value, "")
     }
 }
 
@@ -473,10 +506,7 @@ impl Python<'_> {
             if !holders.is_empty() {
                 self.w.line(format!("global {}", holders.join(", ")));
             }
-            for param in &program.link.entry_params {
-                let name = self.names.var(param.holder).to_string();
-                self.w.line(format!("{name} = {}", param.name));
-            }
+            entry_bindings(&mut self.w, program, &self.names, "", "");
             self.block(&program.entry, true);
             self.w.dedent();
         } else if !fragment && program.kind == ProgramKind::Program {
@@ -606,24 +636,20 @@ impl Python<'_> {
 
     fn read_storage(&mut self, id: VarId) -> Code {
         let view = self.program.views[&id];
-        let data = Self::storage_slice(view);
-        let Some(picture) = view.picture else {
-            return call("_cobol_text", vec![data]);
-        };
-        let number = call(
-            "_cobol_number",
-            vec![
-                data,
-                atom(quote(super::storage_mode(view.format), false)),
-                atom(if picture.signed { "True" } else { "False" }),
-            ],
-        );
-        if matches!(self.program.var(id).ty, Type::Decimal(_)) {
-            let value = call(self.decimal(), vec![number]);
-            method(value, "scaleb", vec![atom(format!("-{}", picture.scale))])
-        } else {
-            number
-        }
+        let decimal = matches!(self.program.var(id).ty, Type::Decimal(_));
+        storage_read(
+            &STORAGE_API,
+            view,
+            Self::storage_slice(view),
+            |number, picture| {
+                if decimal {
+                    let value = call(self.decimal(), vec![number]);
+                    method(value, "scaleb", vec![atom(format!("-{}", picture.scale))])
+                } else {
+                    number
+                }
+            },
+        )
     }
 
     fn storage_scaled(value: Code, scale: u32) -> Code {
@@ -638,90 +664,13 @@ impl Python<'_> {
         } else {
             self.coerce(value, &Type::Str, round)
         };
-        self.w.line(Self::storage_write_line(view, value));
-    }
-
-    fn storage_write_line(view: StorageView, value: Code) -> String {
-        let mut args = vec![
-            atom(super::storage_name(view.area)),
-            atom(view.offset.to_string()),
-            atom(view.width.to_string()),
-        ];
-        let name = if let Some(picture) = view.picture {
-            args.extend([
-                atom(quote(super::storage_mode(view.format), false)),
-                atom(super::storage_digits(view).to_string()),
-                atom(if picture.signed { "True" } else { "False" }),
-                value,
-            ]);
-            "_cobol_write_number"
-        } else {
-            args.push(value);
-            "_cobol_write_text"
-        };
-        call(name, args).print()
-    }
-
-    fn sql_assign(&mut self, place: &Place, value: &str, end: &str) -> String {
-        let Some(&view) = self.program.views.get(&place.var) else {
-            let target = self.place(place).print();
-            return format!("{target} = {value}{end}");
-        };
-        let value = if let Some(picture) = view
-            .picture
-            .filter(|_| matches!(place.ty(self.program), Type::Decimal(_)))
-        {
-            Self::storage_scaled(atom(value), picture.scale)
-        } else {
-            atom(value)
-        };
-        Self::storage_write_line(view, value)
-    }
-
-    fn storage_builtin(&mut self, builtin: Builtin, expr: &Expr) -> Code {
-        let view = super::storage_view(self.program, expr);
-        let name = if builtin == Builtin::StorageDisplay {
-            "_cobol_display"
-        } else {
-            "_cobol_numeric"
-        };
-        let mut args = super::storage_args(view, Self::storage_slice(view), builtin);
-        *args.last_mut().unwrap() = atom(if view.picture.is_some_and(|picture| picture.signed) {
-            "True"
-        } else {
-            "False"
-        });
-        call(name, args)
-    }
-
-    fn place(&mut self, place: &Place) -> Code {
-        let name = atom(self.names.var(place.var));
-        let idx = place.index.as_ref();
-        indexed(
-            name,
-            idx.map(|idx| self.coerce(idx, &Type::Int, Round::Truncate)),
-        )
+        self.w.line(storage_line(&STORAGE_API, view, value, ""));
     }
 
     fn sql(&mut self, sql: &Sql) {
-        let mut args: Vec<String> = Vec::new();
-        if let Some(cursor) = sql.cursor() {
-            args.push(quote(cursor, false));
-        }
-        let name = match &sql.action {
-            SqlAction::Query => "sql_query",
-            SqlAction::Update => "sql_update",
-            SqlAction::Commit => "sql_commit",
-            SqlAction::Rollback => "sql_rollback",
-            SqlAction::Open(_) => "sql_open",
-            SqlAction::Fetch(_) => "sql_fetch",
-            SqlAction::Close(_) => "sql_close",
-        };
-        if matches!(
-            sql.action,
-            SqlAction::Query | SqlAction::Update | SqlAction::Open(_)
-        ) {
-            args.push(quote(&sql.text, false));
+        let (mut args, carries) = sql_arguments(sql, |text| quote(text, false));
+        let name = format!("sql_{}", sql_verb(&sql.action));
+        if carries {
             let mut params = Vec::new();
             for param in &sql.params {
                 params.push(self.expr(param).print());
@@ -735,11 +684,7 @@ impl Python<'_> {
         }
         self.w.line(format!("sql_result = {call}"));
         let program = self.program;
-        let syntax = SqlSyntax::new(SQL_SYNTAX);
-        let outcome = sql_outcome(sql, program, &syntax, |place, value| {
-            self.sql_assign(place, value, syntax.end)
-        });
-        write_sql_outcome(&mut self.w, outcome, &syntax);
+        finish_sql(self, program, sql, &SqlSyntax::new(SQL_SYNTAX));
     }
 
     fn globals(&mut self, body: &[Stmt]) {
@@ -954,10 +899,9 @@ impl Python<'_> {
                 self.imports.insert("sys");
                 self.w.line("sys.exit(0)");
             }
-            Stmt::Break => self.w.line("break"),
-            Stmt::Continue => self.w.line("continue"),
-            Stmt::Todo(todo) => super::write_todo(&mut self.w, "#", todo, None),
-            Stmt::TodoAt(todo, line) => super::write_todo(&mut self.w, "#", todo, Some(*line)),
+            Stmt::Break | Stmt::Continue | Stmt::Todo(_) | Stmt::TodoAt(..) => {
+                jump(self, stmt, "", "#");
+            }
             Stmt::Sql(sql) => self.sql(sql),
             Stmt::Fail(text) => self
                 .w
@@ -1227,10 +1171,7 @@ impl Python<'_> {
             Expr::Bool(value) => atom(if *value { "True" } else { "False" }),
             Expr::Var(id) if self.program.views.contains_key(id) => self.read_storage(*id),
             Expr::Var(id) => atom(self.names.var(*id)),
-            Expr::Index(id, idx) => {
-                let base = atom(self.names.var(*id));
-                index(base, self.coerce(idx, &Type::Int, Round::Truncate))
-            }
+            Expr::Index(id, idx) => self.element(*id, idx),
             Expr::Unary(UnOp::Neg, inner) => un("-", P_UNARY, self.expr(inner)),
             Expr::Unary(UnOp::Not, inner) => un("not ", P_NOT, self.expr(inner)),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
@@ -1317,9 +1258,6 @@ impl Python<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
-        if matches!(builtin, Builtin::StorageDisplay | Builtin::StorageNumeric) {
-            return self.storage_builtin(builtin, &args[0]);
-        }
         if builtin == Builtin::ReadLine {
             self.imports.insert("sys");
             return atom(r#"sys.stdin.readline().removesuffix("\n").removesuffix("\r")"#);
@@ -1352,15 +1290,12 @@ impl Python<'_> {
             Builtin::TrimEnd => method(self.expr(first), "rstrip", vec![]),
             Builtin::Reverse => index(self.expr(first), atom("::-1")),
             Builtin::Ord if !self.program.storage.is_empty() => {
-                let bytes = call("_cobol_bytes", vec![self.expr(first)]);
-                let value = index(bytes, atom("0"));
-                bin("+", P_ADD, Assoc::Left, value, atom("1"))
+                storage_ord(self, first, P_ADD, "_cobol_bytes", |byte| byte)
             }
             Builtin::Char if !self.program.storage.is_empty() => {
-                let code = self.coerce(first, &Type::Int, Round::Truncate);
-                let code = bin("-", P_ADD, Assoc::Left, code, atom("1"));
-                let bytes = call("bytes", vec![atom(format!("({},)", code.print()))]);
-                call("_cobol_text", vec![bytes])
+                storage_chr(self, &STORAGE_API, first, P_ADD, |code| {
+                    call("bytes", vec![atom(format!("({code},)"))])
+                })
             }
             Builtin::Ord => {
                 let code = call("ord", vec![index(self.expr(first), atom("0"))]);
@@ -1408,19 +1343,15 @@ impl Python<'_> {
                 call("math.sqrt", vec![self.expr(first)])
             }
             Builtin::Substr | Builtin::RecordSlice => {
-                let (begin, end) = substr_bounds(self.program, args);
-                let begin = self.expr(&begin).print();
-                let end = self.expr(&end).print();
-                index(self.expr(first), atom(format!("{begin}:{end}")))
+                let program = self.program;
+                substring(self, program, args, |text, begin, end| {
+                    let range = format!("{}:{}", begin.print(), end.print());
+                    index(text, atom(range))
+                })
             }
-            Builtin::Pos => {
-                let haystack = args
-                    .get(1)
-                    .map(|arg| self.expr(arg))
-                    .unwrap_or(atom("\"\""));
-                let found = method(haystack, "find", vec![self.expr(first)]);
-                bin("+", P_ADD, Assoc::Left, found, atom("1"))
-            }
+            Builtin::Pos => position(self, args, P_ADD, |haystack, needle| {
+                method(haystack, "find", vec![needle])
+            }),
             Builtin::IsNumeric => method(
                 self.coerce(first, &Type::Str, Round::Truncate),
                 "isdigit",
@@ -1495,7 +1426,9 @@ impl Python<'_> {
                     vec![self.expr(first), atom(picture.scale.to_string())],
                 )
             }
-            Builtin::StorageDisplay | Builtin::StorageNumeric => unreachable!(),
+            Builtin::StorageDisplay | Builtin::StorageNumeric => {
+                storage_builtin(&STORAGE_API, self.program, builtin, first)
+            }
             Builtin::RecordDigits(picture) => {
                 self.records = true;
                 let value = self.expr(first);
