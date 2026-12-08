@@ -1,4 +1,6 @@
 FROM rust:1.100.1-trixie@sha256:81a87d0b3d296888fc77f27fa8cd09a17b211a77f029254cbd6e67d148ec4539 AS engine
+ENV CARGO_PROFILE_RELEASE_LTO=false \
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
 WORKDIR /src
 COPY worker/Cargo.toml worker/Cargo.lock ./
 RUN mkdir src \
@@ -33,7 +35,11 @@ ENV LANG=C.UTF-8 \
     GOPROXY=off \
     GOTOOLCHAIN=local \
     GOTELEMETRY=off \
-    CGO_ENABLED=0
+    CGO_ENABLED=0 \
+    GOCACHE=/cache/go \
+    CARGO_INCREMENTAL=0 \
+    CARGO_PROFILE_DEV_DEBUG=0
+RUN cd /tmp && go build std
 WORKDIR /src
 COPY worker/Cargo.toml worker/Cargo.lock ./
 RUN mkdir src \
@@ -47,6 +53,7 @@ COPY worker/src ./src
 COPY worker/tests ./tests
 COPY samples /samples
 RUN touch src/main.rs src/lib.rs \
+ && find "$GOCACHE" -type f -exec touch {} + \
  && cargo test --locked --tests -- --ignored
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0

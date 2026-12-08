@@ -356,10 +356,10 @@ fn execute(target: TargetLanguage, root: &Path) -> String {
             write(&dir.join("harness.go"), GO_HARNESS);
             write(&dir.join("go.mod"), "module migrated\n\ngo 1.22\n");
             run(
-                Command::new("go")
-                    .args(["run", "."])
-                    .current_dir(&dir)
-                    .env("GOCACHE", root.join("gocache")),
+                Command::new("go").args(["run", "."]).current_dir(&dir).env(
+                    "GOCACHE",
+                    std::env::var_os("GOCACHE").unwrap_or_else(|| root.join("gocache").into()),
+                ),
                 label,
             )
         }
