@@ -11,7 +11,7 @@ public class Punteros implements CommandLineRunner {
     private static final Logger logger = LoggerFactory.getLogger(Punteros.class);
 
     // TODO(legacy2modern): DELPHI-POINTER PNode = ^TNode;
-    // TODO(legacy2modern): DELPHI-CLASS TNode = record Value : Integer; Next : PNode; end;
+    // TODO(legacy2modern): DELPHI-POINTER Next : PNode;
     // TODO(legacy2modern): DELPHI-POINTER Head : PNode;
 
     private Counter counter;
@@ -29,6 +29,10 @@ public class Punteros implements CommandLineRunner {
         // TODO(legacy2modern): DELPHI-ASM asm nop end
         logger.info("Total: {}", total);
         // TODO(legacy2modern): DELPHI-POINTER Dispose(Head)
+    }
+
+    class Node {
+        public int value = 0;
     }
 
     class Counter {

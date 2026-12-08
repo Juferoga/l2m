@@ -1,7 +1,9 @@
 use std::collections::BTreeSet;
 
 use crate::engine::emit::has_break;
-use crate::engine::ir::{Expr, Program, ProgramKind, RoutineId, Stmt, VarId, VarKind, walk_stmts};
+use crate::engine::ir::{
+    Expr, Program, ProgramKind, RoutineId, Stmt, VarId, VarKind, count_var_uses, walk_stmts,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub(super) enum Access {
@@ -60,6 +62,22 @@ impl Flow<'_> {
         state
     }
 
+    fn guarded(&mut self, body: &[Stmt], state: Init) -> Init {
+        let touched = count_var_uses(body, self.var) > 0;
+        self.block(body, state, true);
+        if touched {
+            if state != Init::Set && state != Init::Dead {
+                self.needs_init = true;
+            }
+            return if state == Init::Dead {
+                Init::Dead
+            } else {
+                Init::Set
+            };
+        }
+        state
+    }
+
     fn by_ref_args(&mut self, routine: RoutineId, args: &[Expr], state: Init) {
         let target = self.program.routine(routine);
         for (position, arg) in args.iter().enumerate() {
@@ -109,7 +127,7 @@ impl Flow<'_> {
             self.calls(expr, state);
         }
         match stmt {
-            Stmt::SetField { .. } => {
+            Stmt::SetField { .. } | Stmt::SetElem { .. } => {
                 for expr in stmt.exprs() {
                     self.read(state, expr);
                 }
@@ -223,7 +241,24 @@ impl Flow<'_> {
                 }
                 Init::Dead
             }
-            Stmt::Halt | Stmt::Break | Stmt::Continue | Stmt::Fail(_) => Init::Dead,
+            Stmt::Halt | Stmt::Break | Stmt::Continue | Stmt::Fail(_) | Stmt::Reraise => Init::Dead,
+            Stmt::Raise(value) => {
+                self.read(state, value);
+                Init::Dead
+            }
+            Stmt::TryExcept { body, handlers } => {
+                let inside = self.guarded(body, state);
+                let mut out = inside;
+                for handler in handlers {
+                    let next = self.block(&handler.body, inside, true);
+                    out = merge(out, next);
+                }
+                out
+            }
+            Stmt::TryFinally { body, finally } => {
+                let inside = self.guarded(body, state);
+                self.block(finally, inside, looped)
+            }
             Stmt::Todo(_) | Stmt::TodoAt(..) => state,
             Stmt::Sql(sql) => {
                 for expr in &sql.params {
@@ -370,7 +405,13 @@ pub(super) fn uses_this(body: &[Stmt]) -> bool {
 
 fn diverges(stmt: &Stmt) -> bool {
     match stmt {
-        Stmt::Return(_) | Stmt::Halt | Stmt::Break | Stmt::Continue | Stmt::Fail(_) => true,
+        Stmt::Return(_)
+        | Stmt::Halt
+        | Stmt::Break
+        | Stmt::Continue
+        | Stmt::Fail(_)
+        | Stmt::Raise(_)
+        | Stmt::Reraise => true,
         Stmt::If {
             then_body,
             else_body,

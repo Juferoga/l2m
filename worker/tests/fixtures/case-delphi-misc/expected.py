@@ -10,6 +10,17 @@ k = 0
 x = 0.0
 ok = False
 c = ""
+e = None
+
+
+class DelphiException(Exception):
+    def __init__(self):
+        super().__init__()
+        self.message = ""
+
+    def create(self, msg: str) -> "DelphiException":
+        self.message = msg
+        return self
 
 
 def swap(a: int, b: int):
@@ -40,7 +51,7 @@ def sign(v: int) -> int:
 
 
 def main():
-    global s, t, n, k, x, ok, c
+    global s, t, n, k, x, ok, c, e
     s = "Hola"
     t = f"{s.upper()} {s[1:4]}"
     n = len(t)
@@ -68,10 +79,15 @@ def main():
             logger.info("cero")
         case 1:
             logger.info("pos")
-    k = _rtl_div(k, n)
-    # TODO(legacy2modern): DELPHI-UNKNOWN except on E : Exception do WriteLn('Error') end
-    logger.info("cuerpo")
-    logger.info("fin")
+    try:
+        k = _rtl_div(k, n)
+    except DelphiException as caught:
+        e = caught
+        logger.info("Error")
+    try:
+        logger.info("cuerpo")
+    finally:
+        logger.info("fin")
     # TODO(legacy2modern): DELPHI-GOTO goto Fin
 
 

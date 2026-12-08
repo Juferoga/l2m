@@ -17,6 +17,7 @@ use crate::engine::rtl::Rtl;
 use crate::model::SourceLanguage;
 
 mod archivos;
+mod excepciones;
 mod flujo;
 mod rtl;
 mod sql;
@@ -31,7 +32,11 @@ pub(crate) fn reserved() -> &'static [&'static str] {
     static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     WORDS.get_or_init(|| {
         super::harvest(
-            concat!(include_str!("rust.rs"), include_str!("rust/sql.rs")),
+            concat!(
+                include_str!("rust.rs"),
+                include_str!("rust/sql.rs"),
+                include_str!("rust/excepciones.rs")
+            ),
             RESERVED,
             &["\"fn ", "open(\"fn "],
             &[],
@@ -49,6 +54,7 @@ const RESERVED: &str = "
     atoi atof is_numeric round_div narrow dec_add dec_sub dec_mul dec_div dec_rem
     format_scaled format_float fmt_pic same_object CobFile COB_FILES file_path file_status
     file_failure file_open file_close file_read file_record file_write rec_num rec_digits group_overpunch group_raw group_compare
+    delphi_raise delphi_catch DelphiThrown DELPHI_THROWN
 ";
 
 const P_OR: u8 = 1;
@@ -118,6 +124,7 @@ enum Helper {
     GroupCompare,
     GroupOverpunch,
     Rtl(Rtl),
+    Exceptions,
 }
 
 const READ_LINE: &str = "fn accept_line() -> String {
@@ -390,6 +397,10 @@ struct Rust<'a> {
     type_name: String,
     current: Option<ClassId>,
     guard: bool,
+    closures: Vec<crate::engine::emit::excepciones::Closure>,
+    caught: Vec<String>,
+    results: Vec<String>,
+    tries: usize,
 }
 
 pub fn generate(program: &Program, fragment: bool) -> String {
@@ -418,6 +429,10 @@ pub fn generate(program: &Program, fragment: bool) -> String {
         type_name,
         current: None,
         guard: false,
+        closures: Vec::new(),
+        caught: Vec::new(),
+        results: Vec::new(),
+        tries: 0,
     };
     generator.module(fragment);
     generator.helpers();
@@ -468,6 +483,10 @@ pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> Stri
         type_name: String::new(),
         current: None,
         guard: false,
+        closures: Vec::new(),
+        caught: Vec::new(),
+        results: Vec::new(),
+        tries: 0,
     };
     for def in defs {
         let class = &def.type_name;
@@ -585,7 +604,19 @@ impl Rust<'_> {
             Type::Str => "String".into(),
             Type::Bool => "bool".into(),
             Type::Array(inner, size) => format!("[{}; {size}]", self.rust_type(inner)),
+            Type::Dynamic(inner) => format!("Rc<RefCell<Vec<{}>>>", self.rust_type(inner)),
         }
+    }
+
+    fn new_array(&self, elem: &Type, len: &str) -> String {
+        if len == "0" {
+            return "Rc::new(RefCell::new(Vec::new()))".into();
+        }
+        let value = self.default_value(elem);
+        if self.program.is_record(elem) {
+            return format!("Rc::new(RefCell::new((0..{len}).map(|_| {value}).collect()))");
+        }
+        format!("Rc::new(RefCell::new(vec![{value}; {len}]))")
     }
 
     fn object_type(&self, class: ClassId) -> String {
@@ -603,11 +634,17 @@ impl Rust<'_> {
 
     fn default_value(&self, ty: &Type) -> String {
         match ty {
+            Type::Object(class) if self.program.class(*class).record => format!(
+                "{}::{}()",
+                self.names.class(*class),
+                self.new_name(*class, None)
+            ),
             Type::Object(_) | Type::Opaque(_) => "None".into(),
             Type::Int | Type::Long | Type::Decimal(_) | Type::Unknown => "0".into(),
             Type::Float => "0.0".into(),
             Type::Str => "String::new()".into(),
             Type::Bool => "false".into(),
+            Type::Dynamic(inner) => self.new_array(inner, "0"),
             Type::Array(inner, size) => {
                 if matches!(
                     inner.as_ref(),
@@ -645,7 +682,11 @@ impl Rust<'_> {
         let program = self.program;
         super::write_notes(&mut self.w, "//", program);
         self.w.blank();
-        if !program.classes.is_empty() {
+        let dynamic = program
+            .vars
+            .iter()
+            .any(|var| matches!(var.ty, Type::Dynamic(_)));
+        if !program.classes.is_empty() || dynamic {
             self.w.line("use std::cell::RefCell;");
             self.w.line("use std::rc::Rc;");
             self.w.blank();
@@ -1010,7 +1051,11 @@ impl Rust<'_> {
             }
             let local = analyze_local(program, &routine.body, *id);
             let mutable = if local.needs_mut { "mut " } else { "" };
-            if var.init.is_some() || local.needs_init {
+            if var.init.is_some()
+                || local.needs_init
+                || program.is_record(&var.ty)
+                || program.record_elements(&var.ty).is_some()
+            {
                 let value = self.initial(var);
                 self.w.line(format!("let {mutable}{name}: {ty} = {value};"));
             } else {
@@ -1128,6 +1173,14 @@ impl Rust<'_> {
         for routine in &program.routines {
             walk_stmts(&routine.body, &mut visit);
         }
+        for var in &program.vars {
+            if let Some(class) = program
+                .record_class(&var.ty)
+                .or_else(|| program.record_elements(&var.ty))
+            {
+                out.insert((class.0, None));
+            }
+        }
         out
     }
 
@@ -1165,7 +1218,7 @@ impl Rust<'_> {
         let virtuals = self.virtuals_of(&members);
         let owner = self.names.class(root).to_string();
         let kind = format!("{owner}Kind");
-        let tagged = !virtuals.is_empty();
+        let tagged = !virtuals.is_empty() || program.class(root).exception;
         let tag = self.tag_name(&members);
         self.w.blank();
         if tagged {
@@ -1385,7 +1438,7 @@ impl Rust<'_> {
         let mut calls = call;
         for expr in exprs {
             expr.walk(&mut |inner| match inner {
-                Expr::Field(..) => field = true,
+                Expr::Field(..) | Expr::Elem(..) => field = true,
                 Expr::Method { .. } | Expr::Super { .. } | Expr::New { .. } | Expr::Call(..) => {
                     calls = true;
                 }
@@ -1418,9 +1471,13 @@ impl Rust<'_> {
     }
 
     fn view(&mut self, expr: &Expr) -> Code {
-        let object = matches!(self.ty(expr), Type::Object(_) | Type::Opaque(_));
+        let object = matches!(
+            self.ty(expr),
+            Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_)
+        );
         match expr {
             Expr::Var(id) if object => self.var_code(*id),
+            Expr::Elem(array, position) if object => self.elem_read(array, position, false),
             Expr::Index(id, idx) if object => {
                 let base = self.var_code(*id);
                 let idx = self.usize_of(idx);
@@ -1436,7 +1493,7 @@ impl Rust<'_> {
         let name = self.names.var(field).to_string();
         let shared = matches!(
             self.program.var(field).ty,
-            Type::Str | Type::Object(_) | Type::Opaque(_)
+            Type::Str | Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_)
         );
         let read = prop(method(recv, "borrow", Vec::new()), name);
         if self.guard {
@@ -1453,6 +1510,74 @@ impl Rust<'_> {
         } else {
             read
         }
+    }
+
+    fn elem_read(&mut self, array: &Expr, position: &Expr, owned: bool) -> Code {
+        let base = self.view(array);
+        let position = self.usize_of(position);
+        let shared = matches!(
+            self.ty(&Expr::Elem(Box::new(array.clone()), Box::new(Expr::Int(0)))),
+            Type::Str | Type::Object(_) | Type::Dynamic(_)
+        );
+        let read = index(method(base, "borrow", Vec::new()), position);
+        if self.guard {
+            let value = if shared {
+                method(read, "clone", Vec::new())
+            } else {
+                read
+            };
+            self.allows.insert("unused_braces");
+            return atom(format!("{{ {} }}", value.print()));
+        }
+        if shared && owned {
+            method(read, "clone", Vec::new())
+        } else {
+            read
+        }
+    }
+
+    fn touches_arrays(expr: &Expr) -> bool {
+        let mut found = false;
+        expr.walk(&mut |inner| {
+            found |= matches!(
+                inner,
+                Expr::Elem(..)
+                    | Expr::Field(..)
+                    | Expr::Call(..)
+                    | Expr::Method { .. }
+                    | Expr::Super { .. }
+                    | Expr::New { .. }
+                    | Expr::Builtin(Builtin::ArrayLength, _)
+            );
+        });
+        found
+    }
+
+    fn set_elem(&mut self, array: &Expr, position: &Expr, value: &Expr, round: Round) {
+        let elem = self
+            .ty(array)
+            .dynamic_element()
+            .cloned()
+            .unwrap_or(Type::Unknown);
+        let at = if Self::touches_arrays(position) {
+            let temp = self.names.fresh("index", 0);
+            let code = self.usize_of(position).print();
+            self.w.line(format!("let {temp} = {code};"));
+            atom(temp)
+        } else {
+            self.usize_of(position)
+        };
+        let code = self.store(value, &elem, round).print();
+        let stored = if Self::touches_arrays(value) {
+            let temp = self.names.fresh("value", 0);
+            self.w.line(format!("let {temp} = {code};"));
+            temp
+        } else {
+            code
+        };
+        let base = self.view(array);
+        let target = index(method(base, "borrow_mut", Vec::new()), at);
+        self.w.line(format!("{} = {stored};", target.print()));
     }
 
     fn object_compare(&mut self, op: BinOp, left: &Expr, right: &Expr) -> Code {
@@ -1517,6 +1642,16 @@ impl Rust<'_> {
                         index: Some(idx.clone()),
                     });
                     codes.push(un("&mut ", P_UNARY, place));
+                }
+                Expr::Elem(array, position) => {
+                    let temp = self.names.fresh("elem_arg", 0);
+                    let read = self.elem_read(array, position, true).print();
+                    let base = self.view(array);
+                    let at = self.usize_of(position);
+                    let target = index(method(base, "borrow_mut", Vec::new()), at).print();
+                    prelude.push(format!("let mut {temp} = {read};"));
+                    postlude.push(format!("{target} = {temp};"));
+                    codes.push(atom(format!("&mut {temp}")));
                 }
                 Expr::Field(object, field) => {
                     let temp = self.names.fresh("field_arg", 0);
@@ -1684,6 +1819,11 @@ impl Rust<'_> {
         let helpers: Vec<Helper> = self.helpers.iter().copied().collect();
         for helper in helpers {
             self.w.blank();
+            if helper == Helper::Exceptions {
+                let text = self.exception_helpers();
+                self.w.source(&text);
+                continue;
+            }
             let source = match helper {
                 Helper::ReadLine => READ_LINE,
                 Helper::CurrentDate => CURRENT_DATE,
@@ -1711,6 +1851,7 @@ impl Rust<'_> {
                 Helper::GroupOverpunch => GROUP_OVERPUNCH,
                 Helper::Records => RECORD_HELPERS,
                 Helper::Rtl(op) => rtl::source(op).unwrap_or(""),
+                Helper::Exceptions => continue,
             };
             self.w.source(source);
         }
@@ -1900,6 +2041,12 @@ impl Rust<'_> {
                 value,
                 round,
             } => self.set_field(object, *field, value, *round),
+            Stmt::SetElem {
+                array,
+                index,
+                value,
+                round,
+            } => self.set_elem(array, index, value, *round),
             Stmt::CallMethod {
                 object,
                 routine,
@@ -2050,6 +2197,13 @@ impl Rust<'_> {
                 let (prelude, code, postlude) = self.call_parts(*routine, args);
                 self.emit_call(prelude, code, postlude);
             }
+            Stmt::Return(value) if self.in_closure() => self.leave(value.as_ref()),
+            Stmt::Break if self.leave_loop(2) => {}
+            Stmt::Continue if self.leave_loop(3) => {}
+            Stmt::TryExcept { body, handlers } => self.try_except(body, handlers),
+            Stmt::TryFinally { body, finally } => self.try_finally(body, finally),
+            Stmt::Raise(value) => self.raise(value),
+            Stmt::Reraise => self.reraise(),
             Stmt::Return(None) => self.w.line("return;"),
             Stmt::Return(Some(value)) => {
                 let code = self.returned(value).print();
@@ -2125,8 +2279,12 @@ impl Rust<'_> {
             }
         }
         let reads_field = Self::has_field(value);
+        let value_expr = value;
         let value = self.store(value, &ty, round).print();
-        if matches!(ty, Type::Object(_) | Type::Opaque(_)) && reads_field {
+        let rebuilds = matches!(ty, Type::Dynamic(_)) && Self::touches_arrays(value_expr);
+        if (matches!(ty, Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_)) && reads_field)
+            || rebuilds
+        {
             let temp = self.names.fresh("value", 0);
             self.w.line(format!("let {temp} = {value};"));
             self.w.line(format!("{target} = {temp};"));
@@ -2296,6 +2454,19 @@ impl Rust<'_> {
             let param_name = param
                 .map(|param| self.names.var(param).to_string())
                 .unwrap_or_else(|| "arg".to_string());
+            if self.by_ref_param(routine, position)
+                && let Expr::Elem(array, at) = arg
+            {
+                let temp = self.names.fresh(&format!("{param_name}_arg"), 0);
+                let read = self.elem_read(array, at, true).print();
+                let base = self.view(array);
+                let slot = self.usize_of(at);
+                let target = index(method(base, "borrow_mut", Vec::new()), slot).print();
+                prelude.push(format!("let mut {temp} = {read};"));
+                postlude.push(format!("{target} = {temp};"));
+                codes.push(atom(format!("&mut {temp}")));
+                continue;
+            }
             if self.by_ref_param(routine, position) {
                 let place = match arg {
                     Expr::Var(id) => Some(Place::scalar(*id)),
@@ -2322,7 +2493,10 @@ impl Rust<'_> {
                 } else if shared || (global && access != Access::None) {
                     let temp = self.names.fresh(&format!("{param_name}_arg"), 0);
                     let source = self.place(&place).print();
-                    let copy = if matches!(var.ty.element(), Type::Str | Type::Opaque(_)) {
+                    let copy = if matches!(
+                        var.ty.element(),
+                        Type::Str | Type::Opaque(_) | Type::Dynamic(_)
+                    ) {
                         format!("{source}.clone()")
                     } else {
                         source.clone()
@@ -2671,6 +2845,7 @@ impl Rust<'_> {
     fn plain(&mut self, expr: &Expr) -> Code {
         match expr {
             Expr::SelfRef(_) => atom("Some(Rc::clone(this))"),
+            Expr::Caught(_) => self.caught_code(),
             Expr::Nil => atom("None"),
             Expr::Field(object, field) => self.field_read(object, *field, true),
             Expr::New { class, ctor, args } => self.new_expr(*class, *ctor, args),
@@ -2696,6 +2871,11 @@ impl Rust<'_> {
                 let code = index(base, idx);
                 self.cloned_object(expr, code)
             }
+            Expr::Elem(array, position) => self.elem_read(array, position, true),
+            Expr::NewArray { elem, len } => {
+                let len = self.usize_of(len).print();
+                atom(self.new_array(elem, &len))
+            }
             Expr::Unary(UnOp::Neg, inner) => un("-", P_UNARY, self.expr(inner)),
             Expr::Unary(UnOp::Not, inner) => un("!", P_UNARY, self.expr(inner)),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
@@ -2706,7 +2886,10 @@ impl Rust<'_> {
     }
 
     fn cloned_object(&self, expr: &Expr, code: Code) -> Code {
-        if matches!(self.ty(expr), Type::Object(_) | Type::Opaque(_)) {
+        if matches!(
+            self.ty(expr),
+            Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_)
+        ) {
             method(code, "clone", Vec::new())
         } else {
             code
@@ -2932,6 +3115,13 @@ impl Rust<'_> {
                     quote_rust(&format!("{{:.{digits}}}")),
                     value.print()
                 ))
+            }
+            Builtin::ArrayLength => {
+                let base = self.view(first);
+                cast(
+                    method(method(base, "borrow", Vec::new()), "len", Vec::new()),
+                    "i64",
+                )
             }
             Builtin::Length => {
                 let value = if self.program.storage.is_empty() {

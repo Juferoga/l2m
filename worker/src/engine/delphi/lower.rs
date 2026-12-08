@@ -16,8 +16,11 @@ use crate::engine::{Budget, EngineError};
 use crate::model::{DisplayMode, SourceLanguage};
 
 mod classes;
+mod dynamic;
+mod exceptions;
 mod herencia;
 mod opaque;
+mod records;
 
 #[derive(Clone)]
 enum Access {
@@ -101,6 +104,9 @@ struct Lower<'a> {
     opaque_noted: HashSet<String>,
     opaque_pending: Vec<String>,
     herencia: herencia::Herencia,
+    records: records::RecordState,
+    dynamic: dynamic::DynamicState,
+    exceptions: exceptions::ExceptionState,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -156,6 +162,9 @@ pub fn lower_with(
         opaque_noted: HashSet::new(),
         opaque_pending: Vec::new(),
         herencia: herencia::Herencia::default(),
+        records: records::RecordState::default(),
+        dynamic: dynamic::DynamicState::default(),
+        exceptions: exceptions::ExceptionState::default(),
     };
     lower.program.name = name
         .map(str::to_string)
@@ -171,6 +180,7 @@ pub fn lower_with(
     if env.project {
         lower.imports(ast, env);
     }
+    lower.synthesize_exceptions(ast);
     lower.decls(&ast.decls, true)?;
     let mut routines = Vec::new();
     lower.flatten(&ast.routines, &mut routines);
@@ -185,9 +195,13 @@ pub fn lower_with(
     }
     if let Some(body) = &ast.body {
         lower.program.entry = lower.block(body)?;
+        let handlers = lower.take_handler_vars();
+        lower.program.globals.extend(handlers);
     }
     if let Some(body) = &ast.initialization {
         let stmts = lower.block(body)?;
+        let handlers = lower.take_handler_vars();
+        lower.program.globals.extend(handlers);
         lower.program.routines.push(Routine {
             display: "Initialize".into(),
             params: Vec::new(),
@@ -200,6 +214,7 @@ pub fn lower_with(
             line: body.first().map(|stmt| stmt.line).unwrap_or(1),
         });
     }
+    lower.finish_records();
     if lower.snippet
         && lower.tracker.translated == 0
         && ast.decls.is_empty()
@@ -425,7 +440,7 @@ impl Lower<'_> {
             )),
             TypeRef::Array { low, high, elem } => {
                 let elem = self.resolve_type(elem)?;
-                if matches!(elem, Type::Array(..)) {
+                if matches!(elem, Type::Array(..) | Type::Dynamic(_)) {
                     return Err((
                         Code::DelphiUnknown,
                         "Arreglos de varias dimensiones no se traducen".into(),
@@ -442,10 +457,7 @@ impl Lower<'_> {
                     )),
                 }
             }
-            TypeRef::Dynamic(_) => Err((
-                Code::DelphiUnknown,
-                "Los arreglos dinámicos no se traducen en esta versión".into(),
-            )),
+            TypeRef::Dynamic(inner) => self.dynamic_type(inner),
             TypeRef::Unsupported(text) => Err((
                 Code::DelphiUnknown,
                 format!("El tipo {text} no está soportado"),
@@ -617,16 +629,10 @@ impl Lower<'_> {
                             if keyword == "class" && self.class_keys.contains_key(&key) {
                                 continue;
                             }
-                            self.types.insert(
-                                key,
-                                Err((Code::DelphiClass, format!("{name} es un {keyword}"))),
-                            );
-                            self.tracker.untranslated(
-                                Code::DelphiClass,
-                                *line,
-                                format!("La declaración {keyword} {name} no se traduce"),
-                                1,
-                            );
+                            let (reason, message) = self.structured_notes(keyword, name);
+                            self.types.insert(key, Err((Code::DelphiClass, reason)));
+                            self.tracker
+                                .untranslated(Code::DelphiClass, *line, message, 1);
                             self.note(Code::DelphiClass, text);
                         }
                         TypeDef::Alias(ty)
@@ -875,7 +881,7 @@ impl Lower<'_> {
                         break;
                     }
                 };
-                if matches!(param.mode, ParamMode::Var | ParamMode::Out) {
+                if matches!(param.mode, ParamMode::Var | ParamMode::Out) && !self.is_record(&ty) {
                     self.tracker.warn(
                         Code::DelphiVarParam,
                         routine.line,
@@ -894,9 +900,8 @@ impl Lower<'_> {
                         init: None,
                         line: routine.line,
                     });
-                    if matches!(param.mode, ParamMode::Var | ParamMode::Out) {
-                        self.program.by_ref.insert(id);
-                    }
+                    self.mark_param(id, param.mode, &ty);
+                    self.mark_open_array(id, param);
                     params.push((name.clone(), id));
                 }
             }
@@ -1002,10 +1007,13 @@ impl Lower<'_> {
                 ),
             );
         }
+        self.reset_handlers();
         let stmts = self.block(body)?;
+        let handlers = self.take_handler_vars();
         self.frame = None;
         let ir = &mut self.program.routines[id.0];
         ir.locals.extend(locals);
+        ir.locals.extend(handlers);
         ir.body = stmts;
         Ok(())
     }
@@ -1347,12 +1355,19 @@ impl Lower<'_> {
                 if let Some(out) = self.assign_member(target, None, Some(value), line)? {
                     return Ok(out);
                 }
+                if let Some(out) = self.dynamic_assign(target, None, Some(value), line)? {
+                    return Ok(out);
+                }
                 let place = self.place(target)?;
                 let ty = place.ty(&self.program);
-                let value = self.expr(value)?;
+                let value = self.expr_as(value, &ty)?;
                 let value = self.adapt(value, &ty);
                 self.check_assignable(&ty, &value)?;
                 self.done(Rule::DelphiAssign, line);
+                if self.is_record(&ty) {
+                    let assign = self.record_assign(place.as_expr(), value);
+                    return Ok(assign.into_iter().collect());
+                }
                 Ok(vec![Stmt::Assign {
                     place,
                     value,
@@ -1479,48 +1494,30 @@ impl Lower<'_> {
                 body,
                 except,
                 finally,
-            } => {
-                let mut out = self.block(body)?;
-                if let Some(finally) = finally {
-                    self.tracker.translated(Rule::DelphiRoutine, line);
-                    self.tracker.warn(
-                        Code::DelphiUnknown,
-                        line,
-                        "try..finally se tradujo como ejecución secuencial sin manejo de excepciones".into(),
-                    );
-                    out.extend(self.block(finally)?);
-                }
-                if let Some(except) = except {
-                    let count = 1 + except.iter().map(ast::Stmt::count).sum::<u64>();
-                    self.tracker.untranslated(
-                        Code::DelphiUnknown,
-                        line,
-                        "El bloque except no se traduce; el cuerpo del try sí".into(),
-                        count,
-                    );
-                    let text = except
-                        .iter()
-                        .map(|stmt| stmt.text.as_str())
-                        .collect::<Vec<_>>()
-                        .join("; ");
-                    out.push(Stmt::Todo(Todo {
-                        code: Code::DelphiUnknown.id(),
-                        text: format!("except {text} end"),
-                    }));
-                }
-                Ok(out)
-            }
-            StmtKind::Raise => skip(
-                Code::DelphiUnknown,
-                "raise lanza una excepción; no se traduce en esta versión",
-            ),
+            } => self.try_stmt_exceptions(body, except.as_ref(), finally.as_ref(), line),
+            StmtKind::Raise(value) => self.raise_stmt(value.as_ref(), line),
             StmtKind::Inherited(call) => self.inherited_stmt(call.as_ref(), line),
         }
     }
 
     fn check_assignable(&self, ty: &Type, value: &Expr) -> R<()> {
         let value_ty = self.program.ty(value);
-        let ok = match (ty.element(), &value_ty) {
+        let ok = match self.check_dynamic(ty, &value_ty) {
+            Some(ok) => ok,
+            None => self.check_scalar(ty, &value_ty),
+        };
+        if ok {
+            Ok(())
+        } else {
+            skip(
+                Code::DelphiUnknown,
+                "Los tipos de la asignación no son compatibles",
+            )
+        }
+    }
+
+    fn check_scalar(&self, ty: &Type, value_ty: &Type) -> bool {
+        match (ty.element(), value_ty) {
             (_, Type::Unknown) => true,
             (Type::Opaque(_), Type::Opaque(_) | Type::Object(_)) => true,
             (Type::Opaque(_), _) | (_, Type::Opaque(_)) => false,
@@ -1532,14 +1529,6 @@ impl Lower<'_> {
             (Type::Bool, other) => *other == Type::Bool,
             (target, other) if target.is_numeric() => other.is_numeric(),
             _ => true,
-        };
-        if ok {
-            Ok(())
-        } else {
-            skip(
-                Code::DelphiUnknown,
-                "Los tipos de la asignación no son compatibles",
-            )
         }
     }
 
@@ -1597,6 +1586,9 @@ impl Lower<'_> {
                 let Some(target) = args.first() else {
                     return skip(Code::DelphiUnknown, format!("{name} sin argumentos"));
                 };
+                if let Some(out) = self.dynamic_step(target, args.get(1), key == "inc", line)? {
+                    return Ok(out);
+                }
                 let op = if key == "inc" { BinOp::Add } else { BinOp::Sub };
                 self.update_target(target, line, |this, current, ty| {
                     if !ty.is_integral() {
@@ -1621,7 +1613,7 @@ impl Lower<'_> {
                         let value = self.expr(value)?;
                         let value = self.adapt(value, &ty);
                         self.check_assignable(&ty, &value)?;
-                        vec![Stmt::Return(Some(value))]
+                        vec![Stmt::Return(Some(self.copy_value(value)))]
                     }
                     (None, Some(result)) => vec![Stmt::Return(Some(Expr::Var(result)))],
                     (Some(_), None) => {
@@ -1649,6 +1641,14 @@ impl Lower<'_> {
                 format!("{name} administra memoria con punteros; no se traduce"),
             ),
             "freeandnil" => self.free_and_nil(args, line),
+            "setlength" if self.lookup(name).is_none() => match self.set_length(args, line) {
+                Err(Fail::Skip(_, message))
+                    if message == "SetLength solo se traduce sobre arreglos dinámicos" =>
+                {
+                    self.rtl_stmt(&key, name, args, line)
+                }
+                other => other,
+            },
             _ if rtl::is_statement(&key) && self.lookup(name).is_none() => {
                 self.rtl_stmt(&key, name, args, line)
             }
@@ -1695,10 +1695,10 @@ impl Lower<'_> {
         let mut out = Vec::new();
         for (arg, param) in args.iter().zip(params) {
             let ty = self.program.var(param).ty.clone();
-            let value = self.expr(arg)?;
+            let value = self.expr_as(arg, &ty)?;
             let value = self.adapt(value, &ty);
             self.check_assignable(&ty, &value)?;
-            out.push(value);
+            out.push(self.pass_value(param, value));
         }
         Ok(out)
     }
@@ -1869,6 +1869,7 @@ impl Lower<'_> {
     }
 
     fn adapt(&self, value: Expr, ty: &Type) -> Expr {
+        let value = self.empty_array(value, ty);
         match (ty.element(), value) {
             (Type::Decimal(_), Expr::Real(text)) => Expr::Dec(text),
             (Type::Decimal(_), Expr::Unary(UnOp::Neg, inner))
@@ -1993,6 +1994,9 @@ impl Lower<'_> {
                         Code::DelphiPointer,
                         "Asignación a través de un puntero; no se traduce",
                     );
+                }
+                if let Some(found) = self.dynamic_read(inner, args)? {
+                    return Ok(found);
                 }
                 let ast::Expr::Name(name) = inner.as_ref() else {
                     return skip(Code::DelphiUnknown, "Índice sobre una expresión compleja");
@@ -2147,6 +2151,10 @@ impl Lower<'_> {
                         format!("Un valor de {name}, un tipo opaco, solo se compara con nil"),
                     );
                 }
+                self.reject_record_compare(&lt, &rt)?;
+                if let Some(compared) = self.dynamic_compare(op, &left, &right, &lt, &rt)? {
+                    return Ok(compared);
+                }
                 let objects = matches!(lt, Type::Object(_)) && matches!(rt, Type::Object(_));
                 if objects && !matches!(op, BinOp::Eq | BinOp::Ne) {
                     return skip(Code::DelphiClass, "Los objetos solo se comparan con = y <>");
@@ -2222,6 +2230,9 @@ impl Lower<'_> {
         };
         let numeric = |index: usize| types.get(index).is_some_and(Type::is_numeric);
         let text = |index: usize| types.get(index) == Some(&Type::Str);
+        if let Some(found) = self.dynamic_call(&key, name, &lowered)? {
+            return Ok(found);
+        }
         let builtin = match key.as_str() {
             "inttostr" | "floattostr" | "currtostr" => {
                 want(1)?;
@@ -2239,7 +2250,9 @@ impl Lower<'_> {
             }
             "assigned" => {
                 want(1)?;
-                if !matches!(types.first(), Some(Type::Object(_) | Type::Opaque(_))) {
+                if !matches!(types.first(), Some(Type::Object(_) | Type::Opaque(_)))
+                    || types.first().is_some_and(|ty| self.is_record(ty))
+                {
                     return skip(Code::DelphiClass, "Assigned solo se traduce sobre objetos");
                 }
                 let value = lowered.pop().unwrap_or(Expr::Nil);

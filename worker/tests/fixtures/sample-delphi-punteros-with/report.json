@@ -15,8 +15,10 @@
         {
           "id": "DELPHI-VAR",
           "title": "var / const a declaraciones tipadas",
-          "count": 4,
+          "count": 6,
           "lines": [
+            5,
+            6,
             9,
             10,
             16,
@@ -61,10 +63,10 @@
           "message": "Los tipos puntero no tienen equivalente seguro"
         },
         {
-          "line": 5,
-          "code": "DELPHI-CLASS",
+          "line": 7,
+          "code": "DELPHI-POINTER",
           "severity": "warning",
-          "message": "La declaración record TNode no se traduce"
+          "message": "Next: Los tipos puntero no tienen equivalente seguro"
         },
         {
           "line": 15,
@@ -103,15 +105,15 @@
           "message": "Dispose administra memoria con punteros; no se traduce"
         }
       ],
-      "summary": "10 de 19 sentencias traducidas, 5 reglas, 8 advertencias"
+      "summary": "12 de 21 sentencias traducidas, 5 reglas, 8 advertencias"
     },
     "metrics": {
-      "coverage": 0.5263,
+      "coverage": 0.5714,
       "blocking": 0,
       "linesIn": 38,
-      "linesOut": 41,
-      "statements": 19,
-      "statementsTranslated": 10,
+      "linesOut": 45,
+      "statements": 21,
+      "statementsTranslated": 12,
       "rulesApplied": 5,
       "warnings": 8
     }
@@ -132,8 +134,10 @@
         {
           "id": "DELPHI-VAR",
           "title": "var / const a declaraciones tipadas",
-          "count": 4,
+          "count": 6,
           "lines": [
+            5,
+            6,
             9,
             10,
             16,
@@ -178,10 +182,10 @@
           "message": "Los tipos puntero no tienen equivalente seguro"
         },
         {
-          "line": 5,
-          "code": "DELPHI-CLASS",
+          "line": 7,
+          "code": "DELPHI-POINTER",
           "severity": "warning",
-          "message": "La declaración record TNode no se traduce"
+          "message": "Next: Los tipos puntero no tienen equivalente seguro"
         },
         {
           "line": 15,
@@ -220,15 +224,15 @@
           "message": "Dispose administra memoria con punteros; no se traduce"
         }
       ],
-      "summary": "10 de 19 sentencias traducidas, 5 reglas, 8 advertencias"
+      "summary": "12 de 21 sentencias traducidas, 5 reglas, 8 advertencias"
     },
     "metrics": {
-      "coverage": 0.5263,
+      "coverage": 0.5714,
       "blocking": 0,
       "linesIn": 38,
-      "linesOut": 37,
-      "statements": 19,
-      "statementsTranslated": 10,
+      "linesOut": 43,
+      "statements": 21,
+      "statementsTranslated": 12,
       "rulesApplied": 5,
       "warnings": 8
     }
@@ -249,8 +253,10 @@
         {
           "id": "DELPHI-VAR",
           "title": "var / const a declaraciones tipadas",
-          "count": 4,
+          "count": 6,
           "lines": [
+            5,
+            6,
             9,
             10,
             16,
@@ -295,10 +301,10 @@
           "message": "Los tipos puntero no tienen equivalente seguro"
         },
         {
-          "line": 5,
-          "code": "DELPHI-CLASS",
+          "line": 7,
+          "code": "DELPHI-POINTER",
           "severity": "warning",
-          "message": "La declaración record TNode no se traduce"
+          "message": "Next: Los tipos puntero no tienen equivalente seguro"
         },
         {
           "line": 15,
@@ -337,15 +343,15 @@
           "message": "Dispose administra memoria con punteros; no se traduce"
         }
       ],
-      "summary": "10 de 19 sentencias traducidas, 5 reglas, 8 advertencias"
+      "summary": "12 de 21 sentencias traducidas, 5 reglas, 8 advertencias"
     },
     "metrics": {
-      "coverage": 0.5263,
+      "coverage": 0.5714,
       "blocking": 0,
       "linesIn": 38,
-      "linesOut": 37,
-      "statements": 19,
-      "statementsTranslated": 10,
+      "linesOut": 42,
+      "statements": 21,
+      "statementsTranslated": 12,
       "rulesApplied": 5,
       "warnings": 8
     }
@@ -366,8 +372,10 @@
         {
           "id": "DELPHI-VAR",
           "title": "var / const a declaraciones tipadas",
-          "count": 4,
+          "count": 6,
           "lines": [
+            5,
+            6,
             9,
             10,
             16,
@@ -412,10 +420,10 @@
           "message": "Los tipos puntero no tienen equivalente seguro"
         },
         {
-          "line": 5,
-          "code": "DELPHI-CLASS",
+          "line": 7,
+          "code": "DELPHI-POINTER",
           "severity": "warning",
-          "message": "La declaración record TNode no se traduce"
+          "message": "Next: Los tipos puntero no tienen equivalente seguro"
         },
         {
           "line": 15,
@@ -454,15 +462,15 @@
           "message": "Dispose administra memoria con punteros; no se traduce"
         }
       ],
-      "summary": "10 de 19 sentencias traducidas, 5 reglas, 8 advertencias"
+      "summary": "12 de 21 sentencias traducidas, 5 reglas, 8 advertencias"
     },
     "metrics": {
-      "coverage": 0.5263,
+      "coverage": 0.5714,
       "blocking": 0,
       "linesIn": 38,
-      "linesOut": 37,
-      "statements": 19,
-      "statementsTranslated": 10,
+      "linesOut": 41,
+      "statements": 21,
+      "statementsTranslated": 12,
       "rulesApplied": 5,
       "warnings": 8
     }
@@ -483,8 +491,10 @@
         {
           "id": "DELPHI-VAR",
           "title": "var / const a declaraciones tipadas",
-          "count": 4,
+          "count": 6,
           "lines": [
+            5,
+            6,
             9,
             10,
             16,
@@ -529,10 +539,10 @@
           "message": "Los tipos puntero no tienen equivalente seguro"
         },
         {
-          "line": 5,
-          "code": "DELPHI-CLASS",
+          "line": 7,
+          "code": "DELPHI-POINTER",
           "severity": "warning",
-          "message": "La declaración record TNode no se traduce"
+          "message": "Next: Los tipos puntero no tienen equivalente seguro"
         },
         {
           "line": 15,
@@ -571,15 +581,15 @@
           "message": "Dispose administra memoria con punteros; no se traduce"
         }
       ],
-      "summary": "10 de 19 sentencias traducidas, 5 reglas, 8 advertencias"
+      "summary": "12 de 21 sentencias traducidas, 5 reglas, 8 advertencias"
     },
     "metrics": {
-      "coverage": 0.5263,
+      "coverage": 0.5714,
       "blocking": 0,
       "linesIn": 38,
-      "linesOut": 56,
-      "statements": 19,
-      "statementsTranslated": 10,
+      "linesOut": 63,
+      "statements": 21,
+      "statementsTranslated": 12,
       "rulesApplied": 5,
       "warnings": 8
     }

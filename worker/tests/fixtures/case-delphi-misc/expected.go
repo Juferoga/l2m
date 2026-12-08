@@ -14,6 +14,15 @@ var k int
 var x float64
 var ok bool
 var c string
+var e *DelphiException
+
+type DelphiException struct {
+	message string
+}
+
+func (self *DelphiException) create(msg string) {
+	self.message = msg
+}
 
 func swap(a int, b int) {
 	var tmp int
@@ -79,11 +88,43 @@ func main() {
 	case 1:
 		log.Println("pos")
 	}
-	k = k / n
-	// TODO(legacy2modern): DELPHI-UNKNOWN except on E : Exception do WriteLn('Error') end
-	log.Println("cuerpo")
-	log.Println("fin")
+	{
+		var capturada2 any
+		func() {
+			defer func() {
+				if recovered := recover(); recovered != nil {
+					capturada2 = recovered
+				}
+			}()
+			k = k / n
+		}()
+		if capturada2 != nil {
+			if asDelphiExceptionCaught(capturada2) != nil {
+				e = asDelphiExceptionCaught(capturada2)
+				log.Println("Error")
+			}
+		}
+	}
+	{
+		var pendiente3 any
+		func() {
+			defer func() { pendiente3 = recover() }()
+			log.Println("cuerpo")
+		}()
+		log.Println("fin")
+		if pendiente3 != nil {
+			panic(pendiente3)
+		}
+	}
 	// TODO(legacy2modern): DELPHI-GOTO goto Fin
+}
+
+func asDelphiExceptionCaught(thrown any) *DelphiException {
+	switch value := thrown.(type) {
+	case *DelphiException:
+		return value
+	}
+	return nil
 }
 
 func atoi(text string) int {

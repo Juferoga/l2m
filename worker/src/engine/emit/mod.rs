@@ -64,6 +64,7 @@ macro_rules! rtl_sources {
 }
 
 mod comun;
+pub mod excepciones;
 pub mod go;
 pub mod java;
 pub mod node;
@@ -751,6 +752,9 @@ pub fn assign_names(program: &Program, style: &Style) -> Names {
 }
 
 fn class_display(display: &str) -> String {
+    if display == "Exception" {
+        return "DelphiException".into();
+    }
     let mut chars = display.chars();
     match (chars.next(), chars.next()) {
         (Some('T' | 't'), Some(second)) if second.is_ascii_uppercase() => display[1..].to_string(),
