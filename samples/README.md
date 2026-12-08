@@ -9,6 +9,7 @@ Programas de ejemplo con su salida esperada en `expected-output.txt`. Los datos 
 | `despacho-cobol/` | Proyecto COBOL con `CALL` dinámico: nombre resuelto por literales y despacho por tabla |
 | `transferencias-cobol/` | Proyecto COBOL con `COPY REPLACING`: pseudo-texto, etiquetas `:P:` y `LEADING` |
 | `calculo-cobol/` | Proyecto COBOL con un grupo `01` que se llama igual que su copybook (`COPY CALCULO` con `01 CALCULO`) |
+| `contador-cobol/` | Proyecto COBOL donde un subprograma conserva su WORKING-STORAGE entre `CALL` de la misma ejecución |
 
 ```bash
 make -C samples/cooperativa-cobol run

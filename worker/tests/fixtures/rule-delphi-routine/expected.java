@@ -12,13 +12,20 @@ public class LegacyProgram implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        new Execution().run(args);
     }
 
-    public int square(int x) {
-        return x * x;
-    }
+    private final class Execution {
 
-    public void show(int value) {
-        logger.info("{}", value);
+        void run(String... args) {
+        }
+
+        public int square(int x) {
+            return x * x;
+        }
+
+        public void show(int value) {
+            logger.info("{}", value);
+        }
     }
 }

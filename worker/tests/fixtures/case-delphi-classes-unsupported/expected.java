@@ -10,42 +10,49 @@ public class FueraDeAlcance implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(FueraDeAlcance.class);
 
-    private Contador c;
-
     @Override
     public void run(String... args) {
-        c = new Contador().create(10);
-        c.sumar(5);
-        logger.info("{}", c.valor2());
+        new Execution().run(args);
     }
 
-    private Contador contadorNuevo() {
-        return new Contador().create(0);
-    }
+    private final class Execution {
 
-    interface IFigura {
+        private Contador c;
 
-        int area();
-    }
-
-    class Contador {
-        protected int valor = 0;
-
-        public Contador create(int inicial) {
-            this.valor = inicial;
-            return this;
+        void run(String... args) {
+            c = new Contador().create(10);
+            c.sumar(5);
+            logger.info("{}", c.valor2());
         }
 
-        public final void sumar(int n) {
-            this.valor = this.valor + n;
+        private Contador contadorNuevo() {
+            return new Contador().create(0);
         }
 
-        public final void sumar2(int n, int m) {
-            this.valor = this.valor + n + m;
+        interface IFigura {
+
+            int area();
         }
 
-        public final int valor2() {
-            return this.valor;
+        class Contador {
+            protected int valor = 0;
+
+            public Contador create(int inicial) {
+                this.valor = inicial;
+                return this;
+            }
+
+            public final void sumar(int n) {
+                this.valor = this.valor + n;
+            }
+
+            public final void sumar2(int n, int m) {
+                this.valor = this.valor + n + m;
+            }
+
+            public final int valor2() {
+                return this.valor;
+            }
         }
     }
 }
