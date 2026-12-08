@@ -43,6 +43,7 @@ RUN mkdir src \
 FROM herramientas AS ignoradas
 COPY worker/src ./src
 COPY worker/tests ./tests
+COPY samples /samples
 RUN touch src/main.rs src/lib.rs \
  && cargo test --locked --tests -- --ignored
 
