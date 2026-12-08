@@ -84,6 +84,7 @@ export function projectForm(request: ProjectRequest): FormData {
   if (name) form.append('projectName', name);
   if (request.sampleId) form.append('sampleId', request.sampleId);
   else if (request.file) form.append('file', request.file, request.file.name);
+  form.append('display', request.display);
   return form;
 }
 

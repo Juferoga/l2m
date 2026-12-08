@@ -40,6 +40,18 @@ describe('project mock', () => {
     expect([mismatch.status, mismatch.code]).toEqual([400, 'validation_error']);
   });
 
+  it('keeps the chosen display, defaults to logger and rejects other values', async () => {
+    const stdout = await createFromForm(form({ sourceLanguage: 'cobol', targetLanguage: 'python', sampleId: 'cooperativa-cobol', display: 'stdout' }));
+    expect(stdout.request.display).toBe('stdout');
+    expect(remigrate(stdout.id, { targetLanguage: 'go' }).request.display).toBe('stdout');
+
+    const plain = await createFromForm(form({ sourceLanguage: 'cobol', targetLanguage: 'python', sampleId: 'cooperativa-cobol' }));
+    expect(plain.request.display).toBe('logger');
+
+    const invalid = await rejection({ sourceLanguage: 'cobol', targetLanguage: 'java', sampleId: 'cooperativa-cobol', display: 'stderr' });
+    expect([invalid.status, invalid.code]).toEqual([400, 'invalid_display']);
+  });
+
   it('runs a sample from queued to done and names it after the sample', async () => {
     vi.useFakeTimers();
     const created = await createFromForm(form({ sourceLanguage: 'delphi', targetLanguage: 'go', sampleId: 'facturacion-delphi' }));

@@ -21,22 +21,22 @@ describe('Api', () => {
 
   it('posts a migration request', () => {
     let id = '';
-    api.create({ sourceLanguage: 'delphi', targetLanguage: 'go', code: 'begin end.' }, 'key-1').subscribe((job) => (id = job.id));
+    api.create({ sourceLanguage: 'delphi', targetLanguage: 'go', code: 'begin end.', display: 'logger' }, 'key-1').subscribe((job) => (id = job.id));
     const request = http.expectOne(API.migrations);
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ sourceLanguage: 'delphi', targetLanguage: 'go', code: 'begin end.' });
+    expect(request.request.body).toEqual({ sourceLanguage: 'delphi', targetLanguage: 'go', code: 'begin end.', display: 'logger' });
     request.flush(makeJob({}, 'queued'), { status: 202, statusText: 'Accepted' });
     expect(id).toBe('20261204-1a2b3c4d5e6f7a8b');
   });
 
   it('sends the idempotency key on both creations', () => {
     const zip = new File(['PK'], 'coop.zip', { type: 'application/zip' });
-    api.create({ sourceLanguage: 'cobol', targetLanguage: 'java', code: 'x' }, 'file-key').subscribe();
+    api.create({ sourceLanguage: 'cobol', targetLanguage: 'java', code: 'x', display: 'logger' }, 'file-key').subscribe();
     const migration = http.expectOne(API.migrations);
     expect(migration.request.headers.get(IDEMPOTENCY_HEADER)).toBe('file-key');
     migration.flush(makeJob({}, 'queued'), { status: 202, statusText: 'Accepted' });
 
-    api.createProject({ sourceLanguage: 'cobol', targetLanguage: 'java', file: zip }, 'project-key').subscribe();
+    api.createProject({ sourceLanguage: 'cobol', targetLanguage: 'java', file: zip, display: 'logger' }, 'project-key').subscribe();
     const project = http.expectOne(API.projects);
     expect(project.request.headers.get(IDEMPOTENCY_HEADER)).toBe('project-key');
     project.flush(makeProject({}, 'queued'), { status: 202, statusText: 'Accepted' });
@@ -58,7 +58,7 @@ describe('Api', () => {
 
   it('treats a replayed 202 like a new one', () => {
     let status = '';
-    api.create({ sourceLanguage: 'cobol', targetLanguage: 'java', code: 'x' }, 'file-key').subscribe((job) => (status = job.status));
+    api.create({ sourceLanguage: 'cobol', targetLanguage: 'java', code: 'x', display: 'logger' }, 'file-key').subscribe((job) => (status = job.status));
     http.expectOne(API.migrations).flush(makeJob({}, 'running'), { status: 202, statusText: 'Accepted', headers: { 'Idempotent-Replayed': 'true' } });
     expect(status).toBe('running');
   });
@@ -71,7 +71,7 @@ describe('Api', () => {
 
     it('retries with the same key and returns the job once it is accepted', async () => {
       let id = '';
-      api.create({ sourceLanguage: 'cobol', targetLanguage: 'java', code: 'x' }, 'same-key').subscribe((job) => (id = job.id));
+      api.create({ sourceLanguage: 'cobol', targetLanguage: 'java', code: 'x', display: 'logger' }, 'same-key').subscribe((job) => (id = job.id));
       http.expectOne(API.migrations).flush(inProgress, { status: 409, statusText: 'Conflict' });
       await vi.advanceTimersByTimeAsync(5000);
       const retry = http.expectOne(API.migrations);
@@ -83,7 +83,7 @@ describe('Api', () => {
     it('reuses the key on every project retry and gives up after a few', async () => {
       const zip = new File(['PK'], 'coop.zip', { type: 'application/zip' });
       let failure: unknown;
-      api.createProject({ sourceLanguage: 'cobol', targetLanguage: 'java', file: zip }, 'project-key').subscribe({ error: (error) => (failure = error) });
+      api.createProject({ sourceLanguage: 'cobol', targetLanguage: 'java', file: zip, display: 'logger' }, 'project-key').subscribe({ error: (error) => (failure = error) });
       for (let attempt = 0; attempt <= IN_PROGRESS_RETRIES; attempt++) {
         const request = http.expectOne(API.projects);
         expect(request.request.headers.get(IDEMPOTENCY_HEADER)).toBe('project-key');
@@ -95,7 +95,7 @@ describe('Api', () => {
 
     it('does not retry other errors', async () => {
       let failure: unknown;
-      api.create({ sourceLanguage: 'cobol', targetLanguage: 'java', code: 'x' }, 'same-key').subscribe({ error: (error) => (failure = error) });
+      api.create({ sourceLanguage: 'cobol', targetLanguage: 'java', code: 'x', display: 'logger' }, 'same-key').subscribe({ error: (error) => (failure = error) });
       http.expectOne(API.migrations).flush({ error: 'idempotency_key_reused', message: 'otra', details: [] }, { status: 422, statusText: 'Unprocessable Entity' });
       await vi.advanceTimersByTimeAsync(5000);
       expect(describeError(failure).kind).toBe('conflict');
@@ -167,12 +167,12 @@ describe('Api', () => {
 
   it('sends a project with either a sample or a zip, never both', () => {
     const zip = new File(['PK'], 'coop.zip', { type: 'application/zip' });
-    const sample = projectForm({ sourceLanguage: 'cobol', targetLanguage: 'rust', sampleId: 'cooperativa-cobol', file: zip, projectName: ' ' });
+    const sample = projectForm({ sourceLanguage: 'cobol', targetLanguage: 'rust', sampleId: 'cooperativa-cobol', file: zip, projectName: ' ', display: 'logger' });
     expect(sample.get('sampleId')).toBe('cooperativa-cobol');
     expect(sample.has('file')).toBe(false);
     expect(sample.has('projectName')).toBe(false);
 
-    api.createProject({ sourceLanguage: 'cobol', targetLanguage: 'java', file: zip, projectName: 'coop' }, 'key-2').subscribe();
+    api.createProject({ sourceLanguage: 'cobol', targetLanguage: 'java', file: zip, projectName: 'coop', display: 'stdout' }, 'key-2').subscribe();
     const request = http.expectOne(API.projects);
     const body = request.request.body as FormData;
     expect(request.request.method).toBe('POST');
@@ -180,6 +180,7 @@ describe('Api', () => {
     expect(body.has('sampleId')).toBe(false);
     expect(body.get('projectName')).toBe('coop');
     expect(body.get('targetLanguage')).toBe('java');
+    expect(body.get('display')).toBe('stdout');
     request.flush(makeProject({}, 'queued'), { status: 202, statusText: 'Accepted' });
   });
 

@@ -220,7 +220,7 @@ Usuarios                         [buscar por correo o nombre]  [Recargar]
 
 ### Franja de configuración
 
-Migrar y Migrar proyecto comparten la franja (`.setup` en `pages/migrate/migrate.scss`): origen → destino → nombre y, en la última celda a la derecha, la acción principal (`.run-cell`, botón negro sólido). Así la acción queda junto a lo que configura, y la cabecera solo lleva el selector Archivo | Proyecto y Ejemplos.
+Migrar y Migrar proyecto comparten la franja (`.setup` en `pages/migrate/migrate.scss`): origen → destino → salida de DISPLAY → nombre y, en la última celda a la derecha, la acción principal (`.run-cell`, botón negro sólido). Así la acción queda junto a lo que configura, y la cabecera solo lleva el selector Archivo | Proyecto y Ejemplos. Las celdas no llevan texto debajo: la ayuda de un campo es un botón (i) junto a la etiqueta (`mg-field-help`), con tooltip al pasar o enfocar y un panel que se abre al tocarlo y se cierra con Esc o clic fuera; el texto queda oculto en el DOM para el `aria-describedby` del campo.
 
 - **Deshabilitado sin entrada:** Migrar exige código que no sea solo espacios; Migrar proyecto, un `.zip` o un ejemplo. Mod+Enter sigue enviando desde el editor y, si falta el código, muestra el error de validación.
 - **≤ 960 px:** la franja se apila y el botón ocupa todo el ancho al final.

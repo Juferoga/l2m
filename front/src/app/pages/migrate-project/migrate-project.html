@@ -70,6 +70,14 @@
         }
       </select>
     </label>
+    <label class="cell">
+      <span class="cell-label"><span id="project-display-label">Salida de DISPLAY</span><mg-field-help label="Salida de DISPLAY" helpId="project-display-hint" [text]="displayHelp" /></span>
+      <select name="display" [ngModel]="display()" (ngModelChange)="display.set($event)" aria-labelledby="project-display-label" aria-describedby="project-display-hint">
+        @for (option of displayModes; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
     <label class="cell grow">
       <span class="cell-label">Nombre del proyecto</span>
       <input name="projectName" [ngModel]="projectName()" (ngModelChange)="projectName.set($event)" maxlength="60" autocomplete="off" spellcheck="false" [placeholder]="namePlaceholder()" />

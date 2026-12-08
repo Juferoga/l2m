@@ -75,6 +75,7 @@
       <span>{{ current.id }}</span>
       <span>{{ label(current.request.sourceLanguage) }} → {{ label(current.request.targetLanguage) }}</span>
       <span>{{ formatDate(current.createdAt) }}</span>
+      <span>salida {{ current.request.display ?? 'logger' }}</span>
       @if (current.owner) {
         <span>dueño {{ ownerLabel(current) }}</span>
       }

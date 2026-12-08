@@ -63,6 +63,27 @@ describe('MigrateProject', () => {
     expect(element.querySelector<HTMLButtonElement>('.setup button.run')?.disabled).toBe(false);
   });
 
+  it('offers the DISPLAY output with logger by default and sends the choice in the form', async () => {
+    const element: HTMLElement = fixture.nativeElement;
+    const select = element.querySelector<HTMLSelectElement>('.setup select[name="display"]')!;
+    expect(select.value).toBe('logger');
+    expect(element.querySelector(`#${select.getAttribute('aria-labelledby')}`)?.textContent).toBe('Salida de DISPLAY');
+    expect(element.querySelector(`#${select.getAttribute('aria-describedby')}`)?.textContent).toContain('ACCEPT, ReadLn');
+    select.closest('.cell')!.querySelector<HTMLButtonElement>('mg-field-help button')!.click();
+    await fixture.whenStable();
+    expect(document.querySelector('.cdk-overlay-container .panel')?.textContent).toContain('stderr');
+    expect(select.getAttribute('aria-describedby')).toBe('project-display-hint');
+
+    select.value = 'stdout';
+    select.dispatchEvent(new Event('change'));
+    component.file.set(new File(['PK'], 'coop.zip', { type: 'application/zip' }));
+    component.submit();
+    const request = http.expectOne('/api/projects');
+    expect((request.request.body as FormData).get('display')).toBe('stdout');
+    request.flush({ error: 'invalid_display', message: 'x', details: ['display: debe ser logger | stdout'] }, { status: 400, statusText: 'Bad Request' });
+    expect(component.error()?.message).toBe('La salida de DISPLAY debe ser Registro (logger) o Consola (stdout).');
+  });
+
   it('keeps a chosen sample as the draft', () => {
     const sample: ProjectSample = { id: 'cooperativa-cobol', sourceLanguage: 'cobol', title: 'Cooperativa', files: [] };
     component.selectSample(sample);
