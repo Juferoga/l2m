@@ -691,6 +691,152 @@
           ]
         }
       ]
+    },
+    {
+      "name": "acbr",
+      "repo": "frones/ACBr",
+      "url": "https://github.com/frones/ACBr.git",
+      "commit": "2784a56ad10f60b9fa412c8d172e495e9d93a0e7",
+      "license": "LGPL-2.1",
+      "language": "delphi",
+      "nivel": "raro",
+      "tier": "negocio",
+      "single": {
+        "include": [
+          "Fontes/ACBrBoleto",
+          "Fontes/ACBrPagFor"
+        ]
+      },
+      "projects": [
+        {
+          "name": "pagfor",
+          "root": "Fontes",
+          "include": [
+            "ACBrComum",
+            "ACBrPagFor"
+          ]
+        },
+        {
+          "name": "boleto",
+          "root": "Fontes",
+          "include": [
+            "ACBrComum",
+            "ACBrBoleto"
+          ]
+        }
+      ],
+      "prune": [
+        "Exemplos",
+        "Projetos",
+        "Testes",
+        "Pacotes",
+        "DLLs",
+        "Fontes/ACBrBoleto/FC"
+      ]
+    },
+    {
+      "name": "t2ti-erp",
+      "repo": "alberteije/T2TiERP-1-Delphi",
+      "url": "https://github.com/alberteije/T2TiERP-1-Delphi.git",
+      "commit": "b1216f9a936c5c9d82f4525439497f19ebc1693e",
+      "license": "MIT AND LGPL-2.1",
+      "language": "delphi",
+      "nivel": "normal",
+      "tier": "negocio",
+      "single": {
+        "include": [
+          "servidor/Servidor/Controller",
+          "folha",
+          "contabilidade",
+          "estoque",
+          "Componentes/ACBrFolha"
+        ]
+      },
+      "projects": [
+        {
+          "name": "folha",
+          "root": ".",
+          "include": [
+            "folha",
+            "Componentes/ACBrFolha"
+          ]
+        },
+        {
+          "name": "contabilidade",
+          "root": "contabilidade"
+        }
+      ],
+      "prune": [
+        "Comum/FastMM",
+        "reportmanager",
+        "Componentes/ACBrFolha/Documentação",
+        "Componentes/ACBrFolha/Pacote"
+      ]
+    },
+    {
+      "name": "zugferd-delphi",
+      "repo": "LandrixSoftware/ZUGFeRD-for-Delphi",
+      "url": "https://github.com/LandrixSoftware/ZUGFeRD-for-Delphi.git",
+      "commit": "0ccc229626df8b73fcb936780dcaf5c8784dc21b",
+      "license": "Apache-2.0",
+      "language": "delphi",
+      "nivel": "normal",
+      "tier": "negocio",
+      "single": {
+        "include": [
+          "."
+        ]
+      },
+      "projects": [
+        {
+          "name": "lib",
+          "root": "."
+        }
+      ],
+      "prune": [
+        "Unittest",
+        "Samples",
+        "Distribution",
+        "Tools",
+        "documentation",
+        "demodata",
+        "Schema"
+      ]
+    },
+    {
+      "name": "einvoice4d",
+      "repo": "delphiforce/eInvoice4D",
+      "url": "https://github.com/delphiforce/eInvoice4D.git",
+      "commit": "dbcd85e8e013aec20d7809441be1f1c34bab1568",
+      "license": "LGPL-3.0",
+      "language": "delphi",
+      "nivel": "normal",
+      "tier": "negocio",
+      "single": {
+        "include": [
+          "source",
+          "companions"
+        ]
+      },
+      "projects": [
+        {
+          "name": "source",
+          "root": "source"
+        },
+        {
+          "name": "con-companions",
+          "root": ".",
+          "include": [
+            "source",
+            "companions"
+          ]
+        }
+      ],
+      "prune": [
+        "samples",
+        "packages",
+        "libs"
+      ]
     }
   ]
 }
