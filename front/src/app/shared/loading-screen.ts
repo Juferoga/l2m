@@ -22,7 +22,7 @@ function labelOf(load: HeavyLoad): string {
         <div class="center">
           <mg-brand-mark class="mark" />
           <p class="name" id="carga-marca">Legacy2Modern</p>
-          <p class="status" id="carga-estado" role="status" aria-live="polite">{{ label() }}</p>
+          <p class="line" id="carga-estado" role="status" aria-live="polite">{{ label() }}</p>
           @if (cover.detachable) {
             <button type="button" class="away" (click)="loading.release()">Seguir en segundo plano</button>
           }
@@ -71,7 +71,7 @@ function labelOf(load: HeavyLoad): string {
       letter-spacing: -0.02em;
     }
 
-    .status {
+    .line {
       min-height: 1.4em;
       color: #d6d6d6;
       font: 400 16px/1.4 var(--mat-sys-body-medium-font);
