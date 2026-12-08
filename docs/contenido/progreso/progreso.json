@@ -85,6 +85,13 @@
       "motor": "3.1.0",
       "equivalentes": 115,
       "total": 115
+    },
+    {
+      "hora": "2026-12-08T06:40:08Z",
+      "motor": "3.1.0",
+      "equivalentes": 120,
+      "total": 120,
+      "nota": "Develop con #186 a #196 (motor 3.1.0 sin publicar); suma GRUPOS: 4 programas x 5 destinos"
     }
   ],
   "equivalenciaProyectos": [
@@ -150,6 +157,13 @@
       "motor": "3.1.0",
       "equivalentes": 25,
       "total": 25
+    },
+    {
+      "hora": "2026-12-08T06:40:21Z",
+      "motor": "3.1.0",
+      "equivalentes": 25,
+      "total": 25,
+      "nota": "Develop con #186 a #196 (motor 3.1.0 sin publicar)"
     }
   ],
   "pruebas": [
@@ -2420,6 +2434,53 @@
         "Ordenar por percepción o por facilidad"
       ],
       "razon": "La medición dice dónde está el mayor retorno; las issues llevan la cifra para comprobarla después"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Salida de DISPLAY y WriteLn",
+      "eleccion": "Mantener el logger por defecto y ofrecer la salida estándar como opción explícita (--display stdout) (#178)",
+      "alternativas": [
+        "Cambiar el valor por defecto a la salida estándar"
+      ],
+      "razon": "Cambiar el valor por defecto movía 283 archivos generados y todos los golden; como opción, el código por defecto queda idéntico y los programas interactivos sí se comportan como el original"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Compiladores en las pruebas ignoradas",
+      "eleccion": "Instalar GnuCOBOL y Free Pascal en la imagen del job ignoradas (#193)",
+      "alternativas": [
+        "Saltar las pruebas cuando no esté el compilador"
+      ],
+      "razon": "Las pruebas nuevas comparan contra el original compilado; saltarlas en CI dejaría la equivalencia sin vigilar"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Duplicación entre emisores",
+      "eleccion": "Extraer la lógica común a emit/comun.rs antes del release (#194)",
+      "alternativas": [
+        "Dejarla para después de la v1.3.0",
+        "Subir el umbral de Sonar"
+      ],
+      "razon": "REDEFINES, grupos y GO TO repetían la misma lógica en cinco emisores (hasta 9,3 % de duplicación); el refactor la baja a 0,3 % sin cambiar un solo golden"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Integrar PRs que solo pasan Sonar juntos",
+      "eleccion": "Rama intermedia: #190, #191, #192, #195 y #196 se fusionan ahí uno por uno y entran a develop en un solo PR con merge commit (#197)",
+      "alternativas": [
+        "Fusionar con permiso de administrador saltando el quality gate",
+        "Juntar todo en un solo PR"
+      ],
+      "razon": "Ningún check se salta, cada issue conserva su PR y su commit, y el refactor que baja la duplicación entra junto con el código que la subía"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Cobertura del soporte de Free Pascal",
+      "eleccion": "Completar con pruebas la cobertura del código nuevo de objfpc antes de fusionar (#189)",
+      "alternativas": [
+        "Bajar el umbral del 80 %"
+      ],
+      "razon": "Quedaba en 78,9 %; con 14 pruebas nuevas subió a 97 % sin tocar código de producción"
     }
   ]
 }
