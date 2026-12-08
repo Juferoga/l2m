@@ -108,6 +108,7 @@ Las fuentes se cargan con `@fontsource` desde `angular.json`. No dependen de Goo
 |---|---|
 | ≤ 960 px | El workbench apila entrada y salida |
 | ≤ 900 px | El menú lateral pasa a barra superior con solo íconos |
+| < 600 px | La navegación baja a una barra inferior de 56 px con ícono y etiqueta; arriba quedan la marca, la ayuda y el botón de cuenta, que abre un menú con nombre, rol, estado de la API y Cerrar sesión |
 | ≤ 720 px | La landing oculta los enlaces de sección; queda el logo e Ingresar |
 | ≤ 560 px | El logo se recorta al isotipo |
 
