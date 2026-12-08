@@ -71,7 +71,7 @@ function workers(value: number | string | undefined): Pick<Check, 'value' | 'ton
       justify-content: space-between;
       gap: 16px;
       padding: 24px 24px 20px;
-      border-bottom: 1px solid #0e0e0e;
+      border-bottom: 1px solid var(--mg-ink);
     }
 
     .eyebrow {
@@ -84,7 +84,7 @@ function workers(value: number | string | undefined): Pick<Check, 'value' | 'ton
       gap: 10px;
       margin: 0;
       padding: 0;
-      color: #0e0e0e;
+      color: var(--mg-ink);
       font: 600 22px/1.1 var(--mat-sys-body-medium-font);
       letter-spacing: -0.02em;
     }
@@ -127,7 +127,7 @@ function workers(value: number | string | undefined): Pick<Check, 'value' | 'ton
     }
 
     .close:hover {
-      color: #0e0e0e;
+      color: var(--mg-ink);
     }
 
     dl {

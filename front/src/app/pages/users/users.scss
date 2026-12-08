@@ -6,14 +6,14 @@
   width: 280px;
   max-width: 100%;
   padding: 0 12px;
-  border: 1px solid #0e0e0e;
+  border: 1px solid var(--mg-ink);
   border-radius: 2px;
   background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface-variant);
 }
 
 .search:focus-within {
-  outline: 2px solid #0e0e0e;
+  outline: 2px solid var(--mg-ink);
   outline-offset: 2px;
 }
 
@@ -54,7 +54,7 @@
 
 .tag {
   padding: 0 6px;
-  border: 1px solid #0e0e0e;
+  border: 1px solid var(--mg-ink);
   border-radius: 2px;
   font: 500 11px/18px var(--mg-mono);
   letter-spacing: 0.04em;
@@ -65,7 +65,7 @@
   min-width: 200px;
   height: 32px;
   padding: 0 28px 0 10px;
-  border: 1px solid #0e0e0e;
+  border: 1px solid var(--mg-ink);
   border-radius: 2px;
   appearance: none;
   background: var(--mat-sys-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%230e0e0e' stroke-width='1.6'/%3E%3C/svg%3E") right 10px center no-repeat;
@@ -75,7 +75,7 @@
 }
 
 .role:focus-visible {
-  outline: 2px solid #0e0e0e;
+  outline: 2px solid var(--mg-ink);
   outline-offset: 2px;
 }
 

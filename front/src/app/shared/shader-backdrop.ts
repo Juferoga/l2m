@@ -54,7 +54,7 @@ const ORIGIN = performance.now();
       position: absolute;
       inset: 0;
       display: block;
-      background: #0e0e0e;
+      background: var(--mg-ink);
       pointer-events: none;
     }
 

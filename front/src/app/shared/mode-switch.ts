@@ -31,7 +31,7 @@ export const HISTORY_MODES: readonly ModeLink[] = [
     nav {
       display: inline-flex;
       height: 40px;
-      border: 1px solid #0e0e0e;
+      border: 1px solid var(--mg-ink);
       border-radius: 2px;
       overflow: hidden;
     }
@@ -46,7 +46,7 @@ export const HISTORY_MODES: readonly ModeLink[] = [
     }
 
     a + a {
-      border-left: 1px solid #0e0e0e;
+      border-left: 1px solid var(--mg-ink);
     }
 
     a:hover:not(.active) {
@@ -54,12 +54,12 @@ export const HISTORY_MODES: readonly ModeLink[] = [
     }
 
     a.active {
-      background: #0e0e0e;
+      background: var(--mg-ink);
       color: #ffffff;
     }
 
     a:focus-visible {
-      outline: 2px solid #0e0e0e;
+      outline: 2px solid var(--mg-ink);
       outline-offset: 2px;
     }
   `,

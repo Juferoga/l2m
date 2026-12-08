@@ -39,15 +39,15 @@ export function projectChips(project: ProjectJob | null): MetricChip[] {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
       margin: 0;
-      border-top: 1px solid #0e0e0e;
-      border-left: 1px solid #0e0e0e;
+      border-top: 1px solid var(--mg-ink);
+      border-left: 1px solid var(--mg-ink);
       background: var(--mat-sys-surface);
     }
 
     div {
       padding: 14px 16px;
-      border-right: 1px solid #0e0e0e;
-      border-bottom: 1px solid #0e0e0e;
+      border-right: 1px solid var(--mg-ink);
+      border-bottom: 1px solid var(--mg-ink);
     }
 
     dt {
