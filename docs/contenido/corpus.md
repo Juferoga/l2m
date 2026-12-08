@@ -38,7 +38,7 @@ Son conservadoras a propósito: se excluye el archivo completo por lo que es, nu
 
 ### Brechas
 
-Para saber qué conviene soportar primero, `run.py` agrupa las advertencias de los archivos `ok` (sin las de severidad `info`, que no son sentencias perdidas) por código y por construcción. La construcción es el mensaje del motor sin el prefijo con el nombre del elemento, cortado en el primer `;`, con identificadores reemplazados por `<id>` y números por `N`. Por cada una se cuentan apariciones, archivos y repos.
+Para saber qué conviene soportar primero, `run.py` agrupa las advertencias de los archivos `ok` (sin las de severidad `info`, que no son sentencias perdidas) por código y por construcción. La construcción es el mensaje del motor sin el prefijo con el nombre del elemento y sin la explicación que sigue a un `;` (lo que empieza con «se», «no se», «el código generado», «tradúzcalo», «hay que» o «revisar»), con identificadores reemplazados por `<id>` y números por `N`. Por cada una se cuentan apariciones, archivos y repos.
 
 Las sentencias sin traducir de cada archivo se reparten en partes iguales entre sus advertencias. La suma por construcción es una estimación de las sentencias afectadas, y la ganancia es esa suma sobre todas las sentencias del lenguaje, en puntos de cobertura global: lo que subiría la cobertura si esa construcción se tradujera. El ranking completo está en `out/corpus.json` (`summary.gaps`) y en `out/corpus-report.md`; el resumen, en `progreso.json` (`brechas`, los 10 primeros por lenguaje).
 

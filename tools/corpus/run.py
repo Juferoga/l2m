@@ -491,10 +491,11 @@ def exclusion(language, rel, text):
 
 
 GAP_PREFIX_RX = re.compile(r"^[\w$.<>-]+(?:\s*,\s*[\w$.<>-]+)*:\s+")
+GAP_TAIL_RX = re.compile(r";\s+(se |no se |el código generado|tradúzcalo|hay que|revisar).*$", re.I | re.S)
 
 
 def gap_construct(message):
-    message = (message or "").split(". Bloqueante:")[0].split(";")[0]
+    message = GAP_TAIL_RX.sub("", (message or "").split(". Bloqueante:")[0])
     return template(GAP_PREFIX_RX.sub("", message))
 
 
