@@ -39,6 +39,7 @@ import pro.juferoga.migrador.repository.JourneyRepository;
 import pro.juferoga.migrador.repository.ProjectRepository;
 import pro.juferoga.migrador.repository.SurveyRepository;
 import pro.juferoga.migrador.repository.UserRepository;
+import pro.juferoga.migrador.service.CatalogService;
 import pro.juferoga.migrador.service.JourneyLimiter;
 import pro.juferoga.migrador.service.MigrationService;
 import pro.juferoga.migrador.service.ProjectService;
@@ -383,6 +384,37 @@ class AuthHttpTest {
 
     private String idOf(String email) {
         return users.find(email.toLowerCase()).orElseThrow().publicId();
+    }
+
+    @Test
+    void houseSamplesDownloadAsZipWithASessionAndCorpusSamplesDoNot() throws Exception {
+        CatalogService catalog = mock(CatalogService.class);
+        when(catalog.projectSamples()).thenReturn("[{\"id\":\"cooperativa-cobol\",\"sourceLanguage\":\"cobol\","
+                + "\"title\":\"Cooperativa\",\"files\":[{\"path\":\"MAIN.cbl\",\"content\":\"x\"}]},"
+                + "{\"id\":\"ompf-cobol-curso4\",\"sourceLanguage\":\"cobol\",\"title\":\"Curso\",\"files\":[],"
+                + "\"origen\":{\"repo\":\"o/r\",\"commit\":\"abc\",\"url\":\"u\",\"licencia\":\"MIT\",\"ruta\":\".\"}}]");
+        QuarkusMock.installMockForType(catalog, CatalogService.class);
+        String email = fresh("zip");
+
+        HttpResponse<String> list = get(email, "/api/samples/projects");
+        assertEquals(200, list.statusCode());
+        assertTrue(list.body().contains("\"nivel\":\"medio\""), list.body());
+        assertTrue(list.body().contains("\"descargable\":true"), list.body());
+        assertTrue(list.body().contains("\"descargable\":false"), list.body());
+
+        HttpResponse<String> zip = get(email, "/api/samples/projects/cooperativa-cobol/zip");
+        assertEquals(200, zip.statusCode());
+        assertEquals("application/zip", zip.headers().firstValue("Content-Type").orElse(""));
+        assertEquals("attachment; filename=\"cooperativa-cobol.zip\"",
+                zip.headers().firstValue("Content-Disposition").orElse(""));
+        assertEquals("private, max-age=3600", zip.headers().firstValue("Cache-Control").orElse(""));
+        assertTrue(zip.body().startsWith("PK"));
+
+        for (String id : List.of("ompf-cobol-curso4", "no-existe")) {
+            HttpResponse<String> missing = get(email, "/api/samples/projects/" + id + "/zip");
+            assertEquals(404, missing.statusCode(), id);
+            assertTrue(missing.body().contains("\"error\":\"sample_not_downloadable\""), missing.body());
+        }
     }
 
     private HttpResponse<String> reveal(String who, String id) throws Exception {

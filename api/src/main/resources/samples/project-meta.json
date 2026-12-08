@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "referencia": "java",
+  "regla": {
+    "lineas": [
+      300,
+      1500
+    ],
+    "archivos": [
+      3,
+      10
+    ],
+    "cobertura": [
+      0.75,
+      0.4
+    ],
+    "niveles": {
+      "basico": [
+        0,
+        1
+      ],
+      "medio": [
+        2,
+        3
+      ],
+      "dificil": [
+        4,
+        6
+      ]
+    }
+  },
+  "ejemplos": {
+    "cooperativa-cobol": {
+      "nivel": "medio",
+      "origen": "casa",
+      "lenguaje": "cobol",
+      "archivos": 6,
+      "lineas": 115,
+      "cobertura": {
+        "go": 0.473,
+        "java": 0.473,
+        "node": 0.473,
+        "python": 0.473
+      },
+      "estado": "ok",
+      "motor": "2.1.0",
+      "fecha": "2026-12-04"
+    },
+    "dmvc-articles-crud": {
+      "nivel": "dificil",
+      "origen": "corpus",
+      "lenguaje": "delphi",
+      "archivos": 10,
+      "lineas": 890,
+      "cobertura": {
+        "go": 0.1377,
+        "java": 0.1377,
+        "node": 0.1377,
+        "python": 0.1377,
+        "rust": 0.1377
+      },
+      "estado": "ok",
+      "motor": "3.0.0",
+      "fecha": "2026-12-05",
+      "licencia": "Apache-2.0",
+      "github": "https://github.com/danieleteti/delphimvcframework/tree/a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d/samples/articles_crud_server"
+    },
+    "dmvc-bloom-filter": {
+      "nivel": "medio",
+      "origen": "corpus",
+      "lenguaje": "delphi",
+      "archivos": 1,
+      "lineas": 478,
+      "cobertura": {
+        "go": 0.4829,
+        "java": 0.4829,
+        "node": 0.4829,
+        "python": 0.4829,
+        "rust": 0.4829
+      },
+      "estado": "ok",
+      "motor": "3.0.0",
+      "fecha": "2026-12-05",
+      "licencia": "Apache-2.0",
+      "github": "https://github.com/danieleteti/delphimvcframework/tree/a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d/samples/bloom_filter"
+    },
+    "dmvc-console-colors": {
+      "nivel": "medio",
+      "origen": "corpus",
+      "lenguaje": "delphi",
+      "archivos": 1,
+      "lineas": 143,
+      "cobertura": {
+        "go": 0.3214,
+        "java": 0.3214,
+        "node": 0.3214,
+        "python": 0.3214,
+        "rust": 0.3214
+      },
+      "estado": "ok",
+      "motor": "3.0.0",
+      "fecha": "2026-12-05",
+      "licencia": "Apache-2.0",
+      "github": "https://github.com/danieleteti/delphimvcframework/tree/a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d/samples/console_colors"
+    },
+    "facturacion-delphi": {
+      "nivel": "basico",
+      "origen": "casa",
+      "lenguaje": "delphi",
+      "archivos": 3,
+      "lineas": 113,
+      "cobertura": {
+        "go": 0.9167,
+        "java": 0.9167,
+        "node": 0.9167,
+        "python": 0.9167
+      },
+      "estado": "ok",
+      "motor": "2.1.0",
+      "fecha": "2026-12-04"
+    },
+    "ibm-zopeneditor-sam": {
+      "nivel": "medio",
+      "origen": "corpus",
+      "lenguaje": "cobol",
+      "archivos": 6,
+      "lineas": 1256,
+      "cobertura": {
+        "go": 0.758,
+        "java": 0.758,
+        "node": 0.758,
+        "python": 0.758,
+        "rust": 0.758
+      },
+      "estado": "ok",
+      "motor": "3.0.0",
+      "fecha": "2026-12-05",
+      "licencia": "Apache-2.0",
+      "github": "https://github.com/IBM/zopeneditor-sample/tree/8f9835308de6159eb54f226041d5f81a780cb8eb"
+    },
+    "ompf-cobol-curso3": {
+      "nivel": "medio",
+      "origen": "corpus",
+      "lenguaje": "cobol",
+      "archivos": 5,
+      "lineas": 932,
+      "cobertura": {
+        "go": 0.7431,
+        "java": 0.7431,
+        "node": 0.7431,
+        "python": 0.7431,
+        "rust": 0.7431
+      },
+      "estado": "ok",
+      "motor": "3.0.0",
+      "fecha": "2026-12-05",
+      "licencia": "CC-BY-4.0",
+      "github": "https://github.com/openmainframeproject/cobol-programming-course/tree/780b1c9624e066b9d784a738896e493282c5fbf4/COBOL%20Programming%20Course%20%233%20-%20Advanced%20Topics"
+    },
+    "ompf-cobol-curso4": {
+      "nivel": "basico",
+      "origen": "corpus",
+      "lenguaje": "cobol",
+      "archivos": 2,
+      "lineas": 90,
+      "cobertura": {
+        "go": 1.0,
+        "java": 1.0,
+        "node": 1.0,
+        "python": 1.0,
+        "rust": 1.0
+      },
+      "estado": "ok",
+      "motor": "3.0.0",
+      "fecha": "2026-12-05",
+      "licencia": "CC-BY-4.0",
+      "github": "https://github.com/openmainframeproject/cobol-programming-course/tree/780b1c9624e066b9d784a738896e493282c5fbf4/COBOL%20Programming%20Course%20%234%20-%20Testing/Labs"
+    }
+  }
+}
