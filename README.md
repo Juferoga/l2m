@@ -8,7 +8,7 @@ Motor que traduce COBOL y Delphi a Java Spring Boot, Node.js, Python, Go o Rust,
 | Documentación | https://docs.l2m.juferoga.pro |
 | Video (6 y 15 min) | https://video.juferoga.pro |
 | Observabilidad en vivo | https://grafana.juferoga.pro |
-| Versión actual | [v1.2.0](https://github.com/Juferoga/l2m/releases/tag/v1.2.0), imágenes firmadas con cosign y procedencia SLSA |
+| Versión actual | [v1.3.0](https://github.com/Juferoga/l2m/releases/tag/v1.3.0), imágenes firmadas con cosign y procedencia SLSA |
 
 [![Video de presentación](https://img.youtube.com/vi/jjEA3y3OE-k/hqdefault.jpg)](https://video.juferoga.pro)
 
@@ -22,7 +22,7 @@ Motor que traduce COBOL y Delphi a Java Spring Boot, Node.js, Python, Go o Rust,
 | Motor (worker) | Rust | [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=coverage)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | [![Duplicación](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | 183 |
 | Front | Angular | [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=coverage)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | [![Duplicación](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | 228 |
 
-Cada insignia abre el análisis del componente. La equivalencia (115/115 archivos y 25/25 proyectos ejecutados contra GnuCOBOL o Free Pascal) se mide aparte, en [Pruebas y calidad](docs/contenido/pruebas/index.md#cifras).
+Cada insignia abre el análisis del componente. La equivalencia (120/120 archivos y 25/25 proyectos ejecutados contra GnuCOBOL o Free Pascal) se mide aparte, en [Pruebas y calidad](docs/contenido/pruebas/index.md#cifras).
 
 Cada traducción trae un reporte con las reglas aplicadas, los warnings y la cobertura. El motor trata la entrada como texto: no la compila ni la ejecuta.
 
