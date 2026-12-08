@@ -47,7 +47,7 @@ class TarifaPorcentual(ITarifa):
         return self
 
     def calcular(self, monto: int) -> int:
-        return monto + monto * self.porcentaje // 100
+        return monto + _rtl_div(monto * self.porcentaje, 100)
 
     def nombre(self) -> str:
         return f"porcentual {self.porcentaje}%"
@@ -135,6 +135,15 @@ def main():
     caja.guardar(12.5)
     caja.guardar(caja.sacar() * 2)
     logger.info("Caja: %s en %s usos", format(caja.sacar(), ".15g"), caja.usos)
+
+
+def _rtl_div(left, right):
+    quotient = abs(left) // abs(right)
+    return quotient if (left < 0) == (right < 0) else -quotient
+
+
+def _rtl_mod(left, right):
+    return left - right * _rtl_div(left, right)
 
 
 if __name__ == "__main__":
