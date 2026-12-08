@@ -28,7 +28,7 @@ type TarifaFijaVirtual interface {
 type TarifaFija struct {
 	ITarifa
 	vtTarifaFija TarifaFijaVirtual
-	valor int
+	valor        int
 }
 
 type TarifaPorcentualVirtual interface {
@@ -39,7 +39,7 @@ type TarifaPorcentualVirtual interface {
 type TarifaPorcentual struct {
 	ITarifa
 	vtTarifaPorcentual TarifaPorcentualVirtual
-	porcentaje int
+	porcentaje         int
 }
 
 type ParInteger struct {
@@ -54,7 +54,7 @@ type ParString struct {
 
 type CajaDouble struct {
 	valor float64
-	usos int
+	usos  int
 }
 
 func (self *ITarifa) calcular(monto int) int {

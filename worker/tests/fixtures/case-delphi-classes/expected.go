@@ -21,11 +21,11 @@ type CuentaVirtual interface {
 }
 
 type Cuenta struct {
-	vtCuenta CuentaVirtual
-	titular string
-	saldo int64
+	vtCuenta    CuentaVirtual
+	titular     string
+	saldo       int64
 	movimientos int
-	tasa float64
+	tasa        float64
 }
 
 type CuentaAhorroVirtual interface {
@@ -35,11 +35,11 @@ type CuentaAhorroVirtual interface {
 type CuentaAhorro struct {
 	Cuenta
 	vtCuentaAhorro CuentaAhorroVirtual
-	meta int64
+	meta           int64
 }
 
 type Nodo struct {
-	valor int
+	valor     int
 	siguiente *Nodo
 }
 
