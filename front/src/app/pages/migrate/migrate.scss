@@ -141,6 +141,10 @@ input::placeholder {
   margin: 0;
 }
 
+.empty-input .empty-note {
+  font-size: 12px;
+}
+
 .empty-actions {
   display: flex;
   flex-wrap: wrap;

@@ -2,10 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import type { ProjectSample } from '../../core/models';
 import { PendingZip } from '../../core/pending-zip';
+import { submitShortcut } from '../../core/shortcut';
 import { makeProject } from '../../core/testing';
 import { MigrateProject } from './migrate-project';
 
@@ -38,6 +41,49 @@ describe('MigrateProject', () => {
     component.sample.set({ id: 'cooperativa-cobol', sourceLanguage: 'cobol', title: 'Cooperativa', files: [{ path: 'A.cbl', content: 'x' }] });
     await fixture.whenStable();
     expect(run().disabled).toBe(false);
+  });
+
+  it('keeps the draft when the page is left and opened again', async () => {
+    const file = new File(['PK'], 'coop.zip', { type: 'application/zip' });
+    component.source.set('delphi');
+    component.target.set('go');
+    component.file.set(file);
+    component.projectName.set('cooperativa');
+    fixture.destroy();
+
+    const again = TestBed.createComponent(MigrateProject);
+    again.detectChanges();
+    http.expectOne('/api/samples/projects').flush([]);
+    await again.whenStable();
+    const page = again.componentInstance;
+    expect([page.source(), page.target(), page.file(), page.projectName()]).toEqual(['delphi', 'go', file, 'cooperativa']);
+    const element: HTMLElement = again.nativeElement;
+    expect(element.querySelector<HTMLButtonElement>('.setup button.run')?.disabled).toBe(false);
+  });
+
+  it('keeps a chosen sample as the draft', () => {
+    const sample: ProjectSample = { id: 'cooperativa-cobol', sourceLanguage: 'cobol', title: 'Cooperativa', files: [] };
+    component.selectSample(sample);
+    fixture.destroy();
+    expect(TestBed.createComponent(MigrateProject).componentInstance.sample()).toBe(sample);
+  });
+
+  it('announces the shortcut on Migrar proyecto and submits with it', () => {
+    const { label, keys } = submitShortcut();
+    const run = fixture.debugElement.query(By.css('.setup button.run'));
+    expect(run.nativeElement.getAttribute('aria-keyshortcuts')).toBe(keys);
+    expect(run.injector.get(MatTooltip).message).toBe(`Migrar proyecto (${label})`);
+
+    const plain = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    fixture.nativeElement.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(false);
+
+    component.file.set(new File(['PK'], 'coop.zip', { type: 'application/zip' }));
+    const shortcut = new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true });
+    fixture.nativeElement.dispatchEvent(shortcut);
+    expect(shortcut.defaultPrevented).toBe(true);
+    http.expectOne('/api/projects').flush(makeProject());
+    expect(component.phase()).toBe('done');
   });
 
   it('offers the zip download next to Ver proyecto when the migration ends', async () => {

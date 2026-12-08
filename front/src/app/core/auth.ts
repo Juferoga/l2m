@@ -5,6 +5,7 @@ import { catchError, firstValueFrom, of } from 'rxjs';
 import { Analytics, ONCE_KEY } from './analytics';
 import { API } from './api';
 import { devIdentity } from './dev-interceptors';
+import { MigrationDraft } from './migration-draft';
 import type { JourneyState, Role } from './models';
 
 export type { Role } from './models';
@@ -74,6 +75,7 @@ export class Auth {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
   private readonly analytics = inject(Analytics);
+  private readonly draft = inject(MigrationDraft);
   private readonly me = signal<Me | null>(null);
   private pending: Promise<Me | null> | null = null;
 
@@ -123,6 +125,7 @@ export class Auth {
     sessionStorage.removeItem(ONCE_KEY);
     forgetJourneys();
     devIdentity.forget();
+    this.draft.clear();
     this.expire();
     this.document.location.assign(SIGN_OUT_URL);
   }

@@ -53,7 +53,7 @@
       <span class="cell-hint" id="file-name-hint">Nombra lo generado (VALIDA.cbl → Valida.java) y lo identifica en el historial.</span>
     </label>
     <div class="cell run-cell">
-      <button mat-flat-button class="run" type="button" data-tour="migrar" (click)="submit()" [disabled]="busy() || overLimit() || !hasCode()">
+      <button mat-flat-button class="run" type="button" data-tour="migrar" (click)="submit()" [disabled]="busy() || overLimit() || !hasCode()" [matTooltip]="'Migrar (' + shortcut.label + ')'" [attr.aria-keyshortcuts]="shortcut.keys">
         <mat-icon>{{ busy() ? 'hourglass_top' : 'play_arrow' }}</mat-icon>
         {{ busy() ? 'Migrando…' : 'Migrar' }}
       </button>
@@ -109,7 +109,8 @@
       />
       @if (!code()) {
         <div class="empty-input">
-          <p>Pega tu programa {{ label(source()) }} o carga un ejemplo.</p>
+          <p>Pega tu programa {{ label(source()) }}, suelta aquí el archivo o carga un ejemplo.</p>
+          <p class="empty-note">Suelta un .zip para migrar un proyecto completo.</p>
           <div class="empty-actions">
             <button type="button" class="empty-action" (click)="pasteInput()">
               <mat-icon aria-hidden="true">content_paste</mat-icon>

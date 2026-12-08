@@ -2,8 +2,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { PendingZip } from '../../core/pending-zip';
+import { submitShortcut } from '../../core/shortcut';
 import { makeJob } from '../../core/testing';
 import { backoffDelay } from '../../core/polling';
 import { Migrate } from './migrate';
@@ -120,11 +123,34 @@ describe('Migrate', () => {
     expect(element.querySelector<HTMLButtonElement>('button.clear')?.disabled).toBe(true);
   });
 
+  it('keeps the draft when the page is left and opened again', async () => {
+    component.source.set('delphi');
+    component.target.set('python');
+    component.code.set('begin end.');
+    component.fileName.set('VALIDA.pas');
+    fixture.destroy();
+
+    const again = TestBed.createComponent(Migrate);
+    again.detectChanges();
+    http.expectOne('/api/samples').flush([]);
+    await again.whenStable();
+    const page = again.componentInstance;
+    expect([page.source(), page.target(), page.code(), page.fileName()]).toEqual(['delphi', 'python', 'begin end.', 'VALIDA.pas']);
+    expect(again.nativeElement.querySelector('input[name="fileName"]').value).toBe('VALIDA.pas');
+  });
+
   it('submits with Ctrl+Enter', () => {
     component.code.set('DISPLAY "X".');
     element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
     http.expectOne('/api/migrations').flush(makeJob());
     expect(component.phase()).toBe('done');
+  });
+
+  it('announces the shortcut of this platform on Migrar', () => {
+    const { label, keys } = submitShortcut();
+    const run = fixture.debugElement.query(By.css('.setup button.run'));
+    expect(run.nativeElement.getAttribute('aria-keyshortcuts')).toBe(keys);
+    expect(run.injector.get(MatTooltip).message).toBe(`Migrar (${label})`);
   });
 
   it('sends a valid idempotency key and a new one on every submit', () => {
@@ -166,7 +192,8 @@ describe('Migrate', () => {
 
   it('shows the empty state outside the editor and pastes from the clipboard', async () => {
     expect(element.querySelector('mg-code-editor')?.textContent).not.toContain('Pega');
-    expect(element.querySelector('.empty-input')?.textContent).toContain('Pega tu programa COBOL o carga un ejemplo.');
+    expect(element.querySelector('.empty-input')?.textContent).toContain('Pega tu programa COBOL, suelta aquí el archivo o carga un ejemplo.');
+    expect(element.querySelector('.empty-note')?.textContent).toContain('Suelta un .zip para migrar un proyecto completo.');
     const readText = vi.fn().mockResolvedValue('DISPLAY "X".');
     Object.defineProperty(navigator, 'clipboard', { value: { readText }, configurable: true });
     element.querySelector<HTMLButtonElement>('.empty-action')!.click();

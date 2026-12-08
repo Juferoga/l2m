@@ -13,6 +13,7 @@ import { Analytics } from '../../core/analytics';
 import { Api, newIdempotencyKey } from '../../core/api';
 import { type UiError, describeError } from '../../core/errors';
 import { Favicon } from '../../core/favicon';
+import { MigrationDraft } from '../../core/migration-draft';
 import { PendingZip, carriesFiles, droppedZip } from '../../core/pending-zip';
 import {
   type Job,
@@ -27,6 +28,7 @@ import {
 } from '../../core/models';
 import { pollJob } from '../../core/polling';
 import { RunState } from '../../core/run-state';
+import { isSubmitShortcut, submitShortcut } from '../../core/shortcut';
 import { Telemetry } from '../../core/telemetry';
 import { MAX_CODE_BYTES, MAX_CODE_LINES, codeStats, formatBytes, validateRequest } from '../../core/validation';
 import { CodeEditor } from '../../shared/code-editor';
@@ -66,6 +68,7 @@ export class Migrate {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly pendingZip = inject(PendingZip);
+  private readonly draft = inject(MigrationDraft).file;
   private run?: Subscription;
 
   protected readonly modes = MIGRATE_MODES;
@@ -76,11 +79,12 @@ export class Migrate {
   protected readonly label = languageLabel;
   protected readonly statusLabel = statusLabel;
   protected readonly formatBytes = formatBytes;
+  protected readonly shortcut = submitShortcut();
 
-  readonly source = signal<SourceLanguage>('cobol');
-  readonly target = signal<TargetLanguage>('java');
-  readonly code = signal('');
-  readonly fileName = signal('');
+  readonly source = this.draft.source;
+  readonly target = this.draft.target;
+  readonly code = this.draft.code;
+  readonly fileName = this.draft.fileName;
   readonly attempted = signal(false);
   readonly job = signal<Job | null>(null);
   private readonly submitted = signal('');
@@ -286,7 +290,7 @@ export class Migrate {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+    if (!isSubmitShortcut(event)) return;
     event.preventDefault();
     this.submit();
   }

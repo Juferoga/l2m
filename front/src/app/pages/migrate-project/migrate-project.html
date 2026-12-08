@@ -75,7 +75,7 @@
       <input name="projectName" [ngModel]="projectName()" (ngModelChange)="projectName.set($event)" maxlength="60" autocomplete="off" spellcheck="false" [placeholder]="namePlaceholder()" />
     </label>
     <div class="cell run-cell">
-      <button mat-flat-button class="run" type="button" (click)="submit()" [disabled]="busy() || !hasInput()">
+      <button mat-flat-button class="run" type="button" (click)="submit()" [disabled]="busy() || !hasInput()" [matTooltip]="'Migrar proyecto (' + shortcut.label + ')'" [attr.aria-keyshortcuts]="shortcut.keys">
         <mat-icon>{{ busy() ? 'hourglass_top' : 'play_arrow' }}</mat-icon>
         {{ busy() ? 'Migrando…' : 'Migrar proyecto' }}
       </button>
