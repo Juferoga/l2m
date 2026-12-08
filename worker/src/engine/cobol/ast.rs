@@ -49,6 +49,7 @@ pub enum IssueKind {
     Copy,
     FileDescription,
     ExecSql,
+    Screen,
     Declaratives,
     Unknown,
 }
@@ -200,6 +201,7 @@ pub enum StmtKind {
     },
     Accept(Ref),
     Display(Vec<Expr>),
+    DisplayScreen,
     If {
         cond: Expr,
         then_body: Vec<Stmt>,
