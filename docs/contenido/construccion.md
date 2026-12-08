@@ -1,10 +1,10 @@
 # Cómo se construyó
 
-<p class="l2m-eyebrow">Catorce pasos del motor · 2.0.0 → 3.2.0</p>
+<p class="l2m-eyebrow">Quince pasos del motor · 2.0.0 → 3.3.0</p>
 
-Legacy2Modern creció en catorce pasos del motor, y cada uno se midió igual que el anterior. El arnés diferencial compara la salida del programa original con la de su traducción, las suites del API (Java), del worker (Rust) y del front (Angular) cuentan las pruebas, y un corpus de repositorios públicos dice cuánto código real se reconoce.
+Legacy2Modern creció en quince pasos del motor, y cada uno se midió igual que el anterior. El arnés diferencial compara la salida del programa original con la de su traducción, las suites del API (Java), del worker (Rust) y del front (Angular) cuentan las pruebas, y un corpus de repositorios públicos dice cuánto código real se reconoce.
 
-Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 6 de diciembre se organizaron en commits y PR ([Sobre el historial](https://github.com/Juferoga/l2m#sobre-el-historial)). Los pasos 10 a 14 entraron cada uno por su PR.
+Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 6 de diciembre se organizaron en commits y PR ([Sobre el historial](https://github.com/Juferoga/l2m#sobre-el-historial)). Los pasos 10 a 15 entraron cada uno por su PR.
 
 ## Paso a paso
 
@@ -183,6 +183,20 @@ Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 
 <p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Corpus</span>Corpus ampliado de 68,7 % a 85,7 % de archivos ok (fpPS4 de 39,1 % a 88,2 %). Cobertura media de carddemo de 0,666 a 0,75 y de proleap-tests de 0,655 a 0,756; en Delphi, HeidiSQL de 0,058 a 0,147 y transgui de 0,193 a 0,342. 0 pánicos y 0 timeouts en 21 repos.</p>
 </div>
 </li>
+<li class="l2m-paso">
+<div class="l2m-paso__marca"><span class="l2m-paso__n">Paso 15</span><span class="l2m-paso__v">3.3.0</span></div>
+<div class="l2m-paso__cuerpo">
+<p class="l2m-paso__frase">Delphi de negocio. Los tipos que el motor no reconoce pasan a ser opacos en firmas, campos, variables y propiedades (<a href="https://github.com/Juferoga/l2m/pull/229">#229</a>, <a href="https://github.com/Juferoga/l2m/pull/246">#246</a>); herencia entre clases propias, métodos de clase y sobrecarga (<a href="https://github.com/Juferoga/l2m/pull/249">#249</a>); rutinas de la RTL y <code>div</code>/<code>mod</code> como en FPC (<a href="https://github.com/Juferoga/l2m/pull/247">#247</a>), y records como tipos valor, arreglos dinámicos y excepciones reales con <code>try..except</code>, <code>try..finally</code> y <code>raise</code> (<a href="https://github.com/Juferoga/l2m/pull/261">#261</a>). En COBOL, enteros de más de 15 dígitos exactos en Node (<a href="https://github.com/Juferoga/l2m/pull/258">#258</a>) e <code>INITIALIZE</code> con <code>OCCURS</code> (<a href="https://github.com/Juferoga/l2m/pull/260">#260</a>). La salida de <code>DISPLAY</code> y <code>WriteLn</code> se elige en la web y se guarda por job (<a href="https://github.com/Juferoga/l2m/pull/257">#257</a>, <a href="https://github.com/Juferoga/l2m/pull/256">#256</a>), y el corpus suma un tier de negocio con cuatro repos Delphi de facturación, banca y ERP (<a href="https://github.com/Juferoga/l2m/pull/248">#248</a>).</p>
+<ul class="l2m-paso__cifras">
+<li><span>Archivos</span><strong>120/120</strong><em>=</em></li>
+<li><span>Proyectos</span><strong>25/25</strong><em>=</em></li>
+<li><span>Java</span><strong>416</strong><em>+42</em></li>
+<li><span>Rust</span><strong>338</strong><em>+93</em></li>
+<li><span>Angular</span><strong>431</strong><em>+73</em></li>
+</ul>
+<p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Corpus</span>&lt;&lt;CORPUS&gt;&gt;</p>
+</div>
+</li>
 </ol>
 
 Una mejora quedó fuera de un paso concreto: con `PROJECT_FILE_CONCURRENCY=4`, un proyecto sintético de 91 archivos pasa de 287 ms a 142 ms con salida idéntica.
@@ -192,7 +206,7 @@ Una mejora quedó fuera de un paso concreto: con `PROJECT_FILE_CONCURRENCY=4`, u
 Las gráficas leen [`progreso.json`](progreso/progreso.json), el mismo archivo del que salen las cifras de arriba. Pasa el cursor o el foco sobre cada punto para ver el detalle.
 
 <div class="l2m-progreso" data-src="../progreso/progreso.json">
-<p>Las gráficas necesitan JavaScript. Sin él, los datos completos están en <a href="https://docs.l2m.juferoga.pro/progreso/progreso.json">progreso.json</a>: la equivalencia de archivos pasó de 15/44 a 120/120, las pruebas de 107 a 977 y el corpus COBOL de 48,8 % a 78,4 % de archivos ok.</p>
+<p>Las gráficas necesitan JavaScript. Sin él, los datos completos están en <a href="https://docs.l2m.juferoga.pro/progreso/progreso.json">progreso.json</a>: la equivalencia de archivos pasó de 15/44 a 120/120, las pruebas de 107 a 1185 y el corpus COBOL de 48,8 % a 78,4 % de archivos ok.</p>
 </div>
 
 ## Decisiones

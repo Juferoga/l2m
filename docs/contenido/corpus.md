@@ -125,11 +125,11 @@ Descartados:
 | NCompPOS | Se consideró; casi todo interfaz |
 | promet-erp | Se consideró; depende de submódulos que no se descargan y sin ellos queda incompleto |
 
-Resultados: (se mide con el motor de la 1.4.0).
+Resultados con el motor 3.3.0 (1.4.0): <<CORPUS>>
 
 ## Resultados por repositorio
 
-Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, último registro. Archivo suelto, destino `java`; los estados son iguales en los cinco destinos porque lo que falla, falla en el lexer o el parser.
+Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, registro del motor 3.2.0 (1.3.0). Con el motor 3.3.0: <<CORPUS>>. Archivo suelto, destino `java`; los estados son iguales en los cinco destinos porque lo que falla, falla en el lexer o el parser.
 
 | Repo | Archivos | ok | Cobertura media de los ok | Cobertura migrable | Archivos ok excluidos |
 | --- | --- | --- | --- | --- | --- |
@@ -143,7 +143,7 @@ Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, último registr
 
 Con el motor 3.2.0, frente al 3.1.0: los siete repos pasan de 85,6 % a 86,0 % de archivos ok. En COBOL la cobertura media de carddemo sube de 0,666 a 0,75, la de cobol-programming-course de 0,794 a 0,913, la de zopeneditor de 0,863 a 0,891 y la de proleap-tests de 0,655 a 0,756, por las referencias a grupos completos y los `REDEFINES` (PR #190 y #191); CobolCraft se queda en 0,638. En Delphi, DMVCFramework pasa de 0,110 a 0,191 (93,0 % a 94,4 % de archivos ok) y horse de 0,161 a 0,191 (90,7 % a 91,7 %), por los métodos de clases con herencia no traducible (PR #202). Los proyectos siguen en 47 de 52 y no hay pánicos ni timeouts. Las sentencias bloqueantes no mueven el porcentaje de ok: el archivo se traduce, sale con código 0 y la sentencia cuenta como no traducida.
 
-En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa genéricos de la RTL, interfaces múltiples, eventos y RTTI, que quedan como `TODO`. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
+En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa genéricos de la RTL, interfaces múltiples, eventos y RTTI, que quedan como `TODO`. Con el motor 3.2.0 la cobertura global de sentencias Delphi era 0,177; la 1.4.0 ataca las brechas mayores (tipos no reconocidos, RTL, herencia, records, arreglos dinámicos y excepciones, ver [Motor](motor.md#delphi)). Cobertura con el motor 3.3.0: <<CORPUS>>. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
 
 ### Corpus ampliado
 
@@ -257,7 +257,7 @@ Una clase genérica (`TCaja<T> = class`) se instancia por cada uso concreto del 
 
 Con el motor 3.0.8 la cobertura de horse pasó de 0,145 a 0,161 y la de DMVCFramework de 0,096 a 0,110; en los proyectos de horse se traducen entre 26 y 38 sentencias más. Los avisos `DELPHI-CLASS` por interfaces bajaron de 285 a 127 (en Java); los que quedan son clases con varias interfaces, que es lo común en esos repos. Ningún estado cambió y no hay pánicos.
 
-Quedan como `TODO` con `DELPHI-CLASS`: `class of`, métodos de clase, eventos, `is`/`as`, propiedades indexadas, sobrecarga, records con métodos y métodos que escriben variables globales. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
+Desde el motor 3.3.0 se traducen también la herencia entre clases propias, los métodos de clase, la sobrecarga, las constantes de clase y los records con métodos ([Motor](motor.md#delphi)). Quedan como `TODO` con `DELPHI-CLASS`: `class of`, eventos, `is`/`as`, propiedades indexadas, `class var`, `class property`, tipos anidados en una clase, constructores de clase, una sobrecarga ambigua, métodos que usan variables globales y la herencia entre units de un proyecto. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
 
 ### Clases que heredan de algo que no se traduce
 

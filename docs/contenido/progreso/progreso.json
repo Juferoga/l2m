@@ -99,6 +99,13 @@
       "equivalentes": 120,
       "total": 120,
       "nota": "Release 1.3.0: 24 programas x 5 destinos"
+    },
+    {
+      "hora": "2026-12-08T21:06:09Z",
+      "motor": "3.3.0",
+      "equivalentes": 120,
+      "total": 120,
+      "nota": "Release 1.4.0: 24 programas x 5 destinos, CI de develop (5e7339d), ejecución 48160031405"
     }
   ],
   "equivalenciaProyectos": [
@@ -175,6 +182,12 @@
     {
       "hora": "2026-12-08T16:11:29Z",
       "motor": "3.2.0",
+      "equivalentes": 25,
+      "total": 25
+    },
+    {
+      "hora": "2026-12-08T21:06:26Z",
+      "motor": "3.3.0",
       "equivalentes": 25,
       "total": 25
     }
@@ -272,6 +285,13 @@
       "rust": 245,
       "angular": 358,
       "nota": "CI verde de los PR de la release 1.3.0 (#211 para el API, #203 para el worker, #225 para el front)"
+    },
+    {
+      "hora": "2026-12-08T21:01:50Z",
+      "java": 416,
+      "rust": 338,
+      "angular": 431,
+      "nota": "CI verde del release 1.4.0 en develop (5e7339d), ejecución 48160031405; el worker suma además 39 pruebas ignoradas que corren en el job ignoradas"
     }
   ],
   "seguridad": [

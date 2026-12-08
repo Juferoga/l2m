@@ -4,7 +4,7 @@ Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelo
 
 ## [1.4.0] - 2026-12-08
 
-Motor 3.3.0. Versión enfocada en Delphi de negocio: tipos que el motor no reconoce, herencia, RTL, records, arreglos dinámicos y excepciones. El corpus suma un tier de negocio (facturación, banca y ERP) además de los repos difíciles. Equivalencia 120/120 por archivo y 25/25 por proyecto. Pruebas del worker: 328 y 38 ignoradas contra GnuCOBOL y Free Pascal reales. Front: 431.
+Motor 3.3.0. Versión enfocada en Delphi de negocio: tipos que el motor no reconoce, herencia, RTL, records, arreglos dinámicos y excepciones. El corpus suma un tier de negocio (facturación, banca y ERP) además de los repos difíciles. Equivalencia 120/120 por archivo y 25/25 por proyecto. Pruebas: API 416, worker 338 y 39 ignoradas contra GnuCOBOL y Free Pascal reales, front 431.
 
 ### Añadido
 

@@ -6,17 +6,18 @@ Esta es la única página con cifras. El resto de la documentación enlaza aquí
 
 | Cifra | Valor | Fuente |
 | --- | --- | --- |
-| Versión del motor | 3.2.0 | `worker/Cargo.toml` |
+| Versión del motor | 3.3.0 | `worker/Cargo.toml` |
 | Reglas de migración | 25 (15 COBOL, 10 Delphi) | `RULES` en `worker/src/engine/rules.rs` |
 | Códigos de warning | 23 | `CODES` en el mismo archivo |
 | Destinos | Java, Node, Python, Go y Rust | `worker/src/engine/emit/` |
-| Pruebas | API 374, worker 245, front 358 | `progreso.json`, clave `pruebas` |
-| Casos golden | 47 casos por 5 destinos, más 2 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
+| Pruebas | API 416, worker 338 (más 39 ignoradas que corren en el job `ignoradas`), front 431 | `progreso.json`, clave `pruebas` |
+| Casos golden | 52 casos por 5 destinos, más 3 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
 | Equivalencia por archivo | 120/120 (24 programas por 5 destinos) | clave `equivalenciaArchivos` |
 | Equivalencia por proyecto | 25/25 (5 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
-| Corpus, archivo suelto | 1349 de 1568 archivos sin error (86,0 %), 0 pánicos, 0 timeouts | clave `corpus` |
-| Corpus ampliado (14 repos nuevos) | 872 de 1018 archivos sin error (85,7 %), proyectos 15 de 21, 0 pánicos, 0 timeouts | clave `corpus`, campo `reposAmpliados` |
-| Corpus, proyectos | 47 de 52; los otros 5 superan los límites de tamaño | clave `corpus` |
+| Corpus, archivo suelto | <<CORPUS>> | clave `corpus` |
+| Corpus ampliado (14 repos nuevos) | <<CORPUS>> | clave `corpus`, campo `reposAmpliados` |
+| Corpus, tier de negocio (4 repos Delphi) | <<CORPUS>> | clave `corpus` |
+| Corpus, proyectos | <<CORPUS>> | clave `corpus` |
 | Caos | 200 jobs, 0 perdidos, 0 procesados dos veces | clave `robustez` |
 | Carga con caché fría | 278 trabajos/s con 96 usuarios virtuales y concurrencia 16, 0 % de 5xx | clave `carga` |
 
@@ -29,7 +30,8 @@ Las pruebas se cuentan como casos ejecutados, no como anotaciones: un `@Paramete
 | Unitarias del lexer, parser, nombres y emisores | `worker/src/engine/**` | Cada pieza por separado |
 | Golden | `worker/tests/golden.rs`, `worker/tests/fixtures/`; proyectos en `project_golden.rs` y `worker/tests/proyectos/` | La salida exacta no cambia sin querer; cada regla tiene su caso |
 | Entradas hostiles y tipo fuzz | `worker/tests/robustness.rs`, `hostile.rs` | 3000 entradas basura y samples mutados sin pánico; un `TODO` no puede inyectar código. Las de `hostile.rs` que ejecutan en los cinco destinos son `#[ignore]` y corren en el job `ignoradas` de CI |
-| Compilación de lo generado | `worker/tests/compile_check.rs` | Lo generado compila en los cinco destinos. Es `#[ignore]`: corre en el job `ignoradas` de CI con `cargo test -- --ignored` |
+| Compilación de lo generado | `worker/tests/compile_check.rs` | Lo generado de los 52 casos compila en los cinco destinos. Reparte los casos entre los núcleos disponibles ([#263](https://github.com/Juferoga/l2m/pull/263)). Es `#[ignore]`: corre en el job `ignoradas` de CI con `cargo test -- --ignored` |
+| Equivalencia por construcción | `worker/tests/delphi_*.rs`, `cobol_*.rs`, `archivos_run.rs`, `accept_run.rs`, `display_stdout.rs` | Cada construcción nueva del motor (records, arreglos dinámicos, excepciones, herencia, RTL, tipos opacos, enteros de más de 15 dígitos, `INITIALIZE` con `OCCURS`…) se compila con Free Pascal o GnuCOBOL y se compara con los cinco destinos. Son `#[ignore]` y corren en el job `ignoradas` |
 | Idempotencia y lease | `worker/tests/idempotency.rs`, con MySQL y Valkey reales | Un mensaje duplicado se ejecuta una vez |
 | API | `api/src/test/` | Validación, límites, roles, outbox, idempotencia, correos, zip hostiles |
 | Front | `front/` (`npm test`) | Interceptores, guardas, errores HTTP, sondeo y páginas |
@@ -79,6 +81,24 @@ npm run typecheck:storybook && npm run build-storybook
 npm run storybook
 ```
 
+## CI
+
+`.github/workflows/ci.yml` corre en cada push a `main` y `develop`, en cada PR hacia `main`, `develop` o `release/**` y a mano (`workflow_dispatch`). Desde la 1.4.0 un push a `release/**` ya no lo dispara: la regla de esa rama se cumple con el `ci-ok` del mismo commit en `develop` ([#266](https://github.com/Juferoga/l2m/pull/266)).
+
+| Job | Qué corre |
+| --- | --- |
+| `cambios` | Decide qué componentes cambiaron (en un PR, por rutas) y si el árbol ya se verificó |
+| `security` | Gitleaks sobre todo el historial y Trivy. Corre siempre |
+| `worker` | `cargo fmt --check`, `clippy -D warnings`, `cargo audit` y las pruebas con cobertura |
+| `ignoradas` | Las pruebas `#[ignore]` del worker contra GnuCOBOL, Free Pascal y los cinco toolchains reales |
+| `equivalence` | `make equivalence` y `make equivalence-projects` |
+| `api` | `./mvnw verify` y SonarCloud |
+| `front` y `storybook` | Ver [Front en CI](#front-en-ci) |
+| `imagen`, `compose`, `infra` | Imagen de cada componente escaneada con Trivy, el Compose y el Terraform |
+| `ci-ok` | Agrega todos los anteriores; es el check que exigen las ramas |
+
+**Árbol ya verificado.** `cambios` calcula el árbol de git del commit (`HEAD^{tree}`). Si una corrida anterior de este repositorio ya subió el artefacto `arbol-<árbol>`, los jobs de componentes se saltan y `ci-ok` pasa; `security` corre igual. `ci-ok` sube ese artefacto solo cuando todo pasó y la corrida fue completa: un push, un PR que toca `.github/` o un PR que toca todos los componentes. Un PR filtrado por rutas no marca su árbol, se ignoran los artefactos de forks y `workflow_dispatch` corre todo. Así un release pasa de unas 7 corridas completas sobre el mismo código a unas 2.
+
 ## Equivalencia
 
 El motor trata el código como texto. Para saber si la traducción se comporta igual hay que compilar y ejecutar el original y cada traducción, y comparar lo que imprimen. Es una prueba diferencial.
@@ -123,7 +143,7 @@ Timeouts de 180 s por compilación y 30 s por ejecución. Como `/work/out` desap
 `make equivalence-projects` (`projects.py`) hace lo mismo con los proyectos completos: migra la carpeta con `migrador-worker project`, compila y ejecuta lo generado y lo compara con `expected-output.txt`, que es la salida real del original. En Java, un `main` pequeño crea los beans por constructor e inyecta las dependencias por tipo, como haría Spring.
 
 ```bash
-make equivalence                 # 19 programas por 5 destinos
+make equivalence                 # 24 programas por 5 destinos
 make equivalence ONLY=DESAFIO    # un programa
 make equivalence-projects        # cooperativa-cobol, facturacion-delphi, transferencias-cobol, despacho-cobol y calculo-cobol
 make -C tools/equivalence shell  # bash dentro del sandbox
@@ -162,6 +182,7 @@ Después vinieron Rust como destino, `GRANDES.cbl` (montos de 17 dígitos), `TRU
 | 3.0.8 | 95/95 | 20/20 | Interfaces y clases genéricas en Delphi (`INTERFACES.pas`) |
 | 3.1.0 | 115/115 | 25/25 | Archivos `LINE SEQUENTIAL`, `NUMVAL`/`TEST-NUMVAL`, nivel 88 con subíndice, `VALUE` en `OCCURS` y choque de nombres en Go (`calculo-cobol`) |
 | 3.2.0 | 120/120 | 25/25 | Grupos completos, `REDEFINES`, `GO TO` en sección, `ACCEPT`, registro fijo y `objfpc` (`GRUPOS.cbl`) |
+| 3.3.0 | 120/120 | 25/25 | Delphi: tipos opacos, herencia, métodos de clase, sobrecarga, RTL, records, arreglos dinámicos y excepciones; COBOL: enteros de más de 15 dígitos en Node e `INITIALIZE` con `OCCURS`. Sin programas nuevos en el arnés: cada construcción tiene su prueba de equivalencia en `worker/tests/` |
 
 ### Decimales
 
