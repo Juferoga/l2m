@@ -1,10 +1,10 @@
 # Cómo se construyó
 
-<p class="l2m-eyebrow">Doce pasos del motor · 2.0.0 → 3.0.8</p>
+<p class="l2m-eyebrow">Catorce pasos del motor · 2.0.0 → 3.2.0</p>
 
-Legacy2Modern creció en doce pasos del motor, y cada uno se midió igual que el anterior. El arnés diferencial compara la salida del programa original con la de su traducción, las suites del API (Java), del worker (Rust) y del front (Angular) cuentan las pruebas, y un corpus de repositorios públicos dice cuánto código real se reconoce.
+Legacy2Modern creció en catorce pasos del motor, y cada uno se midió igual que el anterior. El arnés diferencial compara la salida del programa original con la de su traducción, las suites del API (Java), del worker (Rust) y del front (Angular) cuentan las pruebas, y un corpus de repositorios públicos dice cuánto código real se reconoce.
 
-Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 6 de diciembre se organizaron en commits y PR ([Sobre el historial](https://github.com/Juferoga/l2m#sobre-el-historial)). Los pasos 10 a 12 entraron cada uno por su PR.
+Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 6 de diciembre se organizaron en commits y PR ([Sobre el historial](https://github.com/Juferoga/l2m#sobre-el-historial)). Los pasos 10 a 14 entraron cada uno por su PR.
 
 ## Paso a paso
 
@@ -157,6 +157,32 @@ Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 
 <p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Corpus</span>La cobertura media de horse pasa de 0,145 a 0,161 y la de DMVCFramework de 0,096 a 0,110; los avisos <code>DELPHI-CLASS</code> por interfaces en Java bajan de 285 a 127.</p>
 </div>
 </li>
+<li class="l2m-paso">
+<div class="l2m-paso__marca"><span class="l2m-paso__n">Paso 13</span><span class="l2m-paso__v">3.1.0</span></div>
+<div class="l2m-paso__cuerpo">
+<p class="l2m-paso__frase">Archivos <code>LINE SEQUENTIAL</code> con <code>OPEN</code>, <code>READ … AT END</code>, <code>WRITE</code>, <code>CLOSE</code> y <code>FILE STATUS</code>, con la regla nueva <code>COBOL-FILE</code> (<a href="https://github.com/Juferoga/l2m/pull/157">#157</a>); <code>NUMVAL</code> exacto desde el texto y <code>TEST-NUMVAL</code> (<a href="https://github.com/Juferoga/l2m/pull/154">#154</a>); nivel 88 con subíndice (<a href="https://github.com/Juferoga/l2m/pull/147">#147</a>), <code>VALUE</code> en <code>OCCURS</code> (<a href="https://github.com/Juferoga/l2m/pull/150">#150</a>) y el choque de nombres en Go (<a href="https://github.com/Juferoga/l2m/pull/163">#163</a>). Entra el proyecto <code>calculo-cobol</code> al arnés.</p>
+<ul class="l2m-paso__cifras">
+<li><span>Archivos</span><strong>115/115</strong><em>+20</em></li>
+<li><span>Proyectos</span><strong>25/25</strong><em>+5</em></li>
+<li><span>Rust</span><strong>183</strong><em>+48</em></li>
+<li><span>Reglas</span><strong>25</strong><em>+1</em></li>
+</ul>
+<p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Corpus</span>85,6 % de archivos ok en los 7 repos de siempre (antes 83,2 %) y 0 pánicos y 0 timeouts en 21 repos, con los 14 del corpus ampliado.</p>
+</div>
+</li>
+<li class="l2m-paso">
+<div class="l2m-paso__marca"><span class="l2m-paso__n">Paso 14</span><span class="l2m-paso__v">3.2.0</span></div>
+<div class="l2m-paso__cuerpo">
+<p class="l2m-paso__frase">Referencias a grupos completos (<a href="https://github.com/Juferoga/l2m/pull/191">#191</a>), <code>REDEFINES</code> con almacenamiento compartido (<a href="https://github.com/Juferoga/l2m/pull/190">#190</a>), <code>GO TO</code> dentro de una sección como máquina de estados (<a href="https://github.com/Juferoga/l2m/pull/192">#192</a>), <code>ACCEPT</code> desde la entrada estándar (<a href="https://github.com/Juferoga/l2m/pull/186">#186</a>), archivos de registro fijo (<a href="https://github.com/Juferoga/l2m/pull/188">#188</a>) y <code>SCREEN SECTION</code> como pendiente bloqueante (<a href="https://github.com/Juferoga/l2m/pull/187">#187</a>). Free Pascal en modo <code>objfpc</code> (<a href="https://github.com/Juferoga/l2m/pull/189">#189</a>) y métodos de clases Delphi que heredan de algo no traducible (<a href="https://github.com/Juferoga/l2m/pull/202">#202</a>). <code>--display stdout</code> como opción (<a href="https://github.com/Juferoga/l2m/pull/195">#195</a>) y la lógica común de los cinco emisores en un módulo (<a href="https://github.com/Juferoga/l2m/pull/196">#196</a>).</p>
+<ul class="l2m-paso__cifras">
+<li><span>Archivos</span><strong>120/120</strong><em>+5</em></li>
+<li><span>Proyectos</span><strong>25/25</strong><em>=</em></li>
+<li><span>Rust</span><strong>245</strong><em>+62</em></li>
+<li><span>Códigos de warning</span><strong>23</strong><em>+1</em></li>
+</ul>
+<p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Corpus</span>Corpus ampliado de 68,7 % a 85,7 % de archivos ok (fpPS4 de 39,1 % a 88,2 %). Cobertura media de carddemo de 0,666 a 0,75 y de proleap-tests de 0,655 a 0,756; en Delphi, HeidiSQL de 0,058 a 0,147 y transgui de 0,193 a 0,342. 0 pánicos y 0 timeouts en 21 repos.</p>
+</div>
+</li>
 </ol>
 
 Una mejora quedó fuera de un paso concreto: con `PROJECT_FILE_CONCURRENCY=4`, un proyecto sintético de 91 archivos pasa de 287 ms a 142 ms con salida idéntica.
@@ -166,7 +192,7 @@ Una mejora quedó fuera de un paso concreto: con `PROJECT_FILE_CONCURRENCY=4`, u
 Las gráficas leen [`progreso.json`](progreso/progreso.json), el mismo archivo del que salen las cifras de arriba. Pasa el cursor o el foco sobre cada punto para ver el detalle.
 
 <div class="l2m-progreso" data-src="../progreso/progreso.json">
-<p>Las gráficas necesitan JavaScript. Sin él, los datos completos están en <a href="https://docs.l2m.juferoga.pro/progreso/progreso.json">progreso.json</a>: la equivalencia de archivos pasó de 15/44 a 95/95, las pruebas de 107 a 653 y el corpus COBOL de 48,8 % a 78,4 % de archivos ok.</p>
+<p>Las gráficas necesitan JavaScript. Sin él, los datos completos están en <a href="https://docs.l2m.juferoga.pro/progreso/progreso.json">progreso.json</a>: la equivalencia de archivos pasó de 15/44 a 120/120, las pruebas de 107 a 977 y el corpus COBOL de 48,8 % a 78,4 % de archivos ok.</p>
 </div>
 
 ## Decisiones
