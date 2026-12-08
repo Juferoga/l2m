@@ -136,9 +136,11 @@ class ProjectSampleCatalogTest {
     @Test
     void theVersionedMetadataCoversTheHouseAndCorpusSamples() {
         JsonNode meta = ProjectSampleCatalog.loadMeta(mapper).path("ejemplos");
-        for (String id : List.of("cooperativa-cobol", "facturacion-delphi", "ibm-zopeneditor-sam",
-                "ompf-cobol-curso3", "ompf-cobol-curso4", "dmvc-bloom-filter", "dmvc-console-colors",
-                "dmvc-articles-crud")) {
+        for (String id : List.of("cooperativa-cobol", "facturacion-delphi", "cuentas-delphi", "transferencias-cobol",
+                "despacho-cobol", "calculo-cobol", "ibm-zopeneditor-sam", "ompf-cobol-curso3", "ompf-cobol-curso4",
+                "dmvc-bloom-filter", "dmvc-console-colors", "dmvc-articles-crud", "ibm-cash-account",
+                "core-banking-cobol", "cob-inventario", "cisp-lisp", "dmvc-activerecord-crud",
+                "dmvc-exception-handling")) {
             JsonNode sample = meta.path(id);
             assertTrue(List.of("basico", "medio", "dificil").contains(sample.path("nivel").asText()), id);
             assertTrue(sample.path("archivos").asInt() > 0, id);

@@ -149,6 +149,8 @@ def house_coverage(ident, files, equivalence):
     totals = {}
     for entry in project["files"]:
         for target, data in entry.get("targets", {}).items():
+            if data.get("status") == "translate_error":
+                continue
             match = SUMMARY.match(data.get("summary") or "")
             if not match:
                 return None, None, None, None

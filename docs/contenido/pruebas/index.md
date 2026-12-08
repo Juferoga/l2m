@@ -13,7 +13,7 @@ Esta es la única página con cifras. El resto de la documentación enlaza aquí
 | Pruebas | API 416, worker 338 (más 39 ignoradas que corren en el job `ignoradas`), front 431 | `progreso.json`, clave `pruebas` |
 | Casos golden | 52 casos por 5 destinos, más 3 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
 | Equivalencia por archivo | 120/120 (24 programas por 5 destinos) | clave `equivalenciaArchivos` |
-| Equivalencia por proyecto | 30/30 (6 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
+| Equivalencia por proyecto | 35/35 (7 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
 | Corpus, archivo suelto | 86,0 % de archivos ok en los 7 repos de siempre; cobertura global de sentencias COBOL 0,839 y Delphi 0,340 (0,177 con el motor 3.2.0); 0 pánicos y 0 timeouts | clave `corpus` |
 | Corpus ampliado (14 repos nuevos) | 86,1 % de archivos ok (877 de 1018; 85,7 % con el motor 3.2.0) | clave `corpus`, campo `reposAmpliados` |
 | Corpus, tier de negocio (4 repos Delphi) | 92,5 % de archivos ok (626 de 677); cobertura global 0,258 | clave `corpus` |
@@ -145,7 +145,7 @@ Timeouts de 180 s por compilación y 30 s por ejecución. Como `/work/out` desap
 ```bash
 make equivalence                 # 24 programas por 5 destinos
 make equivalence ONLY=DESAFIO    # un programa
-make equivalence-projects        # cooperativa-cobol, facturacion-delphi, transferencias-cobol, despacho-cobol, calculo-cobol y contador-cobol
+make equivalence-projects        # cooperativa-cobol, facturacion-delphi, cuentas-delphi, transferencias-cobol, despacho-cobol, calculo-cobol y contador-cobol
 make -C tools/equivalence shell  # bash dentro del sandbox
 ```
 
@@ -183,6 +183,7 @@ Después vinieron Rust como destino, `GRANDES.cbl` (montos de 17 dígitos), `TRU
 | 3.1.0 | 115/115 | 25/25 | Archivos `LINE SEQUENTIAL`, `NUMVAL`/`TEST-NUMVAL`, nivel 88 con subíndice, `VALUE` en `OCCURS` y choque de nombres en Go (`calculo-cobol`) |
 | 3.2.0 | 120/120 | 25/25 | Grupos completos, `REDEFINES`, `GO TO` en sección, `ACCEPT`, registro fijo y `objfpc` (`GRUPOS.cbl`) |
 | 3.3.0 | 120/120 | 25/25 | Delphi: tipos opacos, herencia, métodos de clase, sobrecarga, RTL, records, arreglos dinámicos y excepciones; COBOL: enteros de más de 15 dígitos en Node e `INITIALIZE` con `OCCURS`. Sin programas nuevos en el arnés: cada construcción tiene su prueba de equivalencia en `worker/tests/` |
+| 3.3.1 | 120/120 | 35/35 | Proyecto Delphi con clase base, dos subclases y métodos virtuales (`cuentas-delphi`) |
 
 ### Decimales
 

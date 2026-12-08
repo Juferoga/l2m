@@ -7,56 +7,77 @@ pub struct ProjectSample {
     pub files: &'static [(&'static str, &'static str)],
 }
 
+macro_rules! sample_files {
+    ($id:literal: $($path:literal),+ $(,)?) => {
+        &[$(($path, include_str!(concat!("project_samples/", $id, "/", $path)))),+]
+    };
+}
+
 pub const PROJECT_SAMPLES: &[ProjectSample] = &[
     ProjectSample {
         id: "cooperativa-cobol",
         source_language: "cobol",
         title: "Cooperativa ficticia: 4 programas COBOL con CALL USING y 2 copybooks",
-        files: &[
-            (
-                "ALTASOC.cbl",
-                include_str!("project_samples/cooperativa-cobol/ALTASOC.cbl"),
-            ),
-            (
-                "CALCINT.cbl",
-                include_str!("project_samples/cooperativa-cobol/CALCINT.cbl"),
-            ),
-            (
-                "CIERRE.cbl",
-                include_str!("project_samples/cooperativa-cobol/CIERRE.cbl"),
-            ),
-            (
-                "COOPMAIN.cbl",
-                include_str!("project_samples/cooperativa-cobol/COOPMAIN.cbl"),
-            ),
-            (
-                "copy/PARAMS.cpy",
-                include_str!("project_samples/cooperativa-cobol/copy/PARAMS.cpy"),
-            ),
-            (
-                "copy/SOCIO.cpy",
-                include_str!("project_samples/cooperativa-cobol/copy/SOCIO.cpy"),
-            ),
-        ],
+        files: sample_files!("cooperativa-cobol":
+            "ALTASOC.cbl",
+            "CALCINT.cbl",
+            "CIERRE.cbl",
+            "COOPMAIN.cbl",
+            "copy/PARAMS.cpy",
+            "copy/SOCIO.cpy",
+        ),
     },
     ProjectSample {
         id: "facturacion-delphi",
         source_language: "delphi",
         title: "Facturación ficticia: programa Delphi con dos units (uses)",
-        files: &[
-            (
-                "descuentos.pas",
-                include_str!("project_samples/facturacion-delphi/descuentos.pas"),
-            ),
-            (
-                "facturacion.pas",
-                include_str!("project_samples/facturacion-delphi/facturacion.pas"),
-            ),
-            (
-                "impuestos.pas",
-                include_str!("project_samples/facturacion-delphi/impuestos.pas"),
-            ),
-        ],
+        files: sample_files!("facturacion-delphi":
+            "descuentos.pas",
+            "facturacion.pas",
+            "impuestos.pas",
+        ),
+    },
+    ProjectSample {
+        id: "cuentas-delphi",
+        source_language: "delphi",
+        title: "Banco ficticio: cuentas Delphi con clase base, dos subclases y métodos virtuales",
+        files: sample_files!("cuentas-delphi": "banco.pas", "informes.pas", "tarifas.pas"),
+    },
+    ProjectSample {
+        id: "transferencias-cobol",
+        source_language: "cobol",
+        title: "Transferencias ficticias: COBOL con COPY REPLACING, pseudo-texto y LEADING",
+        files: sample_files!("transferencias-cobol":
+            "APLICAR.cbl",
+            "TRANSFER.cbl",
+            "copy/CUENTA.cpy",
+            "copy/MOSTRAR.cpy",
+            "copy/MOVTO.cpy",
+            "copy/TASA.cpy",
+        ),
+    },
+    ProjectSample {
+        id: "despacho-cobol",
+        source_language: "cobol",
+        title: "Despacho de operaciones: COBOL con CALL dinámico por literal y por tabla",
+        files: sample_files!("despacho-cobol":
+            "DESPACHO.cbl",
+            "DOBLAR.cbl",
+            "RESTAR.cbl",
+            "SUMAR.cbl",
+            "copy/OPERANDOS.cpy",
+        ),
+    },
+    ProjectSample {
+        id: "calculo-cobol",
+        source_language: "cobol",
+        title: "Cálculo de intereses y descuentos: COBOL con un grupo 01 que se llama como su copybook",
+        files: sample_files!("calculo-cobol":
+            "CALCULAR.cbl",
+            "DESCUENTO.cbl",
+            "INTERES.cbl",
+            "copy/CALCULO.cpy",
+        ),
     },
 ];
 

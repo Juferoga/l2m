@@ -68,6 +68,42 @@
       "project": "samples/articles_crud_server",
       "id": "dmvc-articles-crud",
       "titulo": "DelphiMVCFramework: servidor REST CRUD de artículos (10 units)"
+    },
+    {
+      "repo": "cash-account-cobol",
+      "project": "cobol",
+      "id": "ibm-cash-account",
+      "titulo": "IBM Stock Trader: cuenta en efectivo con CICS y DB2 (programa y dos copybooks)"
+    },
+    {
+      "repo": "core-banking-system",
+      "project": "all",
+      "id": "core-banking-cobol",
+      "titulo": "Core banking en COBOL: menú, alta de cuentas, transacciones y reporte"
+    },
+    {
+      "repo": "cob-simpleinventory",
+      "project": "all",
+      "id": "cob-inventario",
+      "titulo": "Inventario simple en COBOL con archivo indexado (un programa)"
+    },
+    {
+      "repo": "cisp",
+      "project": "all",
+      "id": "cisp-lisp",
+      "titulo": "Cisp: intérprete de Lisp escrito en COBOL (6 programas)"
+    },
+    {
+      "repo": "delphimvcframework",
+      "project": "samples/activerecord_restful_crud",
+      "id": "dmvc-activerecord-crud",
+      "titulo": "DelphiMVCFramework: CRUD REST con ActiveRecord (entidades y procesadores)"
+    },
+    {
+      "repo": "delphimvcframework",
+      "project": "samples/custom_exception_handling",
+      "id": "dmvc-exception-handling",
+      "titulo": "DelphiMVCFramework: manejo de excepciones a la medida (3 archivos)"
     }
   ],
   "repos": [
