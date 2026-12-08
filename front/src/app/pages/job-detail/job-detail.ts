@@ -8,7 +8,7 @@ import { RouterLink } from '@angular/router';
 import { Analytics } from '../../core/analytics';
 import { Api } from '../../core/api';
 import { describeError } from '../../core/errors';
-import { PHASES, isTerminal, languageLabel, phaseLabel, statusLabel } from '../../core/models';
+import { PHASES, isTerminal, languageLabel, ownerLabel, phaseLabel, statusLabel } from '../../core/models';
 import { poll } from '../../core/polling';
 import { CodeEditor } from '../../shared/code-editor';
 import { type TraceSource, injectRuleHref, injectTraceTrack } from '../../shared/editor-trace';
@@ -59,6 +59,7 @@ export class JobDetail {
   protected readonly sourceHost = viewChild('sourceEditor', { read: ElementRef<HTMLElement> });
   protected readonly label = languageLabel;
   protected readonly statusLabel = statusLabel;
+  protected readonly ownerLabel = ownerLabel;
   protected readonly phaseLabel = phaseLabel;
   protected readonly formatDate = formatDate;
   protected readonly formatMs = formatMs;

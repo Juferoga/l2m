@@ -1,10 +1,12 @@
 package pro.juferoga.migrador.http;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -29,10 +31,15 @@ import pro.juferoga.migrador.model.ProjectDownload;
 import pro.juferoga.migrador.model.ProjectJob;
 import pro.juferoga.migrador.model.RateLimitDecision;
 import pro.juferoga.migrador.model.Submission;
+import pro.juferoga.migrador.repository.H2Database;
+import pro.juferoga.migrador.repository.JourneyRepository;
 import pro.juferoga.migrador.repository.UserRepository;
+import pro.juferoga.migrador.service.JourneyLimiter;
 import pro.juferoga.migrador.service.MigrationService;
 import pro.juferoga.migrador.service.ProjectService;
+import pro.juferoga.migrador.service.Owners;
 import pro.juferoga.migrador.service.RateLimiter;
+import pro.juferoga.migrador.service.RevealLimiter;
 
 @QuarkusTest
 class AuthHttpTest {
@@ -46,6 +53,8 @@ class AuthHttpTest {
             + "\r\n\r\nnomina\r\n--" + BOUNDARY + "--\r\n";
     private static final AtomicInteger SEQUENCE = new AtomicInteger();
     private static final InMemoryUsers users = new InMemoryUsers();
+    private static final String TOUR_BODY = "{\"version\":1,\"events\":[{\"step\":0,\"action\":\"started\"},"
+            + "{\"step\":2,\"action\":\"step\"},{\"step\":4,\"action\":\"completed\"}]}";
 
     @TestHTTPResource("/")
     URL base;
@@ -53,6 +62,8 @@ class AuthHttpTest {
     private final HttpClient client = HttpClient.newHttpClient();
     private MigrationService migrations;
     private ProjectService projects;
+    private JourneyLimiter journeyLimiter;
+    private RevealLimiter revealLimiter;
 
     @BeforeEach
     void setUp() {
@@ -60,6 +71,10 @@ class AuthHttpTest {
         projects = mock(ProjectService.class);
         RateLimiter limiter = mock(RateLimiter.class);
         when(limiter.tryAcquire(anyString())).thenReturn(RateLimitDecision.allow());
+        journeyLimiter = mock(JourneyLimiter.class);
+        when(journeyLimiter.tryAcquire(anyString())).thenReturn(RateLimitDecision.allow());
+        revealLimiter = mock(RevealLimiter.class);
+        when(revealLimiter.tryAcquire(anyString())).thenReturn(RateLimitDecision.allow());
         Job job = new Job(JOB, null, null, null, null, "queued", null, null, null, null, null, null, false, null);
         ProjectJob project = new ProjectJob(PROJECT, null, null, null, null, "queued", null, null, null, null, null,
                 false, null);
@@ -67,18 +82,23 @@ class AuthHttpTest {
         when(projects.submit(any(), anyString(), any())).thenReturn(new Submission<>(project, false));
         when(migrations.list(any(), any(), any(), anyString())).thenReturn(new Page<>(List.of(), 0));
         when(projects.list(any(), any(), any(), anyString())).thenReturn(new Page<>(List.of(), 0));
-        when(migrations.listAllOwners(any(), any(), any())).thenReturn(new Page<>(List.of(job.withOwner("x@y.test")), 9));
-        when(projects.listAllOwners(any(), any(), any())).thenReturn(new Page<>(List.of(), 4));
+        when(migrations.listAllOwners(any(), any(), any(), anyString())).thenReturn(new Page<>(
+                List.of(job.withOwner("equis@ye.test").withOwnerName("Equis").seenBy("otra@ye.test")), 9));
+        when(projects.listAllOwners(any(), any(), any(), anyString())).thenReturn(new Page<>(List.of(), 4));
         when(migrations.detail(eq(JOB), anyString())).thenReturn(new CachedBody("{\"id\":\"mine\"}", "\"e1\"", true));
-        when(migrations.detailAnyOwner(JOB)).thenReturn(new CachedBody("{\"id\":\"all\"}", "\"e2\"", true));
+        when(migrations.detailAnyOwner(eq(JOB), anyString())).thenReturn(new CachedBody("{\"id\":\"all\"}", "\"e2\"", true));
         when(projects.detail(eq(PROJECT), anyString())).thenReturn(new CachedBody("{\"id\":\"mine\"}", "\"e3\"", true));
-        when(projects.detailAnyOwner(PROJECT)).thenReturn(new CachedBody("{\"id\":\"all\"}", "\"e4\"", true));
+        when(projects.detailAnyOwner(eq(PROJECT), anyString())).thenReturn(new CachedBody("{\"id\":\"all\"}", "\"e4\"", true));
         when(projects.downloadAnyOwner(PROJECT)).thenReturn(new ProjectDownload("p.zip", new byte[] {1}));
         when(projects.download(eq(PROJECT), anyString())).thenReturn(new ProjectDownload("p.zip", new byte[] {2}));
         QuarkusMock.installMockForType(migrations, MigrationService.class);
         QuarkusMock.installMockForType(projects, ProjectService.class);
         QuarkusMock.installMockForType(limiter, RateLimiter.class);
         QuarkusMock.installMockForType(users, UserRepository.class);
+        QuarkusMock.installMockForType(journeyLimiter, JourneyLimiter.class);
+        QuarkusMock.installMockForType(revealLimiter, RevealLimiter.class);
+        QuarkusMock.installMockForType(new JourneyRepository(H2Database.create().dataSource()),
+                JourneyRepository.class);
     }
 
     private static String fresh(String name) {
@@ -104,7 +124,10 @@ class AuthHttpTest {
         assertTrue(users.find(email.toLowerCase()).isPresent());
 
         HttpResponse<String> anonymous = get(null, "/api/me");
-        assertEquals("{\"user\":\"anonymous\",\"role\":\"migrador\",\"authenticated\":false}", anonymous.body());
+        assertEquals("{\"user\":\"anonymous\",\"role\":\"migrador\",\"authenticated\":false,"
+                + "\"revealEmails\":false,\"journeys\":{\"tour\":null}}", anonymous.body());
+        assertTrue(me.body().contains("\"revealEmails\":false,\"journeys\":{\"tour\":null}"), me.body());
+        assertTrue(get(ADMIN, "/api/me").body().contains("\"revealEmails\":true"));
         assertTrue(get(ADMIN, "/api/me").body().contains("\"role\":\"admin\""));
     }
 
@@ -137,7 +160,9 @@ class AuthHttpTest {
         }
         HttpResponse<String> list = get(auditor, "/api/migrations?scope=all");
         assertEquals("9", list.headers().firstValue("X-Total-Count").orElse(""));
-        assertTrue(list.body().contains("\"owner\":\"x@y.test\""), list.body());
+        assertTrue(list.body().contains("\"owner\":\"eq•••@y•••.test\",\"ownerName\":\"Equis\",\"ownerSelf\":false"),
+                list.body());
+        verify(migrations, atLeastOnce()).listAllOwners(any(), any(), any(), eq(auditor));
         HttpResponse<String> detail = get(auditor, "/api/migrations/" + JOB + "?scope=all");
         assertEquals("{\"id\":\"all\"}", detail.body());
         assertEquals("private, no-cache", detail.headers().firstValue("Cache-Control").orElse(""));
@@ -165,11 +190,17 @@ class AuthHttpTest {
         assertEquals(200, list.statusCode(), list.body());
         assertEquals("1", list.headers().firstValue("X-Total-Count").orElse(""));
         assertEquals("private, no-store", list.headers().firstValue("Cache-Control").orElse(""));
-        assertTrue(list.body().contains("\"email\":\"" + migrador + "\""), list.body());
+        assertTrue(list.body().contains("\"id\":\"" + idOf(migrador) + "\",\"email\":\"mi•••@ej•••.test\""),
+                list.body());
+        assertTrue(list.body().contains("\"self\":false"), list.body());
+        assertTrue(list.body().contains("\"tour\":null"), list.body());
+        assertTrue(list.body().contains("\"activity\":{\"migrations\":0"), list.body());
+        assertFalse(list.body().contains(migrador), list.body());
         assertTrue(list.body().contains("\"pinned\":false"), list.body());
         assertTrue(list.body().contains("\"createdAt\""), list.body());
         HttpResponse<String> admins = get(ADMIN, "/api/users?q=raiz");
         assertTrue(admins.body().contains("\"pinned\":true"), admins.body());
+        assertTrue(admins.body().contains("\"self\":true"), admins.body());
     }
 
     @Test
@@ -199,6 +230,94 @@ class AuthHttpTest {
         assertEquals(400, send(ADMIN, HttpRequest.newBuilder(uri("/api/users/" + email + "/role"))
                 .header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString("{\"role\":\"auditor\",\"extra\":1}"))).statusCode());
+    }
+
+    @Test
+    void rolesChangeByPublicIdAndStillByEmail() throws Exception {
+        String email = fresh("rita");
+        get(email, "/api/me");
+        HttpResponse<String> byId = setRole(ADMIN, idOf(email), "auditor");
+        assertEquals(200, byId.statusCode(), byId.body());
+        assertTrue(byId.body().contains("\"id\":\"" + idOf(email) + "\""), byId.body());
+        assertTrue(byId.body().contains("\"role\":\"auditor\""), byId.body());
+        assertEquals(200, setRole(ADMIN, email, "migrador").statusCode());
+        assertEquals(404, setRole(ADMIN, "00000000-0000-0000-0000-000000000000", "auditor").statusCode());
+    }
+
+    @Test
+    void onlyThePinnedAdminRevealsEmailsAndWithinItsQuota() throws Exception {
+        String email = fresh("vera");
+        String admin = fresh("jefa");
+        get(email, "/api/me");
+        get(admin, "/api/me");
+        assertEquals(200, setRole(ADMIN, admin, "admin").statusCode());
+        assertTrue(get(admin, "/api/me").body().contains("\"revealEmails\":false"));
+
+        assertEquals(403, reveal(email, idOf(email)).statusCode());
+        HttpResponse<String> notPinned = reveal(admin, idOf(email));
+        assertEquals(403, notPinned.statusCode());
+        assertTrue(notPinned.body().contains("\"error\":\"reveal_forbidden\""), notPinned.body());
+        assertEquals(0, get(admin, "/api/users?q=" + email).headers().firstValue("X-Total-Count").map(Integer::parseInt)
+                .orElse(-1));
+
+        HttpResponse<String> revealed = reveal(ADMIN, idOf(email));
+        assertEquals(200, revealed.statusCode(), revealed.body());
+        assertEquals("{\"id\":\"" + idOf(email) + "\",\"email\":\"" + email + "\"}", revealed.body());
+        assertEquals("private, no-store", revealed.headers().firstValue("Cache-Control").orElse(""));
+        assertTrue(users.reveals().contains(ADMIN + ">" + idOf(email)));
+        assertEquals(404, reveal(ADMIN, "00000000-0000-0000-0000-000000000000").statusCode());
+
+        when(revealLimiter.tryAcquire(anyString())).thenReturn(RateLimitDecision.reject(60));
+        HttpResponse<String> limited = reveal(ADMIN, idOf(email));
+        assertEquals(429, limited.statusCode());
+        assertEquals("60", limited.headers().firstValue("Retry-After").orElse(""));
+        verify(revealLimiter, atLeastOnce()).tryAcquire("owner:" + Owners.tag(ADMIN));
+    }
+
+    @Test
+    void theTourIsRecordedPerUserAndSummarizedForAdmins() throws Exception {
+        String email = fresh("teo");
+        assertEquals(401, postEvents(null, "principal", TOUR_BODY).statusCode());
+        assertEquals(404, postEvents(email, "otro", TOUR_BODY).statusCode());
+        HttpResponse<String> invalid = postEvents(email, "principal",
+                "{\"version\":1,\"events\":[{\"step\":51,\"action\":\"step\"}]}");
+        assertEquals(400, invalid.statusCode());
+        assertTrue(invalid.body().contains("\"error\":\"validation_error\""), invalid.body());
+        assertTrue(invalid.body().contains("events[0].step: debe ser menor que o igual a 50"), invalid.body());
+        for (String body : List.of("{\"version\":1,\"events\":[]}", "{\"version\":0,\"events\":[{\"step\":0,"
+                + "\"action\":\"started\"}]}", "{\"version\":1,\"events\":[{\"step\":0,\"action\":\"visto\"}]}")) {
+            assertEquals(400, postEvents(email, "principal", body).statusCode(), body);
+        }
+
+        assertEquals(204, postEvents(email, "principal", TOUR_BODY).statusCode());
+        assertTrue(get(email, "/api/me").body().contains("\"journeys\":{\"tour\":{\"key\":\"principal\","
+                + "\"version\":1,\"status\":\"completed\",\"step\":4}}"));
+        verify(journeyLimiter, atLeastOnce()).tryAcquire("owner:" + Owners.tag(email.toLowerCase()));
+
+        assertEquals(403, get(email, "/api/journeys/tour/principal/summary").statusCode());
+        HttpResponse<String> summary = get(ADMIN, "/api/journeys/tour/principal/summary");
+        assertEquals(200, summary.statusCode(), summary.body());
+        assertEquals("private, no-store", summary.headers().firstValue("Cache-Control").orElse(""));
+        assertTrue(summary.body().startsWith("{\"key\":\"principal\",\"version\":1,"), summary.body());
+        assertTrue(summary.body().contains("\"completed\":1"), summary.body());
+        assertEquals(404, get(ADMIN, "/api/journeys/tour/otro/summary").statusCode());
+
+        when(journeyLimiter.tryAcquire(anyString())).thenReturn(RateLimitDecision.reject(3));
+        assertEquals(429, postEvents(email, "principal", TOUR_BODY).statusCode());
+    }
+
+    private String idOf(String email) {
+        return users.find(email.toLowerCase()).orElseThrow().publicId();
+    }
+
+    private HttpResponse<String> reveal(String who, String id) throws Exception {
+        return send(who, HttpRequest.newBuilder(uri("/api/users/" + id + "/reveal"))
+                .POST(HttpRequest.BodyPublishers.noBody()));
+    }
+
+    private HttpResponse<String> postEvents(String who, String key, String body) throws Exception {
+        return send(who, HttpRequest.newBuilder(uri("/api/journeys/tour/" + key + "/events"))
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)));
     }
 
     private HttpResponse<String> postMigration(String who) throws Exception {

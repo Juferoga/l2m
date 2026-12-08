@@ -26,6 +26,7 @@ import {
   statusLabel,
 } from '../../core/models';
 import { pollJob } from '../../core/polling';
+import { RunState } from '../../core/run-state';
 import { Telemetry } from '../../core/telemetry';
 import { MAX_CODE_BYTES, MAX_CODE_LINES, codeStats, formatBytes, validateRequest } from '../../core/validation';
 import { CodeEditor } from '../../shared/code-editor';
@@ -130,6 +131,7 @@ export class Migrate {
       this.run?.unsubscribe();
       favicon.set('idle');
     });
+    this.destroyRef.onDestroy(inject(RunState).attach(this.busy, () => this.loadFirstSample(), computed(() => this.sampleList().length > 0)));
     const host: HTMLElement = inject(ElementRef).nativeElement;
     const onDrop = (event: Event) => this.onDrop(event);
     host.addEventListener('drop', onDrop, true);
@@ -155,6 +157,13 @@ export class Migrate {
 
   setSource(value: SourceLanguage): void {
     this.source.set(value);
+  }
+
+  loadFirstSample(): boolean {
+    const sample = this.sampleList().find((item) => item.sourceLanguage === this.source()) ?? this.sampleList()[0];
+    if (!sample || this.busy()) return false;
+    this.loadSample(sample);
+    return true;
   }
 
   loadSample(sample: Sample): void {

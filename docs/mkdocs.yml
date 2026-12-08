@@ -136,6 +136,7 @@ nav:
   - Diseño:
       - Arquitectura: arquitectura.md
       - Motor y reglas: motor.md
+      - Recorrido guiado: recorrido.md
       - Diagramas: diagramas/index.md
   - API:
       - Contrato: contrato.md

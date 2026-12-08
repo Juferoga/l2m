@@ -145,11 +145,11 @@ describe('History', () => {
       fixture.debugElement.query(By.css('.scope')).triggerEventHandler('change', { value: 'all' });
       fixture.detectChanges();
       expect(fixture.componentInstance.pageIndex()).toBe(0);
-      http.expectOne('/api/migrations?limit=20&offset=0&scope=all').flush([{ ...newer, owner: 'ana@ejemplo.test' }, { ...older, owner: 'luis@ejemplo.test' }], { headers: { 'X-Total-Count': '2' } });
+      http.expectOne('/api/migrations?limit=20&offset=0&scope=all').flush([{ ...newer, owner: 'an•••@ej•••.test', ownerName: 'Ana Pérez', ownerSelf: false }, { ...older, owner: 'lu•••@ej•••.test', ownerSelf: false }], { headers: { 'X-Total-Count': '2' } });
       await fixture.whenStable();
       fixture.detectChanges();
       expect(element.querySelector('th.mat-column-owner')?.textContent).toContain('Dueño');
-      expect([...element.querySelectorAll('td.mat-column-owner')].map((cell) => cell.textContent?.trim())).toEqual(['ana@ejemplo.test', 'luis@ejemplo.test']);
+      expect([...element.querySelectorAll('td.mat-column-owner')].map((cell) => cell.textContent?.trim())).toEqual(['Ana Pérez', 'lu•••@ej•••.test']);
 
       fixture.debugElement.query(By.css('.status-filter')).triggerEventHandler('change', { value: 'failed' });
       fixture.detectChanges();

@@ -42,7 +42,7 @@
         </ng-container>
         <ng-container matColumnDef="owner">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Dueño</th>
-          <td mat-cell *matCellDef="let job" class="owner" [title]="job.owner ?? ''">{{ job.owner ?? '—' }}</td>
+          <td mat-cell *matCellDef="let job" class="owner" [title]="ownerLabel(job)">{{ ownerLabel(job) }}</td>
         </ng-container>
         <ng-container matColumnDef="createdAt">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Fecha</th>

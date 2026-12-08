@@ -2481,6 +2481,88 @@
         "Bajar el umbral del 80 %"
       ],
       "razon": "Quedaba en 78,9 %; con 14 pruebas nuevas subió a 97 % sin tocar código de producción"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Dónde vive el recorrido guiado y la medición de impacto",
+      "eleccion": "Un módulo aislado dentro del API existente, con sus tablas en la misma base",
+      "alternativas": [
+        "Función serverless (AWS Lambda, Cloud Functions o Cloud Run)"
+      ],
+      "razon": "La identidad ya llega en la sesión de oauth2-proxy, el impacto necesita JOIN con app_user y los jobs en la misma base, y el estado viaja en /api/me sin otra llamada. Reutiliza el CD firmado (cosign y SLSA), el rollback con Flyway y la observabilidad; con el volumen actual una función solo suma piezas y superficie de ataque. Se separa si los eventos llegan a miles por minuto o si otros productos usan el mismo motor"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Datos del recorrido sin correo",
+      "eleccion": "Dos capas: estado por usuario en user_journey, solo para no repetirlo, y eventos del embudo en journey_event sin correo (paso, acción, rol, versión y hora truncada)",
+      "alternativas": [
+        "Una sola tabla de eventos con el correo"
+      ],
+      "razon": "El embudo no necesita saber quién; con la hora truncada un evento no se cruza con el estado de un usuario. El impacto se calcula con JOIN dentro de la base y solo sale como cifras agregadas. En /privacidad se dice \"sin tu correo\", no \"anónimo\""
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Correos en la administración de usuarios",
+      "eleccion": "El API manda el correo ofuscado y solo lo revela a un admin fijado en ADMIN_EMAILS, con cada revelado auditado en email_reveal y en el log",
+      "alternativas": [
+        "Ofuscarlo en el front"
+      ],
+      "razon": "Ofuscado en el front, el correo completo sigue en la respuesta y se ve en DevTools"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Dueño de los jobs con scope=all",
+      "eleccion": "owner ofuscado para todos, incluido el propio, más ownerName y ownerSelf; el detalle con scope=all deja de cachearse en Valkey",
+      "alternativas": [
+        "Seguir mandando el correo en claro a auditores y admins"
+      ],
+      "razon": "Ofuscar solo la lista de usuarios no sirve si el historial muestra los mismos correos; ownerSelf depende de quien mira y no cabe en una caché compartida"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Migración V11",
+      "eleccion": "Solo aditiva: tablas nuevas, public_id NULL con relleno e índices; nada de DROP, RENAME ni cambio de clave primaria",
+      "alternativas": [
+        "Cambiar la clave primaria de app_user a un id"
+      ],
+      "razon": "Producción tiene datos y el CD revierte la imagen sin tocar la base: la 1.2.x debe seguir insertando usuarios contra el esquema nuevo"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Valores de kind, status y action en V11",
+      "eleccion": "Sin CHECK en la base; los valida el API con enums",
+      "alternativas": [
+        "CHECK con la lista cerrada de valores"
+      ],
+      "razon": "La encuesta necesitará estados nuevos (answered, dismissed, snoozed); con CHECK cada uno sería una migración que cambia una restricción"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Encuestas dentro de la app",
+      "eleccion": "Para después: primero CES; NPS y PMF quedan diseñados pero apagados hasta que haya usuarios con antigüedad",
+      "alternativas": [
+        "Lanzar las tres junto con el recorrido"
+      ],
+      "razon": "Con pocos usuarios recientes NPS y PMF no dicen nada. Las respuestas nunca se muestran por usuario, solo agregadas"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Recorrido no invasivo",
+      "eleccion": "Una sola vez por usuario, Esc o Saltar en cualquier paso, sin modal opaco, nunca a mitad de una migración y sin arranque automático en pantallas de 900 px o menos",
+      "alternativas": [
+        "Recorrido obligatorio al primer ingreso"
+      ],
+      "razon": "Un recorrido que estorba se salta sin leer y mide rechazo, no ayuda; se puede repetir desde el botón de ayuda del sidebar"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Recorrido y \"No medirme\"",
+      "eleccion": "Con \"No medirme\", Do Not Track o GPC se guarda solo el estado del recorrido; los eventos del embudo y la métrica se apagan (measure: false)",
+      "alternativas": [
+        "Registrar los eventos siempre, como la telemetría técnica",
+        "Apagar también el estado"
+      ],
+      "razon": "El estado es funcional (no repetir el recorrido); el conteo por paso es medición de uso y debe respetar la misma elección que GoatCounter"
     }
   ]
 }

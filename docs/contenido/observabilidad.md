@@ -176,12 +176,12 @@ El consumo se ve en Administration, Cost management, Usage, o con la fuente `gra
 
 | Dónde | Qué había | Qué hace Alloy |
 | --- | --- | --- |
-| Logs del API, `UserDirectory` | `audit user_registered user=email:<hash>` y `role_changed actor=email:<hash> user=email:<hash>`; el API ya no escribe el correo (ver [Seguridad](seguridad.md#r13-telemetría-hacia-grafana-cloud)) | Cualquier correo que se cuele, también con `%40`, pasa a `[email]` |
+| Logs del API, `UserDirectory` | `audit user_registered user=email:<hash>`, `role_changed actor=email:<hash> user=email:<hash>` y `email_revealed actor=email:<hash> user=email:<hash>`; el API ya no escribe el correo (ver [Seguridad](seguridad.md#r13-telemetría-hacia-grafana-cloud)) | Cualquier correo que se cuele, también con `%40`, pasa a `[email]` |
 | Logs del API, errores de Redis o MySQL | URLs con `://:clave@host` | `://[credenciales]@` |
 | Cualquier log | `Bearer …`, `token=`, `password=`, `secret=`, `api_key=`, tokens `glc_` | `[token]` o `[secreto]` |
 | Logs del worker, "traducción fallida" y "proyecto fallido" | `error` puede citar identificadores del código migrado | `"error":"[redactado]"` |
 | Logs de acceso de Caddy | IP del cliente, query de la URL, cookies y `Authorization` | Caddy los filtra antes de escribir: IP a /24 o /48, ruta sin query, sin cabeceras de sesión ([detalle](#registro-de-accesos-de-caddy)) |
-| Trazas del API | `url.path` de `PUT /api/users/{email}/role` con el correo; `client.address`, `user_agent.original`, `url.query` | Enmascara correos; borra IP, agente, query, `enduser.id`, `host.name` y `process.command_args` |
+| Trazas del API | `url.path` de `PUT /api/users/{email}/role` con el correo, hasta la 1.2.x (desde V11 la ruta lleva el `public_id`, aunque un front 1.2.x todavía puede mandar el correo durante esta versión); `client.address`, `user_agent.original`, `url.query` | Enmascara correos; borra IP, agente, query, `enduser.id`, `host.name` y `process.command_args` |
 | Trazas del worker | `status.message` repite el mensaje del motor | `[redactado]` |
 | Métricas | Rutas con plantilla, listas cerradas | Nada que limpiar |
 

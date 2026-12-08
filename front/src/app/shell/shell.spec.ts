@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signInAs } from '../core/testing';
+import { Tour } from '../core/tour';
 import { Shell } from './shell';
 
 describe('Shell', () => {
@@ -45,6 +46,19 @@ describe('Shell', () => {
     const { element, nav } = await render();
     expect(nav).toEqual(['Historial', 'Reglas', 'Métricas']);
     expect(element.querySelector('.role')?.textContent?.trim()).toBe('Auditor (solo lectura)');
+  });
+
+  it('offers the guided tour again from the footer and marks the menu anchors', async () => {
+    await signInAs('auditor', 'carolina@ejemplo.test', undefined, { journeys: { tour: { key: 'principal', version: 1, status: 'completed', step: 4 } } });
+    const { element } = await render();
+    expect([...element.querySelectorAll('[data-tour]')].map((item) => item.getAttribute('data-tour'))).toEqual(['historial', 'reglas', 'metricas', 'ayuda']);
+    const help = element.querySelector<HTMLButtonElement>('button.help')!;
+    expect(help.getAttribute('aria-label')).toBe('Ver recorrido');
+    help.click();
+    const tour = TestBed.inject(Tour);
+    await vi.waitFor(() => expect(tour.mode()).toBe('replay'));
+    tour.skip();
+    expect(tour.active()).toBe(false);
   });
 
   it('shows a friendly state when the API is down', async () => {

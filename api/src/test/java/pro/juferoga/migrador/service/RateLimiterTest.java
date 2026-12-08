@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
+import pro.juferoga.migrador.config.MigradorConfig;
 import pro.juferoga.migrador.model.RateLimitDecision;
 
 class RateLimiterTest {
@@ -34,6 +35,21 @@ class RateLimiterTest {
         RateLimitDecision rejected = limiter.tryAcquire("10.0.0.1");
         assertFalse(rejected.allowed());
         assertEquals(2, rejected.retryAfterSeconds());
+    }
+
+    @Test
+    void scopedLimitersUseTheirOwnWindow() {
+        MigradorConfig config = mock(MigradorConfig.class);
+        when(config.revealRateLimitPerHour()).thenReturn(2);
+        when(config.journeyRateLimitPerMinute()).thenReturn(1);
+        when(config.rateLimitMaxClients()).thenReturn(10);
+        RevealLimiter reveals = new RevealLimiter(config, clock, null, new SimpleMeterRegistry());
+        assertTrue(reveals.tryAcquire("owner:a").allowed());
+        assertTrue(reveals.tryAcquire("owner:a").allowed());
+        assertEquals(1800, reveals.tryAcquire("owner:a").retryAfterSeconds());
+        JourneyLimiter journeys = new JourneyLimiter(config, clock, null, new SimpleMeterRegistry());
+        assertTrue(journeys.tryAcquire("owner:a").allowed());
+        assertEquals(60, journeys.tryAcquire("owner:a").retryAfterSeconds());
     }
 
     @Test

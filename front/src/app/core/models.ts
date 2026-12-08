@@ -86,6 +86,8 @@ export interface Job {
   cacheHit: boolean;
   events?: JobEvent[];
   owner?: string;
+  ownerName?: string;
+  ownerSelf?: boolean;
 }
 
 export interface ProjectFile {
@@ -179,6 +181,8 @@ export interface ProjectJob {
   cacheHit: boolean;
   events?: JobEvent[];
   owner?: string;
+  ownerName?: string;
+  ownerSelf?: boolean;
 }
 
 export interface ProjectRequest {
@@ -212,13 +216,68 @@ export const SOURCE_EXTENSIONS: Readonly<Record<SourceLanguage, readonly string[
   delphi: ['.pas', '.dpr', '.inc'],
 };
 
+export type JourneyStatus = 'started' | 'completed' | 'skipped';
+export type JourneyAction = 'started' | 'step' | 'completed' | 'skipped' | 'replayed';
+export type ActivationGroup = JourneyStatus | 'none';
+
+export interface JourneyState {
+  key: string;
+  version: number;
+  status: JourneyStatus;
+  step: number;
+}
+
+export interface JourneyEvent {
+  step: number;
+  action: JourneyAction;
+}
+
+export interface JourneyEvents {
+  version: number;
+  events: JourneyEvent[];
+  measure?: false;
+}
+
+export interface UserActivity {
+  migrations: number;
+  projects: number;
+  failed: number;
+  lastActivityAt: string | null;
+}
+
+export interface UserTour {
+  status: JourneyStatus;
+  step: number;
+  version: number;
+}
+
 export interface User {
+  id: string;
   email: string;
   role: Role;
   displayName?: string;
   createdAt: string;
   lastSeenAt?: string;
   pinned: boolean;
+  self?: boolean;
+  activity?: UserActivity;
+  tour?: UserTour | null;
+}
+
+export interface RevealedEmail {
+  id: string;
+  email: string;
+}
+
+export interface TourSummary {
+  key: string;
+  version: number;
+  users: number;
+  started: number;
+  completed: number;
+  skipped: number;
+  steps: { step: number; reached: number }[];
+  activation: { group: ActivationGroup; users: number; withSuccess: number }[];
 }
 
 export interface ErrorResponse {
@@ -345,6 +404,11 @@ export function blockingSummary(count: number): string {
   return count === 1
     ? 'La migración tiene 1 pendiente bloqueante: el código generado no se comporta igual al original.'
     : `La migración tiene ${count} pendientes bloqueantes: el código generado no se comporta igual al original.`;
+}
+
+export function ownerLabel(item: { owner?: string; ownerName?: string; ownerSelf?: boolean }): string {
+  if (item.ownerSelf) return 'tú';
+  return item.ownerName || item.owner || '—';
 }
 
 export function statusLabel(value: string): string {

@@ -136,6 +136,7 @@ nav {
 }
 
 .link:focus-visible,
+.help:focus-visible,
 .out:focus-visible,
 .toggle:focus-visible {
   outline: 2px solid #ffffff;
@@ -155,12 +156,13 @@ nav {
 
 .user {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 32px;
+  grid-template-columns: 32px minmax(0, 1fr) 32px 32px;
   gap: 10px;
   align-items: center;
 }
 
 .toggle,
+.help,
 .out {
   display: flex;
   align-items: center;
@@ -175,11 +177,13 @@ nav {
 }
 
 .toggle:hover,
+.help:hover,
 .out:hover {
   color: #ffffff;
 }
 
 .toggle mat-icon,
+.help mat-icon,
 .out mat-icon {
   width: 20px;
   height: 20px;
@@ -331,7 +335,7 @@ main {
   }
 
   .user {
-    grid-template-columns: 32px 32px;
+    grid-template-columns: 32px 32px 32px;
   }
 }
 

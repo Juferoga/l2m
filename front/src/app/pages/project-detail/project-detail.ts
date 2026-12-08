@@ -12,7 +12,7 @@ import { Analytics } from '../../core/analytics';
 import { Api, newIdempotencyKey } from '../../core/api';
 import { Auth } from '../../core/auth';
 import { type UiError, describeError } from '../../core/errors';
-import { type ProjectFileReport, SOURCE_EXTENSIONS, TARGET_LANGUAGES, type TargetLanguage, blockingCount, blockingSummary, isTerminal, languageLabel, phaseLabel, statusLabel } from '../../core/models';
+import { type ProjectFileReport, SOURCE_EXTENSIONS, TARGET_LANGUAGES, type TargetLanguage, blockingCount, blockingSummary, isTerminal, languageLabel, ownerLabel, phaseLabel, statusLabel } from '../../core/models';
 import { poll } from '../../core/polling';
 import { DependencyGraph } from '../../shared/dependency-graph';
 import { type FileFocus, FileBrowser } from '../../shared/file-browser';
@@ -84,6 +84,7 @@ export class ProjectDetail {
   protected readonly tabs = PROJECT_TABS;
   protected readonly label = languageLabel;
   protected readonly statusLabel = statusLabel;
+  protected readonly ownerLabel = ownerLabel;
   protected readonly phaseLabel = phaseLabel;
   protected readonly formatDate = formatDate;
   protected readonly formatMs = formatMs;

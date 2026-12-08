@@ -16,8 +16,11 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import pro.juferoga.migrador.model.ErrorResponse;
+import pro.juferoga.migrador.model.Identity;
 import pro.juferoga.migrador.model.Me;
 import pro.juferoga.migrador.service.Identities;
+import pro.juferoga.migrador.service.JourneyService;
+import pro.juferoga.migrador.service.UserDirectory;
 
 @Path("/api/me")
 @Produces(MediaType.APPLICATION_JSON)
@@ -28,14 +31,19 @@ public class MeController {
     static final String PRIVATE_NO_STORE = "private, no-store";
 
     private final Identities identities;
+    private final UserDirectory directory;
+    private final JourneyService journeys;
 
-    public MeController(Identities identities) {
+    public MeController(Identities identities, UserDirectory directory, JourneyService journeys) {
         this.identities = identities;
+        this.directory = directory;
+        this.journeys = journeys;
     }
 
     @GET
     @Operation(summary = "Identidad actual",
-            description = "Correo, rol y nombre que el API tomó del header Remote-User puesto por el proxy de login.")
+            description = "Correo, rol y nombre que el API tomó del header Remote-User puesto por el proxy de login, "
+                    + "si puede ver correos completos y el estado del recorrido guiado (null si nunca lo empezó).")
     @APIResponse(responseCode = "200", description = "Identidad",
             content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = Me.class),
                     examples = @ExampleObject(name = "migrador", value = ApiExamples.ME)))
@@ -44,7 +52,8 @@ public class MeController {
                     schema = @Schema(implementation = ErrorResponse.class),
                     examples = @ExampleObject(name = "sin-sesion", value = ApiExamples.UNAUTHENTICATED)))
     public Response me(@Context HttpServerRequest http) {
-        return Response.ok(Me.of(identities.of(http)))
+        Identity identity = identities.of(http);
+        return Response.ok(Me.of(identity, directory.canReveal(identity), journeys.tour(identity)))
                 .header(HttpHeaders.CACHE_CONTROL, PRIVATE_NO_STORE)
                 .header(HttpHeaders.VARY, MigrationController.VARY)
                 .build();

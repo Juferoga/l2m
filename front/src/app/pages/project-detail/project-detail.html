@@ -76,7 +76,7 @@
       <span>{{ label(current.request.sourceLanguage) }} → {{ label(current.request.targetLanguage) }}</span>
       <span>{{ formatDate(current.createdAt) }}</span>
       @if (current.owner) {
-        <span>dueño {{ current.owner }}</span>
+        <span>dueño {{ ownerLabel(current) }}</span>
       }
       @if (current.result) {
         <span>motor {{ current.result.engineVersion }}</span>

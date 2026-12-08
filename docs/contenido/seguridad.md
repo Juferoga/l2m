@@ -29,6 +29,7 @@ Legacy2Modern recibe código de terceros, lo guarda y devuelve código nuevo. La
 | R12 | Inyección en correos | Escape HTML y limpieza de una línea |
 | R13 | Telemetría hacia Grafana Cloud | Alloy sin socket de Docker, logs filtrados por proyecto, datos personales enmascarados |
 | R14 | URLs de repos públicos | No se aceptan; catálogo fijo. Diseño evaluado para el día que se acepten |
+| R15 | Correos a la vista de los administradores | Ofuscados en el servidor, también el dueño en el historial; revelado solo por `ADMIN_EMAILS`, limitado y auditado; búsqueda limitada |
 
 ## R1. Código malicioso en la entrada
 
@@ -272,3 +273,22 @@ No se implementa por ahora; el catálogo fijo se queda. Razones:
 - La licencia SPDX de GitHub describe el repo, no cada archivo; un repo MIT puede traer carpetas con otra licencia. Hoy esa revisión la hace una persona al armar el catálogo.
 
 Se retoma si los límites del motor crecen lo suficiente para proyectos reales o si aparece demanda concreta; en ese caso se implementa el diseño de arriba completo, no por partes.
+
+## R15. Correos a la vista de los administradores
+
+Cualquier admin ve la lista de usuarios, y el rol `admin` se puede dar desde la misma página. Con el correo completo en cada fila, un admin promovido, una sesión robada o una captura de pantalla filtran la lista de cuentas. Las cifras de actividad y el estado del [recorrido guiado](recorrido.md) que ahora trae la lista hacen más útil esa página, y por eso más valiosa.
+
+- **Ofuscado en el servidor.** `GET /api/users` nunca manda el correo completo: `ana@example.com` sale como `an•••@ex•••.com`. Ofuscarlo en el front se descartó porque el correo seguiría en la respuesta y se ve en DevTools.
+- **También en el historial.** Con `scope=all`, la lista y el detalle de migraciones y proyectos traen `owner` ofuscado (incluso el propio), `ownerName` y `ownerSelf`. Ese detalle ya no se cachea en Valkey, porque `ownerSelf` depende de quien mira. Ningún otro endpoint devuelve correos de terceros.
+- **Revelado restringido.** Solo un admin que además está en `ADMIN_EMAILS` puede pedir un correo con `POST /api/users/{id}/reveal`. Otro admin recibe 403 `reveal_forbidden`. `/api/me` dice si se puede (`revealEmails`) y el front muestra el botón solo entonces. Cada admin tiene un cupo de 20 revelados por hora (`REVEAL_RATE_LIMIT_PER_HOUR`); al pasarlo, 429 `rate_limited`, así que recorrer la lista entera lleva horas y deja rastro.
+- **Auditado.** Cada revelado queda en la tabla `email_reveal` (quién, a quién y cuándo), en el log `audit email_revealed actor=email:<hash> user=email:<hash>` con el HMAC de [R13](#r13-telemetría-hacia-grafana-cloud) y en `migrador_users_revealed_total`. Un pico en la métrica es la señal de que alguien está recorriendo la lista.
+- **Búsqueda limitada.** Un admin sin `revealEmails` solo busca por nombre. Si `q` buscara también en el correo, bastaría probar prefijos para reconstruirlo.
+- **Sin correo en las URLs.** El cambio de rol y el revelado usan el `public_id` (UUID), no el correo, así que las trazas y los logs de acceso ya no lo llevan en la ruta.
+- **Sin rastro en el navegador.** El correo revelado vive solo en memoria mientras la página está abierta, nunca en `localStorage` ni `sessionStorage`, y la respuesta va con `Cache-Control: private, no-store`.
+- **Cifras, no personas.** El resumen del recorrido (`GET /api/journeys/tour/{key}/summary`) solo devuelve conteos. Los eventos del embudo se guardan sin correo y con la hora truncada, para que no se puedan cruzar con el estado por usuario, que existe solo para no repetir el recorrido. Las respuestas de encuestas, cuando existan, tampoco se mostrarán por usuario.
+
+Riesgo aceptado, temporal: si el CD revierte la imagen a la 1.2.x, esa versión vuelve a mostrar `owner` en claro con `scope=all` y la lista de usuarios con correos completos. Dura lo que dure la reversión; la base no guarda nada distinto.
+
+Riesgo aceptado: un admin cualquiera ve la actividad de cada usuario (cuántas migraciones, cuántas fallaron, cuándo fue la última) con el nombre de Google, que a veces basta para identificar a alguien. Se acepta porque es lo que necesita para administrar cuentas y detectar abuso ([R10](#r10-login-abierto-con-google)). Lo explica `/privacidad`, en "Qué ve un administrador".
+
+Pendiente: una alerta sobre `migrador_users_revealed_total` y una retención explícita para `email_reveal`, que hoy no se purga.

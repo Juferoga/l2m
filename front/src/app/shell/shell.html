@@ -10,7 +10,7 @@
 
   <nav aria-label="Principal">
     @for (link of links(); track link.path) {
-      <a class="link" [routerLink]="link.path" routerLinkActive="active" ariaCurrentWhenActive="page" [matTooltip]="link.label" matTooltipPosition="right" [matTooltipDisabled]="!compact() && !collapsed()">
+      <a class="link" [routerLink]="link.path" [attr.data-tour]="link.tour" routerLinkActive="active" ariaCurrentWhenActive="page" [matTooltip]="link.label" matTooltipPosition="right" [matTooltipDisabled]="!compact() && !collapsed()">
         <mat-icon aria-hidden="true">{{ link.icon }}</mat-icon>
         <span class="nav-label">{{ link.label }}</span>
       </a>
@@ -31,6 +31,9 @@
           <span class="role">{{ roles[user.role] }}</span>
         </span>
       }
+      <button type="button" class="help" data-tour="ayuda" (click)="replayTour()" aria-label="Ver recorrido" matTooltip="Ver recorrido">
+        <mat-icon>help</mat-icon>
+      </button>
       <button type="button" class="out" (click)="signOut()" aria-label="Cerrar sesión" matTooltip="Cerrar sesión">
         <mat-icon>logout</mat-icon>
       </button>

@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { OFFLINE_MESSAGE, PollTimeoutError, USER_NOT_FOUND_MESSAGE, describeError } from './errors';
+import { OFFLINE_MESSAGE, PollTimeoutError, REVEAL_FORBIDDEN_MESSAGE, USER_NOT_FOUND_MESSAGE, describeError } from './errors';
 
 const http = (status: number, error: unknown = null) => new HttpErrorResponse({ status, error });
 
@@ -61,6 +61,7 @@ describe('describeError', () => {
     expect(describeError(http(409, { error: 'last_admin', message: 'x', details: [] }))).toEqual({ kind: 'conflict', message: 'No puedes quitar el último administrador.', details: [] });
     expect(describeError(http(409, { error: 'admin_pinned', message: 'x', details: [] })).message).toContain('fijo por configuración');
     expect(describeError(http(403, { error: 'forbidden', message: 'x', details: [] })).kind).toBe('forbidden');
+    expect(describeError(http(403, { error: 'reveal_forbidden', message: 'x', details: [] }))).toEqual({ kind: 'forbidden', message: REVEAL_FORBIDDEN_MESSAGE, details: [] });
     expect(describeError(http(401, { error: 'unauthenticated', message: 'x', details: [] })).kind).toBe('unauthenticated');
     expect(describeError(http(404, { error: 'not_found', message: 'x', details: [] }), USER_NOT_FOUND_MESSAGE).message).toBe('El usuario no existe.');
   });

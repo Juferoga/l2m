@@ -183,12 +183,12 @@ public class ProjectService {
         return Page.of(items, effective, skip, () -> repository.count(filter, owner));
     }
 
-    public Page<ProjectJob> listAllOwners(String limit, String offset, String status) {
+    public Page<ProjectJob> listAllOwners(String limit, String offset, String status, String viewer) {
         int effective = MigrationService.parseLimit(limit);
         int skip = MigrationService.parseOffset(offset);
         String filter = MigrationService.parseStatus(status);
         List<ProjectJob> items = repository.listAllOwners(effective, skip, filter).stream()
-                .map(ProjectJob::withoutResult).toList();
+                .map(job -> job.withoutResult().seenBy(viewer)).toList();
         return Page.of(items, effective, skip, () -> repository.countAllOwners(filter));
     }
 
@@ -197,9 +197,12 @@ public class ProjectService {
         return detail(id, CacheKeys.project(id, owner), () -> repository.findById(id, owner));
     }
 
-    public CachedBody detailAnyOwner(String id) {
+    public CachedBody detailAnyOwner(String id, String viewer) {
         requireId(id);
-        return detail(id, CacheKeys.projectAnyOwner(id), () -> repository.findByIdAnyOwner(id));
+        ProjectJob job = repository.findByIdAnyOwner(id)
+                .orElseThrow(() -> new NotFoundException("No existe el proyecto"));
+        String body = write(job.seenBy(viewer).withEvents(events.events(id)));
+        return job.terminal() ? new CachedBody(body, ETags.of(body), true) : new CachedBody(body, null, false);
     }
 
     private CachedBody detail(String id, String key, Supplier<Optional<ProjectJob>> finder) {

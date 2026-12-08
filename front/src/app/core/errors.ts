@@ -24,6 +24,7 @@ export interface UiError {
 export const OFFLINE_MESSAGE = 'API no disponible. Revisa que el backend esté arriba en http://localhost:8080 e intenta de nuevo.';
 export const NOT_FOUND_MESSAGE = 'No existe o no pertenece a tu usuario.';
 export const USER_NOT_FOUND_MESSAGE = 'El usuario no existe.';
+export const REVEAL_FORBIDDEN_MESSAGE = 'Solo el administrador fijado puede ver correos completos.';
 
 const CONFLICT_MESSAGES: Readonly<Record<string, string>> = {
   idempotency_in_progress: 'La misma solicitud aún se está procesando. Intenta de nuevo en un momento.',
@@ -79,6 +80,8 @@ export function describeError(error: unknown, notFound = NOT_FOUND_MESSAGE): UiE
         message: busyMessage(error.headers?.get('Retry-After') ?? null),
         details: [],
       };
+    case code === 'reveal_forbidden':
+      return { kind: 'forbidden', message: REVEAL_FORBIDDEN_MESSAGE, details: [] };
     case code in CONFLICT_MESSAGES:
       return { kind: 'conflict', message: CONFLICT_MESSAGES[code], details: [] };
     case code in CODE_MESSAGES:
