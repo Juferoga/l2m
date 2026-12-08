@@ -209,14 +209,17 @@ impl Mentions {
                         }
                         for member in &class.members {
                             match member {
-                                Member::Field(field) => self.ty(&field.ty),
+                                Member::Field(field) | Member::ClassVar(field) => {
+                                    self.ty(&field.ty)
+                                }
+                                Member::Nested(decls) => self.decls(decls),
                                 Member::Method(method) => {
                                     self.params(&method.params);
                                     if let Some(ty) = &method.returns {
                                         self.ty(ty);
                                     }
                                 }
-                                Member::Property(_) => {}
+                                Member::Property(_) | Member::ClassProperty(_) => {}
                             }
                         }
                     }
