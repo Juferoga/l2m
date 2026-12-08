@@ -47,6 +47,7 @@ struct Frame {
     level: u32,
     group: Option<String>,
     occurs: Option<u32>,
+    depending: bool,
     broken: Option<(Code, String)>,
     redefines: bool,
 }
@@ -129,6 +130,7 @@ struct Lower<'a> {
     item_fields: HashMap<usize, VarId>,
     field_items: HashMap<VarId, usize>,
     item_occurs: HashMap<usize, u32>,
+    variable_tables: HashSet<VarId>,
     group_fillers: HashMap<usize, VarId>,
     group_raw: HashMap<VarId, VarId>,
     group_decoders: HashMap<groups::DisplayField, RoutineId>,
@@ -186,6 +188,7 @@ pub fn lower_with(
         item_fields: HashMap::new(),
         field_items: HashMap::new(),
         item_occurs: HashMap::new(),
+        variable_tables: HashSet::new(),
         group_fillers: HashMap::new(),
         group_raw: HashMap::new(),
         group_decoders: HashMap::new(),
@@ -615,6 +618,7 @@ impl Lower<'_> {
                     level: item.level,
                     group: name.clone(),
                     occurs: item.occurs,
+                    depending: item.depending,
                     broken,
                     redefines: item.redefines.is_some(),
                 });
@@ -625,6 +629,7 @@ impl Lower<'_> {
                     level: item.level,
                     group: None,
                     occurs: item.occurs,
+                    depending: item.depending,
                     broken: broken.clone(),
                     redefines: item.redefines.is_some(),
                 });
@@ -696,6 +701,9 @@ impl Lower<'_> {
             });
             self.program.globals.push(var);
             self.item_fields.insert(position, var);
+            if size.is_some() && stack.iter().any(|entry| entry.depending) {
+                self.variable_tables.insert(var);
+            }
             self.field_items.insert(var, position);
             if let Some(picture) = picture {
                 self.pictures.insert(var, picture);
@@ -3942,23 +3950,113 @@ impl Lower<'_> {
             .get(&reference.name)
             .cloned()
             .unwrap_or_else(|| vec![reference.name.clone()]);
-        let mut out = Vec::new();
+        let mut fields = Vec::new();
         for name in names {
             let (var, array) = self.field(&name)?;
-            if array {
+            fields.push((name, var, array));
+        }
+        if reference.subscripts.is_empty() {
+            if reference.refmod {
                 return skip(
-                    Code::CobolOccurs,
-                    format!("INITIALIZE del arreglo {name} no se traduce"),
+                    Code::CobolUnknown,
+                    format!(
+                        "La modificación de referencia sobre {} no se traduce",
+                        reference.name
+                    ),
                 );
             }
-            let ty = self.program.var(var).ty.clone();
-            let value = self.fit(var, default_value(&ty));
+            if let Some((name, _, _)) = fields
+                .iter()
+                .find(|(_, var, _)| self.variable_tables.contains(var))
+            {
+                return skip(
+                    Code::CobolOccurs,
+                    format!(
+                        "INITIALIZE alcanza a {name}, con OCCURS DEPENDING ON: GnuCOBOL solo inicializa los elementos activos y no se traduce"
+                    ),
+                );
+            }
+            return Ok(self.initialize_all(fields.iter().map(|(_, var, _)| *var)));
+        }
+        let mut out = Vec::new();
+        if let Some((name, _, _)) = fields.iter().find(|(_, _, array)| !array) {
+            return skip(
+                Code::CobolOccurs,
+                format!(
+                    "INITIALIZE de {} con subíndice alcanza a {name}, que no es un arreglo",
+                    reference.name
+                ),
+            );
+        }
+        let mut index = self.subscript(reference, true)?;
+        if let Some(expr) = &index
+            && fields.iter().any(|(_, var, _)| expr.mentions(*var))
+        {
+            let cursor = self.temp("L2M-SUBINDICE", Type::Int);
             out.push(Stmt::Assign {
-                place: Place::scalar(var),
-                value,
+                place: Place::scalar(cursor),
+                value: (**expr).clone(),
+                round: Round::Truncate,
+            });
+            index = Some(Box::new(Expr::Var(cursor)));
+        }
+        for (_, var, _) in fields {
+            let element = self.program.var(var).ty.element().clone();
+            out.push(Stmt::Assign {
+                place: Place {
+                    var,
+                    index: index.clone(),
+                },
+                value: self.fit(var, default_value(&element)),
                 round: Round::Truncate,
             });
         }
         Ok(out)
+    }
+
+    fn initialize_all(&mut self, fields: impl Iterator<Item = VarId>) -> Vec<Stmt> {
+        let mut out = Vec::new();
+        let mut loops: Vec<(usize, Vec<VarId>)> = Vec::new();
+        for var in fields {
+            let ty = self.program.var(var).ty.clone();
+            let Type::Array(_, count) = ty else {
+                let value = self.fit(var, default_value(&ty));
+                out.push(Stmt::Assign {
+                    place: Place::scalar(var),
+                    value,
+                    round: Round::Truncate,
+                });
+                continue;
+            };
+            match loops.iter_mut().find(|(size, _)| *size == count) {
+                Some((_, vars)) => vars.push(var),
+                None => loops.push((count, vec![var])),
+            }
+        }
+        for (count, vars) in loops {
+            let cursor = self.temp("L2M-INDICE", Type::Int);
+            let body = vars
+                .into_iter()
+                .map(|var| {
+                    let element = self.program.var(var).ty.element().clone();
+                    Stmt::Assign {
+                        place: Place {
+                            var,
+                            index: Some(Box::new(Expr::Var(cursor))),
+                        },
+                        value: self.fit(var, default_value(&element)),
+                        round: Round::Truncate,
+                    }
+                })
+                .collect();
+            out.push(Stmt::For {
+                var: cursor,
+                from: Expr::Int(0),
+                to: Expr::Int(count as i64 - 1),
+                step: 1,
+                body,
+            });
+        }
+        out
     }
 }
