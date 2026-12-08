@@ -85,6 +85,8 @@ Tablas y columnas en el [contrato](contrato.md#modelo-de-datos).
 | `V7__idempotency.sql` | `idempotency_key` |
 | `V8__app_user.sql` | `app_user` |
 | `V9__mail_outbox.sql` | `mail_outbox`, `mail_state` |
+| `V10__retention.sql` | `retain` e índices para la purga |
+| `V11__journeys.sql` | `app_user.public_id`, `user_journey`, `journey_event`, `email_reveal` ([recorrido guiado](recorrido.md)) |
 
 ## Escalabilidad
 
