@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "SqlTodo.java",
-    "engineVersion": "3.3.0",
+    "engineVersion": "3.3.1",
     "report": {
       "rulesApplied": [
         {
@@ -71,7 +71,7 @@
   },
   "node": {
     "fileName": "sql-todo.mjs",
-    "engineVersion": "3.3.0",
+    "engineVersion": "3.3.1",
     "report": {
       "rulesApplied": [
         {
@@ -141,7 +141,7 @@
   },
   "python": {
     "fileName": "sql_todo.py",
-    "engineVersion": "3.3.0",
+    "engineVersion": "3.3.1",
     "report": {
       "rulesApplied": [
         {
@@ -211,7 +211,7 @@
   },
   "go": {
     "fileName": "sql_todo.go",
-    "engineVersion": "3.3.0",
+    "engineVersion": "3.3.1",
     "report": {
       "rulesApplied": [
         {
@@ -281,7 +281,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.3.0",
+    "engineVersion": "3.3.1",
     "report": {
       "rulesApplied": [
         {

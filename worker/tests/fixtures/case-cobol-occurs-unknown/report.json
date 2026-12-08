@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Tablas.java",
-    "engineVersion": "3.3.0",
+    "engineVersion": "3.3.1",
     "report": {
       "rulesApplied": [
         {
@@ -99,7 +99,7 @@
   },
   "node": {
     "fileName": "tablas.mjs",
-    "engineVersion": "3.3.0",
+    "engineVersion": "3.3.1",
     "report": {
       "rulesApplied": [
         {
@@ -197,7 +197,7 @@
   },
   "python": {
     "fileName": "tablas.py",
-    "engineVersion": "3.3.0",
+    "engineVersion": "3.3.1",
     "report": {
       "rulesApplied": [
         {
@@ -295,7 +295,7 @@
   },
   "go": {
     "fileName": "tablas.go",
-    "engineVersion": "3.3.0",
+    "engineVersion": "3.3.1",
     "report": {
       "rulesApplied": [
         {
@@ -393,7 +393,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.3.0",
+    "engineVersion": "3.3.1",
     "report": {
       "rulesApplied": [
         {
