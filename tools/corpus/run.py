@@ -494,7 +494,7 @@ GAP_PREFIX_RX = re.compile(r"^[\w$.<>-]+(?:\s*,\s*[\w$.<>-]+)*:\s+")
 
 
 def gap_construct(message):
-    message = (message or "").split(". Bloqueante:")[0]
+    message = (message or "").split(". Bloqueante:")[0].split(";")[0]
     return template(GAP_PREFIX_RX.sub("", message))
 
 
