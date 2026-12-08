@@ -44,26 +44,28 @@
               </li>
             }
           </ul>
-          <table class="sr-only" aria-labelledby="activation-title">
-            <thead>
-              <tr>
-                <th scope="col">Estado del recorrido</th>
-                <th scope="col">Usuarios</th>
-                <th scope="col">Con migración exitosa</th>
-                <th scope="col">Porcentaje</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (group of tour.activation; track group.group) {
+          <div class="sr-only">
+            <table aria-labelledby="activation-title">
+              <thead>
                 <tr>
-                  <th scope="row">{{ group.label }}</th>
-                  <td>{{ group.users }}</td>
-                  <td>{{ group.success }}</td>
-                  <td>{{ group.percent }}</td>
+                  <th scope="col">Estado del recorrido</th>
+                  <th scope="col">Usuarios</th>
+                  <th scope="col">Con migración exitosa</th>
+                  <th scope="col">Porcentaje</th>
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (group of tour.activation; track group.group) {
+                  <tr>
+                    <th scope="row">{{ group.label }}</th>
+                    <td>{{ group.users }}</td>
+                    <td>{{ group.success }}</td>
+                    <td>{{ group.percent }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         </div>
         @if (tour.funnel.length) {
           <div class="tour-block">

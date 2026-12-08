@@ -82,7 +82,7 @@ export function openProjectNameDialog(dialog: MatDialog, file: { name: string; s
       justify-content: space-between;
       gap: 16px;
       padding: 24px 24px 20px;
-      border-bottom: 1px solid #0e0e0e;
+      border-bottom: 1px solid var(--mg-ink);
     }
 
     .eyebrow {
@@ -92,7 +92,7 @@ export function openProjectNameDialog(dialog: MatDialog, file: { name: string; s
     h2.mat-mdc-dialog-title {
       margin: 0;
       padding: 0;
-      color: #0e0e0e;
+      color: var(--mg-ink);
       font: 600 22px/1.1 var(--mat-sys-body-medium-font);
       letter-spacing: -0.02em;
     }
@@ -116,7 +116,7 @@ export function openProjectNameDialog(dialog: MatDialog, file: { name: string; s
     }
 
     .close:hover {
-      color: #0e0e0e;
+      color: var(--mg-ink);
     }
 
     .body {
@@ -153,12 +153,12 @@ export function openProjectNameDialog(dialog: MatDialog, file: { name: string; s
       display: grid;
       gap: 4px;
       padding: 10px 12px;
-      border: 1px solid #0e0e0e;
+      border: 1px solid var(--mg-ink);
       border-radius: 2px;
     }
 
     .field:focus-within {
-      outline: 2px solid #0e0e0e;
+      outline: 2px solid var(--mg-ink);
       outline-offset: -1px;
     }
 

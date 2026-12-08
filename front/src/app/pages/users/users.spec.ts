@@ -103,7 +103,7 @@ describe('Users', () => {
     expect(tiles).toEqual(['Completaron 6', 'Saltaron 2', 'En curso 1', 'Sin empezar 3']);
     const bars = [...(tour?.querySelectorAll('.bars li') ?? [])].map((bar) => [...bar.children].map((part) => part.textContent?.trim()).filter(Boolean).join(' '));
     expect(bars).toEqual(['Completaron 5 de 6 · 83%', 'Saltaron 1 de 2 · 50%', 'En curso 0 de 0 · —', 'Sin empezar 0 de 3 · 0%', 'Paso 1 9 de 9', 'Paso 2 8 de 9']);
-    const table = tour?.querySelector('table.sr-only');
+    const table = tour?.querySelector('.sr-only > table');
     expect(table?.getAttribute('aria-labelledby')).toBe('activation-title');
     expect([...(table?.querySelectorAll('tbody tr')[0]?.children ?? [])].map((cell) => cell.textContent)).toEqual(['Completaron', '6', '5', '83%']);
   });
