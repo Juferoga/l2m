@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Hostil.java",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -61,7 +61,7 @@
   },
   "node": {
     "fileName": "hostil.mjs",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -121,7 +121,7 @@
   },
   "python": {
     "fileName": "hostil.py",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -181,7 +181,7 @@
   },
   "go": {
     "fileName": "hostil.go",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -241,7 +241,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
