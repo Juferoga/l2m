@@ -38,9 +38,9 @@ Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tra
 package calculo
 
 type Calculo struct {
-	CalBase int
+	CalBase       int
 	CalPorcentaje int
-	CalResultado int
+	CalResultado  int
 }
 
 func NewCalculo() *Calculo {
