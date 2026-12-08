@@ -59,6 +59,7 @@ const WIDE: &str = "i128::from";
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Helper {
+    ReadLine,
     CurrentDate,
     Atoi,
     Atof,
@@ -81,6 +82,18 @@ enum Helper {
     Files,
     Records,
 }
+
+const READ_LINE: &str = "fn accept_line() -> String {
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line).expect(\"stdin\");
+    if line.ends_with('\\n') {
+        line.pop();
+    }
+    if line.ends_with('\\r') {
+        line.pop();
+    }
+    line
+}";
 
 const CURRENT_DATE: &str = "fn current_date() -> String {
     let millis = std::time::SystemTime::now()
@@ -1563,6 +1576,7 @@ impl Rust<'_> {
         for helper in helpers {
             self.w.blank();
             let source = match helper {
+                Helper::ReadLine => READ_LINE,
                 Helper::CurrentDate => CURRENT_DATE,
                 Helper::Atoi => ATOI,
                 Helper::Atof => ATOF,
@@ -2623,6 +2637,9 @@ impl Rust<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if builtin == Builtin::ReadLine {
+            return self.helper_call(Helper::ReadLine, "accept_line", vec![]);
+        }
         if builtin == Builtin::CurrentDate {
             return self.helper_call(Helper::CurrentDate, "current_date", Vec::new());
         }
@@ -2630,7 +2647,7 @@ impl Rust<'_> {
             return atom("Default::default()");
         };
         match builtin {
-            Builtin::CurrentDate => atom("String::new()"),
+            Builtin::CurrentDate | Builtin::ReadLine => atom("String::new()"),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 match ty {

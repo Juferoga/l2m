@@ -28,7 +28,7 @@ impl Tablas {
     fn run(&mut self) {
         // TODO(legacy2modern): COBOL-OCCURS (linea 14) MOVE 1 TO WS-CELL ( 1 2 )
         self.ws_value[1] = 7;
-        // TODO(legacy2modern): COBOL-UNKNOWN (linea 16) ACCEPT WS-TEXT
+        self.ws_text = format!("{:<10.10}", accept_line());
         self.l2m_texto = String::from("");
         self.l2m_posicion = self.ws_text.find(" ").map_or(0, |at| at as i64 + 1);
         if self.l2m_posicion > 0 {
@@ -48,6 +48,18 @@ impl Tablas {
 
 fn main() {
     Tablas::new().run();
+}
+
+fn accept_line() -> String {
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line).expect("stdin");
+    if line.ends_with('\n') {
+        line.pop();
+    }
+    if line.ends_with('\r') {
+        line.pop();
+    }
+    line
 }
 
 fn fmt_pic(value: i128, digits: usize, scale: usize, signed: bool) -> String {

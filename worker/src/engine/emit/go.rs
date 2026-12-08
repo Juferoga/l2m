@@ -60,6 +60,7 @@ const P_UNARY: u8 = 6;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Helper {
+    ReadLine,
     CurrentDate,
     Reverse,
     DecMax,
@@ -90,6 +91,18 @@ enum Helper {
     Files,
     Records,
 }
+
+const READ_LINE: &str = r#"func acceptLine() string {
+    var line strings.Builder
+    var byteBuf [1]byte
+    for {
+        n, _ := os.Stdin.Read(byteBuf[:])
+        if n == 0 || byteBuf[0] == '\n' {
+            return strings.TrimSuffix(line.String(), "\r")
+        }
+        line.WriteByte(byteBuf[0])
+    }
+}"#;
 
 const NUMVAL: &str = "func numval(text string, scale int) *big.Int {
     text = strings.TrimRight(text, \" \\x00\")
@@ -964,6 +977,11 @@ impl Go<'_> {
         for helper in helpers {
             self.w.blank();
             match helper {
+                Helper::ReadLine => {
+                    self.imports.insert("os");
+                    self.imports.insert("strings");
+                    self.w.source(READ_LINE);
+                }
                 Helper::Sql => {
                     for import in ["database/sql", "errors", "fmt", "log", "strconv", "strings"] {
                         self.imports.insert(import);
@@ -1948,6 +1966,9 @@ impl Go<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if builtin == Builtin::ReadLine {
+            return self.helper(Helper::ReadLine, "acceptLine", vec![]);
+        }
         if builtin == Builtin::CurrentDate {
             return self.helper(Helper::CurrentDate, "currentDate", vec![]);
         }
@@ -1955,7 +1976,7 @@ impl Go<'_> {
             return atom("nil");
         };
         match builtin {
-            Builtin::CurrentDate => atom("nil"),
+            Builtin::CurrentDate | Builtin::ReadLine => atom("nil"),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 if let Type::Decimal(scale) = ty {

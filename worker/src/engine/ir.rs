@@ -523,11 +523,19 @@ pub fn has_sql(program: &Program) -> bool {
 }
 
 pub fn has_files(program: &Program) -> bool {
+    has_builtin(program, |builtin| matches!(builtin, Builtin::FileOpen(_)))
+}
+
+pub fn reads_stdin(program: &Program) -> bool {
+    has_builtin(program, |builtin| builtin == Builtin::ReadLine)
+}
+
+fn has_builtin(program: &Program, check: impl Fn(Builtin) -> bool) -> bool {
     let mut found = false;
     let mut visit = |stmt: &Stmt| {
         for expr in stmt.exprs() {
             expr.walk(&mut |inner| {
-                found |= matches!(inner, Expr::Builtin(Builtin::FileOpen(_), _));
+                found |= matches!(inner, Expr::Builtin(builtin, _) if check(*builtin));
             });
         }
     };
@@ -636,6 +644,7 @@ pub enum Builtin {
     Max,
     Min,
     CurrentDate,
+    ReadLine,
     NumVal,
     TestNumVal,
     FileOpen(FileMode),
@@ -838,6 +847,7 @@ impl Expr {
                 | Builtin::Reverse
                 | Builtin::Char
                 | Builtin::CurrentDate
+                | Builtin::ReadLine
                 | Builtin::FileOpen(_)
                 | Builtin::FileClose
                 | Builtin::FileRead

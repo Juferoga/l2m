@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"math/big"
+	"os"
 	"strings"
 )
 
@@ -21,7 +22,7 @@ func main() {
 	log.SetFlags(0)
 	// TODO(legacy2modern): COBOL-OCCURS (linea 14) MOVE 1 TO WS-CELL ( 1 2 )
 	wsValue[1] = 7
-	// TODO(legacy2modern): COBOL-UNKNOWN (linea 16) ACCEPT WS-TEXT
+	wsText = fmt.Sprintf("%-10.10s", acceptLine())
 	l2mTexto = ""
 	l2mPosicion = strings.Index(wsText, " ") + 1
 	if l2mPosicion > 0 {
@@ -36,6 +37,18 @@ func main() {
 	wsOut = l2mTexto[0:l2mLargo] + wsOut[l2mLargo:l2mLargo+(20-l2mLargo)]
 	wsOut = fmt.Sprintf("%-20.20s", wsText[0:2])
 	log.Printf("%s %s", strings.ToUpper(wsText), fmtPic(big.NewInt(int64(wsValue[1])), 4, 0, false))
+}
+
+func acceptLine() string {
+	var line strings.Builder
+	var byteBuf [1]byte
+	for {
+		n, _ := os.Stdin.Read(byteBuf[:])
+		if n == 0 || byteBuf[0] == '\n' {
+			return strings.TrimSuffix(line.String(), "\r")
+		}
+		line.WriteByte(byteBuf[0])
+	}
 }
 
 func fmtPic(value *big.Int, digits, scale int, signed bool) string {

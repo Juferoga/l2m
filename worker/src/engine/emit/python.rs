@@ -1135,6 +1135,10 @@ impl Python<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if builtin == Builtin::ReadLine {
+            self.imports.insert("sys");
+            return atom(r#"sys.stdin.readline().removesuffix("\n").removesuffix("\r")"#);
+        }
         if builtin == Builtin::CurrentDate {
             self.current_date = true;
             return call("current_date", vec![]);
@@ -1143,7 +1147,7 @@ impl Python<'_> {
             return atom("None");
         };
         match builtin {
-            Builtin::CurrentDate => atom("None"),
+            Builtin::CurrentDate | Builtin::ReadLine => atom("None"),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 let codes = args

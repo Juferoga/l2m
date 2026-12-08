@@ -1010,6 +1010,7 @@ impl<'a> Parser<'a> {
                 "EVALUATE" => self.evaluate()?,
                 "PERFORM" => self.perform()?,
                 "MOVE" => self.move_stmt()?,
+                "ACCEPT" => self.accept()?,
                 "DISPLAY" => self.display()?,
                 "COMPUTE" => self.compute()?,
                 "ADD" => self.add()?,
@@ -1461,6 +1462,31 @@ impl<'a> Parser<'a> {
             to,
             corresponding,
         })
+    }
+
+    fn accept(&mut self) -> Res<StmtKind> {
+        let start = self.pos;
+        self.pos += 1;
+        let mut form = "ACCEPT".to_string();
+        if self.at_identifier() {
+            let target = self.reference()?;
+            if self.peek().is_none_or(|token| {
+                matches!(token.kind, Kind::Period | Kind::Exec)
+                    || token.kind == Kind::Word
+                        && (is_verb(&token.text) || is_terminator(&token.text))
+            }) {
+                self.eat_word("END-ACCEPT");
+                return Ok(StmtKind::Accept(target));
+            }
+            if self.eat_word("FROM")
+                && let Some(source) = self.peek().filter(|token| token.kind == Kind::Word)
+            {
+                form = format!("ACCEPT FROM {}", source.text);
+            }
+        }
+        self.pos = start;
+        self.skip_statement("ACCEPT");
+        Ok(StmtKind::Unsupported(form))
     }
 
     fn operand_start(&self) -> bool {

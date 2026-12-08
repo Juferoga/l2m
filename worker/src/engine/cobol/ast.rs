@@ -198,6 +198,7 @@ pub enum StmtKind {
         to: Vec<Ref>,
         corresponding: bool,
     },
+    Accept(Ref),
     Display(Vec<Expr>),
     If {
         cond: Expr,
