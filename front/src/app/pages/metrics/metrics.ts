@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { RouterLink } from '@angular/router';
 import { Analytics } from '../../core/analytics';
 import { Api } from '../../core/api';
 import { Auth } from '../../core/auth';
@@ -14,7 +15,7 @@ import { categoryChart, durationChart, perDayChart, rankingChart, readPalette } 
 
 @Component({
   selector: 'mg-metrics',
-  imports: [MatButtonModule, MatIconModule, MatProgressBarModule, Plot],
+  imports: [RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, Plot],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './metrics.html',
   styleUrl: './metrics.scss',
@@ -25,12 +26,18 @@ export class Metrics {
   private readonly auth = inject(Auth);
   private readonly analytics = inject(Analytics);
 
+  protected readonly canMigrate = this.auth.canMigrate;
   protected readonly grafana = computed(() => (GRAFANA_URL && this.auth.canMigrate() ? GRAFANA_URL : null));
 
   protected readonly data = computed(() => (this.summary.hasValue() ? this.summary.value() : null));
   protected readonly error = computed(() => {
     const error = this.summary.error();
     return error ? describeError(error) : null;
+  });
+
+  readonly empty = computed(() => {
+    const totals = this.data()?.totals;
+    return !!totals && totals.jobs === 0 && !totals.projects;
   });
 
   readonly tiles = computed(() => {
@@ -65,7 +72,7 @@ export class Metrics {
 
   readonly charts = computed(() => {
     const data = this.data();
-    if (!data) return null;
+    if (!data || this.empty()) return null;
     const palette = this.palette;
     return {
       perDay: perDayChart(data.perDay ?? [], palette),
