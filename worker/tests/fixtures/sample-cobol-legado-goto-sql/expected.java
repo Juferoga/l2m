@@ -45,10 +45,10 @@ public class CarteraLegado implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        mainLogic();
+        flujo();
     }
 
-    private void mainLogic() {
+    private int mainLogic() {
         clientesEstado = fileOpen("CLIENTES", "CLIENTES.DAT", "I", false, true, 80);
         sqlResult = sqlQuery("SELECT SALDO FROM CUENTAS WHERE ID = ?", wsAccountId);
         sqlcode = sqlResult.code();
@@ -56,18 +56,39 @@ public class CarteraLegado implements CommandLineRunner {
             _cobolWriteNumber(_cobol_area_0, 0, 11, "trailing-overpunch", 11, true, sqlDecimal(sqlResult.row()[0], 2).movePointRight(2).toBigInteger());
         }
         if (new BigDecimal(_cobolNumber(java.util.Arrays.copyOfRange(_cobol_area_0, 0, 11), "trailing-overpunch", true), 2).compareTo(BigDecimal.ZERO) < 0) {
-            // TODO(legacy2modern): COBOL-GOTO (linea 28) GO TO ERROR-EXIT
-            //   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
+            return 1;
         }
         wsMonthTotal[wsIndex - 1] = fitPic(new BigDecimal(_cobolNumber(java.util.Arrays.copyOfRange(_cobol_area_0, 0, 11), "trailing-overpunch", true), 2), 7, false);
         _cobolPrint("" + "SALDO CUENTA " + fmtPic(BigDecimal.valueOf(wsAccountId), 8, 0, false) + ": " + _cobolDisplay(java.util.Arrays.copyOfRange(_cobol_area_0, 0, 11), "trailing-overpunch", 11, 2, true));
         clientesEstado = fileClose("CLIENTES", true);
+        return -2;
     }
 
-    private void errorExit() {
+    private int errorExit() {
         _cobolPrint("" + "SALDO NEGATIVO EN CUENTA " + fmtPic(BigDecimal.valueOf(wsAccountId), 8, 0, false));
         wsStatus = "99";
-        System.exit(0);
+        return -2;
+    }
+
+    private void flujo() {
+        int actual = 0;
+        int siguiente = 0;
+        while (actual >= 0) {
+            siguiente = -1;
+            switch (actual) {
+                case 0 -> siguiente = mainLogic();
+                case 1 -> siguiente = errorExit();
+            }
+            if (siguiente == -2) {
+                return;
+            } else if (siguiente >= 0) {
+                actual = siguiente;
+            } else if (actual >= 1) {
+                return;
+            } else {
+                actual++;
+            }
+        }
     }
 
     private static byte[] _cobolMemory(String... parts) {

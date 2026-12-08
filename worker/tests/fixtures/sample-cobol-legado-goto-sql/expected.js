@@ -29,22 +29,47 @@ async function mainLogic() {
     _cobolWriteNumber(_cobol_area_0, 0, 11, "trailing-overpunch", 11, true, sqlScaled(sqlResult.row[0], 2));
   }
   if (_cobolNumber(_cobol_area_0.subarray(0, 11), "trailing-overpunch", true) < 0n) {
-    // TODO(legacy2modern): COBOL-GOTO (linea 28) GO TO ERROR-EXIT
-    //   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
+    return 1;
   }
   wsMonthTotal[wsIndex - 1] = fitPic(_cobolNumber(_cobol_area_0.subarray(0, 11), "trailing-overpunch", true), 9);
   process.stdout.write(_cobolBytes(String(`SALDO CUENTA ${fmtPic(wsAccountId, 8, 0)}: ${_cobolDisplay(_cobol_area_0.subarray(0, 11), "trailing-overpunch", 11, 2, true)}`) + "\n"));
   clientesEstado = fileClose("CLIENTES", true);
+  return -2;
 }
 
 function errorExit() {
   process.stdout.write(_cobolBytes(String(`SALDO NEGATIVO EN CUENTA ${fmtPic(wsAccountId, 8, 0)}`) + "\n"));
   wsStatus = "99";
-  process.exit(0);
+  return -2;
+}
+
+async function flujo() {
+  let actual = 0;
+  let siguiente = 0;
+  while (actual >= 0) {
+    siguiente = -1;
+    switch (actual) {
+      case 0:
+        siguiente = await mainLogic();
+        break;
+      case 1:
+        siguiente = errorExit();
+        break;
+    }
+    if (siguiente === -2) {
+      return;
+    } else if (siguiente >= 0) {
+      actual = siguiente;
+    } else if (actual >= 1) {
+      return;
+    } else {
+      actual++;
+    }
+  }
 }
 
 export async function main() {
-  await mainLogic();
+  await flujo();
 }
 
 function _cobolBytes(text) {

@@ -16,7 +16,7 @@ ws_count = 0
 ws_code = "B1"
 
 
-def main_para():
+def main_para() -> int:
     global ws_a, ws_q, ws_r, ws_avg, ws_name, ws_flag, ws_item, ws_i, ws_count
     with localcontext(prec=78):
         ws_q = fit_pic(ws_a // ws_b, 5)
@@ -52,25 +52,47 @@ def main_para():
             logger.info("NUMERICO")
         ws_name = "                    "
         ws_count = 0
-        sub_para()
-        sub_exit()
+        flujo(1, 2)
         logger.info("FIN %s", format_pic(ws_count, 3, 0))
+        return -2
 
 
-def sub_para():
+def sub_para() -> int:
     if ws_count > 0:
-        # TODO(legacy2modern): COBOL-GOTO (linea 69) GO TO SUB-EXIT
-        #   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
-        pass
+        return 2
     logger.info("SUB")
+    return -1
 
 
-def sub_exit():
-    pass
+def sub_exit() -> int:
+    return -1
+
+
+def flujo(inicio: int, fin: int):
+    actual = 0
+    siguiente = 0
+    actual = inicio
+    while actual >= 0:
+        siguiente = -1
+        match actual:
+            case 0:
+                siguiente = main_para()
+            case 1:
+                siguiente = sub_para()
+            case 2:
+                siguiente = sub_exit()
+        if siguiente == -2:
+            return
+        elif siguiente >= 0:
+            actual = siguiente
+        elif actual == fin or actual >= 2:
+            return
+        else:
+            actual += 1
 
 
 def main():
-    main_para()
+    flujo(0, 2)
 
 
 def dec_div(left, right, scale):

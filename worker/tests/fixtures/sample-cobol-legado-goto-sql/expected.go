@@ -32,7 +32,7 @@ func UseDB(conn *sql.DB) {
 	db = conn
 }
 
-func mainLogic() {
+func mainLogic() int {
 	clientesEstado = fileOpen("CLIENTES", "CLIENTES.DAT", "I", false, true, 80)
 	sqlResult = sqlQuery("SELECT SALDO FROM CUENTAS WHERE ID = ?", 1, wsAccountId)
 	sqlcode = sqlResult.code
@@ -40,22 +40,45 @@ func mainLogic() {
 		_cobolWriteNumber(_cobol_area_0[0:11], "trailing-overpunch", 11, true, big.NewInt(sqlScaled(sqlResult.row[0], 2)))
 	}
 	if _cobolNumber(_cobol_area_0[0:11], "trailing-overpunch", true).Cmp(big.NewInt(0)) < 0 {
-		// TODO(legacy2modern): COBOL-GOTO (linea 28) GO TO ERROR-EXIT
-		//   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
+		return 1
 	}
 	wsMonthTotal[wsIndex-1] = fitPic(_cobolNumber(_cobol_area_0[0:11], "trailing-overpunch", true), 9, false)
 	fmt.Println(string(_cobolBytes("SALDO CUENTA " + fmtPic(big.NewInt(int64(wsAccountId)), 8, 0, false) + ": " + _cobolDisplay(_cobol_area_0[0:11], "trailing-overpunch", 11, 2, true))))
 	clientesEstado = fileClose("CLIENTES", true)
+	return -2
 }
 
-func errorExit() {
+func errorExit() int {
 	fmt.Println(string(_cobolBytes("SALDO NEGATIVO EN CUENTA " + fmtPic(big.NewInt(int64(wsAccountId)), 8, 0, false))))
 	wsStatus = "99"
-	os.Exit(0)
+	return -2
+}
+
+func flujo() {
+	var actual = 0
+	var siguiente int
+	for actual >= 0 {
+		siguiente = -1
+		switch actual {
+		case 0:
+			siguiente = mainLogic()
+		case 1:
+			siguiente = errorExit()
+		}
+		if siguiente == -2 {
+			return
+		} else if siguiente >= 0 {
+			actual = siguiente
+		} else if actual >= 1 {
+			return
+		} else {
+			actual++
+		}
+	}
 }
 
 func main() {
-	mainLogic()
+	flujo()
 }
 
 func _cobolMemory(text string) []byte {

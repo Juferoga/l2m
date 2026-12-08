@@ -24,7 +24,7 @@ def use_db(connection):
     db = connection
 
 
-def main_logic():
+def main_logic() -> int:
     global ws_month_total, sqlcode, clientes_estado
     clientes_estado = file_open("CLIENTES", "CLIENTES.DAT", "I", False, True, 80)
     sql_result = sql_query("SELECT SALDO FROM CUENTAS WHERE ID = ?", [ws_account_id])
@@ -32,23 +32,42 @@ def main_logic():
     if sql_result.code == 0:
         _cobol_write_number(_cobol_area_0, 0, 11, "trailing-overpunch", 11, True, int(sql_decimal(sql_result.row[0], 2).scaleb(2)))
     if Decimal(_cobol_number(_cobol_area_0[0:11], "trailing-overpunch", True)).scaleb(-2) < 0:
-        # TODO(legacy2modern): COBOL-GOTO (linea 28) GO TO ERROR-EXIT
-        #   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
-        pass
+        return 1
     ws_month_total[ws_index - 1] = fit_pic(Decimal(_cobol_number(_cobol_area_0[0:11], "trailing-overpunch", True)).scaleb(-2), 7)
     _cobol_print("SALDO CUENTA " + format_pic(ws_account_id, 8, 0) + ": " + _cobol_display(_cobol_area_0[0:11], "trailing-overpunch", 11, 2, True))
     clientes_estado = file_close("CLIENTES", True)
+    return -2
 
 
-def error_exit():
+def error_exit() -> int:
     global ws_status
     _cobol_print(f"SALDO NEGATIVO EN CUENTA {format_pic(ws_account_id, 8, 0)}")
     ws_status = "99"
-    sys.exit(0)
+    return -2
+
+
+def flujo():
+    actual = 0
+    siguiente = 0
+    while actual >= 0:
+        siguiente = -1
+        match actual:
+            case 0:
+                siguiente = main_logic()
+            case 1:
+                siguiente = error_exit()
+        if siguiente == -2:
+            return
+        elif siguiente >= 0:
+            actual = siguiente
+        elif actual >= 1:
+            return
+        else:
+            actual += 1
 
 
 def main():
-    main_logic()
+    flujo()
 
 
 def _cobol_bytes(text):

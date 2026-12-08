@@ -263,7 +263,10 @@ pub enum StmtKind {
     Stop,
     Exit(ExitKind),
     Continue,
-    GoTo,
+    GoTo {
+        targets: Vec<GoToTarget>,
+        depending: bool,
+    },
     Set {
         targets: Vec<Ref>,
         mode: SetMode,
@@ -281,6 +284,12 @@ pub enum StmtKind {
     StringInto(StringInto),
     Unstring(Unstring),
     Unsupported(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct GoToTarget {
+    pub name: String,
+    pub section: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
