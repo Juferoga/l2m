@@ -76,6 +76,7 @@ pub type Bounds = Box<(Expr, Option<Expr>)>;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ref {
     pub name: String,
+    pub qualifiers: Vec<String>,
     pub subscripts: Vec<Expr>,
     pub refmod: bool,
     pub slice: Option<Bounds>,

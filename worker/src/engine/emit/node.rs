@@ -48,7 +48,7 @@ const RESERVED: &str = "
     useDb sqlCursors sqlResult sqlQuery sqlUpdate sqlCommand sqlOpen sqlFetch sqlClose
     sqlFailure sqlScaled sqlInt sqlText logger console process Math Number String Array
     Object Buffer pathToFileURL main nodeFs cobFiles filePath fileStatus fileOpen fileClose fileRead
-    fileRecord fileWrite recNum recDigits
+    fileRecord fileWrite recNum recDigits groupOverpunch groupRaw groupCompare
 ";
 
 const P_OR: u8 = 3;
@@ -232,6 +232,35 @@ const TEST_NUMVAL: &str = "function testNumval(text) {
     return 0;
 }";
 
+const GROUP_RAW: &str = r#"function groupRaw(raw, formatted) {
+    return raw || formatted;
+}"#;
+
+const GROUP_OVERPUNCH: &str = r#"function groupOverpunch(value, leading) {
+    const chars = value.split("");
+    const source = leading ? chars.length - 1 : 0;
+    const target = leading ? 0 : chars.length - 1;
+    const sign = value.charCodeAt(source);
+    const digit = value.charCodeAt(target);
+    if (sign >= 112 && sign <= 121 && digit >= 48 && digit <= 57) {
+        chars[source] = String.fromCharCode(sign - 112 + 48);
+        chars[target] = String.fromCharCode(digit - 48 + 112);
+        return chars.join("");
+    }
+    return value;
+}"#;
+
+const GROUP_COMPARE: &str = r#"function groupCompare(left, right) {
+    const a = Buffer.from(left);
+    const b = Buffer.from(right);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+        const l = a[i] ?? 32;
+        const r = b[i] ?? 32;
+        if (l !== r) return l - r;
+    }
+    return 0;
+}"#;
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Helper {
     ReadLine,
@@ -249,6 +278,9 @@ enum Helper {
     SqlCursors,
     Files,
     Records,
+    GroupRaw,
+    GroupCompare,
+    GroupOverpunch,
 }
 
 const READ_LINE: &str = r#"function acceptLine() {
@@ -372,6 +404,9 @@ impl Node<'_> {
                 Helper::Sql => SQL_HELPERS,
                 Helper::SqlCursors => SQL_CURSORS,
                 Helper::Files => FILE_HELPERS,
+                Helper::GroupRaw => GROUP_RAW,
+                Helper::GroupCompare => GROUP_COMPARE,
+                Helper::GroupOverpunch => GROUP_OVERPUNCH,
                 Helper::Records => RECORD_HELPERS,
             });
         }
@@ -1534,6 +1569,21 @@ impl Node<'_> {
                     self.plain(&args[4]),
                 ];
                 call("fileWrite", codes)
+            }
+            Builtin::GroupRaw | Builtin::GroupCompare => {
+                let (helper, name) = match builtin {
+                    Builtin::GroupRaw => (Helper::GroupRaw, "groupRaw"),
+                    _ => (Helper::GroupCompare, "groupCompare"),
+                };
+                self.helpers.insert(helper);
+                call(name, vec![self.expr(first), self.expr(&args[1])])
+            }
+            Builtin::GroupOverpunch(leading) => {
+                self.helpers.insert(Helper::GroupOverpunch);
+                call(
+                    "groupOverpunch",
+                    vec![self.expr(first), atom(leading.to_string())],
+                )
             }
             Builtin::RecordNum(_) => {
                 self.helpers.insert(Helper::Records);

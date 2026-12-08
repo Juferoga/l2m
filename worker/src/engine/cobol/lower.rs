@@ -18,6 +18,7 @@ use crate::model::SourceLanguage;
 mod blocking;
 pub(crate) mod dynamic;
 mod files;
+mod groups;
 mod picture;
 mod storage;
 
@@ -122,7 +123,14 @@ struct Lower<'a> {
     dynamic: BTreeMap<String, Option<BTreeSet<String>>>,
     files: HashMap<String, files::FileEntry>,
     record_files: HashMap<String, String>,
-    file_items: Vec<ast::DataItem>,
+    data_items: &'a [ast::DataItem],
+    group_items: HashMap<String, Vec<usize>>,
+    item_fields: HashMap<usize, VarId>,
+    field_items: HashMap<VarId, usize>,
+    item_occurs: HashMap<usize, u32>,
+    group_fillers: HashMap<usize, VarId>,
+    group_raw: HashMap<VarId, VarId>,
+    group_decoders: HashMap<groups::DisplayField, RoutineId>,
 }
 
 pub fn lower(
@@ -168,7 +176,14 @@ pub fn lower_with(
         },
         files: HashMap::new(),
         record_files: HashMap::new(),
-        file_items: Vec::new(),
+        data_items: &ast.items,
+        group_items: HashMap::new(),
+        item_fields: HashMap::new(),
+        field_items: HashMap::new(),
+        item_occurs: HashMap::new(),
+        group_fillers: HashMap::new(),
+        group_raw: HashMap::new(),
+        group_decoders: HashMap::new(),
     };
     lower.program.name = name
         .map(str::to_string)
@@ -185,6 +200,8 @@ pub fn lower_with(
     lower.files_setup(ast);
     lower.implicit(ast)?;
     lower.procedure(ast)?;
+    lower.initialize_groups()?;
+    lower.sync_group_storage();
     let recognized = ast.program_id.is_some()
         || !ast.items.is_empty()
         || lower.tracker.translated > 0
@@ -538,6 +555,9 @@ impl Lower<'_> {
                 self.note(Code::CobolOccurs, item.line, &item.text);
                 broken = Some((Code::CobolOccurs, reason));
             }
+            if let Some(count) = dimensions.first() {
+                self.item_occurs.insert(position, *count);
+            }
             let next_level = items[position + 1..]
                 .iter()
                 .find(|next| next.level != 88)
@@ -562,6 +582,10 @@ impl Lower<'_> {
                         }
                         None => {
                             self.syms.insert(name.clone(), Sym::Group);
+                            self.group_items
+                                .entry(name.clone())
+                                .or_default()
+                                .push(position);
                             self.groups.insert(name.clone(), Vec::new());
                             self.group_meta.insert(
                                 name.clone(),
@@ -661,6 +685,8 @@ impl Lower<'_> {
                 line: item.line,
             });
             self.program.globals.push(var);
+            self.item_fields.insert(position, var);
+            self.field_items.insert(var, position);
             if let Some(picture) = picture {
                 self.pictures.insert(var, picture);
             }
@@ -1126,6 +1152,7 @@ impl Lower<'_> {
                 RelOp::Eq,
                 Box::new(ast::Expr::Ref(ast::Ref {
                     name: name.to_string(),
+                    qualifiers: Vec::new(),
                     subscripts: Vec::new(),
                     refmod: false,
                     slice: None,
@@ -1923,6 +1950,7 @@ impl Lower<'_> {
     fn host_ref(&self, host: &str) -> ast::Ref {
         ast::Ref {
             name: host.to_string(),
+            qualifiers: Vec::new(),
             subscripts: Vec::new(),
             refmod: false,
             slice: None,
@@ -2554,6 +2582,13 @@ impl Lower<'_> {
                 if *corresponding {
                     return skip(Code::CobolUnknown, "MOVE CORRESPONDING no se traduce");
                 }
+                if self.is_group_operand(from)
+                    || to.iter().any(|reference| self.is_group(reference))
+                {
+                    let out = self.move_group(from, to)?;
+                    self.tracker.translated(Rule::CobolMove, line);
+                    return Ok(out);
+                }
                 let mut out = Vec::new();
                 let mut translated = None;
                 for reference in to {
@@ -3136,7 +3171,11 @@ impl Lower<'_> {
         }
         match self.pictures.get(&var).copied() {
             Some(Pic::Numeric(picture)) if value.ty(&self.program).is_numeric() => {
-                Expr::Builtin(Builtin::Picture(picture), vec![value])
+                let text = Expr::Builtin(Builtin::Picture(picture), vec![value]);
+                match self.display_field_for(var) {
+                    Some(field) => field.display(text),
+                    None => text,
+                }
             }
             _ => value,
         }
@@ -3461,6 +3500,9 @@ impl Lower<'_> {
                     format!("ALL \"{text}\" no tiene equivalente directo"),
                 ),
             },
+            ast::Expr::Ref(reference) if ctx == Ctx::Display && self.is_group(reference) => {
+                self.group_operand(expr)
+            }
             ast::Expr::Ref(reference) => self.reference(reference),
             ast::Expr::Func(name, args) => self.func(name, args),
             ast::Expr::Slice(base, bounds) => {
@@ -3481,13 +3523,25 @@ impl Lower<'_> {
     fn condition(&mut self, expr: &ast::Expr) -> R<Expr> {
         match expr {
             ast::Expr::Rel(op, left, right) => {
+                if self.is_group_operand(left) || self.is_group_operand(right) {
+                    return self.compare_group(rel_op(*op), left, right);
+                }
                 let left = self.expr(left, Ctx::Value)?;
                 let right = self.expr(right, Ctx::Value)?;
                 let (left, right) = self.harmonize(left, right);
                 Ok(Expr::binary(rel_op(*op), left, right))
             }
             ast::Expr::Class(test, inner, negated) => {
-                let value = self.expr(inner, Ctx::Value)?;
+                let group = self.is_group_operand(inner);
+                let value = match (group, test) {
+                    (true, ClassTest::Zero) => {
+                        let zero = ast::Expr::Lit(Literal::Fig(Fig::Zero));
+                        let cond = self.compare_group(BinOp::Eq, inner, &zero)?;
+                        return Ok(if *negated { negate(cond) } else { cond });
+                    }
+                    (true, ClassTest::Numeric) => self.group_operand(inner)?,
+                    _ => self.expr(inner, Ctx::Value)?,
+                };
                 let ty = value.ty(&self.program);
                 let cond = match test {
                     ClassTest::Positive => Expr::binary(BinOp::Gt, value, Expr::Int(0)),
@@ -3722,10 +3776,13 @@ impl Lower<'_> {
         other: &Option<Vec<ast::Stmt>>,
     ) -> R<Vec<Stmt>> {
         let simple = subjects.len() == 1
-            && matches!(subjects[0], Subject::Value(_))
+            && matches!(&subjects[0], Subject::Value(value) if !self.is_group_operand(value))
             && whens.iter().all(|when| {
                 when.objects.iter().all(|objects| {
-                    objects.len() == 1 && matches!(objects[0], Object::Value { negated: false, .. })
+                    objects.len() == 1
+                        && matches!(&objects[0], Object::Value { value, thru, negated: false }
+                            if !self.is_group_operand(value)
+                                && !thru.as_ref().is_some_and(|high| self.is_group_operand(high)))
                 })
             });
         let mut labels_per_arm: Vec<Vec<Label>> = Vec::new();
@@ -3755,17 +3812,19 @@ impl Lower<'_> {
             }
             Some(subject)
         } else {
-            enum Subj {
+            enum Subj<'a> {
                 True,
                 False,
-                Value(Expr),
+                Value(&'a ast::Expr, Expr),
+                Group(&'a ast::Expr),
             }
             let mut lowered = Vec::new();
             for subject in subjects {
                 lowered.push(match subject {
                     Subject::True => Subj::True,
                     Subject::False => Subj::False,
-                    Subject::Value(value) => Subj::Value(self.expr(value, Ctx::Value)?),
+                    Subject::Value(value) if self.is_group_operand(value) => Subj::Group(value),
+                    Subject::Value(value) => Subj::Value(value, self.expr(value, Ctx::Value)?),
                 });
             }
             for when in whens {
@@ -3795,10 +3854,43 @@ impl Lower<'_> {
                                 let cond = self.condition(value)?;
                                 Some(if *negated { cond } else { negate(cond) })
                             }
-                            (Subj::Value(subject), Object::True) => Some(subject.clone()),
-                            (Subj::Value(subject), Object::False) => Some(negate(subject.clone())),
+                            (Subj::Value(_, subject), Object::True) => Some(subject.clone()),
+                            (Subj::Value(_, subject), Object::False) => {
+                                Some(negate(subject.clone()))
+                            }
+                            (Subj::Group(_), Object::True | Object::False) => {
+                                return skip(
+                                    Code::CobolUnknown,
+                                    "El grupo en EVALUATE requiere un objeto alfanumérico",
+                                );
+                            }
                             (
-                                Subj::Value(subject),
+                                Subj::Group(subject) | Subj::Value(subject, _),
+                                Object::Value {
+                                    value,
+                                    thru,
+                                    negated,
+                                },
+                            ) if self.is_group_operand(subject)
+                                || self.is_group_operand(value)
+                                || thru
+                                    .as_ref()
+                                    .is_some_and(|high| self.is_group_operand(high)) =>
+                            {
+                                let op = if thru.is_some() { BinOp::Ge } else { BinOp::Eq };
+                                let low = self.evaluate_group_comparison(op, subject, value)?;
+                                let cond = match thru {
+                                    Some(high) => Expr::binary(
+                                        BinOp::And,
+                                        low,
+                                        self.evaluate_group_comparison(BinOp::Le, subject, high)?,
+                                    ),
+                                    None => low,
+                                };
+                                Some(if *negated { negate(cond) } else { cond })
+                            }
+                            (
+                                Subj::Value(_, subject),
                                 Object::Value {
                                     value,
                                     thru,
@@ -3821,6 +3913,7 @@ impl Lower<'_> {
                                 };
                                 Some(if *negated { negate(cond) } else { cond })
                             }
+                            (Subj::Group(_), Object::Value { .. }) => unreachable!(),
                         };
                         if let Some(part) = part {
                             cond = Some(match cond {

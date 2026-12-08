@@ -2763,20 +2763,24 @@ impl<'a> Parser<'a> {
             return Err(self.error("se esperaba un nombre de campo"));
         };
         self.pos += 1;
+        let mut qualifiers = Vec::new();
         while (self.at_word("OF") || self.at_word("IN"))
-            && self.peek_at(1).is_some_and(|t| t.kind == Kind::Word)
+            && let Some(qualifier) = self.peek_at(1).filter(|t| t.kind == Kind::Word)
         {
+            qualifiers.push(qualifier.text.clone());
             self.pos += 2;
         }
         let mut reference = Ref {
             name: token.text.clone(),
+            qualifiers,
             subscripts: Vec::new(),
             refmod: false,
             slice: None,
             line: token.line,
         };
+        let last = &self.toks[self.pos - 1];
         let adjacent = self.peek().is_some_and(|next| {
-            next.kind == Kind::LParen && next.line == token.line && next.col == token.end_col + 1
+            next.kind == Kind::LParen && next.line == last.line && next.col == last.end_col + 1
         });
         let colon = self.refmod_ahead();
         let unknown =

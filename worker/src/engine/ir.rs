@@ -670,6 +670,9 @@ pub enum Builtin {
     RecordDigits(Picture),
     StorageDisplay,
     StorageNumeric,
+    GroupRaw,
+    GroupCompare,
+    GroupOverpunch(bool),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -704,7 +707,7 @@ impl FileMode {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Picture {
     pub digits: u32,
     pub scale: u32,
@@ -905,7 +908,10 @@ impl Expr {
                 | Builtin::FileWrite
                 | Builtin::RecordSlice
                 | Builtin::RecordDigits(_)
-                | Builtin::StorageDisplay => Type::Str,
+                | Builtin::StorageDisplay
+                | Builtin::GroupOverpunch(_)
+                | Builtin::GroupRaw => Type::Str,
+                Builtin::GroupCompare => Type::Int,
                 Builtin::RecordNum(picture) => Type::Decimal(picture.scale),
                 Builtin::StorageNumeric => Type::Bool,
                 Builtin::Ord | Builtin::Floor => Type::Int,
