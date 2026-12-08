@@ -15,8 +15,11 @@ use crate::engine::ir::{
     BinOp, Builtin, Expr, Label, MethodKind, Place, Program, ProgramKind, Round, Spec, Sql, Stmt,
     StorageView, Type, UnOp, Var, VarId, has_cursor, has_sql, walk_stmts,
 };
+use crate::engine::rtl::Rtl;
 use crate::engine::transform::fold;
-use crate::model::DisplayMode;
+use crate::model::{DisplayMode, SourceLanguage};
+
+mod rtl;
 
 emitter_sources!(
     "python",
@@ -81,6 +84,8 @@ struct Python<'a> {
     records: bool,
     group_compare: bool,
     group_overpunch: bool,
+    rtl: BTreeSet<Rtl>,
+    int_div: bool,
 }
 
 fn precision(program: &Program) -> u32 {
@@ -232,6 +237,8 @@ impl<'a> Python<'a> {
             records: false,
             group_compare: false,
             group_overpunch: false,
+            rtl: BTreeSet::new(),
+            int_div: false,
         }
     }
 }
@@ -292,6 +299,19 @@ impl Python<'_> {
         if !self.program.storage.is_empty() {
             self.w.blanks(2);
             self.w.source(storage::STORAGE);
+        }
+
+        if self.int_div {
+            self.w.blanks(2);
+            self.w.source(rtl::INT_DIV);
+        }
+        let ops: Vec<Rtl> = self.rtl.iter().copied().collect();
+        for op in ops {
+            if let Some((text, imports)) = rtl::source(op) {
+                self.imports.extend(imports.iter().copied());
+                self.w.blanks(2);
+                self.w.source(text);
+            }
         }
 
         if self.files {
@@ -1222,6 +1242,21 @@ impl Python<'_> {
             let symbol = if op == BinOp::Eq { "is" } else { "is not" };
             return bin(symbol, P_CMP, Assoc::None, l, r);
         }
+        if matches!(op, BinOp::IntDiv | BinOp::Mod)
+            && program.source == SourceLanguage::Delphi
+            && lt.is_integral()
+            && rt.is_integral()
+        {
+            self.int_div = true;
+            let name = if op == BinOp::IntDiv {
+                "_rtl_div"
+            } else {
+                "_rtl_mod"
+            };
+            let l = self.expr(left);
+            let r = self.expr(right);
+            return call(name, vec![l, r]);
+        }
         let decimal = matches!(result, Type::Decimal(_))
             || ((matches!(lt, Type::Decimal(_)) || matches!(rt, Type::Decimal(_)))
                 && op.is_comparison());
@@ -1271,6 +1306,7 @@ impl Python<'_> {
         };
         match builtin {
             Builtin::CurrentDate | Builtin::ReadLine => atom("None"),
+            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 let codes = args

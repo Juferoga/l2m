@@ -1,4 +1,4 @@
-use super::code::{Assoc, Code, atom, bin, call, index, un};
+use super::code::{Assoc, Code, atom, bin, call, index, method, un};
 use super::{
     Names, SqlSyntax, Writer, counted_for, indexed, quote, sql_outcome, storage_args,
     storage_digits, storage_mode, storage_name, storage_view, substr_bounds, write_sql_outcome,
@@ -8,6 +8,7 @@ use crate::engine::ir::{
     Builtin, Expr, Picture, Place, Program, Round, Sql, Stmt, StorageView, Type, UnOp, VarId,
     negate,
 };
+use crate::engine::rtl::Rtl;
 
 pub struct StorageApi {
     pub text: &'static str,
@@ -392,4 +393,203 @@ pub fn storage_chr<E: Lowered>(
     let code = emitter.coerce(first, &Type::Int, Round::Truncate);
     let code = bin("-", prec, Assoc::Left, code, atom("1"));
     call(api.text, vec![build(code.print())])
+}
+
+#[derive(Clone, Copy)]
+enum RtlArg {
+    Text,
+    Int,
+    Float,
+}
+
+const RTL_HELPERS: [(Rtl, &str, &str, &[RtlArg]); 8] = {
+    use RtlArg::{Float, Int, Text};
+    [
+        (Rtl::Slice, "_rtlSlice", "_rtl_slice", &[Text, Int, Int]),
+        (
+            Rtl::SetLength,
+            "_rtlSetLength",
+            "_rtl_set_length",
+            &[Text, Int],
+        ),
+        (Rtl::Delete, "_rtlDelete", "_rtl_delete", &[Text, Int, Int]),
+        (Rtl::Insert, "_rtlInsert", "_rtl_insert", &[Text, Text, Int]),
+        (
+            Rtl::ReplaceAll,
+            "_rtlReplace",
+            "_rtl_replace",
+            &[Text, Text, Text],
+        ),
+        (Rtl::PosEx, "_rtlPosEx", "_rtl_pos_ex", &[Text, Text, Int]),
+        (
+            Rtl::StrToIntDef,
+            "_rtlStrToIntDef",
+            "_rtl_str_to_int_def",
+            &[Text, Int],
+        ),
+        (
+            Rtl::StrToFloatDef,
+            "_rtlStrToFloatDef",
+            "_rtl_str_to_float_def",
+            &[Text, Float],
+        ),
+    ]
+};
+
+const RTL_MATH: [Rtl; 6] = [
+    Rtl::Sin,
+    Rtl::Cos,
+    Rtl::ArcTan,
+    Rtl::Ln,
+    Rtl::Exp,
+    Rtl::Power,
+];
+
+pub const C_STYLE: RtlStyle = RtlStyle {
+    snake: false,
+    math: C_MATH,
+    flag: flag_lower,
+};
+
+pub const C_MATH: [&str; 6] = [
+    "Math.sin",
+    "Math.cos",
+    "Math.atan",
+    "Math.log",
+    "Math.exp",
+    "Math.pow",
+];
+
+pub struct RtlStyle {
+    pub snake: bool,
+    pub math: [&'static str; 6],
+    pub flag: fn(bool) -> Code,
+}
+
+pub fn rtl_key(op: Rtl) -> Rtl {
+    if op == Rtl::ReplaceFirst {
+        Rtl::ReplaceAll
+    } else {
+        op
+    }
+}
+
+pub fn rtl_source<T: Copy>(table: &[(Rtl, T)], op: Rtl) -> Option<T> {
+    table
+        .iter()
+        .find(|(key, _)| *key == op)
+        .map(|(_, value)| *value)
+}
+
+pub trait RtlTarget {
+    fn rtl_type(&self, expr: &Expr) -> Type;
+    fn rtl_expr(&mut self, expr: &Expr) -> Code;
+    fn rtl_value(&mut self, expr: &Expr, ty: &Type) -> Code;
+    fn rtl_float(&mut self, expr: &Expr) -> Code;
+    fn rtl_helper(&mut self, key: Rtl, name: &'static str, args: Vec<Code>) -> Code;
+    fn rtl_special(&mut self, op: Rtl, args: &[Expr]) -> Code;
+
+    fn rtl_text(&mut self, expr: &Expr) -> Code {
+        self.rtl_expr(expr)
+    }
+
+    fn rtl_int(&mut self, expr: &Expr) -> Code {
+        self.rtl_value(expr, &Type::Int)
+    }
+
+    fn rtl_math(&mut self, name: &'static str, args: Vec<Code>) -> Code {
+        call(name, args)
+    }
+}
+
+pub trait RtlLowered: Lowered {
+    fn value_type(&self, expr: &Expr) -> Type;
+    fn float_value(&mut self, expr: &Expr) -> Code;
+    fn use_rtl(&mut self, key: Rtl);
+    fn special(&mut self, op: Rtl, args: &[Expr]) -> Code;
+
+    fn import_math(&mut self) {}
+}
+
+impl<T: RtlLowered> RtlTarget for T {
+    fn rtl_type(&self, expr: &Expr) -> Type {
+        self.value_type(expr)
+    }
+
+    fn rtl_expr(&mut self, expr: &Expr) -> Code {
+        self.expr(expr)
+    }
+
+    fn rtl_value(&mut self, expr: &Expr, ty: &Type) -> Code {
+        self.coerce(expr, ty, Round::Truncate)
+    }
+
+    fn rtl_float(&mut self, expr: &Expr) -> Code {
+        self.float_value(expr)
+    }
+
+    fn rtl_helper(&mut self, key: Rtl, name: &'static str, args: Vec<Code>) -> Code {
+        self.use_rtl(key);
+        call(name, args)
+    }
+
+    fn rtl_special(&mut self, op: Rtl, args: &[Expr]) -> Code {
+        self.special(op, args)
+    }
+
+    fn rtl_math(&mut self, name: &'static str, args: Vec<Code>) -> Code {
+        self.import_math();
+        call(name, args)
+    }
+}
+
+pub fn rtl_call<E: RtlTarget>(emitter: &mut E, style: &RtlStyle, op: Rtl, args: &[Expr]) -> Code {
+    if let Some(at) = RTL_MATH.iter().position(|math| *math == op) {
+        let codes = args[..op.arity()]
+            .iter()
+            .map(|arg| emitter.rtl_float(arg))
+            .collect();
+        return emitter.rtl_math(style.math[at], codes);
+    }
+    let key = rtl_key(op);
+    let Some((_, camel, snake, kinds)) = RTL_HELPERS.iter().find(|entry| entry.0 == key) else {
+        return emitter.rtl_special(op, args);
+    };
+    let mut codes: Vec<Code> = kinds
+        .iter()
+        .zip(args)
+        .map(|(kind, arg)| match kind {
+            RtlArg::Text => emitter.rtl_text(arg),
+            RtlArg::Int => emitter.rtl_int(arg),
+            RtlArg::Float => emitter.rtl_float(arg),
+        })
+        .collect();
+    if key == Rtl::ReplaceAll {
+        codes.push((style.flag)(op == Rtl::ReplaceAll));
+    }
+    let name = if style.snake { snake } else { camel };
+    emitter.rtl_helper(key, name, codes)
+}
+
+pub fn rtl_branches<E: RtlTarget>(emitter: &mut E, args: &[Expr]) -> [Code; 3] {
+    let ty = emitter.rtl_type(&args[1]);
+    let condition = emitter.rtl_expr(&args[0]);
+    let yes = emitter.rtl_value(&args[1], &ty);
+    let no = emitter.rtl_value(&args[2], &ty);
+    [condition, yes, no]
+}
+
+pub fn ternary([condition, yes, no]: [Code; 3]) -> Code {
+    atom(format!(
+        "({} ? {} : {})",
+        condition.print(),
+        yes.print(),
+        no.print()
+    ))
+}
+
+pub fn c_repeat<E: RtlTarget>(emitter: &mut E, args: &[Expr]) -> Code {
+    let count = call("Math.max", vec![atom("0"), emitter.rtl_int(&args[1])]);
+    let text = emitter.rtl_expr(&args[0]);
+    method(text, "repeat", vec![count])
 }
