@@ -44,7 +44,7 @@ const RESERVED: &str = "
     nonlocal not or pass raise return try while with yield match case type print input len
     str int float list dict set sum min max abs round format range id object bool open map
     filter logger logging sys math Decimal main ROUND_DOWN ROUND_HALF_UP os cob_files file_path
-    file_status file_open file_close file_read file_record file_write rec_num rec_digits
+    file_status file_open file_close file_read file_record file_write rec_num rec_digits group_overpunch group_compare
 ";
 
 const P_OR: u8 = 1;
@@ -55,6 +55,24 @@ const P_ADD: u8 = 9;
 const P_MUL: u8 = 10;
 const P_UNARY: u8 = 11;
 const P_POW: u8 = 12;
+
+const GROUP_OVERPUNCH: &str = r#"def group_overpunch(value, leading):
+    chars = list(value)
+    source, target = (-1, 0) if leading else (0, -1)
+    sign, digit = chars[source], chars[target]
+    if "p" <= sign <= "y" and "0" <= digit <= "9":
+        chars[source] = chr(ord(sign) - ord("p") + ord("0"))
+        chars[target] = chr(ord(digit) - ord("0") + ord("p"))
+        return "".join(chars)
+    return value"#;
+
+const GROUP_COMPARE: &str = r#"def group_compare(left, right):
+    a = left.encode()
+    b = right.encode()
+    width = max(len(a), len(b))
+    a = a.ljust(width, b" ")
+    b = b.ljust(width, b" ")
+    return (a > b) - (a < b)"#;
 
 struct Python<'a> {
     program: &'a Program,
@@ -74,6 +92,8 @@ struct Python<'a> {
     cursors: bool,
     files: bool,
     records: bool,
+    group_compare: bool,
+    group_overpunch: bool,
 }
 
 fn precision(program: &Program) -> u32 {
@@ -223,6 +243,8 @@ impl<'a> Python<'a> {
             cursors,
             files: false,
             records: false,
+            group_compare: false,
+            group_overpunch: false,
         }
     }
 }
@@ -243,6 +265,14 @@ impl Python<'_> {
             self.imports.insert("sys");
             self.w.blanks(2);
             self.w.source(FILE_HELPERS);
+        }
+        if self.group_overpunch {
+            self.w.blanks(2);
+            self.w.source(GROUP_OVERPUNCH);
+        }
+        if self.group_compare {
+            self.w.blanks(2);
+            self.w.source(GROUP_COMPARE);
         }
         if self.records {
             self.decimals.insert("Decimal");
@@ -1408,6 +1438,27 @@ impl Python<'_> {
                     _ => "file_record",
                 };
                 call(name, codes)
+            }
+            Builtin::GroupRaw => bin(
+                "or",
+                P_OR,
+                Assoc::Left,
+                self.expr(first),
+                self.expr(&args[1]),
+            ),
+            Builtin::GroupCompare => {
+                self.group_compare = true;
+                call("group_compare", vec![self.expr(first), self.expr(&args[1])])
+            }
+            Builtin::GroupOverpunch(leading) => {
+                self.group_overpunch = true;
+                call(
+                    "group_overpunch",
+                    vec![
+                        self.expr(first),
+                        atom(if leading { "True" } else { "False" }),
+                    ],
+                )
             }
             Builtin::RecordNum(picture) => {
                 self.records = true;

@@ -53,7 +53,7 @@ const RESERVED: &str = "
     hashCode toString getClass notify notifyAll wait clone finalize jdbcTemplate sqlCursors
     sqlResult SqlResult sqlQuery sqlUpdate sqlCommand sqlOpen sqlFetch sqlClose sqlFailure
     sqlRow sqlDecimal sqlInt sqlLong sqlText CobFile cobFiles filePath fileStatus fileOpen
-    fileClose fileRead fileRecord fileWrite recNum recDigits Map HashMap
+    fileClose fileRead fileRecord fileWrite recNum recDigits groupOverpunch groupRaw groupCompare Map HashMap
 ";
 
 const P_OR: u8 = 3;
@@ -203,6 +203,37 @@ private static boolean isDigit(char ch) {
     return ch >= '0' && ch <= '9';
 }";
 
+const GROUP_RAW: &str = r#"private static String groupRaw(String raw, String formatted) {
+    return raw.isEmpty() ? formatted : raw;
+}"#;
+
+const GROUP_OVERPUNCH: &str = r#"private static String groupOverpunch(String value, boolean leading) {
+    char[] chars = value.toCharArray();
+    int source = leading ? chars.length - 1 : 0;
+    int target = leading ? 0 : chars.length - 1;
+    char sign = chars[source];
+    char digit = chars[target];
+    if (sign >= 'p' && sign <= 'y' && digit >= '0' && digit <= '9') {
+        chars[source] = (char) (sign - 'p' + '0');
+        chars[target] = (char) (digit - '0' + 'p');
+        return new String(chars);
+    }
+    return value;
+}"#;
+
+const GROUP_COMPARE: &str = r#"private static int groupCompare(String left, String right) {
+    byte[] a = left.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    byte[] b = right.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    for (int i = 0; i < Math.max(a.length, b.length); i++) {
+        int l = i < a.length ? Byte.toUnsignedInt(a[i]) : ' ';
+        int r = i < b.length ? Byte.toUnsignedInt(b[i]) : ' ';
+        if (l != r) {
+            return l - r;
+        }
+    }
+    return 0;
+}"#;
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Helper {
     ReadLine,
@@ -216,6 +247,9 @@ enum Helper {
     SqlCursors,
     Files,
     Records,
+    GroupRaw,
+    GroupCompare,
+    GroupOverpunch,
 }
 
 struct Java<'a> {
@@ -336,6 +370,9 @@ impl Java<'_> {
                     self.imports.insert("java.util.Map");
                     self.w.source(FILE_HELPERS);
                 }
+                Helper::GroupRaw => self.w.source(GROUP_RAW),
+                Helper::GroupCompare => self.w.source(GROUP_COMPARE),
+                Helper::GroupOverpunch => self.w.source(GROUP_OVERPUNCH),
                 Helper::Records => {
                     self.imports.insert("java.math.BigDecimal");
                     self.imports.insert("java.math.RoundingMode");
@@ -1769,6 +1806,21 @@ impl Java<'_> {
                     self.expr(&args[4]),
                 ];
                 call("fileWrite", codes)
+            }
+            Builtin::GroupRaw | Builtin::GroupCompare => {
+                let (helper, name) = match builtin {
+                    Builtin::GroupRaw => (Helper::GroupRaw, "groupRaw"),
+                    _ => (Helper::GroupCompare, "groupCompare"),
+                };
+                self.helpers.insert(helper);
+                call(name, vec![self.expr(first), self.expr(&args[1])])
+            }
+            Builtin::GroupOverpunch(leading) => {
+                self.helpers.insert(Helper::GroupOverpunch);
+                call(
+                    "groupOverpunch",
+                    vec![self.expr(first), atom(leading.to_string())],
+                )
             }
             Builtin::RecordNum(picture) => {
                 self.helpers.insert(Helper::Records);

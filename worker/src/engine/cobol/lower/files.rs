@@ -62,7 +62,6 @@ impl Lower<'_> {
         if ast.files.is_empty() && ast.selects.is_empty() {
             return;
         }
-        self.file_items = ast.items.clone();
         for fd in &ast.files {
             if fd.name.is_empty() {
                 continue;
@@ -271,7 +270,7 @@ impl Lower<'_> {
     }
 
     fn layout(&self, name: &str) -> Result<Layout, String> {
-        let items = &self.file_items;
+        let items = self.data_items;
         let Some(start) = items
             .iter()
             .position(|item| item.name.as_deref() == Some(name) && (1..=49).contains(&item.level))
@@ -500,6 +499,7 @@ impl Lower<'_> {
                             kind: StmtKind::Move {
                                 from: ast::Expr::Ref(ast::Ref {
                                     name: record,
+                                    qualifiers: Vec::new(),
                                     subscripts: Vec::new(),
                                     refmod: false,
                                     slice: None,
@@ -601,6 +601,7 @@ impl Lower<'_> {
                         from: from.clone(),
                         to: vec![ast::Ref {
                             name: write.record.clone(),
+                            qualifiers: Vec::new(),
                             subscripts: Vec::new(),
                             refmod: false,
                             slice: None,

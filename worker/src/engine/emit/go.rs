@@ -50,7 +50,7 @@ const RESERVED: &str = "
     true false iota nil append cap clear close complex copy delete imag len make max min new
     panic print println real recover any fmt log math os strconv strings main atoi atof
     isNumeric init bufio errors io cobFile cobFiles filePath fileStatus fileFailure fileOpen
-    fileClose fileRead fileRecord fileWrite recNum recDigits big
+    fileClose fileRead fileRecord fileWrite recNum recDigits groupOverpunch groupRaw groupCompare big
 ";
 
 const P_OR: u8 = 1;
@@ -59,6 +59,44 @@ const P_CMP: u8 = 3;
 const P_ADD: u8 = 4;
 const P_MUL: u8 = 5;
 const P_UNARY: u8 = 6;
+
+const GROUP_RAW: &str = r#"func groupRaw(raw, formatted string) string {
+    if raw != "" {
+        return raw
+    }
+    return formatted
+}"#;
+
+const GROUP_OVERPUNCH: &str = r#"func groupOverpunch(value string, leading bool) string {
+    source, target := 0, len(value)-1
+    if leading {
+        source, target = target, source
+    }
+    sign, digit := value[source], value[target]
+    if sign >= 'p' && sign <= 'y' && digit >= '0' && digit <= '9' {
+        chars := []byte(value)
+        chars[source] = sign - 'p' + '0'
+        chars[target] = digit - '0' + 'p'
+        return string(chars)
+    }
+    return value
+}"#;
+
+const GROUP_COMPARE: &str = r#"func groupCompare(left, right string) int {
+    for i := 0; i < len(left) || i < len(right); i++ {
+        l, r := byte(' '), byte(' ')
+        if i < len(left) {
+            l = left[i]
+        }
+        if i < len(right) {
+            r = right[i]
+        }
+        if l != r {
+            return int(l) - int(r)
+        }
+    }
+    return 0
+}"#;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Helper {
@@ -92,6 +130,9 @@ enum Helper {
     SqlCursors,
     Files,
     Records,
+    GroupRaw,
+    GroupCompare,
+    GroupOverpunch,
 }
 
 const READ_LINE: &str = r#"func acceptLine() string {
@@ -1011,6 +1052,9 @@ impl Go<'_> {
                     }
                     self.w.source(FILE_HELPERS);
                 }
+                Helper::GroupRaw => self.w.source(GROUP_RAW),
+                Helper::GroupCompare => self.w.source(GROUP_COMPARE),
+                Helper::GroupOverpunch => self.w.source(GROUP_OVERPUNCH),
                 Helper::Records => {
                     self.imports.insert("math/big");
                     self.imports.insert("strings");
@@ -2300,6 +2344,21 @@ impl Go<'_> {
                     _ => "fileRecord",
                 };
                 call(name, codes)
+            }
+            Builtin::GroupRaw | Builtin::GroupCompare => {
+                let (helper, name) = match builtin {
+                    Builtin::GroupRaw => (Helper::GroupRaw, "groupRaw"),
+                    _ => (Helper::GroupCompare, "groupCompare"),
+                };
+                self.use_helper(helper);
+                call(name, vec![self.expr(first), self.expr(&args[1])])
+            }
+            Builtin::GroupOverpunch(leading) => {
+                self.use_helper(Helper::GroupOverpunch);
+                call(
+                    "groupOverpunch",
+                    vec![self.expr(first), atom(leading.to_string())],
+                )
             }
             Builtin::RecordNum(_) => {
                 self.use_helper(Helper::Records);

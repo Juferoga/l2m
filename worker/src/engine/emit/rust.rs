@@ -46,7 +46,7 @@ const RESERVED: &str = "
     typeof unsized virtual yield union std core main new run i64 i128 f64 bool str usize
     atoi atof is_numeric round_div narrow dec_add dec_sub dec_mul dec_div dec_rem
     format_scaled format_float fmt_pic same_object CobFile COB_FILES file_path file_status
-    file_failure file_open file_close file_read file_record file_write rec_num rec_digits
+    file_failure file_open file_close file_read file_record file_write rec_num rec_digits group_overpunch group_raw group_compare
 ";
 
 const P_OR: u8 = 1;
@@ -58,6 +58,35 @@ const P_CAST: u8 = 6;
 const P_UNARY: u8 = 7;
 
 const WIDE: &str = "i128::from";
+
+const GROUP_RAW: &str = r#"fn group_raw(raw: &str, formatted: &str) -> String {
+    if raw.is_empty() { formatted } else { raw }.to_string()
+}"#;
+
+const GROUP_OVERPUNCH: &str = r#"fn group_overpunch(value: &str, leading: bool) -> String {
+    let mut chars = value.as_bytes().to_vec();
+    let last = chars.len() - 1;
+    let (source, target) = if leading { (last, 0) } else { (0, last) };
+    let (sign, digit) = (chars[source], chars[target]);
+    if (b'p'..=b'y').contains(&sign) && digit.is_ascii_digit() {
+        chars[source] = sign - b'p' + b'0';
+        chars[target] = digit - b'0' + b'p';
+    }
+    String::from_utf8(chars).expect("DISPLAY")
+}"#;
+
+const GROUP_COMPARE: &str = r#"fn group_compare(left: &str, right: &str) -> i64 {
+    let left = left.as_bytes();
+    let right = right.as_bytes();
+    for at in 0..left.len().max(right.len()) {
+        let a = left.get(at).copied().unwrap_or(b' ');
+        let b = right.get(at).copied().unwrap_or(b' ');
+        if a != b {
+            return i64::from(a) - i64::from(b);
+        }
+    }
+    0
+}"#;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Helper {
@@ -83,6 +112,9 @@ enum Helper {
     Sql,
     Files,
     Records,
+    GroupRaw,
+    GroupCompare,
+    GroupOverpunch,
 }
 
 const READ_LINE: &str = "fn accept_line() -> String {
@@ -1616,6 +1648,9 @@ impl Rust<'_> {
                 Helper::SameObject => SAME_OBJECT,
                 Helper::Sql => SQL_HELPERS,
                 Helper::Files => FILE_HELPERS,
+                Helper::GroupRaw => GROUP_RAW,
+                Helper::GroupCompare => GROUP_COMPARE,
+                Helper::GroupOverpunch => GROUP_OVERPUNCH,
                 Helper::Records => RECORD_HELPERS,
             };
             self.w.source(source);
@@ -2970,6 +3005,23 @@ impl Rust<'_> {
                     _ => "file_record",
                 };
                 self.helper_call(Helper::Files, name, codes)
+            }
+            Builtin::GroupRaw | Builtin::GroupCompare => {
+                let (helper, name) = match builtin {
+                    Builtin::GroupRaw => (Helper::GroupRaw, "group_raw"),
+                    _ => (Helper::GroupCompare, "group_compare"),
+                };
+                let left = self.str_arg(first);
+                let right = self.str_arg(&args[1]);
+                self.helper_call(helper, name, vec![left, right])
+            }
+            Builtin::GroupOverpunch(leading) => {
+                let text = self.str_arg(first);
+                self.helper_call(
+                    Helper::GroupOverpunch,
+                    "group_overpunch",
+                    vec![text, atom(leading.to_string())],
+                )
             }
             Builtin::RecordNum(_) => {
                 self.allows.insert("dead_code");
