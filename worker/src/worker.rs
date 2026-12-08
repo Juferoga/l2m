@@ -1106,15 +1106,15 @@ mod tests {
     #[test]
     fn cache_key_follows_the_contract() {
         let mut hasher = Sha256::new();
-        hasher.update(b"3.2.0|cobol|java|DISPLAY \"A\"");
+        hasher.update(b"3.3.0|cobol|java|DISPLAY \"A\"");
         let expected = hex::encode(hasher.finalize());
         assert_eq!(
             cache_key("cobol", "java", "DISPLAY \"A\"", DisplayMode::Logger),
             expected
         );
-        assert_eq!(ENGINE_VERSION, "3.2.0");
+        assert_eq!(ENGINE_VERSION, "3.3.0");
         let mut hasher = Sha256::new();
-        hasher.update(b"3.2.0|cobol|java|DISPLAY \"A\"|stdout");
+        hasher.update(b"3.3.0|cobol|java|DISPLAY \"A\"|stdout");
         assert_eq!(
             cache_key("cobol", "java", "DISPLAY \"A\"", DisplayMode::Stdout),
             hex::encode(hasher.finalize())
