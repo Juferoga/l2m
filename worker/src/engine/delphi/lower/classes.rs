@@ -482,7 +482,7 @@ impl Lower<'_> {
         let mut broken = None;
         for param in &decl.params {
             let ty = match &param.ty {
-                Some(ty) => self.resolve_type(ty),
+                Some(ty) => self.signature_type(ty, true),
                 None => Err((Code::DelphiUnknown, "Parámetro sin tipo".to_string())),
             };
             let ty = match ty {
@@ -518,7 +518,7 @@ impl Lower<'_> {
             }
         }
         let returns = match &decl.returns {
-            Some(ty) => match self.resolve_type(ty) {
+            Some(ty) => match self.signature_type(ty, true) {
                 Ok(ty) => Some(ty),
                 Err(error) => {
                     broken = Some(error);
@@ -527,6 +527,7 @@ impl Lower<'_> {
             },
             None => None,
         };
+        self.settle_opaque(broken.is_none(), decl.line);
         if let Some((code, reason)) = broken {
             self.broken_member(class, &decl.name, code, reason, decl.line);
             return;
@@ -744,9 +745,15 @@ impl Lower<'_> {
         Ok(())
     }
 
-    pub(super) fn object_class(&self, object: &Expr) -> R<ClassId> {
+    pub(super) fn object_class(&self, object: &Expr, member: &str) -> R<ClassId> {
         match self.program.ty(object) {
             Type::Object(class) => Ok(class),
+            Type::Opaque(name) => skip(
+                Code::DelphiClass,
+                format!(
+                    "{member} es un miembro de {name}, un tipo que no se reconoce y se trató como opaco"
+                ),
+            ),
             _ => skip(
                 Code::DelphiClass,
                 "El acceso a campos o métodos solo se traduce sobre objetos de clases",
@@ -901,7 +908,7 @@ impl Lower<'_> {
             return skip(Code::DelphiClass, "FreeAndNil espera un argumento");
         };
         let object = self.expr(target)?;
-        let class = self.object_class(&object)?;
+        let class = self.object_class(&object, "Free")?;
         let mut out = self.free_stmt(object, class, line)?;
         out.extend(self.assign_stmt(target, Expr::Nil, line)?);
         Ok(out)
@@ -949,8 +956,10 @@ impl Lower<'_> {
                     return Ok(None);
                 }
                 let object = self.expr(inner)?;
-                let Type::Object(class) = self.program.ty(&object) else {
-                    return Ok(None);
+                let class = match self.program.ty(&object) {
+                    Type::Object(class) => class,
+                    Type::Opaque(_) => self.object_class(&object, name)?,
+                    _ => return Ok(None),
                 };
                 (object, class, name.clone())
             }
@@ -1057,7 +1066,7 @@ impl Lower<'_> {
             return self.new_expr(class, name, args);
         }
         let object = self.expr(inner)?;
-        let class = self.object_class(&object)?;
+        let class = self.object_class(&object, name)?;
         self.member_expr(object, class, name, args)
     }
 
@@ -1081,7 +1090,7 @@ impl Lower<'_> {
             );
         }
         let object = self.expr(inner)?;
-        let class = self.object_class(&object)?;
+        let class = self.object_class(&object, name)?;
         self.member_stmt(object, class, name, args, line)
     }
 
@@ -1094,7 +1103,7 @@ impl Lower<'_> {
                 if !through_pointer(inner) && self.class_of_name(inner).is_none() =>
             {
                 let object = self.expr(inner)?;
-                if matches!(self.program.ty(&object), Type::Object(_)) {
+                if matches!(self.program.ty(&object), Type::Object(_) | Type::Opaque(_)) {
                     Ok(Some(self.expr(target)?))
                 } else {
                     Ok(None)

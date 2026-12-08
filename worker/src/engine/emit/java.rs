@@ -524,7 +524,7 @@ impl Java<'_> {
             Type::Str => "String".into(),
             Type::Bool => "boolean".into(),
             Type::Array(inner, _) => format!("{}[]", self.type_name(inner)),
-            Type::Unknown => "Object".into(),
+            Type::Opaque(_) | Type::Unknown => "Object".into(),
         }
     }
 
@@ -540,7 +540,7 @@ impl Java<'_> {
             Type::Str => "\"\"".into(),
             Type::Bool => "false".into(),
             Type::Array(inner, size) => format!("new {}[{size}]", self.type_name(inner)),
-            Type::Unknown => "null".into(),
+            Type::Opaque(_) | Type::Unknown => "null".into(),
         }
     }
 

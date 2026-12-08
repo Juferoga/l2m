@@ -14,6 +14,7 @@ pub enum Type {
     Bool,
     Array(Box<Type>, usize),
     Object(ClassId),
+    Opaque(String),
     Unknown,
 }
 

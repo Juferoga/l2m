@@ -401,7 +401,7 @@ impl Python<'_> {
             Type::Bool => "bool".into(),
             Type::Array(inner, _) => format!("list[{}]", self.type_hint(inner)),
             Type::Object(id) => format!("\"{}\"", self.names.class(*id)),
-            Type::Unknown => "object".into(),
+            Type::Opaque(_) | Type::Unknown => "object".into(),
         }
     }
 
@@ -414,7 +414,7 @@ impl Python<'_> {
             Type::Str => "\"\"".into(),
             Type::Bool => "False".into(),
             Type::Array(inner, size) => format!("[{}] * {size}", self.default_value(inner)),
-            Type::Unknown => "None".into(),
+            Type::Opaque(_) | Type::Unknown => "None".into(),
         }
     }
 
