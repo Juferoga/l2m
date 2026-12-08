@@ -93,6 +93,40 @@ Código que el motor nunca vio, agrupado por dificultad (campo `nivel` del manif
 
 En los repos de Lazarus y Free Pascal solo se toman `.pas`, `.dpr` e `.inc`, igual que en Delphi; los `.lpr` y `.pp` quedan fuera.
 
+### Tier de negocio
+
+Los repos Delphi de arriba son frameworks (horse, DMVCFramework), clientes de escritorio (HeidiSQL, transgui), un juego (kam-remake) y un emulador (fpPS4). Una empresa no migra eso: migra facturación, nómina, contabilidad y reglas bancarias. Por eso hay un segundo grupo, marcado con `"tier": "negocio"` en el manifiesto. Los demás repos no se quitan; sin el campo cuentan como tier `dificil`, y el reporte da las dos cifras por separado (sección «Por tier» de `out/corpus-report.md`, `summary.byTier` en `out/corpus.json`), con cobertura global y media, y la migrable, por lenguaje.
+
+Criterios, fijados antes de medir:
+
+- licencia OSI declarada en el repo o en la cabecera de cada archivo;
+- sobre todo lógica, no formularios;
+- al menos unos 20 archivos `.pas`;
+- alguna señal de uso real (estrellas, forks, issues, años de mantenimiento);
+- el README describe un dominio de negocio;
+- no es un framework de interfaz.
+
+| Nivel | Nombre | Repositorio | Licencia | Dominio | Qué se usa | Proyectos |
+| --- | --- | --- | --- | --- | --- | --- |
+| raro | acbr | frones/ACBr | LGPL-2.1 | Boletos bancarios y remesas de pago (CNAB) de Brasil | `Fontes/ACBrBoleto/` (sin `FC/`, que es la impresión) y `Fontes/ACBrPagFor/`, con `ACBrComum/` en los proyectos | 2 |
+| normal | t2ti-erp | alberteije/T2TiERP-1-Delphi | MIT y LGPL-2.1 | ERP: nómina, contabilidad, inventario y servidor de reglas | `servidor/Servidor/Controller/`, `folha/`, `contabilidade/`, `estoque/` y `Componentes/ACBrFolha/` (SEFIP y CAGED) | 2 |
+| normal | zugferd-delphi | LandrixSoftware/ZUGFeRD-for-Delphi | Apache-2.0 | Factura electrónica europea (ZUGFeRD, Factur-X, XRechnung) | La librería, sin pruebas, ejemplos ni esquemas | 1 |
+| normal | einvoice4d | delphiforce/eInvoice4D | LGPL-3.0 | Factura electrónica italiana (FatturaPA, SdI) | `source/` y `companions/` | 2 |
+
+Las licencias no salen de `gh api` en todos los casos. ACBr no declara una que GitHub reconozca; su `Doctos/LICENSE.TXT` es la LGPL 2.1. T2TiERP tampoco: cada archivo trae la cabecera MIT, salvo `Componentes/ACBrFolha/`, que viene de ACBr y es LGPL 2.1. eInvoice4D trae `LICENSE_GPL` y `LICENSE_LGPL` y GitHub informa GPL-3.0, pero el README y las cabeceras dicen LGPL 3 o posterior, y esa es la que se registra. Como en el resto del corpus, los repos de la familia GPL (aquí ACBr, eInvoice4D y la parte de nómina de T2TiERP) solo se miden en el servidor de pruebas y no entran al catálogo de la app. El servidor de T2TiERP (262 archivos) supera el límite de 200 por proyecto, así que solo se mide en modo archivo suelto; en modo proyecto van nómina y contabilidad.
+
+Descartados:
+
+| Repositorio | Motivo |
+| --- | --- |
+| RaptorInvoice, T2TiERP-2, senCille/Accounting y otros | Sin licencia: no se pueden descargar para medir |
+| ledger, warren, ac-pdv, iban4pas | Juguetes o ejemplos de pocos archivos |
+| Vestis PCP | Casi todo formularios |
+| NCompPOS | Se consideró; casi todo interfaz |
+| promet-erp | Se consideró; depende de submódulos que no se descargan y sin ellos queda incompleto |
+
+Resultados: (se mide con el motor de la 1.4.0).
+
 ## Resultados por repositorio
 
 Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, último registro. Archivo suelto, destino `java`; los estados son iguales en los cinco destinos porque lo que falla, falla en el lexer o el parser.
@@ -348,7 +382,7 @@ make clean-repos
 
 `make equivalence` vacía `out/`: corre el corpus después o copia sus reportes.
 
-Para agregar un repo: licencia OSI o CC, SHA fijo (`gh api repos/<r>/commits/<rama> --jq .sha`) y una entrada en `manifest.json` con `single.include`, `projects` y `prune`.
+Para agregar un repo: licencia OSI o CC, SHA fijo (`gh api repos/<r>/commits/<rama> --jq .sha`) y una entrada en `manifest.json` con `single.include`, `projects` y `prune` (y `"tier": "negocio"` si cumple los criterios del [tier de negocio](#tier-de-negocio)).
 
 ## Catálogo de repos públicos
 

@@ -3058,6 +3058,17 @@
         "Guardar la respuesta ligada al usuario o al trabajo"
       ],
       "razon": "CES mide el esfuerzo de la tarea recién hecha, que es lo que el producto puede mejorar, y no exige antigüedad como NPS o PMF. Una tarjeta que no toma el foco no interrumpe a quien sigue trabajando. Sin correo ni id y con mínimo de 5 respuestas no se puede saber quién respondió qué; el contexto (par de lenguajes, caché, duración, versión del motor) basta para cruzar el puntaje con el motor"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Tier de negocio en el corpus",
+      "eleccion": "Se agregan cuatro repos Delphi de código de negocio (ACBr boletos y PagFor, T2TiERP nómina y contabilidad, ZUGFeRD-for-Delphi, eInvoice4D) marcados con tier negocio, sin quitar los repos difíciles, que quedan como tier dificil. Los criterios (licencia OSI, sobre todo lógica, unos 20 archivos .pas o más, señal de uso real, dominio de negocio en el README, no frameworks de interfaz) se fijaron antes de medir, y run.py reporta la cobertura de cada tier por separado",
+      "alternativas": [
+        "Reemplazar los repos difíciles por repos de negocio",
+        "Mezclar todo en una sola cifra de cobertura Delphi",
+        "Elegir los repos después de ver cuánto cubre el motor"
+      ],
+      "razon": "Los repos Delphi del corpus son frameworks, clientes de escritorio, un juego y un emulador, que no se parecen a lo que una empresa migra. Quitarlos borraría la serie histórica y escondería lo difícil; mezclar todo no deja decir cuánto se cubre del código de negocio. Fijar los criterios antes evita escoger repos que favorezcan al motor"
     }
   ]
 }
