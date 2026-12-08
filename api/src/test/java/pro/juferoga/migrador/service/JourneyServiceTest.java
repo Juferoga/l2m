@@ -54,6 +54,16 @@ class JourneyServiceTest {
     }
 
     @Test
+    void withoutMeasurementTheStateIsKeptButNothingIsCounted() {
+        service.record(ANA, "principal", new JourneyBatch(1, List.of(new JourneyEvent(0, "started"),
+                new JourneyEvent(3, "skipped")), false));
+        assertEquals(new JourneyState("principal", 1, JourneyStatus.SKIPPED, 3), service.tour(ANA));
+        assertEquals(0, database.count("SELECT COUNT(*) FROM journey_event"));
+        assertEquals(0.0, registry.counter(JourneyService.EVENTS_METRIC, "kind", "tour", "key", "principal",
+                "action", "skipped").count());
+    }
+
+    @Test
     void anonymousCallersAndUnknownToursAreRejected() {
         Identity anonymous = new Identity("anonymous", Role.MIGRADOR, false, null);
         JourneyBatch started = batch(1, new JourneyEvent(0, "started"));

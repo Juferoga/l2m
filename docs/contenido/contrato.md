@@ -316,6 +316,7 @@ Rutas del [recorrido guiado](recorrido.md). Por ahora solo existe la llave `prin
 ```
 
 - `version` de 1 a 999, `step` de 0 a 50, de 1 a 20 eventos. `action`: `started` \| `step` \| `completed` \| `skipped` \| `replayed`. Fuera de eso, 400 `validation_error` con el campo en `details` (por ejemplo `events[0].step: debe ser menor que o igual a 50`); un campo desconocido, 400 `invalid_json`; sin sesión, 401.
+- `measure` es opcional. Con `false` (el usuario activó "No medirme", Do Not Track o Global Privacy Control) se actualiza el estado pero no se guarda ningún evento ni se cuenta en la métrica; el front tampoco manda `step` ni `replayed` en ese caso.
 - Cada evento es una fila de `journey_event` con el rol de quien lo manda, sin correo y con `created_at` truncado a la hora, para que no se pueda cruzar por tiempo con `user_journey`.
 - Además actualiza el estado del usuario en `user_journey`:
 

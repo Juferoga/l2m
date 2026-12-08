@@ -52,6 +52,9 @@ public class JourneyService {
         requireTour(key);
         repository.record(UserDirectory.normalize(identity.user()), identity.role(), TOUR, key, batch,
                 clock.instant().truncatedTo(ChronoUnit.MILLIS));
+        if (!batch.measured()) {
+            return;
+        }
         for (JourneyEvent event : batch.events()) {
             registry.counter(EVENTS_METRIC, "kind", TOUR, "key", key, "action", event.action()).increment();
         }

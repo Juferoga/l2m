@@ -15,9 +15,10 @@ import { MatDialog } from '@angular/material/dialog';
 import { NavigationEnd, Router } from '@angular/router';
 import { type Subscription, filter } from 'rxjs';
 import { TourPopover } from '../shared/tour-popover';
+import { Analytics } from './analytics';
 import { API, Api } from './api';
 import { Auth, JOURNEY_STORAGE_PREFIX, shortHash } from './auth';
-import type { JourneyAction, JourneyEvent, JourneyStatus, Role } from './models';
+import type { JourneyAction, JourneyEvent, JourneyEvents, JourneyStatus, Role } from './models';
 import { RunState } from './run-state';
 import { beacon } from './telemetry';
 
@@ -136,6 +137,7 @@ export class Tour {
   private readonly injector = inject(Injector);
   private readonly dialog = inject(MatDialog);
   private readonly run = inject(RunState);
+  private readonly analytics = inject(Analytics);
   private readonly media = inject(MediaMatcher);
   private readonly document = inject(DOCUMENT);
   private readonly buffer: JourneyEvent[] = [];
@@ -248,7 +250,7 @@ export class Tour {
       const keep = (value: string | null) => {
         if (user && state) this.store(user, value);
       };
-      this.api.tourEvents(TOUR_KEY, { version: TOUR_VERSION, events }).subscribe({
+      this.api.tourEvents(TOUR_KEY, this.batch(events)).subscribe({
         next: () => keep(null),
         error: () => keep(`${TOUR_VERSION}:${state}`),
       });
@@ -258,7 +260,7 @@ export class Tour {
   private leave(): void {
     clearTimeout(this.flushTimer);
     this.flushTimer = undefined;
-    while (this.buffer.length) beacon(`${API.journeys}/tour/${TOUR_KEY}/events`, JSON.stringify({ version: TOUR_VERSION, events: this.buffer.splice(0, TOUR_BATCH_SIZE) }));
+    while (this.buffer.length) beacon(`${API.journeys}/tour/${TOUR_KEY}/events`, JSON.stringify(this.batch(this.buffer.splice(0, TOUR_BATCH_SIZE))));
   }
 
   private store(user: string, value: string | null): void {
@@ -406,7 +408,16 @@ export class Tour {
     return this.media.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
+  private batch(events: JourneyEvent[]): JourneyEvents {
+    return this.measured() ? { version: TOUR_VERSION, events } : { version: TOUR_VERSION, events, measure: false };
+  }
+
+  private measured(): boolean {
+    return !this.analytics.optOut() && this.analytics.browser === null;
+  }
+
   private record(step: number, action: JourneyAction): void {
+    if (!this.measured() && (action === 'step' || action === 'replayed')) return;
     this.buffer.push({ step, action });
     this.flushTimer ??= setTimeout(() => this.flush(), TOUR_FLUSH_MS);
   }

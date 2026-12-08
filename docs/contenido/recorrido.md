@@ -30,6 +30,8 @@ Dos capas separadas, en tablas de la misma base ([V11](#compatibilidad-con-produ
 | Estado | `user_journey` | Sí | Saber si a este usuario ya se le mostró, para no repetirlo: estado (`started`, `completed`, `skipped`), paso más alto, versión y fechas |
 | Eventos | `journey_event` | No | El embudo: paso, acción, rol, versión y hora |
 
+Con "No medirme", Do Not Track o Global Privacy Control el front manda solo los eventos que cambian el estado y con `measure: false`: el API actualiza `user_journey` pero no escribe en `journey_event` ni suma a la métrica. El estado sigue haciendo falta para no repetir el recorrido; el conteo por paso es medición y se apaga.
+
 La hora de `journey_event` se guarda truncada a la hora, sin minutos: así no se puede cruzar un evento con el `updated_at` de un usuario para saber de quién es. Por lo mismo, `/privacidad` dice que los pasos se cuentan "sin tu correo", nunca que son anónimos.
 
 `kind`, `status` y `action` no tienen `CHECK` en la base: los valida el API con enums. Así una encuesta podrá añadir estados propios sin tocar restricciones.

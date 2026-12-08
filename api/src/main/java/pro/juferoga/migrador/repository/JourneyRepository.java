@@ -95,7 +95,9 @@ public class JourneyRepository {
             boolean autoCommit = connection.getAutoCommit();
             connection.setAutoCommit(false);
             try {
-                insertEvents(connection, role, kind, key, batch, now);
+                if (batch.measured()) {
+                    insertEvents(connection, role, kind, key, batch, now);
+                }
                 UserJourney current = read(connection, email, kind, key, true);
                 UserJourney next = current;
                 for (JourneyEvent event : batch.events()) {

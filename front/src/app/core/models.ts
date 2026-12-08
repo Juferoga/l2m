@@ -235,6 +235,7 @@ export interface JourneyEvent {
 export interface JourneyEvents {
   version: number;
   events: JourneyEvent[];
+  measure?: false;
 }
 
 export interface UserActivity {

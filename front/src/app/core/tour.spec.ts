@@ -6,6 +6,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
 import { Router, RouterOutlet, provideRouter } from '@angular/router';
 import type { JourneyEvent, Role } from './models';
+import { Analytics } from './analytics';
 import { Auth } from './auth';
 import { RunState } from './run-state';
 import { signInAs } from './testing';
@@ -255,6 +256,26 @@ describe('Tour', () => {
     tour.skip();
     http.expectOne('/api/journeys/tour/principal/events').flush(null, { status: 204, statusText: 'No Content' });
     expect(stored()).toBeNull();
+  });
+
+  it('keeps only the state and asks not to measure when the user opted out', async () => {
+    await setup();
+    TestBed.inject(Analytics).setOptOut(true);
+    await tour.start('first');
+    await tour.next();
+    await tour.next();
+    tour.skip();
+    const request = http.expectOne('/api/journeys/tour/principal/events');
+    expect(request.request.body).toEqual({
+      version: 1,
+      events: [
+        { step: 0, action: 'started' },
+        { step: 2, action: 'skipped' },
+      ],
+      measure: false,
+    });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    TestBed.inject(Analytics).setOptOut(false);
   });
 
   it('hides the sample action when there are no samples', async () => {

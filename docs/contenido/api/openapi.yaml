@@ -146,6 +146,8 @@ components:
             $ref: "#/components/schemas/JourneyEvent"
           minItems: 1
           maxItems: 20
+        measure:
+          type: boolean
     JourneyEvent:
       type: object
       required:

@@ -2553,6 +2553,16 @@
         "Recorrido obligatorio al primer ingreso"
       ],
       "razon": "Un recorrido que estorba se salta sin leer y mide rechazo, no ayuda; se puede repetir desde el botón de ayuda del sidebar"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Recorrido y \"No medirme\"",
+      "eleccion": "Con \"No medirme\", Do Not Track o GPC se guarda solo el estado del recorrido; los eventos del embudo y la métrica se apagan (measure: false)",
+      "alternativas": [
+        "Registrar los eventos siempre, como la telemetría técnica",
+        "Apagar también el estado"
+      ],
+      "razon": "El estado es funcional (no repetir el recorrido); el conteo por paso es medición de uso y debe respetar la misma elección que GoatCounter"
     }
   ]
 }
