@@ -327,7 +327,10 @@ fn execute(case: &common::Case, target: TargetLanguage, root: &std::path::Path) 
         TargetLanguage::Go => run(Command::new("go")
             .arg("run")
             .arg(&file)
-            .env("GOCACHE", root.join("gocache"))
+            .env(
+                "GOCACHE",
+                std::env::var_os("GOCACHE").unwrap_or_else(|| root.join("gocache").into()),
+            )
             .env("HOME", root)),
         TargetLanguage::Rust => {
             let binary = dir.join("programa");

@@ -189,25 +189,23 @@ jobs:
     timeout-minutes: 40
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-    services:
-      mysql:
-        image: mysql:8.4.13@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
-        env:
-          MYSQL_ROOT_PASSWORD: migrador-root
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pmigrador-root"
-          --health-interval 3s
-          --health-retries 40
-      valkey:
-        image: valkey/valkey:9.2.1-alpine@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66
-        ports:
-          - 6379:6379
+      MYSQL_IMAGE: mysql:8.4.13@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+      VALKEY_IMAGE: valkey/valkey:9.2.1-alpine@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66
     defaults:
       run:
         working-directory: worker
     steps:
+      - name: MySQL y Valkey en segundo plano
+        working-directory: ${{ runner.temp }}
+        run: |
+          nohup sh -c '
+            docker run -d --name valkey -p 6379:6379 "$VALKEY_IMAGE"
+            docker run -d --name mysql -p 3306:3306 \
+              -e MYSQL_ROOT_PASSWORD=migrador-root \
+              --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pmigrador-root" \
+              --health-interval 2s --health-retries 60 \
+              "$MYSQL_IMAGE"
+          ' > servicios.log 2>&1 &
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -215,22 +213,25 @@ jobs:
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: 1.100.1
-          components: rustfmt, clippy, llvm-tools-preview
+          components: llvm-tools-preview
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: worker # zizmor: ignore[cache-poisoning] CI no publica artefactos; images.yml no usa esta caché
       - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-llvm-cov
-      - name: Format
-        run: cargo fmt --check
-      - name: Clippy
-        run: cargo clippy --all-targets --locked -- -D warnings
-      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
-        with:
-          tool: cargo-audit
-      - name: Audit
-        run: cargo audit
+      - name: Esperar a MySQL y Valkey
+        run: |
+          for _ in $(seq 1 120); do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' mysql 2>/dev/null)" = healthy ] \
+              && [ "$(docker inspect -f '{{.State.Running}}' valkey 2>/dev/null)" = true ]; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/servicios.log"
+          docker ps -a
+          exit 1
       - name: Test with coverage
         run: cargo llvm-cov --locked --lcov --output-path lcov.info
         env:
@@ -242,6 +243,36 @@ jobs:
         with:
           projectBaseDir: worker
           args: -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600
+
+  clippy:
+    name: clippy
+    needs: cambios
+    if: ${{ needs.cambios.outputs.worker == 'true' && needs.cambios.outputs.worker_existe == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: worker # zizmor: ignore[cache-poisoning] CI no publica artefactos; images.yml no usa esta caché
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        with:
+          tool: cargo-audit
+      - name: Audit
+        run: cargo audit
 
   front:
     name: front
@@ -460,6 +491,11 @@ jobs:
       fail-fast: false
       matrix:
         component: [api, worker, front]
+        include:
+          - component: worker
+            args: |
+              CARGO_PROFILE_RELEASE_LTO=false
+              CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
     env:
       ACTIVO: ${{ needs.cambios.outputs[matrix.component] == 'true' && needs.cambios.outputs[format('{0}_existe', matrix.component)] == 'true' }}
       TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
@@ -479,6 +515,7 @@ jobs:
           platforms: linux/amd64
           outputs: type=docker,dest=${{ runner.temp }}/imagen.tar
           tags: ${{ env.IMAGEN }}
+          build-args: ${{ matrix.args }}
           push: false
           cache-from: |
             type=gha,scope=image-${{ matrix.component }}-amd64
@@ -586,7 +623,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [cambios, api, worker, front, storybook, equivalence, ignoradas, infra, compose, imagen, security]
+    needs: [cambios, api, worker, clippy, front, storybook, equivalence, ignoradas, infra, compose, imagen, security]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
