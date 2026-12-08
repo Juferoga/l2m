@@ -243,3 +243,88 @@ fn line_sequential_files_behave_like_gnucobol_in_every_target() {
         failures.join("\n")
     );
 }
+
+const GROUPS: &str = include_str!("../../samples/cooperativa-cobol/standalone/GRUPOS.cbl");
+
+fn group_case(code: &str) -> Case {
+    Case {
+        name: "grupos COBOL".into(),
+        dir: Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf(),
+        source: SourceLanguage::Cobol,
+        code: code.into(),
+    }
+}
+
+#[test]
+fn whole_groups_translate_in_every_target() {
+    let case = group_case(GROUPS);
+    for target in TargetLanguage::ALL {
+        let translation = translate(&case, target);
+        assert_eq!(translation.metrics.coverage, 1.0, "{target:?}");
+        assert!(
+            translation
+                .result
+                .report
+                .warnings
+                .iter()
+                .all(|warning| warning.code == "COBOL-OCCURS"),
+            "{target:?}: {:?}",
+            translation.result.report.warnings
+        );
+    }
+}
+
+#[test]
+fn whole_groups_with_binary_fields_report_an_unsupported_layout() {
+    let case = group_case(
+        "IDENTIFICATION DIVISION.\nPROGRAM-ID. DEMO.\nDATA DIVISION.\n\
+         WORKING-STORAGE SECTION.\n01 WS-REC.\n05 WS-NUM PIC 999 COMP.\n\
+         PROCEDURE DIVISION.\nDISPLAY WS-REC.\nSTOP RUN.\n",
+    );
+    for target in TargetLanguage::ALL {
+        let translation = translate(&case, target);
+        assert!(
+            translation.result.report.warnings.iter().any(|warning| {
+                warning.code == "COBOL-UNKNOWN" && warning.message.contains("WS-NUM")
+            }),
+            "{target:?}"
+        );
+    }
+}
+
+#[test]
+#[ignore]
+fn whole_groups_match_gnucobol_in_every_target() {
+    let root = std::env::temp_dir().join(format!("migrador-grupos-{}", uuid::Uuid::new_v4()));
+    let source = root.join("GRUPOS.cbl");
+    write(&source, GROUPS);
+    let binary = root.join("original");
+    build(
+        Command::new("cobc")
+            .args(["-x", "-o"])
+            .arg(&binary)
+            .arg(&source),
+        "GnuCOBOL",
+    );
+    let original = Command::new(binary).output().expect("GnuCOBOL");
+    assert!(original.status.success(), "{:?}", original.stderr);
+    let case = group_case(GROUPS);
+    for target in TargetLanguage::ALL {
+        let result = translate(&case, target).result;
+        let output = execute_generated(target, &root, &root.join(target.as_str()), &result);
+        assert!(
+            output.status.success(),
+            "{target:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let actual = [output.stdout, output.stderr].concat();
+        assert_eq!(
+            actual,
+            original.stdout,
+            "{target:?}:\n{}\nGnuCOBOL:\n{}",
+            String::from_utf8_lossy(&actual),
+            String::from_utf8_lossy(&original.stdout)
+        );
+    }
+    fs::remove_dir_all(root).expect("limpieza");
+}

@@ -1,46 +1,36 @@
 use std::collections::BTreeSet;
 
-use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
+use super::code::{Assoc, Code, atom, bin, call, method, prop, un};
+use super::comun::{
+    self, Branch, Group, Grouped, LoopStyle, Looping, Lowered, Sink, StorageApi, braced_loop,
+    entry_bindings, entry_parameters, finish_sql, flag_lower, group_builtin, jump, position,
+    storage_builtin, storage_chr, storage_line, storage_ord, storage_read, substring,
+    write_storage_source,
+};
 use super::{
-    Names, Piece, SqlSyntax, Style, Writer, assign_names, compound_line, compound_op, counted_for,
-    indexed, is_library, literal_labels, log_pieces, quote, sql_head, sql_outcome, substr_bounds,
-    switch_has_break, switch_to_if, write_sql_outcome,
+    Names, Piece, SqlSyntax, Style, Writer, assign_names, compound_line, compound_op, is_library,
+    literal_labels, log_pieces, quote, sql_head, switch_has_break, switch_to_if,
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Dispatch, Expr, Label, MethodKind, Part, Picture, Place, Program,
-    ProgramKind, Round, RoutineId, Spec, Sql, Stmt, Type, UNBOUNDED_SCALE, UnOp, Var, VarKind,
-    Visibility, has_cursor, has_sql, negate,
+    ProgramKind, Round, RoutineId, Spec, Sql, Stmt, StorageView, Type, UNBOUNDED_SCALE, UnOp, Var,
+    VarId, VarKind, Visibility, has_cursor, has_sql,
 };
 use crate::engine::names::pascal;
+use crate::model::DisplayMode;
 
-mod archivos;
-mod sql;
-
-use archivos::{FILE_HELPERS, RECORD_HELPERS};
-use sql::{SQL_CURSORS, SQL_HELPERS};
-
-pub(crate) fn reserved() -> &'static [&'static str] {
-    static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
-    WORDS.get_or_init(|| {
-        super::harvest(
-            concat!(
-                include_str!("java.rs"),
-                include_str!("java/sql.rs"),
-                include_str!("java/archivos.rs")
-            ),
-            RESERVED,
-            &[
-                "private static BigDecimal ",
-                "private static long ",
-                "private static String ",
-                "private static int ",
-                "private static boolean ",
-            ],
-            &["imports.insert(\""],
-            '.',
-        )
-    })
-}
+emitter_sources!(
+    "java",
+    &[
+        "private static BigDecimal ",
+        "private static long ",
+        "private static String ",
+        "private static int ",
+        "private static boolean ",
+    ],
+    &["imports.insert(\""],
+    '.'
+);
 
 const RESERVED: &str = "
     abstract assert boolean break byte case catch char class const continue default do
@@ -52,7 +42,7 @@ const RESERVED: &str = "
     hashCode toString getClass notify notifyAll wait clone finalize jdbcTemplate sqlCursors
     sqlResult SqlResult sqlQuery sqlUpdate sqlCommand sqlOpen sqlFetch sqlClose sqlFailure
     sqlRow sqlDecimal sqlInt sqlLong sqlText CobFile cobFiles filePath fileStatus fileOpen
-    fileClose fileRead fileRecord fileWrite recNum recDigits Map HashMap
+    fileClose fileRead fileRecord fileWrite recNum recDigits groupOverpunch groupRaw groupCompare Map HashMap
 ";
 
 const P_OR: u8 = 3;
@@ -202,6 +192,37 @@ private static boolean isDigit(char ch) {
     return ch >= '0' && ch <= '9';
 }";
 
+const GROUP_RAW: &str = r#"private static String groupRaw(String raw, String formatted) {
+    return raw.isEmpty() ? formatted : raw;
+}"#;
+
+const GROUP_OVERPUNCH: &str = r#"private static String groupOverpunch(String value, boolean leading) {
+    char[] chars = value.toCharArray();
+    int source = leading ? chars.length - 1 : 0;
+    int target = leading ? 0 : chars.length - 1;
+    char sign = chars[source];
+    char digit = chars[target];
+    if (sign >= 'p' && sign <= 'y' && digit >= '0' && digit <= '9') {
+        chars[source] = (char) (sign - 'p' + '0');
+        chars[target] = (char) (digit - '0' + 'p');
+        return new String(chars);
+    }
+    return value;
+}"#;
+
+const GROUP_COMPARE: &str = r#"private static int groupCompare(String left, String right) {
+    byte[] a = left.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    byte[] b = right.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    for (int i = 0; i < Math.max(a.length, b.length); i++) {
+        int l = i < a.length ? Byte.toUnsignedInt(a[i]) : ' ';
+        int r = i < b.length ? Byte.toUnsignedInt(b[i]) : ' ';
+        if (l != r) {
+            return l - r;
+        }
+    }
+    return 0;
+}"#;
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Helper {
     ReadLine,
@@ -215,6 +236,9 @@ enum Helper {
     SqlCursors,
     Files,
     Records,
+    GroupRaw,
+    GroupCompare,
+    GroupOverpunch,
 }
 
 struct Java<'a> {
@@ -295,12 +319,97 @@ pub fn generate(program: &Program, fragment: bool) -> String {
     out
 }
 
+const STORAGE_API: StorageApi = StorageApi {
+    text: "_cobolText",
+    number: "_cobolNumber",
+    write_text: "_cobolWriteText",
+    write_number: "_cobolWriteNumber",
+    display: "_cobolDisplay",
+    numeric: "_cobolNumeric",
+    flag: flag_lower,
+    slice: Java::storage_slice,
+};
+
+const LOOPS: LoopStyle = LoopStyle {
+    counter_type: "int",
+    relational: P_REL,
+};
+
+impl Sink for Java<'_> {
+    fn writer(&mut self) -> &mut Writer {
+        &mut self.w
+    }
+}
+
+impl Lowered for Java<'_> {
+    fn expr(&mut self, expr: &Expr) -> Code {
+        Java::expr(self, expr)
+    }
+
+    fn coerce(&mut self, expr: &Expr, to: &Type, round: Round) -> Code {
+        Java::coerce(self, expr, to, round)
+    }
+
+    fn variable(&self, id: VarId) -> String {
+        self.names.var(id).to_string()
+    }
+
+    fn sql_assign(&mut self, place: &Place, value: &str, end: &str) -> String {
+        let Some(&view) = self.program.views.get(&place.var) else {
+            let target = self.place(place).print();
+            return format!("{target} = {value}{end}");
+        };
+        let value = if let Some(picture) = view.picture {
+            if matches!(place.ty(self.program), Type::Decimal(_)) {
+                Self::storage_scaled(atom(value), picture.scale)
+            } else {
+                call("java.math.BigInteger.valueOf", vec![atom(value)])
+            }
+        } else {
+            atom(value)
+        };
+        storage_line(&STORAGE_API, view, value, ";")
+    }
+}
+
+impl Grouped for Java<'_> {
+    fn group_helper(&mut self, group: Group) {
+        self.helpers.insert(match group {
+            Group::Raw => Helper::GroupRaw,
+            Group::Compare => Helper::GroupCompare,
+            Group::Overpunch => Helper::GroupOverpunch,
+        });
+    }
+}
+
+impl<'r> Branch<Option<&'r Type>> for Java<'_> {
+    fn condition(&mut self, expr: &Expr, _first: bool) -> String {
+        self.expr(expr).print()
+    }
+
+    fn branch(&mut self, body: &[Stmt], ctx: Option<&'r Type>) {
+        self.block(body, ctx);
+    }
+}
+
+impl<'r> Looping<Option<&'r Type>> for Java<'_> {
+    fn counter(&mut self) -> String {
+        self.names.fresh("i", self.loops)
+    }
+
+    fn repeat(&mut self, body: &[Stmt], ctx: Option<&'r Type>) {
+        self.looped(body, ctx);
+    }
+}
+
 impl Java<'_> {
     fn ty(&self, expr: &Expr) -> Type {
         expr.ty(self.program)
     }
 
     fn helpers(&mut self) {
+        write_storage_source(&mut self.w, self.program, storage::STORAGE);
+
         let helpers: Vec<Helper> = self.helpers.iter().copied().collect();
         for helper in helpers {
             self.w.blank();
@@ -330,6 +439,9 @@ impl Java<'_> {
                     self.imports.insert("java.util.Map");
                     self.w.source(FILE_HELPERS);
                 }
+                Helper::GroupRaw => self.w.source(GROUP_RAW),
+                Helper::GroupCompare => self.w.source(GROUP_COMPARE),
+                Helper::GroupOverpunch => self.w.source(GROUP_OVERPUNCH),
                 Helper::Records => {
                     self.imports.insert("java.math.BigDecimal");
                     self.imports.insert("java.math.RoundingMode");
@@ -469,6 +581,17 @@ impl Java<'_> {
             ));
         }
         self.w.blank();
+        for (area, bytes) in program.storage.iter().enumerate() {
+            let name = super::storage_name(area);
+            let parts = bytes
+                .chunks(2048)
+                .map(|chunk| quote(&hex::encode(chunk), true))
+                .collect::<Vec<_>>();
+            self.w.line(format!(
+                "private final byte[] {name} = _cobolMemory({});",
+                parts.join(", ")
+            ));
+        }
         let mut fills = Vec::new();
         for id in &program.globals {
             let var = program.var(*id);
@@ -503,24 +626,15 @@ impl Java<'_> {
         if program.link.called() {
             self.w.blank();
             let module = program.link.module.clone().unwrap_or_default();
-            let mut params = Vec::new();
-            for param in &program.link.entry_params {
-                let ty = program
-                    .link
-                    .holder(param.holder)
-                    .map(|holder| holder.type_name.clone())
-                    .unwrap_or_else(|| "Object".into());
-                params.push(format!("{ty} {}", param.name));
-            }
+            let params = entry_parameters(program, |name, ty| {
+                format!("{} {name}", ty.unwrap_or("Object"))
+            });
             self.w.open(format!(
                 "public void {}({}) {{",
                 module.entry_name,
                 params.join(", ")
             ));
-            for param in &program.link.entry_params {
-                let name = self.names.var(param.holder).to_string();
-                self.w.line(format!("this.{name} = {};", param.name));
-            }
+            entry_bindings(&mut self.w, program, &self.names, "this.", ";");
             self.block(&program.entry, None);
             self.w.close("}");
         } else if program.kind == ProgramKind::Program {
@@ -769,13 +883,48 @@ impl Java<'_> {
         self.w.close("}");
     }
 
-    fn place(&mut self, place: &Place) -> Code {
-        let name = atom(self.names.var(place.var));
-        let idx = place.index.as_ref();
-        indexed(
-            name,
-            idx.map(|idx| self.coerce(idx, &Type::Int, Round::Truncate)),
+    fn storage_slice(view: StorageView) -> Code {
+        call(
+            "java.util.Arrays.copyOfRange",
+            vec![
+                atom(super::storage_name(view.area)),
+                atom(view.offset.to_string()),
+                atom((view.offset + view.width).to_string()),
+            ],
         )
+    }
+
+    fn read_storage(&mut self, id: VarId) -> Code {
+        let view = self.program.views[&id];
+        let ty = self.program.var(id).ty.clone();
+        storage_read(
+            &STORAGE_API,
+            view,
+            Self::storage_slice(view),
+            |number, _| match ty {
+                Type::Decimal(scale) => {
+                    self.imports.insert("java.math.BigDecimal");
+                    call("new BigDecimal", vec![number, atom(scale.to_string())])
+                }
+                Type::Int => method(number, "intValue", vec![]),
+                _ => method(number, "longValue", vec![]),
+            },
+        )
+    }
+
+    fn storage_scaled(value: Code, scale: u32) -> Code {
+        let scaled = method(value, "movePointRight", vec![atom(scale.to_string())]);
+        method(scaled, "toBigInteger", vec![])
+    }
+
+    fn write_storage(&mut self, view: StorageView, value: &Expr, round: Round) {
+        let value = if let Some(picture) = view.picture {
+            let value = self.coerce(value, &Type::Decimal(picture.scale), round);
+            Self::storage_scaled(value, picture.scale)
+        } else {
+            self.as_text(value)
+        };
+        self.w.line(storage_line(&STORAGE_API, view, value, ";"));
     }
 
     fn sql(&mut self, sql: &Sql) {
@@ -786,9 +935,7 @@ impl Java<'_> {
         self.w
             .line(format!("sqlResult = {name}({});", args.join(", ")));
         let program = self.program;
-        let syntax = SqlSyntax::new(SQL_SYNTAX);
-        let outcome = sql_outcome(sql, program, &syntax, |place| self.place(place).print());
-        write_sql_outcome(&mut self.w, outcome, &syntax);
+        finish_sql(self, program, sql, &SqlSyntax::new(SQL_SYNTAX));
     }
 
     fn block(&mut self, body: &[Stmt], ret: Option<&Type>) {
@@ -838,6 +985,10 @@ impl Java<'_> {
                 value,
                 round,
             } => {
+                if let Some(view) = program.views.get(&place.var) {
+                    self.write_storage(*view, value, *round);
+                    return;
+                }
                 let target = self.place(place).print();
                 if let Some(picture) = super::store_picture(program, place, value) {
                     let code = self
@@ -855,15 +1006,22 @@ impl Java<'_> {
                 }
             }
 
-            Stmt::Log(parts) => {
-                let line = self.log(parts);
+            Stmt::Log { parts, newline } => {
+                let line = self.log(parts, *newline);
                 self.w.line(line);
             }
             Stmt::If {
                 cond,
                 then_body,
                 else_body,
-            } => self.if_chain(cond, then_body, else_body, ret),
+            } => comun::if_chain(
+                self,
+                ret,
+                |head| format!("if ({head}) {{"),
+                cond,
+                then_body,
+                else_body,
+            ),
             Stmt::Switch {
                 subject,
                 arms,
@@ -881,41 +1039,8 @@ impl Java<'_> {
                     }
                 }
             }
-            Stmt::While { cond, body } => {
-                let cond = self.expr(cond).print();
-                self.w.open(format!("while ({cond}) {{"));
-                self.looped(body, ret);
-                self.w.close("}");
-            }
-            Stmt::DoUntil { body, until } => {
-                self.w.open("do {");
-                self.looped(body, ret);
-                let cond = self.expr(&negate(until.clone())).print();
-                self.w.close(format!("}} while ({cond});"));
-            }
-            Stmt::For {
-                var,
-                from,
-                to,
-                step,
-                body,
-            } => {
-                let ty = program.var(*var).ty.clone();
-                let name = self.names.var(*var).to_string();
-                let from = self.coerce(from, &ty, Round::Truncate).print();
-                let to = self.coerce(to, &ty, Round::Truncate);
-                self.w.open(counted_for(&name, &from, to, *step, P_REL));
-                self.looped(body, ret);
-                self.w.close("}");
-            }
-            Stmt::Times { count, body } => {
-                let counter = self.names.fresh("i", self.loops);
-                let count = self.coerce(count, &Type::Int, Round::Truncate).print();
-                self.w.open(format!(
-                    "for (int {counter} = 0; {counter} < {count}; {counter}++) {{"
-                ));
-                self.looped(body, ret);
-                self.w.close("}");
+            Stmt::While { .. } | Stmt::DoUntil { .. } | Stmt::For { .. } | Stmt::Times { .. } => {
+                braced_loop(self, program, stmt, ret, &LOOPS);
             }
             Stmt::Call { routine, args } => {
                 let code = self.call(*routine, args).print();
@@ -931,10 +1056,9 @@ impl Java<'_> {
                 self.w.line(format!("return {};", code.print()));
             }
             Stmt::Halt => self.w.line("System.exit(0);"),
-            Stmt::Break => self.w.line("break;"),
-            Stmt::Continue => self.w.line("continue;"),
-            Stmt::Todo(todo) => super::write_todo(&mut self.w, "//", todo, None),
-            Stmt::TodoAt(todo, line) => super::write_todo(&mut self.w, "//", todo, Some(*line)),
+            Stmt::Break | Stmt::Continue | Stmt::Todo(_) | Stmt::TodoAt(..) => {
+                jump(self, stmt, ";", "//");
+            }
             Stmt::Sql(sql) => self.sql(sql),
             Stmt::Fail(text) => self.w.line(format!(
                 "throw new UnsupportedOperationException({});",
@@ -947,45 +1071,6 @@ impl Java<'_> {
         self.loops += 1;
         self.block(body, ret);
         self.loops -= 1;
-    }
-
-    fn if_chain(
-        &mut self,
-        cond: &Expr,
-        then_body: &[Stmt],
-        else_body: &[Stmt],
-        ret: Option<&Type>,
-    ) {
-        let cond = self.expr(cond).print();
-        self.w.open(format!("if ({cond}) {{"));
-        self.block(then_body, ret);
-        let mut rest = else_body;
-        loop {
-            if rest.is_empty() {
-                self.w.close("}");
-                return;
-            }
-            if let [
-                Stmt::If {
-                    cond,
-                    then_body,
-                    else_body,
-                },
-            ] = rest
-            {
-                let cond = self.expr(cond).print();
-                self.w.dedent();
-                self.w.open(format!("}} else if ({cond}) {{"));
-                self.block(then_body, ret);
-                rest = else_body;
-                continue;
-            }
-            self.w.dedent();
-            self.w.open("} else {");
-            self.block(rest, ret);
-            self.w.close("}");
-            return;
-        }
     }
 
     fn switch(
@@ -1017,7 +1102,7 @@ impl Java<'_> {
     }
 
     fn case(&mut self, head: &str, body: &[Stmt], ret: Option<&Type>) {
-        if let [single @ (Stmt::Assign { .. } | Stmt::Log(_) | Stmt::Call { .. })] = body {
+        if let [single @ (Stmt::Assign { .. } | Stmt::Log { .. } | Stmt::Call { .. })] = body {
             let start = self.w.len();
             self.stmt(single, ret);
             let lines = self.w.take_from(start);
@@ -1030,9 +1115,37 @@ impl Java<'_> {
         self.w.close("}");
     }
 
-    fn log(&mut self, parts: &[Expr]) -> String {
+    fn log(&mut self, parts: &[Expr], newline: bool) -> String {
         let program = self.program;
         let pieces = log_pieces(program, parts);
+        if !program.storage.is_empty() {
+            let mut values = vec!["\"\"".to_string()];
+            for piece in pieces {
+                let value = match piece {
+                    Piece::Text(text) => quote(&text, true),
+                    Piece::Value(expr, Spec::Fixed(digits)) => self.fixed(expr, digits).print(),
+                    Piece::Value(expr, _) => self.as_text(expr).print(),
+                };
+                values.push(value);
+            }
+            let text = values.join(" + ");
+            return if newline {
+                format!("_cobolPrint({text});")
+            } else {
+                format!("System.out.writeBytes(_cobolBytes({text}));")
+            };
+        }
+        if program.display == DisplayMode::Stdout {
+            let mut codes = pieces.into_iter().map(|piece| match piece {
+                Piece::Text(text) => atom(quote(&text, true)),
+                Piece::Value(expr, Spec::Fixed(digits)) => self.fixed(expr, digits),
+                Piece::Value(expr, _) => self.as_text(expr),
+            });
+            let first = codes.next().unwrap_or_else(|| atom("\"\""));
+            let text = codes.fold(first, |acc, next| bin("+", P_ADD, Assoc::Left, acc, next));
+            let function = if newline { "println" } else { "print" };
+            return format!("System.out.{function}({});", text.print());
+        }
         let literal = pieces.iter().any(|piece| {
             matches!(piece, Piece::Text(text) if text.contains('\\') || text.contains("{}"))
         });
@@ -1288,11 +1401,9 @@ impl Java<'_> {
             Expr::Real(text) => atom(text.clone()),
             Expr::Str(text) => atom(quote(text, true)),
             Expr::Bool(value) => atom(value.to_string()),
+            Expr::Var(id) if self.program.views.contains_key(id) => self.read_storage(*id),
             Expr::Var(id) => atom(self.names.var(*id)),
-            Expr::Index(id, idx) => {
-                let base = atom(self.names.var(*id));
-                index(base, self.coerce(idx, &Type::Int, Round::Truncate))
-            }
+            Expr::Index(id, idx) => self.element(*id, idx),
             Expr::Unary(UnOp::Neg, inner) => {
                 if matches!(self.ty(inner), Type::Decimal(_)) {
                     method(self.expr(inner), "negate", vec![])
@@ -1480,6 +1591,16 @@ impl Java<'_> {
                 let builder = call("new StringBuilder", vec![self.expr(first)]);
                 method(method(builder, "reverse", vec![]), "toString", vec![])
             }
+            Builtin::Ord if !self.program.storage.is_empty() => {
+                storage_ord(self, first, P_ADD, "_cobolBytes", |byte| {
+                    call("Byte.toUnsignedInt", vec![byte])
+                })
+            }
+            Builtin::Char if !self.program.storage.is_empty() => {
+                storage_chr(self, &STORAGE_API, first, P_ADD, |code| {
+                    atom(format!("new byte[] {{ (byte) ({code}) }}"))
+                })
+            }
             Builtin::Ord => {
                 let code = method(self.expr(first), "charAt", vec![atom("0")]);
                 bin("+", P_ADD, Assoc::Left, code, atom("1"))
@@ -1545,19 +1666,14 @@ impl Java<'_> {
                 vec![self.coerce(first, &Type::Float, Round::Truncate)],
             ),
             Builtin::Substr | Builtin::RecordSlice => {
-                let (begin, end) = substr_bounds(self.program, args);
-                let begin = self.expr(&begin);
-                let end = self.expr(&end);
-                method(self.expr(first), "substring", vec![begin, end])
+                let program = self.program;
+                substring(self, program, args, |text, begin, end| {
+                    method(text, "substring", vec![begin, end])
+                })
             }
-            Builtin::Pos => {
-                let haystack = args
-                    .get(1)
-                    .map(|arg| self.expr(arg))
-                    .unwrap_or(atom("\"\""));
-                let found = method(haystack, "indexOf", vec![self.expr(first)]);
-                bin("+", P_ADD, Assoc::Left, found, atom("1"))
-            }
+            Builtin::Pos => position(self, args, P_ADD, |haystack, needle| {
+                method(haystack, "indexOf", vec![needle])
+            }),
             Builtin::IsNumeric => method(
                 self.as_text(first),
                 "matches",
@@ -1619,10 +1735,16 @@ impl Java<'_> {
                 ];
                 call("fileWrite", codes)
             }
+            Builtin::GroupRaw | Builtin::GroupCompare | Builtin::GroupOverpunch(_) => {
+                group_builtin(self, builtin, args)
+            }
             Builtin::RecordNum(picture) => {
                 self.helpers.insert(Helper::Records);
                 let text = self.expr(first);
                 call("recNum", vec![text, atom(picture.scale.to_string())])
+            }
+            Builtin::StorageDisplay | Builtin::StorageNumeric => {
+                storage_builtin(&STORAGE_API, self.program, builtin, first)
             }
             Builtin::RecordDigits(picture) => {
                 self.helpers.insert(Helper::Records);

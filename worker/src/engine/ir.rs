@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::model::SourceLanguage;
+use crate::model::{DisplayMode, SourceLanguage};
 
 pub const UNBOUNDED_SCALE: u32 = 99;
 
@@ -164,9 +164,12 @@ pub struct Program {
     pub note_lines: Vec<usize>,
     pub by_ref: std::collections::BTreeSet<VarId>,
     pub pictures: BTreeMap<VarId, Picture>,
+    pub storage: Vec<Vec<u8>>,
+    pub views: BTreeMap<VarId, StorageView>,
     pub link: Link,
     pub classes: Vec<Class>,
     pub methods: BTreeMap<RoutineId, Method>,
+    pub display: DisplayMode,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -265,9 +268,12 @@ impl Program {
             note_lines: Vec::new(),
             by_ref: std::collections::BTreeSet::new(),
             pictures: BTreeMap::new(),
+            storage: Vec::new(),
+            views: BTreeMap::new(),
             link: Link::default(),
             classes: Vec::new(),
             methods: BTreeMap::new(),
+            display: DisplayMode::default(),
         }
     }
 
@@ -418,7 +424,10 @@ pub enum Stmt {
         routine: RoutineId,
         args: Vec<Expr>,
     },
-    Log(Vec<Expr>),
+    Log {
+        parts: Vec<Expr>,
+        newline: bool,
+    },
     If {
         cond: Expr,
         then_body: Vec<Stmt>,
@@ -664,6 +673,11 @@ pub enum Builtin {
     RecordSlice,
     RecordNum(Picture),
     RecordDigits(Picture),
+    StorageDisplay,
+    StorageNumeric,
+    GroupRaw,
+    GroupCompare,
+    GroupOverpunch(bool),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -698,11 +712,30 @@ impl FileMode {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Picture {
     pub digits: u32,
     pub scale: u32,
     pub signed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StorageFormat {
+    Text,
+    Display,
+    Overpunch { leading: bool },
+    Separate { leading: bool },
+    Binary,
+    Packed,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct StorageView {
+    pub area: usize,
+    pub offset: usize,
+    pub width: usize,
+    pub format: StorageFormat,
+    pub picture: Option<Picture>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -879,8 +912,13 @@ impl Expr {
                 | Builtin::FileRecord
                 | Builtin::FileWrite
                 | Builtin::RecordSlice
-                | Builtin::RecordDigits(_) => Type::Str,
+                | Builtin::RecordDigits(_)
+                | Builtin::StorageDisplay
+                | Builtin::GroupOverpunch(_)
+                | Builtin::GroupRaw => Type::Str,
+                Builtin::GroupCompare => Type::Int,
                 Builtin::RecordNum(picture) => Type::Decimal(picture.scale),
+                Builtin::StorageNumeric => Type::Bool,
                 Builtin::Ord | Builtin::Floor => Type::Int,
                 Builtin::Max | Builtin::Min => args
                     .iter()
@@ -1024,7 +1062,7 @@ impl Stmt {
                 out
             }
             Self::CallSuper { args, .. } => args.iter().collect(),
-            Self::Log(parts) => parts.iter().collect(),
+            Self::Log { parts, .. } => parts.iter().collect(),
             Self::If { cond, .. } | Self::While { cond, .. } => vec![cond],
             Self::DoUntil { until, .. } => vec![until],
             Self::Switch { subject, arms, .. } => {

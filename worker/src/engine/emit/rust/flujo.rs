@@ -209,7 +209,7 @@ impl Flow<'_> {
                 self.read_args(*routine, args, state);
                 state
             }
-            Stmt::Log(_) => {
+            Stmt::Log { .. } => {
                 for expr in stmt.exprs() {
                     self.read(state, expr);
                 }
@@ -365,16 +365,33 @@ pub(super) fn uses_this(body: &[Stmt]) -> bool {
     found
 }
 
+fn diverges(stmt: &Stmt) -> bool {
+    match stmt {
+        Stmt::Return(_) | Stmt::Halt | Stmt::Break | Stmt::Continue | Stmt::Fail(_) => true,
+        Stmt::If {
+            then_body,
+            else_body,
+            ..
+        } => {
+            !else_body.is_empty()
+                && then_body.iter().any(diverges)
+                && else_body.iter().any(diverges)
+        }
+        Stmt::Switch { arms, default, .. } => {
+            default
+                .as_ref()
+                .is_some_and(|body| body.iter().any(diverges))
+                && arms.iter().all(|arm| arm.body.iter().any(diverges))
+        }
+        _ => false,
+    }
+}
+
 pub(super) fn unreachable(body: &[Stmt]) -> bool {
     let mut found = false;
     let mut check = |block: &[Stmt]| {
         if let Some((_, rest)) = block.split_last()
-            && rest.iter().any(|stmt| {
-                matches!(
-                    stmt,
-                    Stmt::Return(_) | Stmt::Halt | Stmt::Break | Stmt::Continue | Stmt::Fail(_)
-                )
-            })
+            && rest.iter().any(diverges)
         {
             found = true;
         }

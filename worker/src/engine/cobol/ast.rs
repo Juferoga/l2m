@@ -12,8 +12,10 @@ pub enum Fig {
 pub enum Literal {
     Num(String),
     Str(String),
+    Hex(String),
     Fig(Fig),
     All(String),
+    AllHex(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,12 +27,20 @@ pub enum Section {
     Other,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct Sign {
+    pub leading: bool,
+    pub separate: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct DataItem {
     pub level: u32,
     pub name: Option<String>,
     pub picture: Option<String>,
     pub usage: Option<String>,
+    pub sign: Option<Sign>,
+    pub synchronized: bool,
     pub value: Option<Literal>,
     pub conditions: Vec<(Literal, Option<Literal>)>,
     pub occurs: Option<u32>,
@@ -66,6 +76,7 @@ pub type Bounds = Box<(Expr, Option<Expr>)>;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ref {
     pub name: String,
+    pub qualifiers: Vec<String>,
     pub subscripts: Vec<Expr>,
     pub refmod: bool,
     pub slice: Option<Bounds>,
@@ -200,7 +211,10 @@ pub enum StmtKind {
         corresponding: bool,
     },
     Accept(Ref),
-    Display(Vec<Expr>),
+    Display {
+        items: Vec<Expr>,
+        newline: bool,
+    },
     DisplayScreen,
     If {
         cond: Expr,
@@ -252,7 +266,10 @@ pub enum StmtKind {
     Stop,
     Exit(ExitKind),
     Continue,
-    GoTo,
+    GoTo {
+        targets: Vec<GoToTarget>,
+        depending: bool,
+    },
     Set {
         targets: Vec<Ref>,
         mode: SetMode,
@@ -270,6 +287,12 @@ pub enum StmtKind {
     StringInto(StringInto),
     Unstring(Unstring),
     Unsupported(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct GoToTarget {
+    pub name: String,
+    pub section: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -2,9 +2,9 @@ use std::io::{Read, Write};
 use std::time::Instant;
 
 use crate::engine::{self, Options, Request, TIMEOUT};
-use crate::model::{SourceLanguage, TargetLanguage};
+use crate::model::{DisplayMode, SourceLanguage, TargetLanguage};
 
-const USAGE: &str = "uso:\n  migrador-worker translate --from <cobol|delphi> --to <java|node|python|go|rust> [--report] [--file-name <nombre>] < archivo\n  migrador-worker project --from <cobol|delphi> --to <java|node|python|go|rust> --dir <carpeta> --out <carpeta-salida> [--name <nombre>] [--report]\n  migrador-worker catalog\n  migrador-worker samples [--projects]\n  migrador-worker version\n  migrador-worker            (modo worker: consume la cola de Valkey)";
+const USAGE: &str = "uso:\n  migrador-worker translate --from <cobol|delphi> --to <java|node|python|go|rust> [--display <logger|stdout>] [--report] [--file-name <nombre>] < archivo\n  migrador-worker project --from <cobol|delphi> --to <java|node|python|go|rust> --dir <carpeta> --out <carpeta-salida> [--name <nombre>] [--display <logger|stdout>] [--report]\n  migrador-worker catalog\n  migrador-worker samples [--projects]\n  migrador-worker version\n  migrador-worker            (modo worker: consume la cola de Valkey)";
 
 pub fn is_command(args: &[String]) -> bool {
     !args.is_empty()
@@ -72,6 +72,14 @@ fn usage_error(message: String) -> (i32, String, String) {
     (2, String::new(), format!("{message}\n{USAGE}\n"))
 }
 
+fn display_mode(value: &Option<String>) -> Result<DisplayMode, (i32, String, String)> {
+    match value.as_deref() {
+        None => Ok(DisplayMode::default()),
+        Some(text) => DisplayMode::parse(text)
+            .ok_or_else(|| usage_error("--display debe ser logger o stdout".into())),
+    }
+}
+
 fn languages(
     from: &Option<String>,
     to: &Option<String>,
@@ -91,6 +99,7 @@ pub fn translate(args: &[String], input: &str) -> (i32, String, String) {
     let mut to = None;
     let mut report = false;
     let mut file_name = None;
+    let mut display = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -98,6 +107,7 @@ pub fn translate(args: &[String], input: &str) -> (i32, String, String) {
             "--to" => to = iter.next().cloned(),
             "--report" => report = true,
             "--file-name" => file_name = iter.next().cloned(),
+            "--display" => display = iter.next().cloned(),
             other => return usage_error(format!("argumento desconocido: {other}")),
         }
     }
@@ -106,6 +116,10 @@ pub fn translate(args: &[String], input: &str) -> (i32, String, String) {
             Ok(pair) => pair,
             Err(failure) => return failure,
         };
+    let display = match display_mode(&display) {
+        Ok(mode) => mode,
+        Err(failure) => return failure,
+    };
     let request = Request {
         source,
         target,
@@ -115,6 +129,7 @@ pub fn translate(args: &[String], input: &str) -> (i32, String, String) {
     let options = Options {
         fragment: false,
         deadline: Some(Instant::now() + TIMEOUT),
+        display,
     };
     match engine::translate_isolated(request, options) {
         Ok(translation) => {
@@ -276,6 +291,7 @@ pub fn project(args: &[String]) -> (i32, String, String) {
     let mut dir = None;
     let mut out = None;
     let mut name = None;
+    let mut display = None;
     let mut report = false;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
@@ -285,6 +301,7 @@ pub fn project(args: &[String]) -> (i32, String, String) {
             "--dir" => dir = iter.next().cloned(),
             "--out" => out = iter.next().cloned(),
             "--name" => name = iter.next().cloned(),
+            "--display" => display = iter.next().cloned(),
             "--report" => report = true,
             other => return usage_error(format!("argumento desconocido: {other}")),
         }
@@ -295,6 +312,10 @@ pub fn project(args: &[String]) -> (i32, String, String) {
     };
     let (Some(dir), Some(out)) = (dir, out) else {
         return usage_error("faltan --dir y --out".into());
+    };
+    let display = match display_mode(&display) {
+        Ok(mode) => mode,
+        Err(failure) => return failure,
     };
     let dir = std::path::PathBuf::from(dir);
     let out = std::path::PathBuf::from(out);
@@ -319,7 +340,11 @@ pub fn project(args: &[String]) -> (i32, String, String) {
         ignored,
     };
     let deadline = Some(Instant::now() + crate::engine::project::TIMEOUT);
-    let translation = match crate::engine::project::translate_project_isolated(request, deadline) {
+    let translation = match crate::engine::project::translate_project_isolated(
+        request,
+        deadline,
+        crate::engine::project::ProjectOptions { display },
+    ) {
         Ok(translation) => translation,
         Err(error) => return (1, String::new(), format!("error: {error}\n")),
     };
@@ -413,5 +438,61 @@ mod tests {
             project(&args(&["--from", "cobol", "--to", "java"])),
             (2, String::new(), format!("faltan --dir y --out\n{USAGE}\n"))
         );
+    }
+
+    #[test]
+    fn display_flag_selects_stdout_or_logger_in_translate() {
+        let source = "DISPLAY \"VALID\"";
+        let base = ["--from", "cobol", "--to", "java"];
+        let with = |extra: &[&str]| {
+            let mut list = base.to_vec();
+            list.extend_from_slice(extra);
+            translate(&args(&list), source)
+        };
+        let (status, default, _) = with(&[]);
+        assert_eq!(status, 0);
+        assert!(default.contains("logger.info(\"VALID\")"));
+        assert!(!default.contains("System.out"));
+        assert_eq!(with(&["--display", "logger"]), with(&[]));
+        let (status, stdout, _) = with(&["--display", "stdout"]);
+        assert_eq!(status, 0);
+        assert!(stdout.contains("System.out.println(\"VALID\");"));
+        assert!(!stdout.contains("logger.info("));
+    }
+
+    #[test]
+    fn display_flag_rejects_unknown_values() {
+        let expected = (
+            2,
+            String::new(),
+            format!("--display debe ser logger o stdout\n{USAGE}\n"),
+        );
+        assert_eq!(
+            translate(
+                &args(&["--from", "cobol", "--to", "java", "--display", "consola"]),
+                "DISPLAY \"X\""
+            ),
+            expected
+        );
+        assert_eq!(
+            project(&args(&[
+                "--from",
+                "cobol",
+                "--to",
+                "java",
+                "--dir",
+                "a",
+                "--out",
+                "b",
+                "--display",
+                "consola"
+            ])),
+            expected
+        );
+    }
+
+    #[test]
+    fn usage_documents_the_display_flag() {
+        assert_eq!(USAGE.matches("--display <logger|stdout>").count(), 2);
     }
 }

@@ -33,11 +33,12 @@
         {
           "id": "COBOL-DATA",
           "title": "WORKING-STORAGE a campos tipados",
-          "count": 6,
+          "count": 7,
           "lines": [
             10,
             13,
             14,
+            15,
             17,
             18,
             19
@@ -46,9 +47,10 @@
         {
           "id": "COBOL-PARAGRAPH",
           "title": "Párrafos y secciones a métodos",
-          "count": 2,
+          "count": 3,
           "lines": [
             21,
+            28,
             34
           ]
         },
@@ -87,31 +89,19 @@
           "code": "COBOL-COPY",
           "severity": "warning",
           "message": "COPY incluye un copybook que no está disponible; no se tradujo"
-        },
-        {
-          "line": 15,
-          "code": "COBOL-REDEFINES",
-          "severity": "warning",
-          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
-        },
-        {
-          "line": 28,
-          "code": "COBOL-GOTO",
-          "severity": "blocking",
-          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "20 de 21 sentencias traducidas, 8 reglas, 1 advertencia"
     },
     "metrics": {
-      "coverage": 0.8571,
-      "blocking": 1,
+      "coverage": 0.9524,
+      "blocking": 0,
       "linesIn": 37,
-      "linesOut": 396,
+      "linesOut": 578,
       "statements": 21,
-      "statementsTranslated": 18,
+      "statementsTranslated": 20,
       "rulesApplied": 8,
-      "warnings": 3
+      "warnings": 1
     }
   },
   "node": {
@@ -148,11 +138,12 @@
         {
           "id": "COBOL-DATA",
           "title": "WORKING-STORAGE a campos tipados",
-          "count": 6,
+          "count": 7,
           "lines": [
             10,
             13,
             14,
+            15,
             17,
             18,
             19
@@ -161,9 +152,10 @@
         {
           "id": "COBOL-PARAGRAPH",
           "title": "Párrafos y secciones a métodos",
-          "count": 2,
+          "count": 3,
           "lines": [
             21,
+            28,
             34
           ]
         },
@@ -202,31 +194,19 @@
           "code": "COBOL-COPY",
           "severity": "warning",
           "message": "COPY incluye un copybook que no está disponible; no se tradujo"
-        },
-        {
-          "line": 15,
-          "code": "COBOL-REDEFINES",
-          "severity": "warning",
-          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
-        },
-        {
-          "line": 28,
-          "code": "COBOL-GOTO",
-          "severity": "blocking",
-          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "20 de 21 sentencias traducidas, 8 reglas, 1 advertencia"
     },
     "metrics": {
-      "coverage": 0.8571,
-      "blocking": 1,
+      "coverage": 0.9524,
+      "blocking": 0,
       "linesIn": 37,
-      "linesOut": 325,
+      "linesOut": 473,
       "statements": 21,
-      "statementsTranslated": 18,
+      "statementsTranslated": 20,
       "rulesApplied": 8,
-      "warnings": 3
+      "warnings": 1
     }
   },
   "python": {
@@ -263,11 +243,12 @@
         {
           "id": "COBOL-DATA",
           "title": "WORKING-STORAGE a campos tipados",
-          "count": 6,
+          "count": 7,
           "lines": [
             10,
             13,
             14,
+            15,
             17,
             18,
             19
@@ -276,9 +257,10 @@
         {
           "id": "COBOL-PARAGRAPH",
           "title": "Párrafos y secciones a métodos",
-          "count": 2,
+          "count": 3,
           "lines": [
             21,
+            28,
             34
           ]
         },
@@ -317,31 +299,19 @@
           "code": "COBOL-COPY",
           "severity": "warning",
           "message": "COPY incluye un copybook que no está disponible; no se tradujo"
-        },
-        {
-          "line": 15,
-          "code": "COBOL-REDEFINES",
-          "severity": "warning",
-          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
-        },
-        {
-          "line": 28,
-          "code": "COBOL-GOTO",
-          "severity": "blocking",
-          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "20 de 21 sentencias traducidas, 8 reglas, 1 advertencia"
     },
     "metrics": {
-      "coverage": 0.8571,
-      "blocking": 1,
+      "coverage": 0.9524,
+      "blocking": 0,
       "linesIn": 37,
-      "linesOut": 292,
+      "linesOut": 403,
       "statements": 21,
-      "statementsTranslated": 18,
+      "statementsTranslated": 20,
       "rulesApplied": 8,
-      "warnings": 3
+      "warnings": 1
     }
   },
   "go": {
@@ -378,11 +348,12 @@
         {
           "id": "COBOL-DATA",
           "title": "WORKING-STORAGE a campos tipados",
-          "count": 6,
+          "count": 7,
           "lines": [
             10,
             13,
             14,
+            15,
             17,
             18,
             19
@@ -391,9 +362,10 @@
         {
           "id": "COBOL-PARAGRAPH",
           "title": "Párrafos y secciones a métodos",
-          "count": 2,
+          "count": 3,
           "lines": [
             21,
+            28,
             34
           ]
         },
@@ -432,31 +404,19 @@
           "code": "COBOL-COPY",
           "severity": "warning",
           "message": "COPY incluye un copybook que no está disponible; no se tradujo"
-        },
-        {
-          "line": 15,
-          "code": "COBOL-REDEFINES",
-          "severity": "warning",
-          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
-        },
-        {
-          "line": 28,
-          "code": "COBOL-GOTO",
-          "severity": "blocking",
-          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "20 de 21 sentencias traducidas, 8 reglas, 1 advertencia"
     },
     "metrics": {
-      "coverage": 0.8571,
-      "blocking": 1,
+      "coverage": 0.9524,
+      "blocking": 0,
       "linesIn": 37,
-      "linesOut": 435,
+      "linesOut": 662,
       "statements": 21,
-      "statementsTranslated": 18,
+      "statementsTranslated": 20,
       "rulesApplied": 8,
-      "warnings": 3
+      "warnings": 1
     }
   },
   "rust": {
@@ -493,11 +453,12 @@
         {
           "id": "COBOL-DATA",
           "title": "WORKING-STORAGE a campos tipados",
-          "count": 6,
+          "count": 7,
           "lines": [
             10,
             13,
             14,
+            15,
             17,
             18,
             19
@@ -506,9 +467,10 @@
         {
           "id": "COBOL-PARAGRAPH",
           "title": "Párrafos y secciones a métodos",
-          "count": 2,
+          "count": 3,
           "lines": [
             21,
+            28,
             34
           ]
         },
@@ -547,31 +509,19 @@
           "code": "COBOL-COPY",
           "severity": "warning",
           "message": "COPY incluye un copybook que no está disponible; no se tradujo"
-        },
-        {
-          "line": 15,
-          "code": "COBOL-REDEFINES",
-          "severity": "warning",
-          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
-        },
-        {
-          "line": 28,
-          "code": "COBOL-GOTO",
-          "severity": "blocking",
-          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "20 de 21 sentencias traducidas, 8 reglas, 1 advertencia"
     },
     "metrics": {
-      "coverage": 0.8571,
-      "blocking": 1,
+      "coverage": 0.9524,
+      "blocking": 0,
       "linesIn": 37,
-      "linesOut": 484,
+      "linesOut": 651,
       "statements": 21,
-      "statementsTranslated": 18,
+      "statementsTranslated": 20,
       "rulesApplied": 8,
-      "warnings": 3
+      "warnings": 1
     }
   }
 }

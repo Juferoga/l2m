@@ -12,7 +12,7 @@ use crate::engine::ir::{
 };
 use crate::engine::rules::{Code, Rule, Tracker};
 use crate::engine::{Budget, EngineError};
-use crate::model::SourceLanguage;
+use crate::model::{DisplayMode, SourceLanguage};
 
 mod classes;
 
@@ -95,6 +95,7 @@ struct Lower<'a> {
 #[derive(Debug, Clone, Default)]
 pub struct Env {
     pub project: bool,
+    pub display: DisplayMode,
     pub units: HashMap<String, UnitExport>,
     pub standard: Vec<String>,
 }
@@ -145,6 +146,7 @@ pub fn lower_with(
         .map(str::to_string)
         .or_else(|| ast.name.as_ref().map(|name| name.replace('.', "")))
         .unwrap_or_else(|| "LegacyProgram".to_string());
+    lower.program.display = env.display;
     if ast.unit {
         lower.program.kind = ProgramKind::Library;
     }
@@ -1473,7 +1475,8 @@ impl Lower<'_> {
                 if parts.is_empty() {
                     parts.push(Expr::Str(String::new()));
                 }
-                if key == "write" {
+                let stdout = self.program.display == DisplayMode::Stdout;
+                if key == "write" && !stdout {
                     self.tracker.warn(
                         Code::DelphiUnknown,
                         line,
@@ -1481,7 +1484,10 @@ impl Lower<'_> {
                     );
                 }
                 self.done(Rule::DelphiWriteln, line);
-                Ok(vec![Stmt::Log(parts)])
+                Ok(vec![Stmt::Log {
+                    parts,
+                    newline: key != "write" || !stdout,
+                }])
             }
             "readln" | "read" => skip(
                 Code::DelphiUnknown,

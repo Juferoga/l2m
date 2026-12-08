@@ -1,15 +1,16 @@
 use std::collections::BTreeSet;
 
 use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
+use super::comun::{self, Branch, Sink};
 use super::{
     DIVISION_SCALE, Names, Piece, SqlSyntax, Style, Writer, assign_names, concat_parts,
     constant_scale, exact_tree, format_pieces, literal_labels, literal_number, literal_scale,
     log_pieces, natural_scale, power_exponent, power_of_ten, quote_rust, read_vars, scaled_literal,
-    sql_outcome, substr_bounds, switch_to_if, write_sql_outcome,
+    sql_arguments, sql_outcome, sql_verb, substr_bounds, switch_to_if, write_sql_outcome,
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Dispatch, Expr, Label, MethodKind, Place, Program, ProgramKind, Round,
-    RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, VarId, VarKind, has_sql, walk_stmts,
+    RoutineId, Spec, Sql, Stmt, StorageView, Type, UnOp, Var, VarId, VarKind, has_sql, walk_stmts,
 };
 use crate::engine::names::{pascal, snake};
 use crate::model::SourceLanguage;
@@ -17,6 +18,7 @@ use crate::model::SourceLanguage;
 mod archivos;
 mod flujo;
 mod sql;
+mod storage;
 
 use archivos::{FILE_HELPERS, RECORD_HELPERS};
 
@@ -44,7 +46,7 @@ const RESERVED: &str = "
     typeof unsized virtual yield union std core main new run i64 i128 f64 bool str usize
     atoi atof is_numeric round_div narrow dec_add dec_sub dec_mul dec_div dec_rem
     format_scaled format_float fmt_pic same_object CobFile COB_FILES file_path file_status
-    file_failure file_open file_close file_read file_record file_write rec_num rec_digits
+    file_failure file_open file_close file_read file_record file_write rec_num rec_digits group_overpunch group_raw group_compare
 ";
 
 const P_OR: u8 = 1;
@@ -56,6 +58,35 @@ const P_CAST: u8 = 6;
 const P_UNARY: u8 = 7;
 
 const WIDE: &str = "i128::from";
+
+const GROUP_RAW: &str = r#"fn group_raw(raw: &str, formatted: &str) -> String {
+    if raw.is_empty() { formatted } else { raw }.to_string()
+}"#;
+
+const GROUP_OVERPUNCH: &str = r#"fn group_overpunch(value: &str, leading: bool) -> String {
+    let mut chars = value.as_bytes().to_vec();
+    let last = chars.len() - 1;
+    let (source, target) = if leading { (last, 0) } else { (0, last) };
+    let (sign, digit) = (chars[source], chars[target]);
+    if (b'p'..=b'y').contains(&sign) && digit.is_ascii_digit() {
+        chars[source] = sign - b'p' + b'0';
+        chars[target] = digit - b'0' + b'p';
+    }
+    String::from_utf8(chars).expect("DISPLAY")
+}"#;
+
+const GROUP_COMPARE: &str = r#"fn group_compare(left: &str, right: &str) -> i64 {
+    let left = left.as_bytes();
+    let right = right.as_bytes();
+    for at in 0..left.len().max(right.len()) {
+        let a = left.get(at).copied().unwrap_or(b' ');
+        let b = right.get(at).copied().unwrap_or(b' ');
+        if a != b {
+            return i64::from(a) - i64::from(b);
+        }
+    }
+    0
+}"#;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Helper {
@@ -81,6 +112,9 @@ enum Helper {
     Sql,
     Files,
     Records,
+    GroupRaw,
+    GroupCompare,
+    GroupOverpunch,
 }
 
 const READ_LINE: &str = "fn accept_line() -> String {
@@ -511,6 +545,29 @@ fn escape_braces(text: &str) -> String {
     text.replace('{', "{{").replace('}', "}}")
 }
 
+impl Sink for Rust<'_> {
+    fn writer(&mut self) -> &mut Writer {
+        &mut self.w
+    }
+}
+
+impl Branch<()> for Rust<'_> {
+    fn condition(&mut self, expr: &Expr, first: bool) -> String {
+        if first {
+            return self.expr(expr).print();
+        }
+        let prior = self.guard;
+        self.guard = self.hazard(&[expr], false);
+        let cond = self.expr(expr).print();
+        self.guard = prior;
+        cond
+    }
+
+    fn branch(&mut self, body: &[Stmt], _ctx: ()) {
+        self.block(body);
+    }
+}
+
 impl Rust<'_> {
     fn ty(&self, expr: &Expr) -> Type {
         expr.ty(self.program)
@@ -620,6 +677,13 @@ impl Rust<'_> {
         let linked = program.link.active();
         let visibility = if library || linked { "pub " } else { "" };
         let mut members: Vec<(String, String, String)> = Vec::new();
+        for (area, bytes) in program.storage.iter().enumerate() {
+            members.push((
+                super::storage_name(area),
+                "Vec<u8>".into(),
+                format!("_cobol_memory({})", quote_rust(&hex::encode(bytes))),
+            ));
+        }
         for holder in &program.link.holders {
             let used = reads.contains(&holder.var)
                 || holder.fields.iter().any(|field| reads.contains(field));
@@ -647,6 +711,10 @@ impl Rust<'_> {
             ));
         }
         if fragment {
+            for area in 0..program.storage.len() {
+                self.w
+                    .line(format!("{}: Vec<u8>,", super::storage_name(area)));
+            }
             for id in &fields {
                 let line = format!(
                     "{}: {},",
@@ -1572,6 +1640,12 @@ impl Rust<'_> {
     }
 
     fn helpers(&mut self) {
+        if !self.program.storage.is_empty() {
+            self.allows.insert("dead_code");
+            self.w.blank();
+            self.w.source(storage::STORAGE);
+        }
+
         let helpers: Vec<Helper> = self.helpers.iter().copied().collect();
         for helper in helpers {
             self.w.blank();
@@ -1597,6 +1671,9 @@ impl Rust<'_> {
                 Helper::SameObject => SAME_OBJECT,
                 Helper::Sql => SQL_HELPERS,
                 Helper::Files => FILE_HELPERS,
+                Helper::GroupRaw => GROUP_RAW,
+                Helper::GroupCompare => GROUP_COMPARE,
+                Helper::GroupOverpunch => GROUP_OVERPUNCH,
                 Helper::Records => RECORD_HELPERS,
             };
             self.w.source(source);
@@ -1645,24 +1722,9 @@ impl Rust<'_> {
             };
             params.push(value);
         }
-        let mut args: Vec<String> = Vec::new();
-        if let Some(cursor) = sql.cursor() {
-            args.push(quote_rust(cursor));
-        }
-        let name = match &sql.action {
-            SqlAction::Query => "query",
-            SqlAction::Update => "update",
-            SqlAction::Commit => "commit",
-            SqlAction::Rollback => "rollback",
-            SqlAction::Open(_) => "open",
-            SqlAction::Fetch(_) => "fetch",
-            SqlAction::Close(_) => "close",
-        };
-        if matches!(
-            sql.action,
-            SqlAction::Query | SqlAction::Update | SqlAction::Open(_)
-        ) {
-            args.push(quote_rust(&sql.text));
+        let (mut args, carries) = sql_arguments(sql, quote_rust);
+        let name = sql_verb(&sql.action);
+        if carries {
             if params.is_empty() {
                 args.push("&[]".into());
             } else {
@@ -1679,8 +1741,90 @@ impl Rust<'_> {
         self.w.line(format!("let sql_result = {call};"));
         let program = self.program;
         let syntax = SqlSyntax::new(SQL_SYNTAX);
-        let outcome = sql_outcome(sql, program, &syntax, |place| self.place(place).print());
+        let outcome = sql_outcome(sql, program, &syntax, |place, value| {
+            self.sql_assign(place, value, syntax.end)
+        });
         write_sql_outcome(&mut self.w, outcome, &syntax);
+    }
+
+    fn storage_slice(view: StorageView, mutable: bool) -> Code {
+        let borrow = if mutable { "&mut " } else { "&" };
+        atom(format!(
+            "{borrow}self.{}[{}..{}]",
+            super::storage_name(view.area),
+            view.offset,
+            view.offset + view.width
+        ))
+    }
+
+    fn read_storage(&self, id: VarId) -> Code {
+        let view = self.program.views[&id];
+        let data = Self::storage_slice(view, false);
+        let Some(picture) = view.picture else {
+            return call("_cobol_text", vec![data]);
+        };
+        let number = call(
+            "_cobol_number",
+            vec![
+                data,
+                atom(quote_rust(super::storage_mode(view.format))),
+                atom(picture.signed.to_string()),
+            ],
+        );
+        match self.program.var(id).ty {
+            Type::Int | Type::Long => cast(number, "i64"),
+            _ => number,
+        }
+    }
+
+    fn write_storage(&mut self, view: StorageView, value: &Expr, round: Round) {
+        let value = if let Some(picture) = view.picture {
+            self.at_scale(value, picture.scale, round)
+        } else {
+            un("&", P_UNARY, self.as_text(value))
+        };
+        self.w.line(Self::storage_write_line(view, value));
+    }
+
+    fn storage_write_line(view: StorageView, value: Code) -> String {
+        let mut args = vec![value, Self::storage_slice(view, true)];
+        let name = if let Some(picture) = view.picture {
+            args.extend([
+                atom(quote_rust(super::storage_mode(view.format))),
+                atom(super::storage_digits(view).to_string()),
+                atom(picture.signed.to_string()),
+            ]);
+            "_cobol_write_number"
+        } else {
+            "_cobol_write_text"
+        };
+        format!("{};", call(name, args).print())
+    }
+
+    fn sql_assign(&mut self, place: &Place, value: &str, end: &str) -> String {
+        let Some(&view) = self.program.views.get(&place.var) else {
+            let target = self.place(place).print();
+            return format!("{target} = {value}{end}");
+        };
+        let value = if view.picture.is_some() {
+            call("i128::from", vec![atom(value)])
+        } else {
+            un("&", P_UNARY, atom(value))
+        };
+        Self::storage_write_line(view, value)
+    }
+
+    fn storage_builtin(&self, builtin: Builtin, expr: &Expr) -> Code {
+        let view = super::storage_view(self.program, expr);
+        let name = if builtin == Builtin::StorageDisplay {
+            "_cobol_display"
+        } else {
+            "_cobol_numeric"
+        };
+        call(
+            name,
+            super::storage_args(view, Self::storage_slice(view, false), builtin),
+        )
     }
 
     fn place(&mut self, place: &Place) -> Code {
@@ -1737,16 +1881,46 @@ impl Rust<'_> {
                 value,
                 round,
             } => self.assign(place, value, *round),
-            Stmt::Log(parts) => {
+            Stmt::Log { parts, newline } => {
                 let pieces = log_pieces(program, parts);
-                let line = self.format_call("println!", &pieces);
-                self.w.line(format!("{line};"));
+                if !program.storage.is_empty() {
+                    let text = self.format_string(&pieces).print();
+                    if *newline {
+                        self.w.line(format!("_cobol_print(&{text});"));
+                    } else {
+                        self.w.line(format!(
+                            "std::io::Write::write_all(&mut std::io::stdout().lock(), &_cobol_bytes(&{text})).unwrap();"
+                        ));
+                        self.w
+                            .line("std::io::Write::flush(&mut std::io::stdout()).unwrap();");
+                    }
+                } else if *newline {
+                    let line = self.format_call("println!", &pieces);
+                    self.w.line(format!("{line};"));
+                } else {
+                    let line = self.format_call("print!", &pieces);
+                    let line = if line == "print!()" {
+                        "print!(\"\")".to_string()
+                    } else {
+                        line
+                    };
+                    self.w.line(format!("{line};"));
+                    self.w
+                        .line("std::io::Write::flush(&mut std::io::stdout()).unwrap();");
+                }
             }
             Stmt::If {
                 cond,
                 then_body,
                 else_body,
-            } => self.if_chain(cond, then_body, else_body),
+            } => comun::if_chain(
+                self,
+                (),
+                |head| format!("if {head} {{"),
+                cond,
+                then_body,
+                else_body,
+            ),
             Stmt::Switch {
                 subject,
                 arms,
@@ -1863,6 +2037,10 @@ impl Rust<'_> {
 
     fn assign(&mut self, place: &Place, value: &Expr, round: Round) {
         let program = self.program;
+        if let Some(view) = program.views.get(&place.var) {
+            self.write_storage(*view, value, round);
+            return;
+        }
         let target = self.place(place).print();
         let ty = place.ty(program);
         if let Some(picture) = super::store_picture(program, place, value) {
@@ -1968,42 +2146,6 @@ impl Rust<'_> {
         self.w.open(format!("{head} => {{"));
         self.block(body);
         self.w.close("}");
-    }
-
-    fn if_chain(&mut self, cond: &Expr, then_body: &[Stmt], else_body: &[Stmt]) {
-        let cond = self.expr(cond).print();
-        self.w.open(format!("if {cond} {{"));
-        self.block(then_body);
-        let mut rest = else_body;
-        loop {
-            if rest.is_empty() {
-                self.w.close("}");
-                return;
-            }
-            if let [
-                Stmt::If {
-                    cond,
-                    then_body,
-                    else_body,
-                },
-            ] = rest
-            {
-                let prior = self.guard;
-                self.guard = self.hazard(&[cond], false);
-                let cond = self.expr(cond).print();
-                self.guard = prior;
-                self.w.dedent();
-                self.w.open(format!("}} else if {cond} {{"));
-                self.block(then_body);
-                rest = else_body;
-                continue;
-            }
-            self.w.dedent();
-            self.w.open("} else {");
-            self.block(rest);
-            self.w.close("}");
-            return;
-        }
     }
 
     fn format_args(&mut self, pieces: &[Piece<'_>]) -> (String, Vec<Code>) {
@@ -2502,6 +2644,7 @@ impl Rust<'_> {
             Expr::Dec(text) | Expr::Real(text) => atom(float_literal(text)),
             Expr::Str(text) => atom(quote_rust(text)),
             Expr::Bool(value) => atom(value.to_string()),
+            Expr::Var(id) if self.program.views.contains_key(id) => self.read_storage(*id),
             Expr::Var(id) => {
                 let code = self.var_code(*id);
                 self.cloned_object(expr, code)
@@ -2637,6 +2780,9 @@ impl Rust<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if matches!(builtin, Builtin::StorageDisplay | Builtin::StorageNumeric) {
+            return self.storage_builtin(builtin, &args[0]);
+        }
         if builtin == Builtin::ReadLine {
             return self.helper_call(Helper::ReadLine, "accept_line", vec![]);
         }
@@ -2695,14 +2841,22 @@ impl Rust<'_> {
                 method(chars, "collect::<String>", Vec::new())
             }
             Builtin::Ord => {
-                let bytes = method(self.expr(first), "as_bytes", Vec::new());
+                let bytes = if self.program.storage.is_empty() {
+                    method(self.expr(first), "as_bytes", Vec::new())
+                } else {
+                    call("_cobol_bytes", vec![self.str_arg(first)])
+                };
                 let code = cast(index(bytes, atom("0")), "i64");
                 bin("+", P_ADD, Assoc::Left, code, atom("1"))
             }
             Builtin::Char => {
                 let code = self.coerce(first, &Type::Int, Round::Truncate);
                 let code = cast(bin("-", P_ADD, Assoc::Left, code, atom("1")), "u8");
-                method(call("char::from", vec![code]), "to_string", Vec::new())
+                if self.program.storage.is_empty() {
+                    method(call("char::from", vec![code]), "to_string", Vec::new())
+                } else {
+                    call("_cobol_text", vec![atom(format!("&[{}]", code.print()))])
+                }
             }
             Builtin::Floor => match self.ty(first) {
                 Type::Decimal(_) => {
@@ -2736,7 +2890,14 @@ impl Rust<'_> {
                     value.print()
                 ))
             }
-            Builtin::Length => cast(method(self.expr(first), "len", Vec::new()), "i64"),
+            Builtin::Length => {
+                let value = if self.program.storage.is_empty() {
+                    self.expr(first)
+                } else {
+                    call("_cobol_bytes", vec![self.str_arg(first)])
+                };
+                cast(method(value, "len", Vec::new()), "i64")
+            }
             Builtin::Upper => method(self.expr(first), "to_uppercase", Vec::new()),
             Builtin::Lower => method(self.expr(first), "to_lowercase", Vec::new()),
             Builtin::Trim => method(
@@ -2762,8 +2923,13 @@ impl Rust<'_> {
                 let (begin, end) = substr_bounds(self.program, args);
                 let begin = self.usize_of(&begin).print();
                 let end = self.usize_of(&end).print();
-                let slice = index(self.expr(first), atom(format!("{begin}..{end}")));
-                method(slice, "to_string", Vec::new())
+                let bounds = atom(format!("{begin}..{end}"));
+                if self.program.storage.is_empty() {
+                    method(index(self.expr(first), bounds), "to_string", Vec::new())
+                } else {
+                    let bytes = call("_cobol_bytes", vec![self.str_arg(first)]);
+                    call("_cobol_text", vec![un("&", P_UNARY, index(bytes, bounds))])
+                }
             }
             Builtin::RecordSlice => {
                 let (begin, _) = substr_bounds(self.program, args);
@@ -2837,11 +3003,29 @@ impl Rust<'_> {
                 };
                 self.helper_call(Helper::Files, name, codes)
             }
+            Builtin::GroupRaw | Builtin::GroupCompare => {
+                let (helper, name) = match builtin {
+                    Builtin::GroupRaw => (Helper::GroupRaw, "group_raw"),
+                    _ => (Helper::GroupCompare, "group_compare"),
+                };
+                let left = self.str_arg(first);
+                let right = self.str_arg(&args[1]);
+                self.helper_call(helper, name, vec![left, right])
+            }
+            Builtin::GroupOverpunch(leading) => {
+                let text = self.str_arg(first);
+                self.helper_call(
+                    Helper::GroupOverpunch,
+                    "group_overpunch",
+                    vec![text, atom(leading.to_string())],
+                )
+            }
             Builtin::RecordNum(_) => {
                 self.allows.insert("dead_code");
                 let text = self.str_arg(first);
                 self.helper_call(Helper::Records, "rec_num", vec![text])
             }
+            Builtin::StorageDisplay | Builtin::StorageNumeric => unreachable!(),
             Builtin::RecordDigits(picture) => {
                 self.allows.insert("dead_code");
                 let value = self.at_scale(first, picture.scale, Round::Truncate);
