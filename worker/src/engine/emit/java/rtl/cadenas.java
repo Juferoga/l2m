@@ -1,11 +1,11 @@
-static final class RtlCadenas {
+final class RtlCadenas {
     private final java.util.ArrayList<String> items = new java.util.ArrayList<>();
     private boolean sorted;
     private int duplicates;
     private String delimiter = ",";
 
-    private static RuntimeException failure(String message) {
-        return RtlFallo.crear.apply("EStringListError", message);
+    private RuntimeException failure(String message) {
+        return rtlFallo("EStringListError", message);
     }
 
     private void check(int index, int limit) {

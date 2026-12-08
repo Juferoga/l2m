@@ -7,6 +7,15 @@ CARPETA="L2M"
 CARPETA_UID="l2m"
 DASHBOARDS=(l2m-expo.json l2m-servicio.json l2m-front.json l2m-logs.json l2m-trafico.json)
 ALERTAS="l2m-alertas.json"
+PUBLICO_UID="l2m-publico"
+SITIOS_PUBLICOS='(l2m|grafana|presentacion|www[.]presentacion)[.]juferoga[.]pro'
+COPIAS=(
+  "l2m-expo.json|l2m-publico-expo|11 12"
+  "l2m-servicio.json|l2m-publico-servicio|30"
+  "l2m-front.json|l2m-publico-front|"
+  "l2m-logs.json|l2m-publico-logs|9 11 12"
+  "l2m-trafico.json|l2m-publico-trafico|3 10 16 20 21 24 25 26 28"
+)
 
 fallar() {
   printf 'importar.sh: %s\n' "$1" >&2
@@ -26,6 +35,14 @@ leer_variable() {
   valor="${valor%\'}"
   printf '%s' "$valor"
 }
+
+MODO="importar"
+case "${1:-}" in
+  "") ;;
+  --ocultar-publicos) MODO="ocultar" ;;
+  --mostrar-publicos) MODO="mostrar" ;;
+  *) fallar "opción desconocida: $1 (usa --ocultar-publicos o --mostrar-publicos)" 2 ;;
+esac
 
 for herramienta in curl jq; do
   command -v "$herramienta" >/dev/null 2>&1 || fallar "falta '$herramienta' en el PATH" 3
@@ -63,6 +80,42 @@ api() {
     *) fallar "$metodo $ruta respondió $codigo: $(head -c 300 "$TMP/respuesta")" 6 ;;
   esac
 }
+
+printf '{"isEnabled": true, "share": "public", "timeSelectionEnabled": true, "annotationsEnabled": false}\n' >"$TMP/compartir.json"
+printf '{"isEnabled": true}\n' >"$TMP/activar.json"
+printf '{"isEnabled": false}\n' >"$TMP/desactivar.json"
+
+compartir() {
+  local uid="$1" activar="${2:-no}" actual token
+  actual="$(api GET "/api/dashboards/uid/$uid/public-dashboards" 2>/dev/null)" || actual=""
+  token="$(jq -r '.accessToken // empty' <<<"${actual:-null}" 2>/dev/null || true)"
+  if [[ -z "$token" ]]; then
+    token="$(api POST "/api/dashboards/uid/$uid/public-dashboards" "$TMP/compartir.json" | jq -r '.accessToken')"
+  elif [[ "$activar" == "si" ]] && [[ "$(jq -r '.isEnabled' <<<"$actual")" != "true" ]]; then
+    api PATCH "/api/dashboards/uid/$uid/public-dashboards/$(jq -r '.uid' <<<"$actual")" "$TMP/activar.json" >/dev/null
+  fi
+  api GET "/api/dashboards/uid/$uid/public-dashboards" |
+    jq -r --arg d "$uid" --arg url "$GRAFANA_URL" '"\($d): \($url)/public-dashboards/\(.accessToken) \(if .isEnabled then "activo" else "oculto" end)"'
+}
+
+if [[ "$MODO" == "ocultar" ]]; then
+  api GET "/api/dashboards/public-dashboards?perpage=1000" >"$TMP/publicos.json"
+  jq -r --arg p "$PUBLICO_UID" '.publicDashboards[] | select(.dashboardUid != $p and .isEnabled) | [.dashboardUid, .uid] | @tsv' "$TMP/publicos.json" >"$TMP/ocultar.tsv"
+  while IFS=$'\t' read -r tablero pd; do
+    api PATCH "/api/dashboards/uid/$tablero/public-dashboards/$pd" "$TMP/desactivar.json" >/dev/null
+    printf '%s: enlace público desactivado\n' "$tablero"
+  done <"$TMP/ocultar.tsv"
+  printf 'Públicos activos: %s\n' "$(api GET "/api/dashboards/public-dashboards?perpage=1000" | jq -r '[.publicDashboards[] | select(.isEnabled) | .dashboardUid] | join(", ")')"
+  exit 0
+fi
+
+if [[ "$MODO" == "mostrar" ]]; then
+  for copia in "${COPIAS[@]}"; do
+    IFS='|' read -r _ uid _ <<<"$copia"
+    compartir "$uid" si
+  done
+  exit 0
+fi
 
 [[ -r "$DIR/$ALERTAS" ]] || fallar "no existe $DIR/$ALERTAS" 8
 
@@ -139,7 +192,6 @@ done
 api PUT "/api/v1/provisioning/folder/$FOLDER_UID/rule-groups/$GRUPO" "$TMP/alertas.json" |
   jq -r --arg f "$ALERTAS" '"\($f): grupo \(.title), \(.rules | length) reglas"'
 
-PUBLICO_UID="l2m-publico"
 jq --arg folder "$FOLDER_UID" --arg pu "$PROM_UID" --arg uid "$PUBLICO_UID" '
   def sinvars: walk(if type == "string" then gsub("\\$\\{prom\\}"; $pu) | gsub("\\$entorno"; "gcp") else . end);
   {
@@ -156,9 +208,67 @@ jq --arg folder "$FOLDER_UID" --arg pu "$PROM_UID" --arg uid "$PUBLICO_UID" '
     message: "importar.sh"
   }' "$DIR/l2m-expo.json" >"$TMP/publico.json"
 api POST /api/dashboards/db "$TMP/publico.json" | jq -r '"l2m-publico: \(.status) v\(.version) \(.url)"'
-printf '{"isEnabled": true, "share": "public", "timeSelectionEnabled": true, "annotationsEnabled": false}\n' >"$TMP/compartir.json"
 TOKEN_PUBLICO="$(api GET "/api/dashboards/uid/$PUBLICO_UID/public-dashboards" 2>/dev/null | jq -r '.accessToken // empty' || true)"
 if [[ -z "$TOKEN_PUBLICO" ]]; then
   TOKEN_PUBLICO="$(api POST "/api/dashboards/uid/$PUBLICO_UID/public-dashboards" "$TMP/compartir.json" | jq -r '.accessToken')"
 fi
 printf 'Tablero público: %s/public-dashboards/%s\n' "$GRAFANA_URL" "$TOKEN_PUBLICO"
+
+for copia in "${COPIAS[@]}"; do
+  IFS='|' read -r archivo uid quitar <<<"$copia"
+  jq --arg folder "$FOLDER_UID" --arg uid "$uid" --arg quitar "$quitar" \
+    --arg pu "$PROM_UID" --arg lu "$LOGS_UID" --arg tu "$TRAZAS_UID" --arg sitios "$SITIOS_PUBLICOS" '
+    def valor($v):
+      ($v.current.value // $v.query // "") | (if type == "array" then .[0] else . end) | tostring
+      | if . == "$__all" then ($v.allValue // ".*") else . end;
+    def fijar($vars):
+      walk(if type == "string" then
+        gsub(" \\|~ `\\(\\?i\\)\\$\\{buscar:regex\\}`"; "")
+        | gsub(" \\| level=~\"\\$level\""; "")
+        | gsub(" \\| host=~\"\\$sitio\""; " | host=~\"" + $sitios + "\"")
+        | gsub("\\$\\{prom\\}"; $pu) | gsub("\\$\\{logs\\}"; $lu) | gsub("\\$\\{traces\\}"; $tu)
+        | gsub("\\$entorno\\b"; "gcp") | gsub("\\$service\\b"; "l2m-.*")
+        | reduce $vars[] as $v (.; gsub("\\$\\{" + $v.name + "(:[a-z]+)?\\}|\\$" + $v.name + "\\b"; valor($v)))
+      else . end);
+    def sinfilasvacias:
+      sort_by(.gridPos.y, .gridPos.x) | . as $p
+      | [range(0; length) as $i | $p[$i]
+         | select(.type != "row" or ($i + 1 < ($p | length) and $p[$i + 1].type != "row"))];
+    def compactar:
+      reduce .[] as $q ([];
+        . as $hechos | $q.gridPos as $g
+        | ([$hechos[].gridPos | select(.x < $g.x + $g.w and $g.x < .x + .w) | .y + .h] | max // 0) as $y
+        | $hechos + [$q | .gridPos.y = $y]);
+    def ensanchar:
+      group_by(.gridPos.y)
+      | map(sort_by(.gridPos.x)
+          | if (map(.gridPos.w) | add) < 24 then
+              length as $n | (24 / $n | floor) as $b | (24 % $n) as $r
+              | [range(0; $n) as $i | .[$i]
+                 | .gridPos.x = $i * $b + ([$i, $r] | min)
+                 | .gridPos.w = $b + (if $i < $r then 1 else 0 end)]
+            else . end)
+      | add // [];
+    ($quitar | split(" ") | map(select(. != ""))) as $ids
+    | [.templating.list[] | select(.type != "datasource")] as $vars
+    | {
+        dashboard: (del(.id)
+          | .uid = $uid
+          | .title = "\(.title) · público"
+          | .tags = ["l2m", "publico"]
+          | .panels |= (map(select(
+                ((.id | tostring) as $i | any($ids[]; . == $i) | not)
+                and .type != "logs" and .type != "traces"
+                and (.datasource.type // "") != "tempo")
+              | del(.links))
+              | sinfilasvacias | compactar | ensanchar)
+          | .links = []
+          | .templating.list = []
+          | fijar($vars)),
+        folderUid: $folder,
+        overwrite: true,
+        message: "importar.sh"
+      }' "$DIR/$archivo" >"$TMP/copia.json"
+  api POST /api/dashboards/db "$TMP/copia.json" | jq -r --arg u "$uid" '"\($u): \(.status) v\(.version) \(.url)"'
+  compartir "$uid"
+done

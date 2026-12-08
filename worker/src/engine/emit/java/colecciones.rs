@@ -8,8 +8,6 @@ use crate::engine::ir::{Expr, Type};
 
 const SOURCES: &[(Kind, &str)] = collection_sources!("java");
 
-const HOOK: &str = "static java.util.function.BiFunction<String, String, RuntimeException> crear";
-
 pub(super) fn text(kind: Kind) -> &'static str {
     source(SOURCES, kind)
 }
@@ -55,9 +53,7 @@ impl Java<'_> {
 
     pub(super) fn failure_hook(&mut self) -> String {
         let Some(failures) = failures(self.program) else {
-            return format!(
-                "static final class RtlFallo {{\n    {HOOK} =\n            (clase, mensaje) -> new IllegalStateException(clase + \": \" + mensaje);\n}}"
-            );
+            return "RuntimeException rtlFallo(String clase, String mensaje) {\n    return new IllegalStateException(clase + \": \" + mensaje);\n}".into();
         };
         let chain = failures.branches(
             &mut |class| self.expr(&failures.creation(class)).print(),
@@ -66,7 +62,7 @@ impl Java<'_> {
         );
         let message = self.names.var(failures.message);
         format!(
-            "static final class RtlFallo {{\n    {HOOK};\n}}\n\n{{\n    RtlFallo.crear = (clase, {message}) -> {chain};\n}}"
+            "RuntimeException rtlFallo(String clase, String {message}) {{\n    return {chain};\n}}"
         )
     }
 }

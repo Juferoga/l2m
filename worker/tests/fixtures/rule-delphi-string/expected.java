@@ -11,15 +11,22 @@ public class LegacyProgram implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(LegacyProgram.class);
 
-    private String msg = "";
-    private int total;
-    private String line = "";
-    private String name = "";
-    private int age;
-
     @Override
     public void run(String... args) {
-        msg = "Total: " + String.valueOf(total) + " items";
-        line = String.format(Locale.ROOT, "%s tiene %d años", name, age);
+        new Execution().run(args);
+    }
+
+    private final class Execution {
+
+        private String msg = "";
+        private int total;
+        private String line = "";
+        private String name = "";
+        private int age;
+
+        void run(String... args) {
+            msg = "Total: " + String.valueOf(total) + " items";
+            line = String.format(Locale.ROOT, "%s tiene %d años", name, age);
+        }
     }
 }

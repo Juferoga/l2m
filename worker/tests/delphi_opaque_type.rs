@@ -218,7 +218,7 @@ begin
   Exit(V);
 end;
 
-function Dia(D: TDateTime): Double;
+function Dia(D: THandle): Double;
 begin
   Exit(D);
 end;
@@ -846,7 +846,10 @@ fn run_target(code: &str, target: TargetLanguage, root: &Path) -> String {
                     .arg(&binary)
                     .arg(".")
                     .current_dir(&dir)
-                    .env("GOCACHE", root.join("gocache")),
+                    .env(
+                        "GOCACHE",
+                        std::env::var_os("GOCACHE").unwrap_or_else(|| root.join("gocache").into()),
+                    ),
                 "go-build",
             );
             run_checked(&mut Command::new(binary), label)

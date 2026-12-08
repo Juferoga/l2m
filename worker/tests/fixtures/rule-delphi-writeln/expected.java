@@ -10,11 +10,18 @@ public class LegacyProgram implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(LegacyProgram.class);
 
-    private String total = "";
-
     @Override
     public void run(String... args) {
-        logger.info("Total: {}", total);
-        logger.info("Listo");
+        new Execution().run(args);
+    }
+
+    private final class Execution {
+
+        private String total = "";
+
+        void run(String... args) {
+            logger.info("Total: {}", total);
+            logger.info("Listo");
+        }
     }
 }

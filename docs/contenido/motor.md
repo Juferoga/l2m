@@ -106,20 +106,35 @@ public class LegacyProgram implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(LegacyProgram.class);
 
-    private int amount;
-
     @Override
     public void run(String... args) {
-        if (amount > 0) {
-            logger.info("VALID");
-        } else {
-            logger.info("INVALID");
+        new Execution().run(args);
+    }
+
+    private final class Execution {
+
+        private int amount;
+
+        void run(String... args) {
+            if (amount > 0) {
+                logger.info("VALID");
+            } else {
+                logger.info("INVALID");
+            }
         }
     }
 }
 ```
 
 Reporte: 3 de 3 sentencias, `COBOL-IF` en la línea 1 y `COBOL-DISPLAY` en las líneas 2 y 4, cobertura 1.0. Las salidas de los cinco destinos están en `worker/tests/fixtures/sample-cobol-desafio/`.
+
+## Servicio Java reentrante
+
+El bean de Spring (`@Component` o `@Service`) es un singleton sin estado mutable: solo guarda el logger y lo que se inyecta (`JdbcTemplate` y los programas llamados). La WORKING-STORAGE, los records de archivos, las variables globales de una unit Delphi, las áreas de memoria, el estado SQL y la tabla de archivos abiertos viven en la clase interna `Execution`, con los párrafos, las rutinas y los helpers. Cada llamada al bean (`run`, `call` o una rutina pública de la unit) crea su propia `Execution`, así que dos peticiones concurrentes no comparten datos. Los helpers no reciben el estado como parámetro: lo ven porque se emiten dentro de `Execution`.
+
+En modo proyecto cada ejecución lleva una unidad de ejecución (`Map<Object, Object> runUnit`) que pasa en cada `CALL` (`sumar.call(runUnit, calculo)`). El programa llamado busca ahí su propia `Execution` y la crea la primera vez, así que su WORKING-STORAGE se conserva entre `CALL` de la misma ejecución, como en COBOL, y no se comparte con otras ejecuciones. `LINKAGE` se sigue pasando por referencia. Cada punto de entrada público tiene además una variante sin `runUnit`, que empieza una ejecución nueva; es la que usa el código que llama al servicio desde fuera del proyecto. Por eso una variable global de una unit Delphi ya no se conserva entre dos llamadas externas al servicio: cada una es una ejecución propia, como dos corridas del programa. Quien necesite que varias llamadas compartan ese estado usa la variante con `runUnit` y pasa el mismo mapa en todas. El ejemplo `samples/contador-cobol` lo valida contra cobc, y `worker/tests/java_reentrante.rs` llama a un programa desde dos hilos a la vez.
+
+Node, Python y Go guardan el estado en variables del módulo o del paquete, así que no lo separan entre llamadas concurrentes del mismo proceso. En Node el código sincrónico no se intercala, pero un programa con SQL es `async` y dos ejecuciones superpuestas se pisan en cada `await`. En Python dos hilos comparten los globales del módulo, y en Go dos goroutines comparten las variables del paquete y los mapas `cobFiles` y `sqlCursors`. Rust no tiene el problema: el estado vive en el `struct` del programa, cada `new()` crea uno propio, y la tabla de archivos es `thread_local`. En cambio, en Rust cada programa que llama tiene su propia instancia del llamado, así que si A llama a C y también B llama a C, las dos llamadas no comparten la WORKING-STORAGE de C como en COBOL.
 
 ## Organización del código
 

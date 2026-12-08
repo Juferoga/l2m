@@ -11,18 +11,29 @@ public class Cuotas {
 
     private static final Logger logger = LoggerFactory.getLogger(Cuotas.class);
 
-    private static final int BASE_FEE = 15000;
-
     public BigDecimal monthlyPayment(BigDecimal principal, int months) {
-        BigDecimal result = BigDecimal.ZERO;
-        if (months <= 0) {
-            return BigDecimal.ZERO;
-        }
-        result = principal.divide(BigDecimal.valueOf(months), 42, RoundingMode.DOWN).add(BigDecimal.valueOf(BASE_FEE)).setScale(4, RoundingMode.HALF_UP);
-        return result;
+        return new Execution().monthlyPayment(principal, months);
     }
 
     public boolean isEligible(int score) {
-        return score >= 650 && score <= 850;
+        return new Execution().isEligible(score);
+    }
+
+    private final class Execution {
+
+        private static final int BASE_FEE = 15000;
+
+        public BigDecimal monthlyPayment(BigDecimal principal, int months) {
+            BigDecimal result = BigDecimal.ZERO;
+            if (months <= 0) {
+                return BigDecimal.ZERO;
+            }
+            result = principal.divide(BigDecimal.valueOf(months), 42, RoundingMode.DOWN).add(BigDecimal.valueOf(BASE_FEE)).setScale(4, RoundingMode.HALF_UP);
+            return result;
+        }
+
+        public boolean isEligible(int score) {
+            return score >= 650 && score <= 850;
+        }
     }
 }

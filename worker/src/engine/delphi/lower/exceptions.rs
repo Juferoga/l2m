@@ -271,6 +271,13 @@ impl Lower<'_> {
                 _ => None,
             })
             .collect();
+        let own_encode = ast
+            .routines
+            .iter()
+            .any(|routine| routine.name.eq_ignore_ascii_case("encodedate"));
+        if seen.names.contains("encodedate") && !own_encode {
+            seen.name("EConvertError");
+        }
         let wanted_root = seen.needs_root || seen.names.contains("exception");
         let wanted_standard = STANDARD
             .iter()
@@ -461,10 +468,10 @@ impl Lower<'_> {
     }
 
     fn handler_var(&mut self, name: &str, class: ClassId, line: usize) -> VarId {
-        self.pending_var(name, Type::Object(class), line)
+        self.temp_var(name, Type::Object(class), line)
     }
 
-    pub(super) fn pending_var(&mut self, name: &str, ty: Type, line: usize) -> VarId {
+    pub(super) fn temp_var(&mut self, name: &str, ty: Type, line: usize) -> VarId {
         let global = self.frame.is_none();
         let id = self.program.add_var(Var {
             display: name.to_string(),

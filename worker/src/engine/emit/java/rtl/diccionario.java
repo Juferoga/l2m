@@ -1,4 +1,4 @@
-static final class RtlPar<K, V> {
+final class RtlPar<K, V> {
     private final K key;
     private final V value;
 
@@ -16,12 +16,12 @@ static final class RtlPar<K, V> {
     }
 }
 
-static final class RtlDiccionario<K, V> {
+final class RtlDiccionario<K, V> {
     private final java.util.HashMap<K, V> map = new java.util.HashMap<>();
     private final java.util.ArrayList<K> keys = new java.util.ArrayList<>();
 
-    private static RuntimeException failure(String message) {
-        return RtlFallo.crear.apply("EListError", message);
+    private RuntimeException failure(String message) {
+        return rtlFallo("EListError", message);
     }
 
     int count() {

@@ -12,37 +12,44 @@ public class Neg implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(Neg.class);
 
-    private int wsA = 0;
-    private int wsB = 10;
-    private double wsC;
-    private double wsD = 3;
-
     @Override
     public void run(String... args) {
-        mainPara();
+        new Execution().run(args);
     }
 
-    private void mainPara() {
-        wsA = -(-wsB);
-        wsA = -(-wsB);
-        wsC = -(-wsD);
-        logger.info("{} {}", fmtPic(BigDecimal.valueOf(wsA), 4, 0, true), fmtPic(BigDecimal.valueOf(wsB), 4, 0, true));
-        if (wsC == wsD) {
-            logger.info("C OK");
-        }
-    }
+    private final class Execution {
 
-    private static String fmtPic(BigDecimal value, int digits, int scale, boolean signed) {
-        String text = value.abs().setScale(scale, RoundingMode.DOWN).unscaledValue().toString();
-        int width = digits + scale;
-        text = "0".repeat(Math.max(0, width - text.length())) + text;
-        text = text.substring(text.length() - width);
-        if (scale > 0) {
-            text = text.substring(0, digits) + "." + text.substring(digits);
+        private int wsA = 0;
+        private int wsB = 10;
+        private double wsC;
+        private double wsD = 3;
+
+        void run(String... args) {
+            mainPara();
         }
-        if (!signed) {
-            return text;
+
+        private void mainPara() {
+            wsA = -(-wsB);
+            wsA = -(-wsB);
+            wsC = -(-wsD);
+            logger.info("{} {}", fmtPic(BigDecimal.valueOf(wsA), 4, 0, true), fmtPic(BigDecimal.valueOf(wsB), 4, 0, true));
+            if (wsC == wsD) {
+                logger.info("C OK");
+            }
         }
-        return (value.signum() < 0 ? "-" : "+") + text;
+
+        private static String fmtPic(BigDecimal value, int digits, int scale, boolean signed) {
+            String text = value.abs().setScale(scale, RoundingMode.DOWN).unscaledValue().toString();
+            int width = digits + scale;
+            text = "0".repeat(Math.max(0, width - text.length())) + text;
+            text = text.substring(text.length() - width);
+            if (scale > 0) {
+                text = text.substring(0, digits) + "." + text.substring(digits);
+            }
+            if (!signed) {
+                return text;
+            }
+            return (value.signum() < 0 ? "-" : "+") + text;
+        }
     }
 }

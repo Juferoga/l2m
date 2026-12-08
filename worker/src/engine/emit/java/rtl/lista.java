@@ -1,4 +1,4 @@
-static final class RtlLista<T> {
+final class RtlLista<T> {
     private final java.util.ArrayList<T> items = new java.util.ArrayList<>();
     private boolean owns;
 
@@ -12,7 +12,7 @@ static final class RtlLista<T> {
 
     private void check(int index, int limit) {
         if (index < 0 || index >= limit) {
-            throw RtlFallo.crear.apply("EArgumentOutOfRangeException", "Argument out of range");
+            throw rtlFallo("EArgumentOutOfRangeException", "Argument out of range");
         }
     }
 

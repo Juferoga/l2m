@@ -76,7 +76,7 @@ end;
 procedure Recorrer(Veces: Integer);
 var
   I: Integer;
-  Fecha: TDateTime;
+  Fecha: THandle;
   Actual: TPersistent;
 begin
   Actual := Global;
@@ -325,7 +325,7 @@ fn opaque_fields_variables_and_properties_keep_their_routines_in_every_target() 
                 .all(|warning| !warning.contains(UNKNOWN_TYPE)),
             "{label}: {warnings:?}"
         );
-        for name in ["TCollection", "TPersistent", "TMiLista", "TDateTime"] {
+        for name in ["TCollection", "TPersistent", "TMiLista", "THandle"] {
             assert_eq!(
                 warnings
                     .iter()
@@ -590,7 +590,10 @@ fn run_target(code: &str, target: TargetLanguage, root: &Path) -> String {
                     .arg(&binary)
                     .arg(".")
                     .current_dir(&dir)
-                    .env("GOCACHE", root.join("gocache")),
+                    .env(
+                        "GOCACHE",
+                        std::env::var_os("GOCACHE").unwrap_or_else(|| root.join("gocache").into()),
+                    ),
                 "go-build",
             );
             run_checked(&mut Command::new(binary), label)

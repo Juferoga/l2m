@@ -9,30 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use migrador_worker::engine::project::{ProjectRequest, translate_project};
 use migrador_worker::model::{ProjectFile, SourceLanguage, TargetLanguage};
 
-use common::{JDBC_STUBS, cases, translate};
-
-const STUBS: &[(&str, &str)] = &[
-    (
-        "org/slf4j/Logger.java",
-        "package org.slf4j;\npublic interface Logger {\n    void info(String format, Object... args);\n    void warn(String format, Object... args);\n    void error(String format, Object... args);\n}\n",
-    ),
-    (
-        "org/slf4j/LoggerFactory.java",
-        "package org.slf4j;\npublic final class LoggerFactory {\n    public static Logger getLogger(Class<?> type) {\n        return null;\n    }\n}\n",
-    ),
-    (
-        "org/springframework/boot/CommandLineRunner.java",
-        "package org.springframework.boot;\npublic interface CommandLineRunner {\n    void run(String... args) throws Exception;\n}\n",
-    ),
-    (
-        "org/springframework/stereotype/Component.java",
-        "package org.springframework.stereotype;\npublic @interface Component {\n}\n",
-    ),
-    (
-        "org/springframework/stereotype/Service.java",
-        "package org.springframework.stereotype;\npublic @interface Service {\n}\n",
-    ),
-];
+use common::{JAVA_STUBS, JDBC_STUBS, cases, translate};
 
 fn tool(candidates: &[&str]) -> Option<String> {
     candidates
@@ -190,7 +167,7 @@ fn write(path: &Path, content: &str) {
 fn generated_code_compiles() {
     let root = scratch();
     let stubs = root.join("stubs");
-    for (path, content) in STUBS.iter().chain(JDBC_STUBS) {
+    for (path, content) in JAVA_STUBS.iter().chain(JDBC_STUBS) {
         write(&stubs.join(path), content);
     }
     let node = tool(&["node"]);

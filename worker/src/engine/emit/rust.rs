@@ -3062,14 +3062,16 @@ impl Rust<'_> {
         if builtin == Builtin::CurrentDate {
             return self.helper_call(Helper::CurrentDate, "current_date", Vec::new());
         }
+        if let Builtin::Rtl(op) = builtin {
+            return super::comun::rtl_call(self, &rtl::STYLE, op, args);
+        }
         let Some(first) = args.first() else {
             return atom("Default::default()");
         };
         match builtin {
-            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Collection(_) => {
+            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Rtl(_) | Builtin::Collection(_) => {
                 atom("String::new()")
             }
-            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 match ty {

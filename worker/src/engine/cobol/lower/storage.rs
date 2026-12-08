@@ -1,6 +1,8 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use super::picture::{MAX_PICTURE_LENGTH, Pic, picture_info, picture_length};
+use super::picture::{
+    MAX_PICTURE_LENGTH, Pic, edit_mask, edited_zero, picture_info, picture_length,
+};
 use super::{MAX_TEXT_STORAGE, ast};
 use crate::engine::emit::scaled_literal;
 use crate::engine::ir::{StorageFormat, StorageView};
@@ -27,7 +29,25 @@ pub(super) struct Layout {
     pub views: Vec<Option<StorageView>>,
 }
 
-pub(super) fn layout(items: &[ast::DataItem], budget: &Budget) -> Result<Layout, EngineError> {
+pub(super) fn words(body: &[ast::Stmt], out: &mut HashSet<String>) {
+    for stmt in body {
+        let text = stmt.text.to_ascii_uppercase();
+        out.extend(
+            text.split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '-'))
+                .filter(|word| !word.is_empty())
+                .map(str::to_string),
+        );
+        for nested in stmt.nested() {
+            words(nested, out);
+        }
+    }
+}
+
+pub(super) fn layout(
+    items: &[ast::DataItem],
+    words: &HashSet<String>,
+    budget: &Budget,
+) -> Result<Layout, EngineError> {
     let mut result = Layout {
         areas: Vec::new(),
         views: vec![None; items.len()],
@@ -64,7 +84,7 @@ pub(super) fn layout(items: &[ast::DataItem], budget: &Budget) -> Result<Layout,
             usage: item.usage.as_deref().or(inherited.usage),
             sign: item.sign.or(inherited.sign),
             unsupported: inherited.unsupported
-                || item.section != ast::Section::Working
+                || !shared_section(item.section)
                 || item.occurs.is_some()
                 || item.synchronized
                 || item.renames
@@ -97,13 +117,24 @@ pub(super) fn layout(items: &[ast::DataItem], budget: &Budget) -> Result<Layout,
             nodes[index].view = Some(text_view(width));
         }
     }
+    let mut nested = vec![false; items.len()];
+    for index in (0..items.len()).rev() {
+        budget.tick()?;
+        let node = &nodes[index];
+        nested[index] = node.view.is_some()
+            && (node
+                .alternatives
+                .iter()
+                .any(|&other| nodes[other].view.is_some())
+                || node.children.iter().any(|&child| nested[child]));
+    }
     let mut used = 0;
     for index in 0..items.len() {
         budget.tick()?;
         let Some(original) = nodes[index].view else {
             continue;
         };
-        if result.views[index].is_some() || items[index].redefines.is_some() {
+        if result.views[index].is_some() || items[index].redefines.is_some() || !nested[index] {
             continue;
         }
         let alternatives = nodes[index]
@@ -111,14 +142,17 @@ pub(super) fn layout(items: &[ast::DataItem], budget: &Budget) -> Result<Layout,
             .iter()
             .copied()
             .filter(|&index| nodes[index].view.is_some());
-        let Some(width) = alternatives
+        let referenced = items[index]
+            .name
+            .as_deref()
+            .is_some_and(|name| words.contains(&name.to_ascii_uppercase()));
+        if alternatives.clone().next().is_none() && !referenced {
+            continue;
+        }
+        let width = alternatives
             .clone()
             .map(|index| nodes[index].view.unwrap().width)
-            .max()
-        else {
-            continue;
-        };
-        let width = original.width.max(width);
+            .fold(original.width, usize::max);
         if used + width > MAX_TEXT_STORAGE as usize {
             continue;
         }
@@ -150,9 +184,13 @@ fn field(item: &ast::DataItem, context: Context<'_>) -> Option<StorageView> {
         return None;
     }
     let display = matches!(context.usage, None | Some("DISPLAY"));
-    let picture = match picture_info(item)? {
-        Pic::Alpha(width) => return display.then(|| text_view(width as usize)),
-        Pic::Numeric(picture) => picture,
+    let picture = match picture_info(item) {
+        Some(Pic::Alpha(width)) => return display.then(|| text_view(width as usize)),
+        Some(Pic::Numeric(picture)) => picture,
+        None => {
+            let edited = display && edit_mask(picture).is_some() && edited_value(item);
+            return edited.then(|| text_view(picture_length(picture)));
+        }
     };
     let digits = (picture.digits + picture.scale) as usize;
     if digits == 0 {
@@ -195,9 +233,20 @@ fn field(item: &ast::DataItem, context: Context<'_>) -> Option<StorageView> {
     })
 }
 
+fn shared_section(section: ast::Section) -> bool {
+    matches!(section, ast::Section::Working | ast::Section::Local)
+}
+
+fn edited_value(item: &ast::DataItem) -> bool {
+    matches!(
+        item.value,
+        None | Some(ast::Literal::Str(_) | ast::Literal::Fig(ast::Fig::Space))
+    )
+}
+
 fn group_width(items: &[ast::DataItem], nodes: &mut [Item], index: usize) -> Option<usize> {
     let item = &items[index];
-    if item.occurs.is_some() || item.synchronized || item.section != ast::Section::Working {
+    if item.occurs.is_some() || item.synchronized || !shared_section(item.section) {
         return None;
     }
     let mut end = 0;
@@ -331,7 +380,10 @@ fn initialize(
             Some(ast::Literal::Hex(text)) => (hex_bytes(text), false),
             Some(ast::Literal::AllHex(text)) => (hex_bytes(text), true),
             Some(ast::Literal::Fig(fig)) => (vec![figurative(*fig)], true),
-            None => (Vec::new(), false),
+            None => match item.picture.as_deref().and_then(edit_mask) {
+                Some(mask) => (edited_zero(&mask).into_bytes(), false),
+                None => (Vec::new(), false),
+            },
         };
         data.fill(b' ');
         if repeat {

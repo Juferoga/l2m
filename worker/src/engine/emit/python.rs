@@ -36,7 +36,7 @@ const RESERVED: &str = "
     class continue def del elif else except finally for from global if import in is lambda
     nonlocal not or pass raise return try while with yield match case type print input len
     str int float list dict set sum min max abs round format range id object bool open map
-    filter logger logging sys math Decimal main ROUND_DOWN ROUND_HALF_UP os cob_files file_path
+    filter logger logging sys math datetime uuid Decimal main ROUND_DOWN ROUND_HALF_UP os cob_files file_path
     file_status file_open file_close file_read file_record file_write rec_num rec_digits group_overpunch group_compare
 ";
 
@@ -1392,12 +1392,16 @@ impl Python<'_> {
             self.current_date = true;
             return call("current_date", vec![]);
         }
+        if let Builtin::Rtl(op) = builtin {
+            return super::comun::rtl_call(self, &rtl::STYLE, op, args);
+        }
         let Some(first) = args.first() else {
             return atom("None");
         };
         match builtin {
-            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Collection(_) => atom("None"),
-            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
+            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Rtl(_) | Builtin::Collection(_) => {
+                atom("None")
+            }
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 let codes = args

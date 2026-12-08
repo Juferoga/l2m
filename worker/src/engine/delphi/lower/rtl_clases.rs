@@ -534,12 +534,12 @@ impl Lower<'_> {
             return (Vec::new(), object);
         }
         let ty = self.program.ty(&object);
-        let held = self.pending_var("coleccion", ty, line);
+        let held = self.temp_var("coleccion", ty, line);
         (vec![assign(held, object)], Expr::Var(held))
     }
 
     fn release(&mut self, object: &Expr, index: Expr, class: ClassId) -> R<Vec<Stmt>> {
-        let held = self.pending_var("elemento", Type::Object(class), 1);
+        let held = self.temp_var("elemento", Type::Object(class), 1);
         let mut out = vec![assign(held, call(Op::Get, vec![object.clone(), index]))];
         out.extend(self.free_stmt(Expr::Var(held), class, 1)?);
         Ok(out)
@@ -550,8 +550,8 @@ impl Lower<'_> {
             elem: Type::Object(class),
             objects: false,
         };
-        let held = self.pending_var("liberados", collection(detached.clone()), 1);
-        let position = self.pending_var("posicion", Type::Int, 1);
+        let held = self.temp_var("liberados", collection(detached.clone()), 1);
+        let position = self.temp_var("posicion", Type::Int, 1);
         let advance = assign(
             position,
             Expr::binary(BinOp::Add, Expr::Var(position), Expr::Int(1)),
@@ -609,9 +609,9 @@ impl Lower<'_> {
             return Ok(vec![eval(Op::Delete, vec![object, index])]);
         };
         let (mut out, object) = self.stable(object, 1);
-        let position = self.pending_var("posicion", Type::Int, 1);
+        let position = self.temp_var("posicion", Type::Int, 1);
         out.push(assign(position, index));
-        let held = self.pending_var("elemento", Type::Object(class), 1);
+        let held = self.temp_var("elemento", Type::Object(class), 1);
         let mut owned = vec![
             assign(
                 held,
@@ -631,7 +631,7 @@ impl Lower<'_> {
     fn owned_remove(&mut self, object: Expr, found: &Collection, arg: &ast::Expr) -> R<Vec<Stmt>> {
         let value = self.typed_arg(arg, &found.elem())?;
         let (mut out, object) = self.stable(object, 1);
-        let position = self.pending_var("posicion", Type::Int, 1);
+        let position = self.temp_var("posicion", Type::Int, 1);
         out.push(assign(
             position,
             call(Op::IndexOf, vec![object.clone(), value]),
@@ -700,7 +700,7 @@ impl Lower<'_> {
         let (mut out, object) = self.stable(object, 1);
         let found_var = match flag {
             Some(var) => var,
-            None => self.pending_var("encontrado", Type::Bool, 1),
+            None => self.temp_var("encontrado", Type::Bool, 1),
         };
         out.push(assign(
             found_var,
@@ -739,7 +739,7 @@ impl Lower<'_> {
         if !matches!(found, Collection::Map(..)) {
             return Ok(None);
         }
-        let flag = self.pending_var("encontrado", Type::Bool, 1);
+        let flag = self.temp_var("encontrado", Type::Bool, 1);
         let out = self.try_get_value(object, &found, args, Some(flag))?;
         let test = if negated {
             Expr::negated(Expr::Var(flag))
@@ -909,9 +909,9 @@ impl Lower<'_> {
             return Ok(vec![eval(write, vec![object, at, value])]);
         };
         let (mut out, object) = self.stable(object, 1);
-        let position = self.pending_var("posicion", Type::Int, 1);
+        let position = self.temp_var("posicion", Type::Int, 1);
         out.push(assign(position, at));
-        let held = self.pending_var("elemento", Type::Object(class), 1);
+        let held = self.temp_var("elemento", Type::Object(class), 1);
         out.push(assign(
             held,
             call(Op::Get, vec![object.clone(), Expr::Var(position)]),
@@ -949,8 +949,8 @@ impl Lower<'_> {
                 format!("La variable de control {var} debe ser simple"),
             );
         }
-        let held = self.pending_var("coleccion", Type::Collection(found.clone()), line);
-        let position = self.pending_var("posicion", Type::Int, line);
+        let held = self.temp_var("coleccion", Type::Collection(found.clone()), line);
+        let position = self.temp_var("posicion", Type::Int, line);
         let item = match &*found {
             Collection::Map(..) => call(Op::PairAt, vec![Expr::Var(held), Expr::Var(position)]),
             _ => call(Op::Get, vec![Expr::Var(held), Expr::Var(position)]),
