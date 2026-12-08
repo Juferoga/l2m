@@ -3068,6 +3068,16 @@
     },
     {
       "fecha": "2026-12-08",
+      "tema": "Foco de la 1.4.0",
+      "eleccion": "La 1.4.0 se centra en Delphi y solo en lógica de negocio: tipos no reconocidos como opacos (#223, #231), rutinas de la RTL (#232), herencia entre clases propias (#233), y records, arreglos dinámicos y excepciones (#234). La interfaz VCL/FMX queda fuera",
+      "alternativas": [
+        "Traducir Delphi con un modelo de lenguaje por archivo",
+        "Seguir repartiendo el esfuerzo entre COBOL y Delphi"
+      ],
+      "razon": "COBOL ya está en 84 % de cobertura de sentencias y Delphi en 22 %, y las brechas mayores de Delphi están en tipos, RTL y clases, no en la interfaz. La interfaz no tiene un equivalente honesto en los destinos sin reescribirla. Un motor determinista se puede probar por equivalencia contra Free Pascal; una traducción con un modelo no"
+    },
+    {
+      "fecha": "2026-12-08",
       "tema": "Ejemplos de proyecto: nivel, cobertura y descarga",
       "eleccion": "Cada ejemplo muestra lenguaje, nivel (básico, medio o difícil), origen y cobertura, con filtros por lenguaje y nivel. Los de la casa se descargan en .zip desde GET /api/samples/projects/{id}/zip, con sesión, armado en memoria hasta 1 MiB y con un README.txt; los del corpus enlazan a GitHub fijado al commit y a la carpeta, sin redistribuir su código. Nivel, cobertura, archivos y líneas salen de api/src/main/resources/samples/project-meta.json, que regenera tools/corpus/ejemplos.py desde out/corpus.json y out/equivalence.json con una regla fija de puntos por líneas, archivos y cobertura en Java",
       "alternativas": [

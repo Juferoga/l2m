@@ -5,15 +5,16 @@ use super::comun::{
     plain_literal, position, rescaled, scaled_expr, storage_builtin, storage_chr, storage_line,
     storage_ord, storage_read, substring, unary, write_storage_source,
 };
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use super::{
-    DIVISION_SCALE, FLOAT_SCALE, Names, Piece, SqlSyntax, Style, Writer, assign_names,
-    compound_line, compound_op, concat_parts, constant_literal, division_scale, entry_uses_sql,
-    exact_scale, format_pieces, global_lines, has_literal_text, holder_lines, is_library,
-    literal_labels, literal_number, literal_scale, log_pieces, may_exceed, natural_scale,
-    power_exponent, power_of_ten, quote, scaled_literal, sql_head, sql_routines, store_picture,
-    switch_has_break, switch_to_if, write_globals, write_holders,
+    DIVISION_SCALE, EXACT_DIGITS, FLOAT_SCALE, Names, Piece, SqlSyntax, Style, Writer,
+    assign_names, compound_line, compound_op, concat_parts, constant_literal, division_scale,
+    entry_uses_sql, exact_scale, format_pieces, global_lines, has_literal_text, holder_lines,
+    is_library, literal_labels, literal_number, literal_scale, log_pieces, may_exceed,
+    natural_scale, power_exponent, power_of_ten, quote, scaled_literal, sql_head, sql_routines,
+    store_picture, switch_has_break, switch_to_if, write_globals, write_holders,
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Expr, Label, MethodKind, Picture, Place, Program, ProgramKind, Round,
@@ -295,7 +296,38 @@ struct Node<'a> {
     async_entry: bool,
 }
 
+fn exact_integers(program: &Program) -> Cow<'_, Program> {
+    let wide: Vec<VarId> = program
+        .pictures
+        .iter()
+        .filter(|(_, picture)| picture.scale == 0 && picture.digits > EXACT_DIGITS)
+        .map(|(id, _)| *id)
+        .filter(|id| widened(&program.var(*id).ty).is_some())
+        .collect();
+    if wide.is_empty() {
+        return Cow::Borrowed(program);
+    }
+    let mut program = program.clone();
+    for id in wide {
+        let var = &mut program.vars[id.0];
+        if let Some(ty) = widened(&var.ty) {
+            var.ty = ty;
+        }
+    }
+    Cow::Owned(program)
+}
+
+fn widened(ty: &Type) -> Option<Type> {
+    match ty {
+        Type::Long => Some(Type::Decimal(0)),
+        Type::Array(inner, size) => Some(Type::Array(Box::new(widened(inner)?), *size)),
+        _ => None,
+    }
+}
+
 pub fn generate(program: &Program, fragment: bool) -> String {
+    let exact = exact_integers(program);
+    let program: &Program = &exact;
     let names = assign_names(
         program,
         &Style {
@@ -536,6 +568,19 @@ impl Node<'_> {
         {
             return self.big(&digits);
         }
+        if let Expr::Binary(BinOp::IntDiv, left, right) = expr
+            && [left, right]
+                .iter()
+                .any(|side| matches!(self.ty(side), Type::Decimal(_)))
+        {
+            return self.quotient(left, right);
+        }
+        if let Expr::Builtin(Builtin::Trunc, args) = expr
+            && let [inner] = args.as_slice()
+            && matches!(self.ty(inner), Type::Decimal(_))
+        {
+            return self.at_scale(inner, 0, Round::Truncate);
+        }
         let ty = self.ty(expr);
         let wide = matches!(expr, Expr::Binary(BinOp::Add | BinOp::Sub | BinOp::Mul, ..))
             && may_exceed(self.program, expr, 9.0e15);
@@ -602,6 +647,13 @@ impl Node<'_> {
             _ if !matches!(ty, Type::Decimal(_)) => call("BigInt", vec![self.plain(expr)]),
             _ => self.plain(expr),
         }
+    }
+
+    fn quotient(&mut self, left: &Expr, right: &Expr) -> Code {
+        let scale = self.scale_of(left).max(self.scale_of(right));
+        let l = self.at_scale(left, scale, Round::Truncate);
+        let r = self.at_scale(right, scale, Round::Truncate);
+        bin("/", P_MUL, Assoc::Left, l, r)
     }
 
     fn at_scale(&mut self, expr: &Expr, target: u32, round: Round) -> Code {
@@ -1040,6 +1092,26 @@ impl Node<'_> {
                     }
                 }
             }
+            Stmt::For {
+                var,
+                from,
+                to,
+                step,
+                body,
+            } if matches!(program.var(*var).ty, Type::Decimal(_)) => {
+                let ty = program.var(*var).ty.clone();
+                let name = self.names.var(*var).to_string();
+                let from = self.coerce(from, &ty, Round::Truncate).print();
+                let to = self.coerce(to, &ty, Round::Truncate);
+                let (compare, sign) = if *step > 0 { ("<=", "+") } else { (">=", "-") };
+                let compare = bin(compare, P_REL, Assoc::None, atom(name.clone()), to).print();
+                self.w.open(format!(
+                    "for ({name} = {from}; {compare}; {name} {sign}= {}n) {{",
+                    step.unsigned_abs()
+                ));
+                self.looped(body);
+                self.w.close("}");
+            }
             Stmt::While { .. } | Stmt::DoUntil { .. } | Stmt::For { .. } | Stmt::Times { .. } => {
                 braced_loop(self, program, stmt, (), &LOOPS);
             }
@@ -1276,13 +1348,13 @@ impl Node<'_> {
         let lt = self.ty(left);
         let rt = self.ty(right);
         let decimal = matches!(lt, Type::Decimal(_)) || matches!(rt, Type::Decimal(_));
-        if decimal && (op.is_comparison() || op == BinOp::IntDiv) {
+        if decimal && op == BinOp::IntDiv {
+            return call("Number", vec![self.quotient(left, right)]);
+        }
+        if decimal && op.is_comparison() {
             let scale = self.scale_of(left).max(self.scale_of(right));
             let l = self.at_scale(left, scale, Round::Truncate);
             let r = self.at_scale(right, scale, Round::Truncate);
-            if op == BinOp::IntDiv {
-                return call("Number", vec![bin("/", P_MUL, Assoc::Left, l, r)]);
-            }
             let (symbol, prec) = match op {
                 BinOp::Eq => ("===", P_EQ),
                 BinOp::Ne => ("!==", P_EQ),
@@ -1557,6 +1629,8 @@ fn escape_template(text: &str) -> String {
 }
 
 pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> String {
+    let exact = exact_integers(program);
+    let program: &Program = &exact;
     let names = assign_names(
         program,
         &Style {
