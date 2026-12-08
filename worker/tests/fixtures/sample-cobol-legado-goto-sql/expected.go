@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"math/big"
 	"os"
@@ -13,7 +15,6 @@ import (
 
 // TODO(legacy2modern): COBOL-REDEFINES (linea 15) 01 WS-BALANCE-TEXT REDEFINES WS-BALANCE PIC X(11).
 // TODO(legacy2modern): COBOL-COPY (linea 12) COPY PARAMETROS.
-// TODO(legacy2modern): COBOL-FILE-IO (linea 9) FD CLIENTES.
 
 var regCliente = "                                                                                "
 var wsAccountId = 12345678
@@ -22,6 +23,7 @@ var wsMonthTotal [12]int64
 var wsIndex = 1
 var wsStatus = "00"
 var sqlcode = 0
+var clientesEstado = "00"
 
 var db *sql.DB
 var sqlResult sqlOutcome
@@ -31,7 +33,7 @@ func UseDB(conn *sql.DB) {
 }
 
 func mainLogic() {
-	// TODO(legacy2modern): COBOL-FILE-IO (linea 22) OPEN INPUT CLIENTES
+	clientesEstado = fileOpen("CLIENTES", "CLIENTES.DAT", "I", false, true, 80)
 	sqlResult = sqlQuery("SELECT SALDO FROM CUENTAS WHERE ID = ?", 1, wsAccountId)
 	sqlcode = sqlResult.code
 	if sqlResult.code == 0 {
@@ -43,7 +45,7 @@ func mainLogic() {
 	}
 	wsMonthTotal[wsIndex-1] = fitPic(big.NewInt(wsBalance), 9, false)
 	log.Printf("SALDO CUENTA %s: %s", fmtPic(big.NewInt(int64(wsAccountId)), 8, 0, false), fmtPic(big.NewInt(wsBalance), 9, 2, true))
-	// TODO(legacy2modern): COBOL-FILE-IO (linea 32) CLOSE CLIENTES
+	clientesEstado = fileClose("CLIENTES", true)
 }
 
 func errorExit() {
@@ -200,4 +202,234 @@ func sqlText(value any, width int) string {
 		return string(runes[:width])
 	}
 	return string(runes) + strings.Repeat(" ", width-len(runes))
+}
+
+type cobFile struct {
+	mode    string
+	width   int
+	handle  *os.File
+	reader  *bufio.Reader
+	rest    *string
+	record  string
+	ended   bool
+	pending bool
+}
+
+var cobFiles = map[string]*cobFile{}
+
+func filePath(assigned string) string {
+	path := strings.TrimSpace(assigned)
+	if !strings.ContainsAny(path, "/\\") {
+		key := []byte(path)
+		for at, ch := range key {
+			if !(ch >= 'A' && ch <= 'Z' || ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9' || ch == '_') {
+				key[at] = '_'
+			}
+		}
+		for _, variable := range []string{"DD_" + string(key), "dd_" + string(key)} {
+			if value := os.Getenv(variable); value != "" {
+				return value
+			}
+		}
+	}
+	return path
+}
+
+func fileStatus(name, status string, strict bool) string {
+	if strict && status[0] >= '1' {
+		reasons := map[string]string{
+			"10": "end of file",
+			"35": "file does not exist",
+			"37": "permission denied",
+			"41": "file already open",
+			"42": "file not open",
+			"46": "read after end of file",
+			"47": "input denied",
+			"48": "output denied",
+		}
+		reason, found := reasons[status]
+		if !found {
+			reason = "permanent error"
+		}
+		fmt.Fprintf(os.Stderr, "libcob: error: %s (status = %s) for file %s\n", reason, status, name)
+		os.Exit(1)
+	}
+	return status
+}
+
+func fileFailure(name string, err error, strict bool) string {
+	if errors.Is(err, os.ErrPermission) {
+		return fileStatus(name, "37", strict)
+	}
+	return fileStatus(name, "30", strict)
+}
+
+func fileOpen(name, assigned, mode string, optional, strict bool, fixedWidth int) string {
+	if _, open := cobFiles[name]; open {
+		return fileStatus(name, "41", strict)
+	}
+	path := filePath(assigned)
+	info, statErr := os.Stat(path)
+	exists := statErr == nil
+	if mode == "I" {
+		if !exists {
+			if !optional {
+				return fileStatus(name, "35", strict)
+			}
+			cobFiles[name] = &cobFile{mode: mode, width: fixedWidth}
+			return "05"
+		}
+		if info.IsDir() {
+			return fileStatus(name, "37", strict)
+		}
+		handle, err := os.Open(path)
+		if err != nil {
+			return fileFailure(name, err, strict)
+		}
+		cobFiles[name] = &cobFile{mode: mode, width: fixedWidth, handle: handle, reader: bufio.NewReader(handle)}
+		return "00"
+	}
+	status := "00"
+	flags := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+	if mode == "E" {
+		flags = os.O_WRONLY | os.O_CREATE | os.O_APPEND
+		if !exists {
+			if !optional {
+				return fileStatus(name, "35", strict)
+			}
+			status = "05"
+		}
+	}
+	if exists && info.IsDir() {
+		return fileStatus(name, "37", strict)
+	}
+	handle, err := os.OpenFile(path, flags, 0o644)
+	if err != nil {
+		return fileFailure(name, err, strict)
+	}
+	cobFiles[name] = &cobFile{mode: mode, width: fixedWidth, handle: handle}
+	return status
+}
+
+func fileClose(name string, strict bool) string {
+	file, open := cobFiles[name]
+	if !open {
+		return fileStatus(name, "42", strict)
+	}
+	delete(cobFiles, name)
+	if file.handle == nil {
+		return "00"
+	}
+	if file.pending {
+		if _, err := file.handle.WriteString("\n"); err != nil {
+			return fileStatus(name, "30", strict)
+		}
+	}
+	if err := file.handle.Close(); err != nil {
+		return fileStatus(name, "30", strict)
+	}
+	return "00"
+}
+
+func fileRead(name string, width int, strict, atEnd bool) string {
+	file, open := cobFiles[name]
+	if !open || file.mode != "I" {
+		return fileStatus(name, "47", strict)
+	}
+	if file.ended {
+		return fileStatus(name, "46", strict)
+	}
+	if file.width > 0 {
+		data := make([]byte, width)
+		copy(data, file.record)
+		n := 0
+		if file.reader != nil {
+			var err error
+			n, err = io.ReadFull(file.reader, data)
+			if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+				return fileStatus(name, "30", strict)
+			}
+		}
+		if n == 0 {
+			file.ended = true
+			if atEnd {
+				return "10"
+			}
+			return fileStatus(name, "10", strict)
+		}
+		file.record = string(data)
+		return "00"
+	}
+	var line string
+	if file.rest != nil {
+		line = *file.rest
+		file.rest = nil
+	} else {
+		text := ""
+		var err error
+		if file.reader != nil {
+			text, err = file.reader.ReadString('\n')
+		}
+		if text == "" {
+			if err != nil && !errors.Is(err, io.EOF) {
+				return fileStatus(name, "30", strict)
+			}
+			file.ended = true
+			if atEnd {
+				return "10"
+			}
+			return fileStatus(name, "10", strict)
+		}
+		line = strings.TrimSuffix(strings.TrimSuffix(text, "\n"), "\r")
+	}
+	status := "00"
+	if len(line) > width {
+		rest := line[width:]
+		file.rest = &rest
+		line = line[:width]
+		status = "06"
+	}
+	file.record = line + strings.Repeat(" ", width-len(line))
+	return status
+}
+
+func fileRecord(name string) string {
+	if file, open := cobFiles[name]; open {
+		return file.record
+	}
+	return ""
+}
+
+func fileWrite(name, text string, when, lines int, strict bool) string {
+	file, open := cobFiles[name]
+	if !open || file.mode == "I" {
+		return fileStatus(name, "48", strict)
+	}
+	if file.width > 0 {
+		data := text[:min(len(text), file.width)]
+		data += strings.Repeat(" ", file.width-len(data))
+		if _, err := file.handle.WriteString(data); err != nil {
+			return fileStatus(name, "30", strict)
+		}
+		return "00"
+	}
+	advance := strings.Repeat("\n", max(lines, 0))
+	if lines < 0 {
+		advance = "\f"
+	} else if lines == 0 {
+		advance = "\r"
+	}
+	out := strings.TrimRight(text, " ")
+	if when == 1 {
+		out = advance + out
+	} else if when == 2 {
+		out += advance
+	} else {
+		out += "\n"
+	}
+	file.pending = when == 1
+	if _, err := file.handle.WriteString(out); err != nil {
+		return fileStatus(name, "30", strict)
+	}
+	return "00"
 }

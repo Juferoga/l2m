@@ -1,5 +1,6 @@
 pub(super) const FILE_HELPERS: &str = "type cobFile struct {
     mode    string
+    width   int
     handle  *os.File
     reader  *bufio.Reader
     rest    *string
@@ -57,7 +58,7 @@ func fileFailure(name string, err error, strict bool) string {
     return fileStatus(name, \"30\", strict)
 }
 
-func fileOpen(name, assigned, mode string, optional, strict bool) string {
+func fileOpen(name, assigned, mode string, optional, strict bool, fixedWidth int) string {
     if _, open := cobFiles[name]; open {
         return fileStatus(name, \"41\", strict)
     }
@@ -69,7 +70,7 @@ func fileOpen(name, assigned, mode string, optional, strict bool) string {
             if !optional {
                 return fileStatus(name, \"35\", strict)
             }
-            cobFiles[name] = &cobFile{mode: mode}
+            cobFiles[name] = &cobFile{mode: mode, width: fixedWidth}
             return \"05\"
         }
         if info.IsDir() {
@@ -79,7 +80,7 @@ func fileOpen(name, assigned, mode string, optional, strict bool) string {
         if err != nil {
             return fileFailure(name, err, strict)
         }
-        cobFiles[name] = &cobFile{mode: mode, handle: handle, reader: bufio.NewReader(handle)}
+        cobFiles[name] = &cobFile{mode: mode, width: fixedWidth, handle: handle, reader: bufio.NewReader(handle)}
         return \"00\"
     }
     status := \"00\"
@@ -100,7 +101,7 @@ func fileOpen(name, assigned, mode string, optional, strict bool) string {
     if err != nil {
         return fileFailure(name, err, strict)
     }
-    cobFiles[name] = &cobFile{mode: mode, handle: handle}
+    cobFiles[name] = &cobFile{mode: mode, width: fixedWidth, handle: handle}
     return status
 }
 
@@ -131,6 +132,27 @@ func fileRead(name string, width int, strict, atEnd bool) string {
     }
     if file.ended {
         return fileStatus(name, \"46\", strict)
+    }
+    if file.width > 0 {
+        data := make([]byte, width)
+        copy(data, file.record)
+        n := 0
+        if file.reader != nil {
+            var err error
+            n, err = io.ReadFull(file.reader, data)
+            if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+                return fileStatus(name, \"30\", strict)
+            }
+        }
+        if n == 0 {
+            file.ended = true
+            if atEnd {
+                return \"10\"
+            }
+            return fileStatus(name, \"10\", strict)
+        }
+        file.record = string(data)
+        return \"00\"
     }
     var line string
     if file.rest != nil {
@@ -176,6 +198,14 @@ func fileWrite(name, text string, when, lines int, strict bool) string {
     file, open := cobFiles[name]
     if !open || file.mode == \"I\" {
         return fileStatus(name, \"48\", strict)
+    }
+    if file.width > 0 {
+        data := text[:min(len(text), file.width)]
+        data += strings.Repeat(\" \", file.width-len(data))
+        if _, err := file.handle.WriteString(data); err != nil {
+            return fileStatus(name, \"30\", strict)
+        }
+        return \"00\"
     }
     advance := strings.Repeat(\"\\n\", max(lines, 0))
     if lines < 0 {

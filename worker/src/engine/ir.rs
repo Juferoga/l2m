@@ -523,7 +523,16 @@ pub fn has_sql(program: &Program) -> bool {
 }
 
 pub fn has_files(program: &Program) -> bool {
-    has_builtin(program, |builtin| matches!(builtin, Builtin::FileOpen(_)))
+    has_builtin(program, |builtin| {
+        matches!(
+            builtin,
+            Builtin::FileOpen(..)
+                | Builtin::FileClose
+                | Builtin::FileRead
+                | Builtin::FileRecord
+                | Builtin::FileWrite
+        )
+    })
 }
 
 pub fn reads_stdin(program: &Program) -> bool {
@@ -647,11 +656,12 @@ pub enum Builtin {
     ReadLine,
     NumVal,
     TestNumVal,
-    FileOpen(FileMode),
+    FileOpen(FileMode, FileFormat),
     FileClose,
     FileRead,
     FileRecord,
     FileWrite,
+    RecordSlice,
     RecordNum(Picture),
     RecordDigits(Picture),
 }
@@ -661,6 +671,21 @@ pub enum FileMode {
     Input,
     Output,
     Extend,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileFormat {
+    Lines,
+    Fixed(u32),
+}
+
+impl FileFormat {
+    pub fn fixed_width(self) -> u32 {
+        match self {
+            Self::Lines => 0,
+            Self::Fixed(width) => width,
+        }
+    }
 }
 
 impl FileMode {
@@ -848,11 +873,12 @@ impl Expr {
                 | Builtin::Char
                 | Builtin::CurrentDate
                 | Builtin::ReadLine
-                | Builtin::FileOpen(_)
+                | Builtin::FileOpen(..)
                 | Builtin::FileClose
                 | Builtin::FileRead
                 | Builtin::FileRecord
                 | Builtin::FileWrite
+                | Builtin::RecordSlice
                 | Builtin::RecordDigits(_) => Type::Str,
                 Builtin::RecordNum(picture) => Type::Decimal(picture.scale),
                 Builtin::Ord | Builtin::Floor => Type::Int,

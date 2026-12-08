@@ -2,7 +2,7 @@ use super::picture::{Pic, expand_picture, picture_length};
 use super::{Ctx, Lower, R, Sym, skip};
 use crate::engine::cobol::ast::{self, Advance, Assign, OpenMode, StmtKind};
 use crate::engine::ir::{
-    BinOp, Builtin, Expr, FileMode, Picture, Place, Stmt, Type, Var, VarId, VarKind,
+    BinOp, Builtin, Expr, FileFormat, FileMode, Picture, Place, Stmt, Type, Var, VarId, VarKind,
 };
 use crate::engine::rules::{Code, Rule};
 
@@ -30,6 +30,7 @@ pub(super) struct Layout {
 #[derive(Debug, Clone)]
 pub(super) struct FileInfo {
     path: Expr,
+    format: FileFormat,
     optional: bool,
     strict: bool,
     status: VarId,
@@ -127,21 +128,15 @@ impl Lower<'_> {
         let Some(select) = select else {
             return Err("no tiene SELECT en FILE-CONTROL".into());
         };
-        match select.organization.as_deref() {
-            Some("LINE SEQUENTIAL") => {}
-            Some("INDEXED") => {
-                return Err("ORGANIZATION INDEXED no se traduce; solo LINE SEQUENTIAL".into());
+        let fixed = match select.organization.as_deref() {
+            Some("LINE SEQUENTIAL") => false,
+            None | Some("SEQUENTIAL" | "RECORD SEQUENTIAL") => true,
+            Some(organization) => {
+                return Err(format!(
+                    "ORGANIZATION {organization} no se traduce; solo LINE SEQUENTIAL y SEQUENTIAL"
+                ));
             }
-            Some("RELATIVE") => {
-                return Err("ORGANIZATION RELATIVE no se traduce; solo LINE SEQUENTIAL".into());
-            }
-            _ => {
-                return Err(
-                    "sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
-                        .into(),
-                );
-            }
-        }
+        };
         if let Some(access) = &select.access
             && access != "SEQUENTIAL"
         {
@@ -193,6 +188,30 @@ impl Lower<'_> {
         if width == 0 {
             return Err("el registro no ocupa ninguna posición".into());
         }
+        let format = if fixed {
+            if let Some(mode) = &fd.recording_mode
+                && mode != "F"
+            {
+                return Err(format!("RECORDING MODE {mode} no se traduce; solo F"));
+            }
+            match fd.record_size {
+                Some(ast::RecordSize::Varying) => {
+                    return Err("el archivo secuencial usa registros de longitud variable".into());
+                }
+                Some(ast::RecordSize::Fixed(length)) if length != width => {
+                    return Err(format!(
+                        "RECORD CONTAINS {length} no coincide con la longitud {width} del registro"
+                    ));
+                }
+                _ => {}
+            }
+            if records.iter().any(|(_, layout)| layout.width != width) {
+                return Err("el FD declara registros de distintas longitudes".into());
+            }
+            FileFormat::Fixed(width)
+        } else {
+            FileFormat::Lines
+        };
         let (status, sync) = match &select.status {
             None => (self.hidden_status(&fd.name, select.line), Vec::new()),
             Some(name) => match self.syms.get(name) {
@@ -229,6 +248,7 @@ impl Lower<'_> {
         };
         Ok(FileInfo {
             path,
+            format,
             optional: select.optional,
             strict: select.status.is_none(),
             status,
@@ -349,7 +369,7 @@ impl Lower<'_> {
                 Expr::Builtin(Builtin::Pad(slot.width()), vec![source.clone()])
             } else {
                 Expr::Builtin(
-                    Builtin::Substr,
+                    Builtin::RecordSlice,
                     vec![
                         source.clone(),
                         Expr::Int(i64::from(offset) + 1),
@@ -411,14 +431,14 @@ impl Lower<'_> {
                 OpenMode::InputOutput => {
                     return skip(
                         Code::CobolFileIo,
-                        "OPEN I-O no se traduce: un archivo LINE SEQUENTIAL no se puede reescribir",
+                        "OPEN I-O no se traduce; solo INPUT, OUTPUT y EXTEND",
                     );
                 }
             };
             for name in files {
                 let info = self.file(name)?;
                 let call = Expr::Builtin(
-                    Builtin::FileOpen(mode),
+                    Builtin::FileOpen(mode, info.format),
                     vec![
                         Expr::Str(name.clone()),
                         info.path.clone(),
@@ -461,7 +481,11 @@ impl Lower<'_> {
         }
         if let Some(into) = &read.into {
             if let Some(layout) = self.group_layout(&into.name)? {
-                ok.extend(self.distribute(&layout, Expr::Var(buffer)));
+                let mut source = Expr::Var(buffer);
+                if layout.width > info.width {
+                    source = Expr::Builtin(Builtin::Pad(layout.width), vec![source]);
+                }
+                ok.extend(self.distribute(&layout, source));
             } else {
                 let single = match info.records.as_slice() {
                     [(record, layout)] if layout.slots.len() == 1 => {
@@ -548,6 +572,12 @@ impl Lower<'_> {
             );
         };
         let info = self.file(&file)?;
+        if matches!(info.format, FileFormat::Fixed(_)) && write.advancing.is_some() {
+            return skip(
+                Code::CobolFileIo,
+                "WRITE ADVANCING no se traduce en archivos secuenciales de registros fijos",
+            );
+        }
         let Some(layout) = info
             .records
             .iter()

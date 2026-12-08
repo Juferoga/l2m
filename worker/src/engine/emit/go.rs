@@ -2090,7 +2090,7 @@ impl Go<'_> {
                 self.imports.insert("math");
                 call("math.Sqrt", vec![self.as_float(first)])
             }
-            Builtin::Substr => {
+            Builtin::Substr | Builtin::RecordSlice => {
                 let (begin, end) = substr_bounds(self.program, args);
                 let begin = self.expr(&begin);
                 let end = self.expr(&end);
@@ -2127,7 +2127,7 @@ impl Go<'_> {
                     ],
                 )
             }
-            Builtin::FileOpen(mode) => {
+            Builtin::FileOpen(mode, format) => {
                 self.use_helper(Helper::Files);
                 let codes = vec![
                     self.plain(first),
@@ -2135,6 +2135,7 @@ impl Go<'_> {
                     atom(quote(mode.letter(), false)),
                     self.plain(&args[2]),
                     self.plain(&args[3]),
+                    atom(format.fixed_width().to_string()),
                 ];
                 call("fileOpen", codes)
             }

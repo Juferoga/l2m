@@ -72,7 +72,6 @@ fn unsupported_organizations_keep_a_todo_with_reason() {
             "INDEXED",
         ),
         ("        ORGANIZATION IS RELATIVE", "RELATIVE"),
-        ("        ORGANIZATION IS SEQUENTIAL", "SEQUENTIAL"),
         (
             "        ORGANIZATION IS LINE SEQUENTIAL\n        ACCESS MODE IS RANDOM",
             "ACCESS",
@@ -89,6 +88,91 @@ fn unsupported_organizations_keep_a_todo_with_reason() {
         );
         assert!(result.code.contains("FIN"), "{}", result.code);
     }
+}
+
+#[test]
+fn sequential_fixed_files_with_file_status_translate_in_every_target() {
+    for select in [
+        "        FILE STATUS IS WS-FS",
+        "        ORGANIZATION IS SEQUENTIAL\n        ACCESS MODE IS SEQUENTIAL\n        FILE STATUS IS WS-FS",
+    ] {
+        let code = program(select, RECORD, CYCLE).replace(
+            "FD  ARCH.",
+            "FD  ARCH RECORDING MODE IS F RECORD CONTAINS 9 CHARACTERS.",
+        );
+        for target in TargetLanguage::ALL {
+            let result = run(&code, target);
+            assert!(
+                todos(&result).is_empty(),
+                "{}: {:?}",
+                target.as_str(),
+                todos(&result)
+            );
+            assert!(
+                result
+                    .report
+                    .rules_applied
+                    .iter()
+                    .any(|rule| rule.id == "COBOL-FILE")
+            );
+            assert!(
+                !result.code.contains("TODO(legacy2modern)"),
+                "{}",
+                result.code
+            );
+        }
+    }
+}
+
+#[test]
+fn variable_or_inconsistent_sequential_record_lengths_keep_a_todo() {
+    for (clause, record, reason) in [
+        ("RECORDING MODE V", RECORD, "RECORDING MODE V"),
+        (
+            "RECORD IS VARYING FROM 5 TO 9 CHARACTERS",
+            RECORD,
+            "longitud variable",
+        ),
+        (
+            "RECORD CONTAINS 5 TO 9 CHARACTERS",
+            RECORD,
+            "longitud variable",
+        ),
+        ("RECORD CONTAINS 5 CHARACTERS", RECORD, "RECORD CONTAINS 5"),
+        (
+            "",
+            "01 REG PIC X(4).\n01 REG-ALT PIC X(5).",
+            "distintas longitudes",
+        ),
+    ] {
+        let code = program("        FILE STATUS IS WS-FS", record, CYCLE)
+            .replace("FD  ARCH.", &format!("FD  ARCH {clause}."));
+        let result = run(&code, TargetLanguage::Java);
+        let found = todos(&result);
+        assert!(
+            found
+                .iter()
+                .any(|todo| todo.starts_with("COBOL-FILE-IO") && todo.contains(reason)),
+            "{reason}: {found:?}"
+        );
+    }
+}
+
+#[test]
+fn fixed_sequential_write_with_advancing_keeps_a_todo() {
+    let code = program(
+        "        FILE STATUS IS WS-FS",
+        RECORD,
+        "    OPEN OUTPUT ARCH\n    WRITE REG AFTER ADVANCING 1 LINE\n    CLOSE ARCH",
+    );
+    let result = run(&code, TargetLanguage::Java);
+    let found = todos(&result);
+    assert!(
+        found
+            .iter()
+            .any(|todo| todo.starts_with("COBOL-FILE-IO") && todo.contains("ADVANCING")),
+        "{found:?}"
+    );
 }
 
 #[test]

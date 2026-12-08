@@ -1,4 +1,5 @@
 import logging
+import os
 import sys
 from decimal import ROUND_DOWN, Decimal
 
@@ -6,7 +7,6 @@ logger = logging.getLogger(__name__)
 
 # TODO(legacy2modern): COBOL-REDEFINES (linea 15) 01 WS-BALANCE-TEXT REDEFINES WS-BALANCE PIC X(11).
 # TODO(legacy2modern): COBOL-COPY (linea 12) COPY PARAMETROS.
-# TODO(legacy2modern): COBOL-FILE-IO (linea 9) FD CLIENTES.
 
 reg_cliente = "                                                                                "
 ws_account_id = 12345678
@@ -15,6 +15,7 @@ ws_month_total = [Decimal(0)] * 12
 ws_index = 1
 ws_status = "00"
 sqlcode = 0
+clientes_estado = "00"
 
 db = None
 
@@ -25,8 +26,8 @@ def use_db(connection):
 
 
 def main_logic():
-    global ws_balance, ws_month_total, sqlcode
-    # TODO(legacy2modern): COBOL-FILE-IO (linea 22) OPEN INPUT CLIENTES
+    global ws_balance, ws_month_total, sqlcode, clientes_estado
+    clientes_estado = file_open("CLIENTES", "CLIENTES.DAT", "I", False, True, 80)
     sql_result = sql_query("SELECT SALDO FROM CUENTAS WHERE ID = ?", [ws_account_id])
     sqlcode = sql_result.code
     if sql_result.code == 0:
@@ -37,7 +38,7 @@ def main_logic():
         pass
     ws_month_total[ws_index - 1] = fit_pic(ws_balance, 7)
     logger.info("SALDO CUENTA %s: %s", format_pic(ws_account_id, 8, 0), format_pic(ws_balance, 9, 2, signed=True))
-    # TODO(legacy2modern): COBOL-FILE-IO (linea 32) CLOSE CLIENTES
+    clientes_estado = file_close("CLIENTES", True)
 
 
 def error_exit():
@@ -49,6 +50,148 @@ def error_exit():
 
 def main():
     main_logic()
+
+
+cob_files = {}
+
+
+def file_path(assigned):
+    path = str(assigned).strip()
+    if "/" not in path and "\\" not in path:
+        key = "".join(ch if ch.isascii() and (ch.isalnum() or ch == "_") else "_" for ch in path)
+        for variable in (f"DD_{key}", f"dd_{key}"):
+            value = os.environ.get(variable)
+            if value:
+                return value
+    return path
+
+
+def file_status(name, status, strict):
+    if strict and status[0] >= "1":
+        reasons = {
+            "10": "end of file",
+            "35": "file does not exist",
+            "37": "permission denied",
+            "41": "file already open",
+            "42": "file not open",
+            "46": "read after end of file",
+            "47": "input denied",
+            "48": "output denied",
+        }
+        sys.stdout.flush()
+        reason = reasons.get(status, "permanent error")
+        print(f"libcob: error: {reason} (status = {status}) for file {name}", file=sys.stderr)
+        sys.exit(1)
+    return status
+
+
+def file_open(name, assigned, mode, optional, strict, fixed_width):
+    if name in cob_files:
+        return file_status(name, "41", strict)
+    path = file_path(assigned)
+    exists = os.path.exists(path)
+    try:
+        if mode == "I":
+            if not exists:
+                if not optional:
+                    return file_status(name, "35", strict)
+                cob_files[name] = {"mode": mode, "handle": None, "rest": None, "record": "", "ended": False, "width": fixed_width}
+                return "05"
+            encoding = "latin-1" if fixed_width else "utf-8"
+            handle = open(path, "r", encoding=encoding, errors="replace", newline="")
+            cob_files[name] = {"mode": mode, "handle": handle, "rest": None, "record": "", "ended": False, "width": fixed_width}
+            return "00"
+        status = "00"
+        if mode == "E" and not exists:
+            if not optional:
+                return file_status(name, "35", strict)
+            status = "05"
+        encoding = "latin-1" if fixed_width else "utf-8"
+        errors = "replace" if fixed_width else "strict"
+        handle = open(path, "a" if mode == "E" else "w", encoding=encoding, errors=errors, newline="")
+        cob_files[name] = {"mode": mode, "handle": handle, "pending": False, "width": fixed_width}
+        return status
+    except (PermissionError, IsADirectoryError):
+        return file_status(name, "37", strict)
+    except OSError:
+        return file_status(name, "30", strict)
+
+
+def file_close(name, strict):
+    file = cob_files.pop(name, None)
+    if file is None:
+        return file_status(name, "42", strict)
+    try:
+        if file["handle"] is not None:
+            if file.get("pending"):
+                file["handle"].write("\n")
+            file["handle"].close()
+    except OSError:
+        return file_status(name, "30", strict)
+    return "00"
+
+
+def file_read(name, width, strict, at_end):
+    file = cob_files.get(name)
+    if file is None or file["mode"] != "I":
+        return file_status(name, "47", strict)
+    if file["ended"]:
+        return file_status(name, "46", strict)
+    if file["width"]:
+        try:
+            data = file["handle"].read(width) if file["handle"] is not None else ""
+        except OSError:
+            return file_status(name, "30", strict)
+        if not data:
+            file["ended"] = True
+            return "10" if at_end else file_status(name, "10", strict)
+        file["record"] = data + file["record"][len(data):]
+        file["record"] = file["record"].ljust(width, "\x00")
+        return "00"
+    line = file["rest"]
+    file["rest"] = None
+    if line is None:
+        line = file["handle"].readline() if file["handle"] is not None else ""
+        if line == "":
+            file["ended"] = True
+            return "10" if at_end else file_status(name, "10", strict)
+        if line.endswith("\n"):
+            line = line[:-1]
+        if line.endswith("\r"):
+            line = line[:-1]
+    status = "00"
+    if len(line) > width:
+        file["rest"] = line[width:]
+        line = line[:width]
+        status = "06"
+    file["record"] = line.ljust(width)
+    return status
+
+
+def file_record(name):
+    file = cob_files.get(name)
+    return file["record"] if file is not None else ""
+
+
+def file_write(name, text, when, lines, strict):
+    file = cob_files.get(name)
+    if file is None or file["mode"] == "I":
+        return file_status(name, "48", strict)
+    width = file["width"]
+    if width:
+        data = text[:width].ljust(width)
+    else:
+        advance = "\f" if lines < 0 else "\r" if lines == 0 else "\n" * lines
+        before = advance if when == 1 else ""
+        after = advance if when == 2 else "\n" if when == 0 else ""
+        file["pending"] = when == 1
+        data = before + text.rstrip(" ") + after
+    try:
+        file["handle"].write(data)
+        file["handle"].flush()
+    except OSError:
+        return file_status(name, "30", strict)
+    return "00"
 
 
 class SqlResult:

@@ -2765,6 +2765,13 @@ impl Rust<'_> {
                 let slice = index(self.expr(first), atom(format!("{begin}..{end}")));
                 method(slice, "to_string", Vec::new())
             }
+            Builtin::RecordSlice => {
+                let (begin, _) = substr_bounds(self.program, args);
+                let chars = method(self.expr(first), "chars", Vec::new());
+                let tail = method(chars, "skip", vec![self.usize_of(&begin)]);
+                let piece = method(tail, "take", vec![self.usize_of(&args[2])]);
+                method(piece, "collect::<String>", Vec::new())
+            }
             Builtin::Pos => {
                 let haystack = match args.get(1) {
                     Some(arg) => self.expr(arg),
@@ -2800,7 +2807,7 @@ impl Rust<'_> {
                     ],
                 )
             }
-            Builtin::FileOpen(mode) => {
+            Builtin::FileOpen(mode, format) => {
                 self.allows.insert("dead_code");
                 let codes = vec![
                     self.str_arg(first),
@@ -2808,6 +2815,7 @@ impl Rust<'_> {
                     atom(quote_rust(mode.letter())),
                     self.expr(&args[2]),
                     self.expr(&args[3]),
+                    atom(format.fixed_width().to_string()),
                 ];
                 self.helper_call(Helper::Files, "file_open", codes)
             }
