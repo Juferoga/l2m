@@ -577,7 +577,7 @@ impl Go<'_> {
             Type::Str => "string".into(),
             Type::Bool => "bool".into(),
             Type::Array(inner, size) => format!("[{size}]{}", self.type_name(inner)),
-            Type::Unknown => "any".into(),
+            Type::Opaque(_) | Type::Unknown => "any".into(),
         }
     }
 

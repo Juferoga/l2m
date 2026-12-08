@@ -576,6 +576,7 @@ impl Rust<'_> {
     fn rust_type(&self, ty: &Type) -> String {
         match ty {
             Type::Object(class) => self.object_type(*class),
+            Type::Opaque(_) => "Option<std::rc::Rc<dyn std::any::Any>>".into(),
             Type::Int | Type::Long | Type::Decimal(_) | Type::Unknown => "i64".into(),
             Type::Float => "f64".into(),
             Type::Str => "String".into(),
@@ -599,7 +600,7 @@ impl Rust<'_> {
 
     fn default_value(&self, ty: &Type) -> String {
         match ty {
-            Type::Object(_) => "None".into(),
+            Type::Object(_) | Type::Opaque(_) => "None".into(),
             Type::Int | Type::Long | Type::Decimal(_) | Type::Unknown => "0".into(),
             Type::Float => "0.0".into(),
             Type::Str => "String::new()".into(),
@@ -1414,7 +1415,7 @@ impl Rust<'_> {
     }
 
     fn view(&mut self, expr: &Expr) -> Code {
-        let object = matches!(self.ty(expr), Type::Object(_));
+        let object = matches!(self.ty(expr), Type::Object(_) | Type::Opaque(_));
         match expr {
             Expr::Var(id) if object => self.var_code(*id),
             Expr::Index(id, idx) if object => {
@@ -2314,7 +2315,7 @@ impl Rust<'_> {
                 } else if shared || (global && access != Access::None) {
                     let temp = self.names.fresh(&format!("{param_name}_arg"), 0);
                     let source = self.place(&place).print();
-                    let copy = if matches!(var.ty.element(), Type::Str) {
+                    let copy = if matches!(var.ty.element(), Type::Str | Type::Opaque(_)) {
                         format!("{source}.clone()")
                     } else {
                         source.clone()
@@ -2693,7 +2694,7 @@ impl Rust<'_> {
     }
 
     fn cloned_object(&self, expr: &Expr, code: Code) -> Code {
-        if matches!(self.ty(expr), Type::Object(_)) {
+        if matches!(self.ty(expr), Type::Object(_) | Type::Opaque(_)) {
             method(code, "clone", Vec::new())
         } else {
             code
@@ -2720,7 +2721,8 @@ impl Rust<'_> {
         }
         let lt = self.ty(left);
         let rt = self.ty(right);
-        if op.is_comparison() && (matches!(lt, Type::Object(_)) || matches!(rt, Type::Object(_))) {
+        let shared = |ty: &Type| matches!(ty, Type::Object(_) | Type::Opaque(_));
+        if op.is_comparison() && (shared(&lt) || shared(&rt)) {
             return self.object_compare(op, left, right);
         }
         let decimal = matches!(lt, Type::Decimal(_)) || matches!(rt, Type::Decimal(_));

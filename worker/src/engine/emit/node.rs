@@ -688,7 +688,7 @@ impl Node<'_> {
             Type::Array(inner, size) => {
                 format!("new Array({size}).fill({})", self.default_value(inner))
             }
-            Type::Unknown => "null".into(),
+            Type::Opaque(_) | Type::Unknown => "null".into(),
         }
     }
 

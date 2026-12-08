@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::ast::{
     self, BinOp as DBin, Body, CaseLabel, Decl, Member, ParamMode, RoutineKind, SetItem, StmtKind,
@@ -92,6 +92,9 @@ struct Lower<'a> {
     frame: Option<Frame>,
     snippet: bool,
     strings: bool,
+    opaque: HashMap<String, String>,
+    opaque_noted: HashSet<String>,
+    opaque_pending: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -143,6 +146,9 @@ pub fn lower_with(
         frame: None,
         snippet: ast.name.is_none(),
         strings: false,
+        opaque: HashMap::new(),
+        opaque_noted: HashSet::new(),
+        opaque_pending: Vec::new(),
     };
     lower.program.name = name
         .map(str::to_string)
@@ -441,6 +447,56 @@ impl Lower<'_> {
         }
     }
 
+    fn is_opaque_name(&self, name: &str) -> bool {
+        let key = name.to_ascii_lowercase();
+        base_type(&key).is_none()
+            && !self.types.contains_key(&key)
+            && !self.class_keys.contains_key(&key)
+            && !(key.starts_with('p') && key.len() > 1)
+    }
+
+    fn has_opaque_signature(&self, params: &[ast::Param], returns: Option<&TypeRef>) -> bool {
+        params
+            .iter()
+            .filter_map(|param| param.ty.as_ref())
+            .chain(returns)
+            .any(|ty| matches!(ty, TypeRef::Named(name) if self.is_opaque_name(name)))
+    }
+
+    fn signature_type(&mut self, ty: &TypeRef, allow: bool) -> TypeResult {
+        if allow
+            && let TypeRef::Named(name) = ty
+            && self.is_opaque_name(name)
+        {
+            let display = self
+                .opaque
+                .entry(name.to_ascii_lowercase())
+                .or_insert_with(|| name.clone())
+                .clone();
+            self.opaque_pending.push(display.clone());
+            return Ok(Type::Opaque(display));
+        }
+        self.resolve_type(ty)
+    }
+
+    fn settle_opaque(&mut self, translated: bool, line: usize) {
+        let pending = std::mem::take(&mut self.opaque_pending);
+        if !translated {
+            return;
+        }
+        for display in pending {
+            if self.opaque_noted.insert(display.to_ascii_lowercase()) {
+                self.tracker.warn(
+                    Code::DelphiClass,
+                    line,
+                    format!(
+                        "El tipo {display} no se reconoce; se trató como opaco y lo que use de sus miembros queda como TODO"
+                    ),
+                );
+            }
+        }
+    }
+
     fn const_int(&self, expr: &ast::Expr) -> Option<i64> {
         match expr {
             ast::Expr::Int(text) => text.parse().ok(),
@@ -715,6 +771,15 @@ impl Lower<'_> {
     ) -> Result<Vec<Option<RoutineId>>, EngineError> {
         let mut out = Vec::new();
         let mut seen: HashMap<String, usize> = HashMap::new();
+        let plain: HashSet<String> = routines
+            .iter()
+            .filter(|routine| {
+                !routine.qualified
+                    && matches!(routine.body, Body::Block(_))
+                    && !self.has_opaque_signature(&routine.params, routine.returns.as_ref())
+            })
+            .map(|routine| routine.name.to_ascii_lowercase())
+            .collect();
         for routine in routines {
             self.budget.tick()?;
             let key = routine.name.to_ascii_lowercase();
@@ -777,11 +842,12 @@ impl Lower<'_> {
                 out.push(None);
                 continue;
             }
+            let allow = !plain.contains(&key);
             let mut params = Vec::new();
             let mut broken = None;
             for param in &routine.params {
                 let ty = match &param.ty {
-                    Some(ty) => self.resolve_type(ty),
+                    Some(ty) => self.signature_type(ty, allow),
                     None => Err((Code::DelphiUnknown, "Parámetro sin tipo".to_string())),
                 };
                 let ty = match ty {
@@ -817,7 +883,7 @@ impl Lower<'_> {
                 }
             }
             let returns = match &routine.returns {
-                Some(ty) => match self.resolve_type(ty) {
+                Some(ty) => match self.signature_type(ty, allow) {
                     Ok(ty) => Some(ty),
                     Err(error) => {
                         broken = Some(error);
@@ -826,6 +892,7 @@ impl Lower<'_> {
                 },
                 None => None,
             };
+            self.settle_opaque(broken.is_none(), routine.line);
             if let Some((code, reason)) = broken {
                 let reason = format!("{}: {reason}", routine.name);
                 self.tracker
@@ -1063,6 +1130,7 @@ impl Lower<'_> {
                         .params
                         .iter()
                         .map(|param| match self.program.var(*param).ty.element() {
+                            Type::Opaque(_) => None,
                             Type::Str => Some(Hint::Text),
                             Type::Bool => Some(Hint::Bool),
                             Type::Float | Type::Decimal(_) => Some(Hint::Float),
@@ -1301,8 +1369,8 @@ impl Lower<'_> {
                         format!("La variable de control {var} debe ser entera"),
                     );
                 }
-                let from = self.expr(from)?;
-                let to = self.expr(to)?;
+                let from = self.ordinal(from)?;
+                let to = self.ordinal(to)?;
                 self.done(Rule::DelphiLoop, line);
                 let body = self.stmt(body)?;
                 Ok(vec![Stmt::For {
@@ -1330,7 +1398,7 @@ impl Lower<'_> {
                 arms,
                 default,
             } => {
-                let subject = self.expr(subject)?;
+                let subject = self.ordinal(subject)?;
                 let mut labels_per_arm = Vec::new();
                 for arm in arms {
                     let mut labels = Vec::new();
@@ -1431,6 +1499,8 @@ impl Lower<'_> {
         let value_ty = self.program.ty(value);
         let ok = match (ty.element(), &value_ty) {
             (_, Type::Unknown) => true,
+            (Type::Opaque(_), Type::Opaque(_)) => true,
+            (Type::Opaque(_), _) | (_, Type::Opaque(_)) => false,
             (Type::Object(target), Type::Object(actual)) => {
                 self.program.is_subclass(*actual, *target)
             }
@@ -1512,7 +1582,7 @@ impl Lower<'_> {
                         );
                     }
                     let amount = match args.get(1) {
-                        Some(amount) => self.expr(amount)?,
+                        Some(amount) => self.ordinal(amount)?,
                         None => Expr::Int(1),
                     };
                     let op = if key == "inc" { BinOp::Add } else { BinOp::Sub };
@@ -1529,7 +1599,7 @@ impl Lower<'_> {
                     );
                 }
                 let amount = match args.get(1) {
-                    Some(amount) => self.expr(amount)?,
+                    Some(amount) => self.ordinal(amount)?,
                     None => Expr::Int(1),
                 };
                 let op = if key == "inc" { BinOp::Add } else { BinOp::Sub };
@@ -1547,7 +1617,9 @@ impl Lower<'_> {
                     (Some(value), Some(result)) => {
                         let ty = self.program.var(result).ty.clone();
                         let value = self.expr(value)?;
-                        vec![Stmt::Return(Some(self.adapt(value, &ty)))]
+                        let value = self.adapt(value, &ty);
+                        self.check_assignable(&ty, &value)?;
+                        vec![Stmt::Return(Some(value))]
                     }
                     (None, Some(result)) => vec![Stmt::Return(Some(Expr::Var(result)))],
                     (Some(_), None) => {
@@ -1627,6 +1699,17 @@ impl Lower<'_> {
     }
 
     fn log_part(&mut self, arg: &ast::Expr) -> R<Expr> {
+        let part = self.log_value(arg)?;
+        if let Type::Opaque(name) = self.program.ty(&part) {
+            return skip(
+                Code::DelphiClass,
+                format!("No se puede mostrar un valor de {name}, un tipo opaco"),
+            );
+        }
+        Ok(part)
+    }
+
+    fn log_value(&mut self, arg: &ast::Expr) -> R<Expr> {
         match arg {
             ast::Expr::Width(value, _, Some(decimals)) => {
                 let value = self.expr(value)?;
@@ -1755,7 +1838,7 @@ impl Lower<'_> {
                 format!("{name} requiere un solo índice"),
             );
         }
-        let index = self.expr(&args[0])?;
+        let index = self.ordinal(&args[0])?;
         let low = self.lows.get(&id).copied().unwrap_or(0);
         let index = if low == 0 {
             index
@@ -1767,6 +1850,17 @@ impl Lower<'_> {
 
     fn try_expr(&mut self, expr: &ast::Expr) -> R<Expr> {
         self.expr(expr)
+    }
+
+    fn ordinal(&mut self, expr: &ast::Expr) -> R<Expr> {
+        let value = self.expr(expr)?;
+        match self.program.ty(&value) {
+            Type::Opaque(name) => skip(
+                Code::DelphiClass,
+                format!("Un valor de {name}, un tipo opaco, no se usa como número"),
+            ),
+            _ => Ok(value),
+        }
     }
 
     fn adapt(&self, value: Expr, ty: &Type) -> Expr {
@@ -1897,7 +1991,7 @@ impl Lower<'_> {
                     && self.program.var(id).ty == Type::Str
                     && args.len() == 1
                 {
-                    let index = self.expr(&args[0])?;
+                    let index = self.ordinal(&args[0])?;
                     self.strings = true;
                     return Ok(Expr::Builtin(
                         Builtin::Substr,
@@ -1949,6 +2043,12 @@ impl Lower<'_> {
     fn binary(&mut self, op: DBin, left: &ast::Expr, right: &ast::Expr) -> R<Expr> {
         if op == DBin::In {
             let value = self.expr(left)?;
+            if let Type::Opaque(name) = self.program.ty(&value) {
+                return skip(
+                    Code::DelphiClass,
+                    format!("in sobre un valor de {name}, un tipo opaco, no se traduce"),
+                );
+            }
             let ast::Expr::Set(items) = right else {
                 return skip(
                     Code::DelphiUnknown,
@@ -2026,6 +2126,17 @@ impl Lower<'_> {
                     DBin::Gt => BinOp::Gt,
                     _ => BinOp::Ge,
                 };
+                if let Some(name) = [&lt, &rt].into_iter().find_map(|ty| match ty {
+                    Type::Opaque(name) => Some(name.clone()),
+                    _ => None,
+                }) && (!matches!(op, BinOp::Eq | BinOp::Ne)
+                    || !(matches!(left, Expr::Nil) || matches!(right, Expr::Nil)))
+                {
+                    return skip(
+                        Code::DelphiClass,
+                        format!("Un valor de {name}, un tipo opaco, solo se compara con nil"),
+                    );
+                }
                 let objects = matches!(lt, Type::Object(_)) && matches!(rt, Type::Object(_));
                 if objects && !matches!(op, BinOp::Eq | BinOp::Ne) {
                     return skip(Code::DelphiClass, "Los objetos solo se comparan con = y <>");
@@ -2076,6 +2187,15 @@ impl Lower<'_> {
             lowered.push(self.expr(arg)?);
         }
         let types: Vec<Type> = lowered.iter().map(|arg| self.program.ty(arg)).collect();
+        if key != "assigned"
+            && let Some(Type::Opaque(opaque)) =
+                types.iter().find(|ty| matches!(ty, Type::Opaque(_)))
+        {
+            return skip(
+                Code::DelphiClass,
+                format!("{name} no admite un valor de {opaque}, un tipo opaco"),
+            );
+        }
         let want = |count: usize| -> R<()> {
             if lowered.len() == count {
                 Ok(())
@@ -2105,7 +2225,7 @@ impl Lower<'_> {
             }
             "assigned" => {
                 want(1)?;
-                if !matches!(types.first(), Some(Type::Object(_))) {
+                if !matches!(types.first(), Some(Type::Object(_) | Type::Opaque(_))) {
                     return skip(Code::DelphiClass, "Assigned solo se traduce sobre objetos");
                 }
                 let value = lowered.pop().unwrap_or(Expr::Nil);
@@ -2321,6 +2441,12 @@ impl Lower<'_> {
             next += 1;
             let value = self.expr(arg)?;
             let ty = self.program.ty(&value);
+            if let Type::Opaque(opaque) = &ty {
+                return skip(
+                    Code::DelphiClass,
+                    format!("Format no admite un valor de {opaque}, un tipo opaco"),
+                );
+            }
             let spec = match kind {
                 's' => Spec::Plain,
                 'd' if ty.is_integral() => Spec::Int,
