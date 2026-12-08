@@ -33,6 +33,8 @@ Las pruebas se cuentan como casos ejecutados, no como anotaciones: un `@Paramete
 | Idempotencia y lease | `worker/tests/idempotency.rs`, con MySQL y Valkey reales | Un mensaje duplicado se ejecuta una vez |
 | API | `api/src/test/` | Validación, límites, roles, outbox, idempotencia, correos, zip hostiles |
 | Front | `front/` (`npm test`) | Interceptores, guardas, errores HTTP, sondeo y páginas |
+| [Accesibilidad del front](#front-en-ci) | `front/src/app/a11y.spec.ts` (`npm run test:a11y`) | axe no encuentra violaciones serias ni críticas en las páginas y componentes principales |
+| [Storybook](#front-en-ci) | `front/src/**/*.stories.ts` (`npm run build-storybook`) | Todas las historias compilan y tipan |
 | Equivalencia | `make equivalence`, `make equivalence-projects` | El original y la traducción imprimen lo mismo |
 | [Corpus](../corpus.md) | `tools/corpus/` | Cuánto reconoce el motor de código público |
 | [Caos](../robustez.md) y [carga](../carga.md) | `tools/chaos/`, `tools/load/` | Nada se pierde al matar piezas; capacidad medida con k6 |
@@ -40,8 +42,41 @@ Las pruebas se cuentan como casos ejecutados, no como anotaciones: un `@Paramete
 ```bash
 cd worker && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 cd api && ./mvnw test
-cd front && npm test
+cd front && npm test && npm run typecheck:storybook && npm run build-storybook
 make equivalence && make equivalence-projects
+```
+
+## Front en CI
+
+Si cambia algo en `front/` (incluido `front/.storybook/`) o en `.github/`, el CI corre dos jobs del front en paralelo. Los dos instalan con `npm ci` y la caché de npm de `actions/setup-node`.
+
+| Job | Qué corre | Falla si |
+| --- | --- | --- |
+| `front` | `npm run test:ci` (Vitest en jsdom con cobertura, incluye `a11y.spec.ts`), `npm run build` y SonarCloud | Falla una prueba, axe encuentra una violación seria o crítica, o no compila la app |
+| `storybook` | `npm run typecheck:storybook` (`tsc` con `.storybook/tsconfig.json`) y `npm run build-storybook` | Una historia tiene un error de tipos o no compila. El aviso de chunks de más de 500 kB es solo informativo |
+
+`ci-ok` agrega los dos. El job `storybook` tarda unos dos minutos, casi todo instalar dependencias, y como va en paralelo con `front` no alarga el CI. La revisión de accesibilidad suma un par de segundos a las pruebas del job `front`.
+
+### Accesibilidad con axe
+
+`front/src/app/a11y.spec.ts` monta con `TestBed` el shell, el diálogo de estado, la portada, el ingreso, privacidad, migrar, migrar proyecto, los dos historiales, el detalle de migración y de proyecto, reglas, métricas, usuarios, el recorrido guiado, la encuesta (normal y con error), la pantalla de carga, el cargador y el diálogo para nombrar el proyecto. Las respuestas de la API son datos de prueba servidos con `HttpTestingController`. Después corre [axe-core](https://github.com/dequelabs/axe-core) sobre lo renderizado y falla con cualquier violación de impacto `serious` o `critical`, con la regla y el selector de cada nodo en el mensaje. Una prueba de control comprueba que axe sí detecta un botón sin nombre y una imagen sin `alt`.
+
+Se eligió axe dentro de Vitest y no el test-runner de Storybook porque ese necesita Playwright y un navegador en CI, mientras que las pruebas ya corren en jsdom con los mismos datos de prueba que el resto de specs. El costo es que jsdom no calcula diseño ni pinta. Por eso el spec apaga cinco reglas que necesitan un navegador real:
+
+| Regla | Por qué se apaga en jsdom |
+| --- | --- |
+| `color-contrast`, `color-contrast-enhanced` | Necesitan colores calculados y el apilamiento real de los elementos |
+| `link-in-text-block` | Compara el color del enlace con el del texto que lo rodea |
+| `target-size` | Mide el tamaño del área clicable |
+| `label-content-name-mismatch` | Usa `canvas` para reconocer íconos de fuente, que jsdom no implementa |
+
+El contraste se revisa a mano con el panel de accesibilidad de Storybook (`@storybook/addon-a11y`), que corre axe completo en el navegador sobre cada historia.
+
+```bash
+cd front
+npm run test:a11y
+npm run typecheck:storybook && npm run build-storybook
+npm run storybook
 ```
 
 ## Equivalencia

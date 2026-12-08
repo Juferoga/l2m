@@ -3,7 +3,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { API } from './api';
-import { ERRORS_PER_TYPE, TELEMETRY_BATCH_SIZE, TELEMETRY_EVENTS, Telemetry, errorType, interactionToNextPaint, pageName } from './telemetry';
+import { ERRORS_PER_TYPE, TELEMETRY_BATCH_SIZE, TELEMETRY_EVENTS, TELEMETRY_MAX_PENDING, Telemetry, errorType, interactionToNextPaint, pageName } from './telemetry';
 
 describe('Telemetry', () => {
   let telemetry: Telemetry;
@@ -14,9 +14,38 @@ describe('Telemetry', () => {
     vi.stubGlobal('fetch', fetchSpy);
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     telemetry = TestBed.inject(Telemetry);
+    telemetry.authorize(true);
   });
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps events while the session is unknown and sends nothing until it is confirmed', () => {
+    const fresh = TestBed.runInInjectionContext(() => new Telemetry());
+    fresh.track('page_view');
+    fresh.flush(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fresh.pending.length).toBe(1);
+    fresh.authorize(true);
+    fresh.flush();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops everything without a session, so public pages never get a 401', () => {
+    telemetry.track('page_view');
+    telemetry.authorize(false);
+    expect(telemetry.pending.length).toBe(0);
+    telemetry.track('page_view');
+    telemetry.vital('LCP', 900);
+    telemetry.flush(true);
+    expect(telemetry.pending.length).toBe(0);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('caps what it holds while waiting for the session', () => {
+    const fresh = TestBed.runInInjectionContext(() => new Telemetry());
+    for (let index = 0; index < TELEMETRY_MAX_PENDING + 50; index++) fresh.track('page_view');
+    expect(fresh.pending.length).toBe(TELEMETRY_MAX_PENDING);
+  });
 
   it('derives page names from urls', () => {
     expect(pageName('/')).toBe('inicio');

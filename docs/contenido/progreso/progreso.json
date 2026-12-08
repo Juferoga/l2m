@@ -3061,6 +3061,13 @@
     },
     {
       "fecha": "2026-12-08",
+      "tema": "Telemetría del front sin sesión",
+      "eleccion": "El front no envía telemetría sin sesión: espera a que /api/me confirme la sesión y, si no la hay, descarta lo medido. POST /api/telemetry sigue detrás de forward_auth.",
+      "alternativas": "Abrir POST /api/telemetry sin sesión, con su validación y el cupo de 120 por minuto por IP, para medir también la landing.",
+      "razon": "Abrirlo permitiría ensuciar las métricas de operación desde fuera. Con el filtro desaparecen los 401 (36 de 69 peticiones en 6 horas) y la landing la sigue contando GoatCounter."
+    },
+    {
+      "fecha": "2026-12-08",
       "tema": "Salida de DISPLAY elegible en la web",
       "eleccion": "Las pantallas Migrar y Migrar proyecto y el API (campo display: logger | stdout) dejan elegir la salida de DISPLAY y WriteLn. El logger sigue por defecto (#178); stdout se guarda con el job, entra en la clave de caché y se mantiene al remigrar un proyecto (#254)",
       "alternativas": [
