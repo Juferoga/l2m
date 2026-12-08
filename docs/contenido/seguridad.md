@@ -224,6 +224,8 @@ Antes de exportar, Alloy enmascara correos (también `%40`), credenciales en URL
 
 Caddy registra cada acceso en JSON con la IP recortada a /24 (IPv4) o /48 (IPv6) y sin cookies, `Authorization`, cabeceras `X-Forwarded-For`/`X-Real-Ip` ni query strings, y esas líneas viajan por Alloy a Loki con la retención del plan (14 días); el detalle está en [Registro de accesos de Caddy](observabilidad.md#registro-de-accesos-de-caddy) y el aviso al público en `/privacidad`.
 
+Los dashboards compartidos sin login (`l2m-publico` y las copias `l2m-publico-*`) solo muestran agregados: conteos, tasas, latencias, clases de estado y rutas con plantilla. No tienen paneles de logs, trazas, redes /24, User-Agent ni rutas crudas, y `importar.sh --ocultar-publicos` apaga las copias; ver [Copias públicas](observabilidad.md#copias-públicas).
+
 El token de Grafana Cloud vive en `.env` (600) y en el entorno de Alloy, y solo escribe: con él la API de `grafana.com` responde 403. En la VM, Alloy es el segundo contenedor con salida a internet (red `egress`), junto al API.
 
 La auditoría de `UserDirectory` (`user_registered`, `role_changed`) no escribe correos: escribe `email:` y los primeros 12 hex de un HMAC-SHA256 del correo normalizado (minúsculas, sin espacios) con la clave `AUDIT_HASH_KEY` (`AuditHasher`). El mismo correo da siempre el mismo valor, así que los eventos de una cuenta se pueden seguir en Loki, pero sin la clave no se puede probar un diccionario de correos contra el hash. `anonymous` y `ADMIN_EMAILS` quedan tal cual. Para saber a quién corresponde un hash, quien tenga la clave calcula el de un correo concreto y compara. La máscara `[email]` de Alloy sigue como segunda barrera.
