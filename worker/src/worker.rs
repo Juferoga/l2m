@@ -1073,10 +1073,10 @@ mod tests {
     #[test]
     fn cache_key_follows_the_contract() {
         let mut hasher = Sha256::new();
-        hasher.update(b"3.0.9|cobol|java|DISPLAY \"A\"");
+        hasher.update(b"3.1.0|cobol|java|DISPLAY \"A\"");
         let expected = hex::encode(hasher.finalize());
         assert_eq!(cache_key("cobol", "java", "DISPLAY \"A\""), expected);
-        assert_eq!(ENGINE_VERSION, "3.0.9");
+        assert_eq!(ENGINE_VERSION, "3.1.0");
     }
 
     #[test]
