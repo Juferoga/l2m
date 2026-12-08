@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Cadenas.java",
-    "engineVersion": "3.0.9",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -60,7 +60,7 @@
   },
   "node": {
     "fileName": "cadenas.mjs",
-    "engineVersion": "3.0.9",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -119,7 +119,7 @@
   },
   "python": {
     "fileName": "cadenas.py",
-    "engineVersion": "3.0.9",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -178,7 +178,7 @@
   },
   "go": {
     "fileName": "cadenas.go",
-    "engineVersion": "3.0.9",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -237,7 +237,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.9",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {

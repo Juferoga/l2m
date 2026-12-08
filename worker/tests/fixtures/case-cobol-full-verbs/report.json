@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Verbos.java",
-    "engineVersion": "3.0.9",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -154,7 +154,7 @@
   },
   "node": {
     "fileName": "verbos.mjs",
-    "engineVersion": "3.0.9",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -307,7 +307,7 @@
   },
   "python": {
     "fileName": "verbos.py",
-    "engineVersion": "3.0.9",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -460,7 +460,7 @@
   },
   "go": {
     "fileName": "verbos.go",
-    "engineVersion": "3.0.9",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -613,7 +613,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.9",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
