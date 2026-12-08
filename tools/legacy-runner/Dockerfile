@@ -1,13 +1,20 @@
+FROM rust:1.100.1-trixie@sha256:81a87d0b3d296888fc77f27fa8cd09a17b211a77f029254cbd6e67d148ec4539 AS manifiesto
+WORKDIR /src
+COPY worker/Cargo.toml worker/Cargo.lock ./
+RUN sed -i '1,/^version = /s/^version = .*/version = "0.0.0"/' Cargo.toml \
+ && sed -i '/^name = "migrador-worker"$/{n;s/^version = .*/version = "0.0.0"/;}' Cargo.lock
+
 FROM rust:1.100.1-trixie@sha256:81a87d0b3d296888fc77f27fa8cd09a17b211a77f029254cbd6e67d148ec4539 AS engine
 ENV CARGO_PROFILE_RELEASE_LTO=false \
     CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
 WORKDIR /src
-COPY worker/Cargo.toml worker/Cargo.lock ./
+COPY --from=manifiesto /src/Cargo.toml /src/Cargo.lock ./
 RUN mkdir src \
  && echo 'fn main() {}' > src/main.rs \
  && touch src/lib.rs \
  && cargo build --release --locked \
  && rm -rf src target/release/deps/migrador_worker* target/release/deps/libmigrador_worker* target/release/migrador-worker*
+COPY worker/Cargo.toml worker/Cargo.lock ./
 COPY worker/src ./src
 RUN touch src/main.rs src/lib.rs \
  && cargo build --release --locked --bin migrador-worker \
@@ -41,7 +48,7 @@ ENV LANG=C.UTF-8 \
     CARGO_PROFILE_DEV_DEBUG=0
 RUN cd /tmp && go build std
 WORKDIR /src
-COPY worker/Cargo.toml worker/Cargo.lock ./
+COPY --from=manifiesto /src/Cargo.toml /src/Cargo.lock ./
 RUN mkdir src \
  && echo 'fn main() {}' > src/main.rs \
  && touch src/lib.rs \
@@ -49,6 +56,7 @@ RUN mkdir src \
  && rm -rf src target/debug/deps/migrador_worker* target/debug/deps/libmigrador_worker* target/debug/migrador-worker*
 
 FROM herramientas AS ignoradas
+COPY worker/Cargo.toml worker/Cargo.lock ./
 COPY worker/src ./src
 COPY worker/tests ./tests
 COPY samples /samples
