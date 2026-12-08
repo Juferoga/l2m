@@ -99,6 +99,8 @@ impl Lower<'_> {
             display: name.to_string(),
             base,
             interface: def.interface,
+            record: def.record,
+            exception: false,
             fields: Vec::new(),
             field_visibility: Vec::new(),
             methods: Vec::new(),
@@ -553,7 +555,7 @@ impl Lower<'_> {
                     break;
                 }
             };
-            if matches!(param.mode, ParamMode::Var | ParamMode::Out) {
+            if matches!(param.mode, ParamMode::Var | ParamMode::Out) && !self.is_record(&ty) {
                 self.tracker.warn(
                     Code::DelphiVarParam,
                     decl.line,
@@ -572,9 +574,8 @@ impl Lower<'_> {
                     init: None,
                     line: decl.line,
                 });
-                if matches!(param.mode, ParamMode::Var | ParamMode::Out) {
-                    self.program.by_ref.insert(id);
-                }
+                self.mark_param(id, param.mode, &ty);
+                self.mark_open_array(id, param);
                 params.push(id);
             }
         }
@@ -1113,6 +1114,9 @@ impl Lower<'_> {
         if let Some(out) = self.assign_member(target, Some(&value), None, line)? {
             return Ok(out);
         }
+        if let Some(out) = self.dynamic_assign(target, Some(&value), None, line)? {
+            return Ok(out);
+        }
         let place = self.place(target)?;
         let ty = place.ty(&self.program);
         let value = self.adapt(value, &ty);
@@ -1205,6 +1209,10 @@ impl Lower<'_> {
         self.check_assignable(&ty, &value)?;
         self.done(Rule::DelphiAssign, line);
         Ok(Some(match access {
+            Access::Field(field) if self.is_record(&ty) => {
+                let target = Expr::Field(Box::new(object), field);
+                self.record_assign(target, value).into_iter().collect()
+            }
             Access::Field(field) => vec![Stmt::SetField {
                 object,
                 field,
@@ -1214,13 +1222,16 @@ impl Lower<'_> {
             Access::Method(routine) => vec![Stmt::CallMethod {
                 object,
                 routine,
-                args: vec![value],
+                args: vec![self.copy_value(value)],
             }],
         }))
     }
 
     pub(super) fn new_expr(&mut self, class: ClassId, name: &str, args: &[ast::Expr]) -> R<Expr> {
         let key = name.to_ascii_lowercase();
+        if key == "createfmt" && self.program.is_exception(class) {
+            return self.create_fmt(class, args);
+        }
         match self.member(class, &key) {
             Some((_, MemberSym::Static(id))) => self.static_expr(None, class, id, name, args),
             Some((_, MemberSym::Const(id))) if args.is_empty() => Ok(Expr::Var(id)),

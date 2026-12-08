@@ -28,6 +28,8 @@ emitter_sources!(
     '.'
 );
 
+mod excepciones;
+
 const RESERVED: &str = "
     db sql_result sql_cursors SqlResult False None True and as assert async await break
     class continue def del elif else except finally for from global if import in is lambda
@@ -86,6 +88,7 @@ struct Python<'a> {
     group_overpunch: bool,
     rtl: BTreeSet<Rtl>,
     int_div: bool,
+    caught: Vec<String>,
 }
 
 fn precision(program: &Program) -> u32 {
@@ -239,6 +242,7 @@ impl<'a> Python<'a> {
             group_overpunch: false,
             rtl: BTreeSet::new(),
             int_div: false,
+            caught: Vec::new(),
         }
     }
 }
@@ -419,7 +423,9 @@ impl Python<'_> {
             Type::Float => "float".into(),
             Type::Str => "str".into(),
             Type::Bool => "bool".into(),
-            Type::Array(inner, _) => format!("list[{}]", self.type_hint(inner)),
+            Type::Array(inner, _) | Type::Dynamic(inner) => {
+                format!("list[{}]", self.type_hint(inner))
+            }
             Type::Object(id) => format!("\"{}\"", self.names.class(*id)),
             Type::Opaque(_) | Type::Unknown => "object".into(),
         }
@@ -427,15 +433,32 @@ impl Python<'_> {
 
     fn default_value(&mut self, ty: &Type) -> String {
         match ty {
+            Type::Object(class) if self.program.class(*class).record => {
+                format!("{}()", self.names.class(*class))
+            }
             Type::Object(_) => "None".into(),
             Type::Int | Type::Long => "0".into(),
             Type::Decimal(_) => format!("{}(0)", self.decimal()),
             Type::Float => "0.0".into(),
             Type::Str => "\"\"".into(),
             Type::Bool => "False".into(),
+            Type::Array(inner, size) if self.program.is_record(inner) => {
+                format!("[{} for _ in range({size})]", self.default_value(inner))
+            }
             Type::Array(inner, size) => format!("[{}] * {size}", self.default_value(inner)),
+            Type::Dynamic(inner) => self.new_array(inner, "0"),
             Type::Opaque(_) | Type::Unknown => "None".into(),
         }
+    }
+
+    fn new_array(&mut self, elem: &Type, len: &str) -> String {
+        if len == "0" {
+            return "[]".into();
+        }
+        if self.program.is_record(elem) {
+            return format!("[{} for _ in range({len})]", self.default_value(elem));
+        }
+        format!("[{}] * {len}", self.default_value(elem))
     }
 
     fn initializer(&mut self, var: &Var) -> String {
@@ -453,10 +476,17 @@ impl Python<'_> {
 
     fn module(&mut self, fragment: bool) {
         let program = self.program;
+        let mut late = Vec::new();
         let globals = global_lines(program, |id, var, _| {
             let value = self.initializer(var);
-            format!("{} = {value}", self.names.var(id))
-        });
+            let line = format!("{} = {value}", self.names.var(id));
+            if program.is_record(&var.ty) || program.record_elements(&var.ty).is_some() {
+                late.push(line);
+                return String::new();
+            }
+            line
+        })
+        .map(|group| group.into_iter().filter(|line| !line.is_empty()).collect());
         write_globals(&mut self.w, "#", program, globals);
         for (area, bytes) in program.storage.iter().enumerate() {
             let name = super::storage_name(area);
@@ -487,6 +517,12 @@ impl Python<'_> {
         }
         for position in 0..program.classes.len() {
             self.class(crate::engine::ir::ClassId(position), fragment);
+        }
+        if !late.is_empty() {
+            self.w.blanks(if fragment { 1 } else { 2 });
+            for line in late {
+                self.w.line(line);
+            }
         }
         if fragment && program.kind == ProgramKind::Program {
             self.w.blank();
@@ -605,12 +641,13 @@ impl Python<'_> {
                 self.imports.insert("abc");
                 self.w.open(format!("class {name}(abc.ABC):"));
             }
+            None if class.exception => self.w.open(format!("class {name}(Exception):")),
             None => self.w.open(format!("class {name}:")),
         }
         let start = self.w.len();
         if !class.fields.is_empty() {
             self.w.open("def __init__(self):");
-            if class.base.is_some() {
+            if class.base.is_some() || class.exception {
                 self.w.line("super().__init__()");
             }
             for field in &class.fields {
@@ -753,6 +790,22 @@ impl Python<'_> {
                 let target = prop(self.expr(object), self.names.var(*field)).print();
                 let ty = program.var(*field).ty.clone();
                 let value = self.coerce(value, &ty, *round).print();
+                self.w.line(format!("{target} = {value}"));
+            }
+            Stmt::SetElem {
+                array,
+                index: position,
+                value,
+                round,
+            } => {
+                let elem = self
+                    .ty(array)
+                    .dynamic_element()
+                    .cloned()
+                    .unwrap_or(Type::Unknown);
+                let position = self.coerce(position, &Type::Int, Round::Truncate);
+                let target = index(self.expr(array), position).print();
+                let value = self.coerce(value, &elem, *round).print();
                 self.w.line(format!("{target} = {value}"));
             }
             Stmt::CallMethod {
@@ -923,6 +976,10 @@ impl Python<'_> {
                 jump(self, stmt, "", "#");
             }
             Stmt::Sql(sql) => self.sql(sql),
+            Stmt::TryExcept { body, handlers } => self.try_except(body, handlers),
+            Stmt::TryFinally { body, finally } => self.try_finally(body, finally),
+            Stmt::Raise(value) => self.raise(value),
+            Stmt::Reraise => self.reraise(),
             Stmt::Fail(text) => self
                 .w
                 .line(format!("raise NotImplementedError({})", quote(text, false))),
@@ -1160,8 +1217,17 @@ impl Python<'_> {
     fn expr(&mut self, expr: &Expr) -> Code {
         match expr {
             Expr::SelfRef(_) => atom("self"),
+            Expr::Caught(_) => atom(self.caught_name()),
             Expr::Nil => atom("None"),
             Expr::Field(object, field) => prop(self.expr(object), self.names.var(*field)),
+            Expr::Elem(array, position) => {
+                let position = self.coerce(position, &Type::Int, Round::Truncate);
+                index(self.expr(array), position)
+            }
+            Expr::NewArray { elem, len } => {
+                let len = self.coerce(len, &Type::Int, Round::Truncate).print();
+                atom(self.new_array(elem, &len))
+            }
             Expr::New { class, ctor, args } => {
                 let created = call(self.names.class(*class).to_string(), vec![]);
                 match ctor {
@@ -1367,7 +1433,7 @@ impl Python<'_> {
                 "format",
                 vec![self.expr(first), atom(quote(&format!(".{digits}f"), false))],
             ),
-            Builtin::Length => call("len", vec![self.expr(first)]),
+            Builtin::Length | Builtin::ArrayLength => call("len", vec![self.expr(first)]),
             Builtin::Upper => method(self.expr(first), "upper", vec![]),
             Builtin::Lower => method(self.expr(first), "lower", vec![]),
             Builtin::Trim => method(self.expr(first), "strip", vec![]),
