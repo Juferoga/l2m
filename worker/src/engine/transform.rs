@@ -105,7 +105,7 @@ fn simplify_stmt(program: &Program, stmt: &mut Stmt) {
             }
             *value = fold(program, take(value));
         }
-        Stmt::Log(parts) => {
+        Stmt::Log { parts, .. } => {
             for part in parts.iter_mut() {
                 *part = fold(program, take(part));
             }

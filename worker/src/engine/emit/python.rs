@@ -13,6 +13,7 @@ use crate::engine::ir::{
     SqlAction, Stmt, StorageView, Type, UnOp, Var, VarId, has_cursor, has_sql, walk_stmts,
 };
 use crate::engine::transform::fold;
+use crate::model::DisplayMode;
 
 mod archivos;
 mod sql;
@@ -840,10 +841,9 @@ impl Python<'_> {
                     self.w.line(format!("{target} = {value}"));
                 }
             }
-            Stmt::Log(parts) => {
+            Stmt::Log { parts, newline } => {
                 let pieces = log_pieces(program, parts);
-                let line = self.log(&pieces);
-                self.w.line(line);
+                self.log(&pieces, *newline);
             }
             Stmt::If {
                 cond,
@@ -997,13 +997,41 @@ impl Python<'_> {
         }
     }
 
-    fn log(&mut self, pieces: &[Piece<'_>]) -> String {
+    fn log(&mut self, pieces: &[Piece<'_>], newline: bool) {
         if !self.program.storage.is_empty() {
             self.imports.insert("sys");
             let text = self.fstring(pieces).print();
-            return format!("_cobol_print({text})");
+            if newline {
+                self.w.line(format!("_cobol_print({text})"));
+            } else {
+                self.w
+                    .line(format!("sys.stdout.buffer.write(_cobol_bytes({text}))"));
+                self.w.line("sys.stdout.buffer.flush()");
+            }
+            return;
         }
         let has_values = pieces.iter().any(|piece| matches!(piece, Piece::Value(..)));
+        if self.program.display == DisplayMode::Stdout {
+            let text = if !has_values {
+                let joined: String = pieces
+                    .iter()
+                    .map(|piece| match piece {
+                        Piece::Text(text) => text.as_str(),
+                        Piece::Value(..) => "",
+                    })
+                    .collect();
+                quote(&joined, false)
+            } else {
+                self.fstring(pieces).print()
+            };
+            let line = if newline {
+                format!("print({text})")
+            } else {
+                format!("print({text}, end=\"\", flush=True)")
+            };
+            self.w.line(line);
+            return;
+        }
         let mut pattern = String::new();
         let mut args = Vec::new();
         for piece in pieces {
@@ -1028,7 +1056,7 @@ impl Python<'_> {
         }
         let mut all = vec![quote(&pattern, false)];
         all.extend(args);
-        format!("logger.info({})", all.join(", "))
+        self.w.line(format!("logger.info({})", all.join(", ")));
     }
 
     fn fstring(&mut self, pieces: &[Piece<'_>]) -> Code {

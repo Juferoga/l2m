@@ -15,6 +15,7 @@ use crate::engine::ir::{
     has_sql, walk_stmts,
 };
 use crate::engine::names::snake;
+use crate::model::DisplayMode;
 
 mod archivos;
 mod sql;
@@ -675,12 +676,12 @@ impl Go<'_> {
             self.w.blank();
             self.w.open("func main() {");
             let mut logs = false;
-            let mut visit = |stmt: &Stmt| logs |= matches!(stmt, Stmt::Log(_));
+            let mut visit = |stmt: &Stmt| logs |= matches!(stmt, Stmt::Log { .. });
             walk_stmts(&program.entry, &mut visit);
             for routine in &program.routines {
                 walk_stmts(&routine.body, &mut visit);
             }
-            if logs && program.storage.is_empty() {
+            if logs && program.storage.is_empty() && program.display == DisplayMode::Logger {
                 self.w.line("log.SetFlags(0)");
             }
             self.block(&program.entry);
@@ -1353,9 +1354,9 @@ impl Go<'_> {
                     self.w.line(format!("{target} = {value}"));
                 }
             }
-            Stmt::Log(parts) => {
+            Stmt::Log { parts, newline } => {
                 let pieces = log_pieces(program, parts);
-                let line = self.log(&pieces);
+                let line = self.log(&pieces, *newline);
                 self.w.line(line);
             }
             Stmt::If {
@@ -1555,10 +1556,16 @@ impl Go<'_> {
         (pattern, args)
     }
 
-    fn log(&mut self, pieces: &[Piece<'_>]) -> String {
+    fn log(&mut self, pieces: &[Piece<'_>], newline: bool) -> String {
+        let function = if newline { "Println" } else { "Print" };
         if !self.program.storage.is_empty() {
             let message = self.sprintf(pieces).print_go();
-            return format!("fmt.Println(string(_cobolBytes({message})))");
+            return format!("fmt.{function}(string(_cobolBytes({message})))");
+        }
+        if self.program.display == DisplayMode::Stdout {
+            self.imports.insert("fmt");
+            let message = self.sprintf(pieces).print_go();
+            return format!("fmt.{function}({message})");
         }
         self.imports.insert("log");
         if pieces.iter().all(|piece| matches!(piece, Piece::Text(_))) {

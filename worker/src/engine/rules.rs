@@ -56,7 +56,7 @@ pub const RULES: &[RuleInfo] = &[
         id: "COBOL-DISPLAY",
         source: Cobol,
         title: "DISPLAY a logger",
-        description: "DISPLAY se traduce a una llamada al logger del destino, concatenando literales y variables con el formato idiomático (placeholders SLF4J, template literals, %s de logging, Printf).",
+        description: "DISPLAY se traduce a una llamada al logger del destino, concatenando literales y variables con el formato idiomático (placeholders SLF4J, template literals, %s de logging, Printf). Es el valor por defecto (display=logger). Con la opción display=stdout (--display stdout en la CLI) DISPLAY escribe en la salida estándar tal como el original (System.out.println, print, console.log, fmt.Println, println!), sin fecha ni nivel, y WITH NO ADVANCING omite el salto de línea.",
         example: "DISPLAY \"CLIENTE: \" WS-NAME \" SALDO: \" WS-BALANCE",
     },
     RuleInfo {
@@ -160,7 +160,7 @@ pub const RULES: &[RuleInfo] = &[
         id: "DELPHI-WRITELN",
         source: Delphi,
         title: "WriteLn / Write / ShowMessage a logger",
-        description: "WriteLn, Write y ShowMessage se traducen al logger del destino; los formatos de ancho y decimales (x:0:2) se respetan.",
+        description: "WriteLn, Write y ShowMessage se traducen al logger del destino; los formatos de ancho y decimales (x:0:2) se respetan. Es el valor por defecto (display=logger). Con la opción display=stdout (--display stdout en la CLI) escriben en la salida estándar y Write no agrega el salto de línea.",
         example: "WriteLn('Total: ', Total);\nShowMessage('Listo');",
     },
     RuleInfo {

@@ -12,6 +12,7 @@ use crate::engine::ir::{
     VarId, VarKind, Visibility, has_cursor, has_sql, negate,
 };
 use crate::engine::names::pascal;
+use crate::model::DisplayMode;
 
 mod archivos;
 mod sql;
@@ -1016,8 +1017,8 @@ impl Java<'_> {
                 }
             }
 
-            Stmt::Log(parts) => {
-                let line = self.log(parts);
+            Stmt::Log { parts, newline } => {
+                let line = self.log(parts, *newline);
                 self.w.line(line);
             }
             Stmt::If {
@@ -1178,7 +1179,7 @@ impl Java<'_> {
     }
 
     fn case(&mut self, head: &str, body: &[Stmt], ret: Option<&Type>) {
-        if let [single @ (Stmt::Assign { .. } | Stmt::Log(_) | Stmt::Call { .. })] = body {
+        if let [single @ (Stmt::Assign { .. } | Stmt::Log { .. } | Stmt::Call { .. })] = body {
             let start = self.w.len();
             self.stmt(single, ret);
             let lines = self.w.take_from(start);
@@ -1191,7 +1192,7 @@ impl Java<'_> {
         self.w.close("}");
     }
 
-    fn log(&mut self, parts: &[Expr]) -> String {
+    fn log(&mut self, parts: &[Expr], newline: bool) -> String {
         let program = self.program;
         let pieces = log_pieces(program, parts);
         if !program.storage.is_empty() {
@@ -1204,7 +1205,23 @@ impl Java<'_> {
                 };
                 values.push(value);
             }
-            return format!("_cobolPrint({});", values.join(" + "));
+            let text = values.join(" + ");
+            return if newline {
+                format!("_cobolPrint({text});")
+            } else {
+                format!("System.out.writeBytes(_cobolBytes({text}));")
+            };
+        }
+        if program.display == DisplayMode::Stdout {
+            let mut codes = pieces.into_iter().map(|piece| match piece {
+                Piece::Text(text) => atom(quote(&text, true)),
+                Piece::Value(expr, Spec::Fixed(digits)) => self.fixed(expr, digits),
+                Piece::Value(expr, _) => self.as_text(expr),
+            });
+            let first = codes.next().unwrap_or_else(|| atom("\"\""));
+            let text = codes.fold(first, |acc, next| bin("+", P_ADD, Assoc::Left, acc, next));
+            let function = if newline { "println" } else { "print" };
+            return format!("System.out.{function}({});", text.print());
         }
         let literal = pieces.iter().any(|piece| {
             matches!(piece, Piece::Text(text) if text.contains('\\') || text.contains("{}"))
