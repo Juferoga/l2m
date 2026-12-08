@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "CarteraLegado.java",
-    "engineVersion": "3.2.0",
+    "engineVersion": "3.3.0",
     "report": {
       "rulesApplied": [
         {
@@ -106,7 +106,7 @@
   },
   "node": {
     "fileName": "cartera-legado.mjs",
-    "engineVersion": "3.2.0",
+    "engineVersion": "3.3.0",
     "report": {
       "rulesApplied": [
         {
@@ -211,7 +211,7 @@
   },
   "python": {
     "fileName": "cartera_legado.py",
-    "engineVersion": "3.2.0",
+    "engineVersion": "3.3.0",
     "report": {
       "rulesApplied": [
         {
@@ -316,7 +316,7 @@
   },
   "go": {
     "fileName": "cartera_legado.go",
-    "engineVersion": "3.2.0",
+    "engineVersion": "3.3.0",
     "report": {
       "rulesApplied": [
         {
@@ -421,7 +421,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.2.0",
+    "engineVersion": "3.3.0",
     "report": {
       "rulesApplied": [
         {

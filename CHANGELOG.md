@@ -2,6 +2,37 @@
 
 Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/). La versión del motor (`worker/Cargo.toml`) es aparte y va en cada entrada.
 
+## [1.4.0] - 2026-12-08
+
+Motor 3.3.0. Versión enfocada en Delphi de negocio: tipos que el motor no reconoce, herencia, RTL, records, arreglos dinámicos y excepciones. El corpus suma un tier de negocio (facturación, banca y ERP) además de los repos difíciles. Equivalencia 120/120 por archivo y 25/25 por proyecto. Pruebas del worker: 328 y 38 ignoradas contra GnuCOBOL y Free Pascal reales. Front: 431.
+
+### Añadido
+
+- Motor Delphi y Free Pascal:
+  - Tipos no reconocidos en la firma ([#229](https://github.com/Juferoga/l2m/pull/229)) y en campos, variables y propiedades ([#246](https://github.com/Juferoga/l2m/pull/246)) se tratan como opacos: solo queda como `TODO` la sentencia que los usa.
+  - Herencia entre clases propias, métodos de clase y sobrecarga ([#249](https://github.com/Juferoga/l2m/pull/249)).
+  - Rutinas comunes de la RTL (`Copy`, `Delete`, `Insert`, `StringReplace`, `SetLength`, `PosEx`, `StrToIntDef`, `StrToFloatDef`) y `div`/`mod` con la semántica de FPC ([#247](https://github.com/Juferoga/l2m/pull/247)).
+  - Records como tipos valor, arreglos dinámicos y excepciones reales: `try..except`, `try..finally`, `on E: T do` y `raise` ([#261](https://github.com/Juferoga/l2m/pull/261)).
+- Salida de `DISPLAY` y `WriteLn` elegible en la web, al logger o a la salida estándar, guardada por job ([#257](https://github.com/Juferoga/l2m/pull/257), [#256](https://github.com/Juferoga/l2m/pull/256)).
+- Ejemplos de proyecto con nivel, cobertura y descarga ([#251](https://github.com/Juferoga/l2m/pull/251)).
+- Encuesta CES tras una migración exitosa ([#230](https://github.com/Juferoga/l2m/pull/230)).
+- Navegación inferior en celular ([#245](https://github.com/Juferoga/l2m/pull/245)).
+- Tablero de tráfico en Grafana y paneles del recorrido y del motor ([#238](https://github.com/Juferoga/l2m/pull/238)).
+- Tier de negocio en el corpus con repos Delphi de facturación, banca y ERP ([#248](https://github.com/Juferoga/l2m/pull/248)).
+
+### Cambiado
+
+- CI: Storybook se compila y se revisa su accesibilidad con axe ([#243](https://github.com/Juferoga/l2m/pull/243)); la verificación de compilación del código generado corre en paralelo ([#263](https://github.com/Juferoga/l2m/pull/263)).
+
+### Corregido
+
+- Motor COBOL: enteros de más de 15 dígitos exactos en Node ([#258](https://github.com/Juferoga/l2m/pull/258)) e `INITIALIZE` de grupos y tablas con `OCCURS` ([#260](https://github.com/Juferoga/l2m/pull/260)).
+- Front: todo cabe desde 320 px ([#240](https://github.com/Juferoga/l2m/pull/240)) y sin sesión no se envía telemetría ([#242](https://github.com/Juferoga/l2m/pull/242)).
+
+### Seguridad
+
+- `sqlite-libs` 3.54.1 en la imagen del API por tres CVE altos publicados hoy ([#262](https://github.com/Juferoga/l2m/pull/262)).
+
 ## [1.3.0] - 2026-12-08
 
 Motor 3.2.0. Versión que ataca las brechas que midió el corpus en la 1.2.0 y la primera experiencia de quien llega nuevo. Pruebas: API 374, worker 245, front 358. Equivalencia 120/120 por archivo y 25/25 por proyecto. Corpus con el motor 3.2.0: 0 pánicos y 0 timeouts en 21 repos; 86,0 % de archivos ok en los 7 repos de siempre (antes 85,6 %) y 85,7 % en los 14 del corpus ampliado (antes 68,7 %). Cobertura global de sentencias: COBOL 0,839 y Delphi 0,177.
@@ -139,6 +170,7 @@ Primera versión pública. Motor 3.0.5. Pruebas: API 294, worker 126, front 183.
 - Observabilidad con Alloy hacia Grafana Cloud, dashboards y alertas como código.
 - Imágenes `ghcr.io/juferoga/l2m-api`, `l2m-worker` y `l2m-front` para `linux/amd64` y `linux/arm64`.
 
+[1.4.0]: https://github.com/Juferoga/l2m/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Juferoga/l2m/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Juferoga/l2m/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/Juferoga/l2m/compare/v1.1.0...v1.1.1
