@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use super::ast::{
     Advance, ArithOp, Assign, Bounds, Call, CallArg, ClassTest, DataItem, Delimiter, DivideMode,
     ExitKind, Expr, Fig, FileDesc, FileSelect, Handlers, Issue, IssueKind, Literal, Loop, Object,
-    OpenMode, Passing, Program, Read, RecordSize, Ref, RelOp, Section, SetMode, Stmt, StmtKind,
-    StringInto, Subject, Target, Unit, Unstring, Varying, When, Write,
+    OpenMode, Passing, Program, Read, RecordSize, Ref, RelOp, Section, SetMode, Sign, Stmt,
+    StmtKind, StringInto, Subject, Target, Unit, Unstring, Varying, When, Write,
 };
 use super::lexer::{Kind, Token};
 use crate::engine::{Budget, EngineError, MAX_DEPTH, MAX_TERMS};
@@ -130,6 +130,27 @@ const KEYWORDS: &[&str] = &[
     "OVERFLOW",
     "DEPENDING",
 ];
+
+fn text_literal(token: Token) -> Literal {
+    if token.raw.starts_with(['X', 'x'])
+        && token
+            .raw
+            .get(2..token.raw.len().saturating_sub(1))
+            .is_some_and(|body| {
+                body.chars()
+                    .filter(|ch| !ch.is_whitespace())
+                    .count()
+                    .is_multiple_of(2)
+                    && body
+                        .chars()
+                        .all(|ch| ch.is_whitespace() || ch.is_ascii_hexdigit())
+            })
+    {
+        Literal::Hex(token.text)
+    } else {
+        Literal::Str(token.text)
+    }
+}
 
 fn figurative(word: &str) -> Option<Fig> {
     Some(match word {
@@ -585,7 +606,7 @@ impl<'a> Parser<'a> {
             }
             Kind::Str => {
                 self.pos += 1;
-                Some(Literal::Str(token.text))
+                Some(text_literal(token))
             }
             Kind::Op if (token.text == "-" || token.text == "+") => {
                 let next = self.peek_at(1)?.clone();
@@ -606,6 +627,7 @@ impl<'a> Parser<'a> {
                     let inner = self.literal()?;
                     return Some(match inner {
                         Literal::Str(text) | Literal::Num(text) => Literal::All(text),
+                        Literal::Hex(text) => Literal::AllHex(text),
                         other => other,
                     });
                 }
@@ -811,6 +833,8 @@ impl<'a> Parser<'a> {
             name: None,
             picture: None,
             usage: None,
+            sign: None,
+            synchronized: false,
             value: None,
             conditions: Vec::new(),
             occurs: None,
@@ -849,8 +873,12 @@ impl<'a> Parser<'a> {
             }
             match token.text.as_str() {
                 "REDEFINES" => {
-                    item.redefines = self.peek().map(|t| t.text.clone());
-                    self.pos += 1;
+                    if let Some(target) = self.peek().filter(|target| self.is_identifier(target)) {
+                        item.redefines = Some(target.text.clone());
+                        self.pos += 1;
+                    } else {
+                        item.redefines = Some(String::new());
+                    }
                 }
                 "RENAMES" => item.renames = true,
                 "PIC" | "PICTURE" => {
@@ -864,9 +892,24 @@ impl<'a> Parser<'a> {
                     item.usage = self.peek().map(|t| t.text.clone());
                     self.pos += 1;
                 }
-                "COMP" | "COMP-1" | "COMP-2" | "COMP-3" | "COMP-4" | "COMP-5" | "COMPUTATIONAL"
-                | "COMPUTATIONAL-1" | "COMPUTATIONAL-2" | "COMPUTATIONAL-3" | "BINARY"
-                | "PACKED-DECIMAL" | "INDEX" => item.usage = Some(token.text.clone()),
+                "SIGN" => {
+                    self.eat_word("IS");
+                    let leading = self.eat_word("LEADING");
+                    if !leading {
+                        self.eat_word("TRAILING");
+                    }
+                    let separate = self.eat_word("SEPARATE");
+                    if separate {
+                        self.eat_word("CHARACTER");
+                    }
+                    item.sign = Some(Sign { leading, separate });
+                }
+                "SYNC" | "SYNCHRONIZED" => item.synchronized = true,
+                "DISPLAY" | "COMP" | "COMP-1" | "COMP-2" | "COMP-3" | "COMP-4" | "COMP-5"
+                | "COMPUTATIONAL" | "COMPUTATIONAL-1" | "COMPUTATIONAL-2" | "COMPUTATIONAL-3"
+                | "COMPUTATIONAL-4" | "COMPUTATIONAL-5" | "BINARY" | "PACKED-DECIMAL" | "INDEX" => {
+                    item.usage = Some(token.text.clone())
+                }
                 "VALUE" | "VALUES" => {
                     self.eat_word("IS");
                     self.eat_word("ARE");
@@ -2626,7 +2669,7 @@ impl<'a> Parser<'a> {
             }
             Kind::Str => {
                 self.pos += 1;
-                Ok(Expr::Lit(Literal::Str(token.text)))
+                Ok(Expr::Lit(text_literal(token)))
             }
             Kind::Op if token.text == "-" || token.text == "+" => self.unary(),
             Kind::LParen => {

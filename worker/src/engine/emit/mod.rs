@@ -24,7 +24,8 @@ use code::{Assoc, Code, atom, bin};
 
 use super::ir::{
     Arm, BinOp, Builtin, Expr, Holder, Label, Part, Picture, Place, Program, ProgramKind,
-    RoutineId, Spec, Sql, SqlAction, Stmt, Type, Var, VarId, VarKind, walk_stmts,
+    RoutineId, Spec, Sql, SqlAction, Stmt, StorageFormat, StorageView, Type, Var, VarId, VarKind,
+    walk_stmts,
 };
 use super::names;
 use super::transform::fold;
@@ -163,6 +164,50 @@ impl Writer {
     }
 }
 
+fn storage_args(view: StorageView, data: Code, builtin: Builtin) -> Vec<Code> {
+    let mut args = vec![
+        data,
+        atom(quote(storage_mode(view.format), false)),
+        atom(storage_digits(view).to_string()),
+    ];
+    if builtin == Builtin::StorageDisplay {
+        args.push(atom(view.picture.unwrap().scale.to_string()));
+    }
+    args.push(atom(
+        view.picture
+            .is_some_and(|picture| picture.signed)
+            .to_string(),
+    ));
+    args
+}
+
+fn storage_view(program: &Program, expr: &Expr) -> StorageView {
+    let Expr::Var(var) = expr else { unreachable!() };
+    program.views[var]
+}
+
+fn storage_digits(view: StorageView) -> u32 {
+    view.picture
+        .map_or(0, |picture| picture.digits + picture.scale)
+}
+
+fn storage_mode(format: StorageFormat) -> &'static str {
+    match format {
+        StorageFormat::Text => "text",
+        StorageFormat::Display => "display",
+        StorageFormat::Overpunch { leading: true } => "leading-overpunch",
+        StorageFormat::Overpunch { leading: false } => "trailing-overpunch",
+        StorageFormat::Separate { leading: true } => "leading-separate",
+        StorageFormat::Separate { leading: false } => "trailing-separate",
+        StorageFormat::Binary => "binary",
+        StorageFormat::Packed => "packed",
+    }
+}
+
+fn storage_name(area: usize) -> String {
+    format!("_cobol_area_{area}")
+}
+
 fn counted_for(name: &str, from: &str, to: Code, step: i64, relational: u8) -> String {
     let compare = bin(
         if step > 0 { "<=" } else { ">=" },
@@ -248,10 +293,9 @@ impl SqlSyntax {
 }
 
 struct SqlFetch {
-    place: String,
-    indicator: Option<String>,
+    assign: String,
+    indicator: Option<[String; 2]>,
     value: String,
-    converted: String,
 }
 
 struct SqlOutcome {
@@ -381,11 +425,11 @@ fn sql_outcome(
     sql: &Sql,
     program: &Program,
     syntax: &SqlSyntax,
-    mut place: impl FnMut(&Place) -> String,
+    mut assign: impl FnMut(&Place, &str) -> String,
 ) -> SqlOutcome {
     SqlOutcome {
-        code: sql.code.as_ref().map(&mut place),
-        state: sql.state.as_ref().map(&mut place),
+        code: sql.code.as_ref().map(|place| assign(place, syntax.code)),
+        state: sql.state.as_ref().map(|place| assign(place, syntax.state)),
         rows: sql
             .into
             .iter()
@@ -393,9 +437,14 @@ fn sql_outcome(
             .map(|(column, target)| {
                 let value = format!("{}[{column}]", syntax.row);
                 SqlFetch {
-                    converted: syntax.convert(target.place.ty(program), &value, target.width),
-                    place: place(&target.place),
-                    indicator: target.indicator.as_ref().map(&mut place),
+                    assign: assign(
+                        &target.place,
+                        &syntax.convert(target.place.ty(program), &value, target.width),
+                    ),
+                    indicator: target
+                        .indicator
+                        .as_ref()
+                        .map(|place| [assign(place, "-1"), assign(place, "0")]),
                     value,
                 }
             })
@@ -404,33 +453,31 @@ fn sql_outcome(
 }
 
 fn write_sql_outcome(w: &mut Writer, outcome: SqlOutcome, syntax: &SqlSyntax) {
-    let end = syntax.end;
     let close = |w: &mut Writer| match syntax.close {
         "" => w.dedent(),
         text => w.close(text),
     };
     if let Some(target) = outcome.code {
-        w.line(format!("{target} = {}{end}", syntax.code));
+        w.line(target);
     }
     if let Some(target) = outcome.state {
-        w.line(format!("{target} = {}{end}", syntax.state));
+        w.line(target);
     }
     if outcome.rows.is_empty() {
         return;
     }
     w.open(syntax.guard);
     for row in outcome.rows {
-        let assign = format!("{} = {}{end}", row.place, row.converted);
         match row.indicator {
-            Some(indicator) => {
+            Some([absent, present]) => {
                 w.open(syntax.absent.replace("{value}", &row.value));
-                w.line(format!("{indicator} = -1{end}"));
+                w.line(absent);
                 w.close_open(syntax.otherwise);
-                w.line(format!("{indicator} = 0{end}"));
-                w.line(assign);
+                w.line(present);
+                w.line(row.assign);
                 close(w);
             }
-            None => w.line(assign),
+            None => w.line(row.assign),
         }
     }
     close(w);
@@ -1046,7 +1093,9 @@ pub fn assigned_globals(program: &Program, body: &[Stmt]) -> BTreeSet<VarId> {
     walk_stmts(body, &mut |stmt| {
         if let Stmt::Sql(sql) = stmt {
             for place in sql.places() {
-                if program.var(place.var).kind == VarKind::Global {
+                if program.var(place.var).kind == VarKind::Global
+                    && !program.views.contains_key(&place.var)
+                {
                     out.insert(place.var);
                 }
             }
@@ -1058,6 +1107,7 @@ pub fn assigned_globals(program: &Program, body: &[Stmt]) -> BTreeSet<VarId> {
         };
         if let Some(var) = var
             && program.var(var).kind == VarKind::Global
+            && !program.views.contains_key(&var)
         {
             out.insert(var);
         }

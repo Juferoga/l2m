@@ -11,12 +11,14 @@ use super::{
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Expr, Label, MethodKind, Picture, Place, Program, ProgramKind, Round,
-    RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, VarId, has_cursor, has_sql, walk_stmts,
+    RoutineId, Spec, Sql, SqlAction, Stmt, StorageView, Type, UnOp, Var, VarId, has_cursor,
+    has_sql, walk_stmts,
 };
 use crate::engine::names::snake;
 
 mod archivos;
 mod sql;
+mod storage;
 
 use archivos::{FILE_HELPERS, RECORD_HELPERS};
 
@@ -498,6 +500,13 @@ impl Go<'_> {
             self.declaration(if constant { "const" } else { "var" }, &name, var)
         });
         write_globals(&mut self.w, "//", program, globals);
+        for (area, bytes) in program.storage.iter().enumerate() {
+            let name = super::storage_name(area);
+            self.w.line(format!(
+                r#"var {name} = _cobolMemory("{}")"#,
+                hex::encode(bytes)
+            ));
+        }
         let filled: Vec<VarId> = program
             .globals
             .iter()
@@ -630,7 +639,7 @@ impl Go<'_> {
             for routine in &program.routines {
                 walk_stmts(&routine.body, &mut visit);
             }
-            if logs {
+            if logs && program.storage.is_empty() {
                 self.w.line("log.SetFlags(0)");
             }
             self.block(&program.entry);
@@ -973,6 +982,13 @@ impl Go<'_> {
     }
 
     fn helpers(&mut self) {
+        if !self.program.storage.is_empty() {
+            self.imports
+                .extend(["encoding/hex", "fmt", "math/big", "strings"]);
+            self.w.blank();
+            self.w.source(storage::STORAGE);
+        }
+
         let helpers: Vec<Helper> = self.helpers.iter().copied().collect();
         for helper in helpers {
             self.w.blank();
@@ -1122,6 +1138,88 @@ impl Go<'_> {
         }
     }
 
+    fn storage_slice(view: StorageView) -> Code {
+        atom(format!(
+            "{}[{}:{}]",
+            super::storage_name(view.area),
+            view.offset,
+            view.offset + view.width
+        ))
+    }
+
+    fn read_storage(&self, id: VarId) -> Code {
+        let view = self.program.views[&id];
+        let data = Self::storage_slice(view);
+        let Some(picture) = view.picture else {
+            return call("_cobolText", vec![data]);
+        };
+        let number = call(
+            "_cobolNumber",
+            vec![
+                data,
+                atom(quote(super::storage_mode(view.format), false)),
+                atom(picture.signed.to_string()),
+            ],
+        );
+        if matches!(self.program.var(id).ty, Type::Decimal(_)) {
+            number
+        } else {
+            call("int", vec![method(number, "Int64", vec![])])
+        }
+    }
+
+    fn write_storage(&mut self, view: StorageView, value: &Expr, round: Round) {
+        let value = if let Some(picture) = view.picture {
+            self.at_scale(value, picture.scale, round)
+        } else {
+            self.as_text(value)
+        };
+        self.w.line(Self::storage_write_line(view, value));
+    }
+
+    fn storage_write_line(view: StorageView, value: Code) -> String {
+        let mut args = vec![Self::storage_slice(view)];
+        let name = if let Some(picture) = view.picture {
+            args.extend([
+                atom(quote(super::storage_mode(view.format), false)),
+                atom(super::storage_digits(view).to_string()),
+                atom(picture.signed.to_string()),
+                value,
+            ]);
+            "_cobolWriteNumber"
+        } else {
+            args.push(value);
+            "_cobolWriteText"
+        };
+        call(name, args).print_go()
+    }
+
+    fn sql_assign(&mut self, place: &Place, value: &str, end: &str) -> String {
+        let Some(&view) = self.program.views.get(&place.var) else {
+            let target = self.place(place).print_go();
+            return format!("{target} = {value}{end}");
+        };
+        let value = if view.picture.is_some() {
+            self.widen(atom(value), &place.ty(self.program))
+        } else {
+            atom(value)
+        };
+        Self::storage_write_line(view, value)
+    }
+
+    fn storage_builtin(&self, builtin: Builtin, expr: &Expr) -> Code {
+        let view = super::storage_view(self.program, expr);
+        let name = if builtin == Builtin::StorageDisplay {
+            "_cobolDisplay"
+        } else {
+            "_cobolNumeric"
+        };
+        call(
+            name,
+            super::storage_args(view, Self::storage_slice(view), builtin),
+        )
+    }
+
     fn place(&mut self, place: &Place) -> Code {
         let name = atom(self.names.var(place.var));
         let idx = place.index.as_ref();
@@ -1147,7 +1245,9 @@ impl Go<'_> {
             .line(format!("sqlResult = {name}({})", args.join(", ")));
         let program = self.program;
         let syntax = SqlSyntax::new(SQL_SYNTAX);
-        let outcome = sql_outcome(sql, program, &syntax, |place| self.place(place).print_go());
+        let outcome = sql_outcome(sql, program, &syntax, |place, value| {
+            self.sql_assign(place, value, syntax.end)
+        });
         write_sql_outcome(&mut self.w, outcome, &syntax);
     }
 
@@ -1177,6 +1277,10 @@ impl Go<'_> {
                 value,
                 round,
             } => {
+                if let Some(view) = program.views.get(&place.var) {
+                    self.write_storage(*view, value, *round);
+                    return;
+                }
                 let target = self.place(place).print_go();
                 let ty = place.ty(program);
                 let decimal = matches!(ty, Type::Decimal(_));
@@ -1408,6 +1512,10 @@ impl Go<'_> {
     }
 
     fn log(&mut self, pieces: &[Piece<'_>]) -> String {
+        if !self.program.storage.is_empty() {
+            let message = self.sprintf(pieces).print_go();
+            return format!("fmt.Println(string(_cobolBytes({message})))");
+        }
         self.imports.insert("log");
         if pieces.iter().all(|piece| matches!(piece, Piece::Text(_))) {
             let text: String = pieces
@@ -1557,6 +1665,12 @@ impl Go<'_> {
             return self.big_literal(&digits);
         }
         let ty = self.ty(expr);
+        if let Expr::Var(id) = expr
+            && matches!(ty, Type::Decimal(_))
+            && self.program.views.contains_key(id)
+        {
+            return self.read_storage(*id);
+        }
         let wide = matches!(expr, Expr::Binary(BinOp::Add | BinOp::Sub | BinOp::Mul, ..))
             && may_exceed(self.program, expr, 9.0e18);
         if ty.is_integral() && !wide {
@@ -1827,6 +1941,7 @@ impl Go<'_> {
             Expr::Dec(text) | Expr::Real(text) => atom(text.clone()),
             Expr::Str(text) => atom(quote(text, false)),
             Expr::Bool(value) => atom(value.to_string()),
+            Expr::Var(id) if self.program.views.contains_key(id) => self.read_storage(*id),
             Expr::Var(id) => atom(self.names.var(*id)),
             Expr::Index(id, idx) => {
                 let base = atom(self.names.var(*id));
@@ -1966,6 +2081,9 @@ impl Go<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if matches!(builtin, Builtin::StorageDisplay | Builtin::StorageNumeric) {
+            return self.storage_builtin(builtin, &args[0]);
+        }
         if builtin == Builtin::ReadLine {
             return self.helper(Helper::ReadLine, "acceptLine", vec![]);
         }
@@ -2009,13 +2127,26 @@ impl Go<'_> {
                 self.helper(Helper::Reverse, "reverseText", vec![value])
             }
             Builtin::Ord => {
-                let code = call("int", vec![index(self.expr(first), atom("0"))]);
+                let text = self.expr(first);
+                let bytes = if self.program.storage.is_empty() {
+                    text
+                } else {
+                    call("_cobolBytes", vec![text])
+                };
+                let code = call("int", vec![index(bytes, atom("0"))]);
                 bin("+", P_ADD, Assoc::Left, code, atom("1"))
             }
             Builtin::Char => {
                 let code = self.coerce(first, &Type::Int, Round::Truncate);
                 let code = bin("-", P_ADD, Assoc::Left, code, atom("1"));
-                call("string", vec![call("rune", vec![code])])
+                if self.program.storage.is_empty() {
+                    call("string", vec![call("rune", vec![code])])
+                } else {
+                    call(
+                        "_cobolText",
+                        vec![atom(format!("[]byte{{byte({})}}", code.print_go()))],
+                    )
+                }
             }
             Builtin::Floor => match self.ty(first) {
                 Type::Decimal(_) => {
@@ -2051,7 +2182,15 @@ impl Go<'_> {
                     vec![atom(quote(&format!("%.{digits}f"), false)), value],
                 )
             }
-            Builtin::Length => call("len", vec![self.expr(first)]),
+            Builtin::Length => {
+                let text = self.expr(first);
+                let value = if self.program.storage.is_empty() {
+                    text
+                } else {
+                    call("_cobolBytes", vec![text])
+                };
+                call("len", vec![value])
+            }
             Builtin::Upper => {
                 self.imports.insert("strings");
                 call("strings.ToUpper", vec![self.expr(first)])
@@ -2094,7 +2233,13 @@ impl Go<'_> {
                 let (begin, end) = substr_bounds(self.program, args);
                 let begin = self.expr(&begin);
                 let end = self.expr(&end);
-                slice(self.expr(first), begin, end)
+                let text = self.expr(first);
+                if self.program.storage.is_empty() {
+                    slice(text, begin, end)
+                } else {
+                    let bytes = call("_cobolBytes", vec![text]);
+                    call("_cobolText", vec![slice(bytes, begin, end)])
+                }
             }
             Builtin::Pos => {
                 self.imports.insert("strings");
@@ -2160,6 +2305,7 @@ impl Go<'_> {
                 self.use_helper(Helper::Records);
                 call("recNum", vec![self.plain(first)])
             }
+            Builtin::StorageDisplay | Builtin::StorageNumeric => unreachable!(),
             Builtin::RecordDigits(picture) => {
                 self.use_helper(Helper::Records);
                 let value = self.at_scale(first, picture.scale, Round::Truncate);

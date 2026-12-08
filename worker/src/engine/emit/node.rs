@@ -12,12 +12,13 @@ use super::{
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Expr, Label, MethodKind, Picture, Place, Program, ProgramKind, Round,
-    RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, has_cursor, has_files, has_sql, negate,
-    reads_stdin,
+    RoutineId, Spec, Sql, SqlAction, Stmt, StorageView, Type, UnOp, Var, VarId, has_cursor,
+    has_files, has_sql, negate, reads_stdin,
 };
 
 mod archivos;
 mod sql;
+mod storage;
 
 use archivos::{FILE_HELPERS, RECORD_HELPERS};
 use sql::{SQL_CURSORS, SQL_HELPERS};
@@ -348,6 +349,11 @@ impl Node<'_> {
     }
 
     fn helpers(&mut self) {
+        if !self.program.storage.is_empty() {
+            self.w.blank();
+            self.w.source(storage::STORAGE);
+        }
+
         let helpers: Vec<Helper> = self.helpers.iter().copied().collect();
         for helper in helpers {
             self.w.blank();
@@ -592,6 +598,13 @@ impl Node<'_> {
             format!("{keyword} {} = {value};", self.names.var(id))
         });
         write_globals(&mut self.w, "//", program, globals);
+        for (area, bytes) in program.storage.iter().enumerate() {
+            let name = super::storage_name(area);
+            self.w.line(format!(
+                r#"const {name} = Buffer.from("{}", "hex");"#,
+                hex::encode(bytes)
+            ));
+        }
         let holders = holder_lines(program, &self.names, |name, holder| {
             if holder.linkage {
                 format!("let {name} = null;")
@@ -823,6 +836,10 @@ impl Node<'_> {
                 value,
                 round,
             } => {
+                if let Some(view) = program.views.get(&place.var) {
+                    self.write_storage(*view, value, *round);
+                    return;
+                }
                 let target = self.place(place).print();
                 let ty = place.ty(program);
                 let decimal = matches!(ty, Type::Decimal(_));
@@ -852,7 +869,13 @@ impl Node<'_> {
                 let program = self.program;
                 let pieces = log_pieces(program, parts);
                 let message = self.template(&pieces);
-                self.w.line(format!("logger.info({message});"));
+                if program.storage.is_empty() {
+                    self.w.line(format!("logger.info({message});"));
+                } else {
+                    self.w.line(format!(
+                        r#"process.stdout.write(_cobolBytes(String({message}) + "\n"));"#
+                    ));
+                }
             }
             Stmt::If {
                 cond,
@@ -1043,6 +1066,95 @@ impl Node<'_> {
         }
     }
 
+    fn storage_slice(view: StorageView) -> Code {
+        method(
+            atom(super::storage_name(view.area)),
+            "subarray",
+            vec![
+                atom(view.offset.to_string()),
+                atom((view.offset + view.width).to_string()),
+            ],
+        )
+    }
+
+    fn read_storage(&mut self, id: VarId) -> Code {
+        let view = self.program.views[&id];
+        let data = Self::storage_slice(view);
+        let Some(picture) = view.picture else {
+            return call("_cobolText", vec![data]);
+        };
+        let number = call(
+            "_cobolNumber",
+            vec![
+                data,
+                atom(quote(super::storage_mode(view.format), false)),
+                atom(picture.signed.to_string()),
+            ],
+        );
+        if matches!(self.program.var(id).ty, Type::Decimal(_)) {
+            number
+        } else {
+            call("Number", vec![number])
+        }
+    }
+
+    fn write_storage(&mut self, view: StorageView, value: &Expr, round: Round) {
+        let value = if let Some(picture) = view.picture {
+            self.at_scale(value, picture.scale, round)
+        } else {
+            self.coerce(value, &Type::Str, round)
+        };
+        self.w.line(Self::storage_write_line(view, value));
+    }
+
+    fn storage_write_line(view: StorageView, value: Code) -> String {
+        let mut args = vec![
+            atom(super::storage_name(view.area)),
+            atom(view.offset.to_string()),
+            atom(view.width.to_string()),
+        ];
+        let name = if let Some(picture) = view.picture {
+            args.extend([
+                atom(quote(super::storage_mode(view.format), false)),
+                atom(super::storage_digits(view).to_string()),
+                atom(picture.signed.to_string()),
+                value,
+            ]);
+            "_cobolWriteNumber"
+        } else {
+            args.push(value);
+            "_cobolWriteText"
+        };
+        format!("{};", call(name, args).print())
+    }
+
+    fn sql_assign(&mut self, place: &Place, value: &str, end: &str) -> String {
+        let Some(&view) = self.program.views.get(&place.var) else {
+            let target = self.place(place).print();
+            return format!("{target} = {value}{end}");
+        };
+        let value = if view.picture.is_some() && !matches!(place.ty(self.program), Type::Decimal(_))
+        {
+            call("BigInt", vec![atom(value)])
+        } else {
+            atom(value)
+        };
+        Self::storage_write_line(view, value)
+    }
+
+    fn storage_builtin(&mut self, builtin: Builtin, expr: &Expr) -> Code {
+        let view = super::storage_view(self.program, expr);
+        let name = if builtin == Builtin::StorageDisplay {
+            "_cobolDisplay"
+        } else {
+            "_cobolNumeric"
+        };
+        call(
+            name,
+            super::storage_args(view, Self::storage_slice(view), builtin),
+        )
+    }
+
     fn place(&mut self, place: &Place) -> Code {
         let name = atom(self.names.var(place.var));
         let idx = place.index.as_ref();
@@ -1077,7 +1189,9 @@ impl Node<'_> {
             .line(format!("sqlResult = {wait}{name}({});", args.join(", ")));
         let program = self.program;
         let syntax = SqlSyntax::new(SQL_SYNTAX);
-        let outcome = sql_outcome(sql, program, &syntax, |place| self.place(place).print());
+        let outcome = sql_outcome(sql, program, &syntax, |place, value| {
+            self.sql_assign(place, value, syntax.end)
+        });
         write_sql_outcome(&mut self.w, outcome, &syntax);
     }
 
@@ -1156,6 +1270,7 @@ impl Node<'_> {
             Expr::Dec(text) | Expr::Real(text) => atom(text.clone()),
             Expr::Str(text) => atom(quote(text, false)),
             Expr::Bool(value) => atom(value.to_string()),
+            Expr::Var(id) if self.program.views.contains_key(id) => self.read_storage(*id),
             Expr::Var(id) => atom(self.names.var(*id)),
             Expr::Index(id, idx) => {
                 let base = atom(self.names.var(*id));
@@ -1241,6 +1356,9 @@ impl Node<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if matches!(builtin, Builtin::StorageDisplay | Builtin::StorageNumeric) {
+            return self.storage_builtin(builtin, &args[0]);
+        }
         if builtin == Builtin::ReadLine {
             self.helpers.insert(Helper::ReadLine);
             return call("acceptLine", vec![]);
@@ -1284,6 +1402,17 @@ impl Node<'_> {
                     "join",
                     vec![atom("\"\"")],
                 )
+            }
+            Builtin::Ord if !self.program.storage.is_empty() => {
+                let bytes = call("_cobolBytes", vec![self.expr(first)]);
+                let value = index(bytes, atom("0"));
+                bin("+", P_ADD, Assoc::Left, value, atom("1"))
+            }
+            Builtin::Char if !self.program.storage.is_empty() => {
+                let code = self.coerce(first, &Type::Int, Round::Truncate);
+                let code = bin("-", P_ADD, Assoc::Left, code, atom("1"));
+                let bytes = call("Buffer.from", vec![atom(format!("[{}]", code.print()))]);
+                call("_cobolText", vec![bytes])
             }
             Builtin::Ord => {
                 let code = method(self.expr(first), "charCodeAt", vec![atom("0")]);
@@ -1410,6 +1539,7 @@ impl Node<'_> {
                 self.helpers.insert(Helper::Records);
                 call("recNum", vec![self.plain(first)])
             }
+            Builtin::StorageDisplay | Builtin::StorageNumeric => unreachable!(),
             Builtin::RecordDigits(picture) => {
                 self.helpers.insert(Helper::Records);
                 let value = self.at_scale(first, picture.scale, Round::Truncate);

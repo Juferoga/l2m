@@ -33,11 +33,12 @@
         {
           "id": "COBOL-DATA",
           "title": "WORKING-STORAGE a campos tipados",
-          "count": 6,
+          "count": 7,
           "lines": [
             10,
             13,
             14,
+            15,
             17,
             18,
             19
@@ -89,29 +90,23 @@
           "message": "COPY incluye un copybook que no está disponible; no se tradujo"
         },
         {
-          "line": 15,
-          "code": "COBOL-REDEFINES",
-          "severity": "warning",
-          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
-        },
-        {
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "blocking",
           "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "19 de 21 sentencias traducidas, 8 reglas, 2 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.8571,
+      "coverage": 0.9048,
       "blocking": 1,
       "linesIn": 37,
-      "linesOut": 396,
+      "linesOut": 557,
       "statements": 21,
-      "statementsTranslated": 18,
+      "statementsTranslated": 19,
       "rulesApplied": 8,
-      "warnings": 3
+      "warnings": 2
     }
   },
   "node": {
@@ -148,11 +143,12 @@
         {
           "id": "COBOL-DATA",
           "title": "WORKING-STORAGE a campos tipados",
-          "count": 6,
+          "count": 7,
           "lines": [
             10,
             13,
             14,
+            15,
             17,
             18,
             19
@@ -204,29 +200,23 @@
           "message": "COPY incluye un copybook que no está disponible; no se tradujo"
         },
         {
-          "line": 15,
-          "code": "COBOL-REDEFINES",
-          "severity": "warning",
-          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
-        },
-        {
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "blocking",
           "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "19 de 21 sentencias traducidas, 8 reglas, 2 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.8571,
+      "coverage": 0.9048,
       "blocking": 1,
       "linesIn": 37,
-      "linesOut": 325,
+      "linesOut": 448,
       "statements": 21,
-      "statementsTranslated": 18,
+      "statementsTranslated": 19,
       "rulesApplied": 8,
-      "warnings": 3
+      "warnings": 2
     }
   },
   "python": {
@@ -263,11 +253,12 @@
         {
           "id": "COBOL-DATA",
           "title": "WORKING-STORAGE a campos tipados",
-          "count": 6,
+          "count": 7,
           "lines": [
             10,
             13,
             14,
+            15,
             17,
             18,
             19
@@ -319,29 +310,23 @@
           "message": "COPY incluye un copybook que no está disponible; no se tradujo"
         },
         {
-          "line": 15,
-          "code": "COBOL-REDEFINES",
-          "severity": "warning",
-          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
-        },
-        {
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "blocking",
           "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "19 de 21 sentencias traducidas, 8 reglas, 2 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.8571,
+      "coverage": 0.9048,
       "blocking": 1,
       "linesIn": 37,
-      "linesOut": 292,
+      "linesOut": 384,
       "statements": 21,
-      "statementsTranslated": 18,
+      "statementsTranslated": 19,
       "rulesApplied": 8,
-      "warnings": 3
+      "warnings": 2
     }
   },
   "go": {
@@ -378,11 +363,12 @@
         {
           "id": "COBOL-DATA",
           "title": "WORKING-STORAGE a campos tipados",
-          "count": 6,
+          "count": 7,
           "lines": [
             10,
             13,
             14,
+            15,
             17,
             18,
             19
@@ -434,29 +420,23 @@
           "message": "COPY incluye un copybook que no está disponible; no se tradujo"
         },
         {
-          "line": 15,
-          "code": "COBOL-REDEFINES",
-          "severity": "warning",
-          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
-        },
-        {
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "blocking",
           "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "19 de 21 sentencias traducidas, 8 reglas, 2 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.8571,
+      "coverage": 0.9048,
       "blocking": 1,
       "linesIn": 37,
-      "linesOut": 435,
+      "linesOut": 639,
       "statements": 21,
-      "statementsTranslated": 18,
+      "statementsTranslated": 19,
       "rulesApplied": 8,
-      "warnings": 3
+      "warnings": 2
     }
   },
   "rust": {
@@ -493,11 +473,12 @@
         {
           "id": "COBOL-DATA",
           "title": "WORKING-STORAGE a campos tipados",
-          "count": 6,
+          "count": 7,
           "lines": [
             10,
             13,
             14,
+            15,
             17,
             18,
             19
@@ -549,29 +530,23 @@
           "message": "COPY incluye un copybook que no está disponible; no se tradujo"
         },
         {
-          "line": 15,
-          "code": "COBOL-REDEFINES",
-          "severity": "warning",
-          "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
-        },
-        {
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "blocking",
           "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "19 de 21 sentencias traducidas, 8 reglas, 2 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.8571,
+      "coverage": 0.9048,
       "blocking": 1,
       "linesIn": 37,
-      "linesOut": 484,
+      "linesOut": 625,
       "statements": 21,
-      "statementsTranslated": 18,
+      "statementsTranslated": 19,
       "rulesApplied": 8,
-      "warnings": 3
+      "warnings": 2
     }
   }
 }

@@ -7,8 +7,8 @@ use super::ast::{
 use super::sql::{self, Host, Parsed};
 use crate::engine::ir::{
     Arm, BinOp, Builtin, EntryParam, Expr, Extern, Holder, Label, Picture, Place, Program, Round,
-    Routine, RoutineId, Sql, SqlAction, SqlInto, Stmt, Todo, Type, UnOp, Var, VarId, VarKind,
-    negate,
+    Routine, RoutineId, Sql, SqlAction, SqlInto, Stmt, StorageFormat, StorageView, Todo, Type,
+    UnOp, Var, VarId, VarKind, negate,
 };
 use crate::engine::names;
 use crate::engine::rules::{Code, Rule, Tracker};
@@ -19,6 +19,7 @@ mod blocking;
 pub(crate) mod dynamic;
 mod files;
 mod picture;
+mod storage;
 
 use picture::{
     EditMask, MAX_PICTURE_LENGTH, Pic, display_size, edit_mask, fit_text, picture_info,
@@ -41,7 +42,13 @@ enum Sym {
     },
 }
 
-type Frame = (u32, Option<String>, Option<u32>, Option<(Code, String)>);
+struct Frame {
+    level: u32,
+    group: Option<String>,
+    occurs: Option<u32>,
+    broken: Option<(Code, String)>,
+    redefines: bool,
+}
 
 enum Fail {
     Engine(EngineError),
@@ -244,6 +251,18 @@ fn literal_text(expr: &Expr) -> Option<String> {
     }
 }
 
+fn shared_text(text: &str) -> String {
+    let mut result = String::new();
+    for ch in text.chars() {
+        if ('\u{e080}'..='\u{e0ff}').contains(&ch) {
+            result.push(ch);
+        } else {
+            result.push_str(&storage::byte_text(ch.encode_utf8(&mut [0; 4]).as_bytes()));
+        }
+    }
+    result
+}
+
 fn looks_numeric(text: &str) -> bool {
     let trimmed = text.trim();
     !trimmed.is_empty()
@@ -268,7 +287,7 @@ fn literal_value(literal: &Literal, ty: &Type) -> Option<Expr> {
                 Some(number(text))
             }
         }
-        Literal::Str(text) => {
+        Literal::Str(text) | Literal::Hex(text) => {
             if element.is_numeric() && looks_numeric(text) {
                 Some(number(text.trim()))
             } else {
@@ -388,6 +407,9 @@ fn decimal_scale(expr: &ast::Expr) -> u32 {
 impl Lower<'_> {
     fn data(&mut self, ast: &ast::Program) -> Result<(), EngineError> {
         let items = &ast.items;
+        let layout = storage::layout(items, self.budget)?;
+        self.storage = layout.areas.iter().map(|area| area.len() as u64).sum();
+        self.program.storage = layout.areas;
         let mut stack: Vec<Frame> = Vec::new();
         let mut last_named: Option<String> = None;
         for (position, item) in items.iter().enumerate() {
@@ -429,25 +451,33 @@ impl Lower<'_> {
                 continue;
             }
             if (1..=49).contains(&item.level) {
-                while stack.last().is_some_and(|entry| entry.0 >= item.level) {
+                while stack.last().is_some_and(|entry| entry.level >= item.level) {
                     stack.pop();
                 }
             } else {
                 stack.clear();
             }
             last_named = name.clone().or(last_named);
-            let mut broken = stack.iter().find_map(|entry| entry.3.clone());
+            let mut broken = stack.iter().find_map(|entry| entry.broken.clone());
             let display = name.clone().unwrap_or_else(|| "FILLER".to_string());
+            let view = layout.views[position];
             if let Some(target) = &item.redefines
                 && broken.is_none()
+                && view.is_none()
             {
-                let reason = format!("{display} redefine {target} y comparte su memoria");
+                let reason = if target.is_empty() {
+                    format!("{display} usa REDEFINES sin un nombre de campo")
+                } else {
+                    format!(
+                        "No se pudo determinar el almacenamiento compartido de {display} con {target}"
+                    )
+                };
                 self.tracker
                     .untranslated(Code::CobolRedefines, item.line, reason.clone(), 1);
                 self.note(Code::CobolRedefines, item.line, &item.text);
                 broken = Some((Code::CobolRedefines, reason));
             }
-            let mut dimensions: Vec<u32> = stack.iter().filter_map(|entry| entry.2).collect();
+            let mut dimensions: Vec<u32> = stack.iter().filter_map(|entry| entry.occurs).collect();
             if let Some(count) = item.occurs {
                 dimensions.push(count);
                 if item.depending {
@@ -485,6 +515,7 @@ impl Lower<'_> {
             }
             if let Some(picture) = item.picture.as_deref()
                 && broken.is_none()
+                && view.is_none()
             {
                 let width = picture_length(picture) as u64;
                 let total = self.storage.saturating_add(width.saturating_mul(elements));
@@ -525,6 +556,10 @@ impl Lower<'_> {
                                 },
                             );
                         }
+                        None if view.is_some() => {
+                            self.shared_field(name, view.unwrap(), item.line);
+                            self.groups.insert(name.clone(), Vec::new());
+                        }
                         None => {
                             self.syms.insert(name.clone(), Sym::Group);
                             self.groups.insert(name.clone(), Vec::new());
@@ -542,17 +577,34 @@ impl Lower<'_> {
                         format!("OCCURS en el grupo {display} se tradujo como arreglos paralelos"),
                     );
                 }
-                stack.push((item.level, name.clone(), item.occurs, broken));
+                stack.push(Frame {
+                    level: item.level,
+                    group: name.clone(),
+                    occurs: item.occurs,
+                    broken,
+                    redefines: item.redefines.is_some(),
+                });
                 continue;
             }
             if (1..=49).contains(&item.level) {
-                stack.push((item.level, name.clone(), item.occurs, broken.clone()));
+                stack.push(Frame {
+                    level: item.level,
+                    group: None,
+                    occurs: item.occurs,
+                    broken: broken.clone(),
+                    redefines: item.redefines.is_some(),
+                });
             }
             let Some(name) = name else {
                 continue;
             };
             if let Some((code, reason)) = broken {
                 self.syms.insert(name, Sym::Broken { code, reason });
+                continue;
+            }
+            if let Some(view) = view {
+                self.shared_field(&name, view, item.line);
+                self.add_group_field(&stack, &name);
                 continue;
             }
             let base = picture_type(item);
@@ -563,7 +615,7 @@ impl Lower<'_> {
             };
             let picture = picture_info(item);
             let init = match (&item.value, size) {
-                (Some(Literal::All(text)), _)
+                (Some(Literal::All(text) | Literal::AllHex(text)), _)
                     if !text.is_empty() && matches!(picture, Some(Pic::Alpha(_))) =>
                 {
                     let width = match picture {
@@ -628,13 +680,7 @@ impl Lower<'_> {
                     array: size.is_some(),
                 },
             );
-            for (_, group, _, _) in &stack {
-                if let Some(group) = group
-                    && let Some(children) = self.groups.get_mut(group)
-                {
-                    children.push(name.clone());
-                }
-            }
+            self.add_group_field(&stack, &name);
             self.tracker.translated(Rule::CobolData, item.line);
             for index in &item.indexes {
                 if self.syms.contains_key(index) {
@@ -653,6 +699,56 @@ impl Lower<'_> {
             }
         }
         Ok(())
+    }
+
+    fn add_group_field(&mut self, stack: &[Frame], name: &str) {
+        for frame in stack.iter().rev() {
+            if let Some(children) = frame
+                .group
+                .as_ref()
+                .and_then(|group| self.groups.get_mut(group))
+            {
+                children.push(name.to_string());
+            }
+            if frame.redefines {
+                break;
+            }
+        }
+    }
+
+    fn shared_field(&mut self, name: &str, view: StorageView, line: usize) {
+        let ty = match view.picture {
+            None => Type::Str,
+            Some(picture) if picture.scale != 0 || picture.digits > 15 => {
+                Type::Decimal(picture.scale)
+            }
+            Some(picture)
+                if picture.digits > 9
+                    || view.format == StorageFormat::Binary && view.width == 4 =>
+            {
+                Type::Long
+            }
+            Some(_) => Type::Int,
+        };
+        let var = self.program.add_var(Var {
+            display: name.to_string(),
+            ty,
+            kind: VarKind::Global,
+            init: None,
+            line,
+        });
+        self.program.views.insert(var, view);
+        self.pictures.insert(
+            var,
+            match view.picture {
+                Some(picture) => Pic::Numeric(picture),
+                None => Pic::Alpha(view.width as u32),
+            },
+        );
+        self.sizes.insert(var, view.width as u32);
+        self.syms
+            .insert(name.to_string(), Sym::Field { var, array: false });
+        self.tracker.translated(Rule::CobolData, line);
     }
 
     fn edit_routine(&mut self, field: &str, mask: &EditMask, line: usize) -> RoutineId {
@@ -867,7 +963,7 @@ impl Lower<'_> {
             let mut complete = true;
             for child in &children {
                 match self.syms.get(child) {
-                    Some(Sym::Field { var, .. }) => {
+                    Some(Sym::Field { var, .. }) if !self.program.views.contains_key(var) => {
                         if !fields.contains(var) {
                             fields.push(*var);
                         }
@@ -1222,6 +1318,16 @@ impl Lower<'_> {
                                 ),
                             );
                         }
+                        if *passing == ast::Passing::Reference
+                            && self.program.views.contains_key(&var)
+                        {
+                            return skip(
+                                Code::CobolCall,
+                                format!(
+                                    "CALL {program}: {field} comparte almacenamiento mediante REDEFINES"
+                                ),
+                            );
+                        }
                         args.push(Expr::Var(var));
                         by_content.push(*passing != ast::Passing::Reference);
                     }
@@ -1416,7 +1522,7 @@ impl Lower<'_> {
             let source = self.text_operand(source)?;
             let delimiter = match delimiter {
                 ast::Delimiter::Size => None,
-                ast::Delimiter::Value(ast::Expr::Lit(Literal::All(_))) => {
+                ast::Delimiter::Value(ast::Expr::Lit(Literal::All(_) | Literal::AllHex(_))) => {
                     return skip(
                         Code::CobolUnknown,
                         "DELIMITED BY ALL no se traduce en STRING",
@@ -1988,9 +2094,8 @@ impl Lower<'_> {
             } else {
                 Hint::Int
             }),
-            ast::Expr::Lit(Literal::Str(_)) | ast::Expr::Lit(Literal::Fig(Fig::Space)) => {
-                Some(Hint::Text)
-            }
+            ast::Expr::Lit(Literal::Str(_) | Literal::Hex(_))
+            | ast::Expr::Lit(Literal::Fig(Fig::Space)) => Some(Hint::Text),
             ast::Expr::Lit(Literal::Fig(Fig::Zero)) => Some(Hint::Int),
             ast::Expr::Ref(reference) => match self.syms.get(&reference.name) {
                 Some(Sym::Field { var, .. }) => match self.program.var(*var).ty.element() {
@@ -2449,11 +2554,28 @@ impl Lower<'_> {
                 if *corresponding {
                     return skip(Code::CobolUnknown, "MOVE CORRESPONDING no se traduce");
                 }
-                let value = self.expr(from, Ctx::Value)?;
                 let mut out = Vec::new();
+                let mut translated = None;
                 for reference in to {
                     let place = self.place(reference)?;
-                    out.push(self.move_to(place, value.clone()));
+                    let literal = match (self.program.views.get(&place.var), from) {
+                        (Some(view), ast::Expr::Lit(literal))
+                            if view.format == StorageFormat::Text =>
+                        {
+                            storage::repeated_literal(literal, view.width).map(Expr::Str)
+                        }
+                        _ => None,
+                    };
+                    let value = match literal {
+                        Some(value) => value,
+                        None => {
+                            if translated.is_none() {
+                                translated = Some(self.expr(from, Ctx::Value)?);
+                            }
+                            translated.as_ref().unwrap().clone()
+                        }
+                    };
+                    out.push(self.move_to(place, value));
                 }
                 self.tracker.translated(Rule::CobolMove, line);
                 Ok(out)
@@ -2886,13 +3008,29 @@ impl Lower<'_> {
     }
 
     fn move_to(&self, place: Place, value: Expr) -> Stmt {
-        let value = match self.edits.get(&place.var) {
-            Some(routine) if value.ty(&self.program).is_numeric() => {
-                Expr::Call(*routine, vec![value])
+        let value = if self.program.views.contains_key(&place.var) {
+            match (
+                place.ty(&self.program),
+                field_of(&value).and_then(|var| self.pictures.get(&var)),
+            ) {
+                (Type::Str, Some(Pic::Numeric(picture))) if picture.scale == 0 => Expr::Builtin(
+                    Builtin::Picture(Picture {
+                        signed: false,
+                        ..*picture
+                    }),
+                    vec![value],
+                ),
+                _ => self.adapt(value, &place.ty(&self.program)),
             }
-            _ => {
-                let value = self.adapt(value, &place.ty(&self.program));
-                self.fit(place.var, value)
+        } else {
+            match self.edits.get(&place.var) {
+                Some(routine) if value.ty(&self.program).is_numeric() => {
+                    Expr::Call(*routine, vec![value])
+                }
+                _ => {
+                    let value = self.adapt(value, &place.ty(&self.program));
+                    self.fit(place.var, value)
+                }
             }
         };
         Stmt::Assign {
@@ -2969,7 +3107,14 @@ impl Lower<'_> {
             return value;
         };
         match value {
-            Expr::Str(text) => Expr::Str(fit_text(&text, width)),
+            Expr::Str(text) => {
+                let text = if self.program.views.contains_key(&var) {
+                    shared_text(&text)
+                } else {
+                    text
+                };
+                Expr::Str(fit_text(&text, width))
+            }
             other if other.ty(&self.program) == Type::Str => {
                 Expr::Builtin(Builtin::Pad(width), vec![other])
             }
@@ -2981,6 +3126,14 @@ impl Lower<'_> {
         let Some(var) = field_of(&value) else {
             return value;
         };
+        if self
+            .program
+            .views
+            .get(&var)
+            .is_some_and(|view| view.picture.is_some())
+        {
+            return Expr::Builtin(Builtin::StorageDisplay, vec![value]);
+        }
         match self.pictures.get(&var).copied() {
             Some(Pic::Numeric(picture)) if value.ty(&self.program).is_numeric() => {
                 Expr::Builtin(Builtin::Picture(picture), vec![value])
@@ -3288,6 +3441,11 @@ impl Lower<'_> {
             ast::Expr::Lit(literal) => match literal {
                 Literal::Num(text) => Ok(number(text)),
                 Literal::Str(text) => Ok(Expr::Str(text.clone())),
+                Literal::Hex(text) => Ok(Expr::Str(if self.program.storage.is_empty() {
+                    text.clone()
+                } else {
+                    storage::byte_text(&storage::hex_bytes(text))
+                })),
                 Literal::Fig(Fig::Zero) => Ok(Expr::Int(0)),
                 Literal::Fig(Fig::Space) => Ok(Expr::Str(if ctx == Ctx::Display {
                     " ".into()
@@ -3298,7 +3456,7 @@ impl Lower<'_> {
                     Code::CobolUnknown,
                     format!("La constante figurativa {fig:?} no tiene equivalente"),
                 ),
-                Literal::All(text) => skip(
+                Literal::All(text) | Literal::AllHex(text) => skip(
                     Code::CobolUnknown,
                     format!("ALL \"{text}\" no tiene equivalente directo"),
                 ),
@@ -3342,7 +3500,10 @@ impl Lower<'_> {
                         }
                     }
                     ClassTest::Numeric => {
-                        if ty.is_numeric() {
+                        if field_of(&value).is_some_and(|var| self.program.views.contains_key(&var))
+                        {
+                            Expr::Builtin(Builtin::StorageNumeric, vec![value])
+                        } else if ty.is_numeric() {
                             Expr::Bool(true)
                         } else {
                             Expr::Builtin(Builtin::IsNumeric, vec![value])
@@ -3494,6 +3655,7 @@ impl Lower<'_> {
         let var_ty = place.ty(&self.program);
         if !test_after
             && place.index.is_none()
+            && !self.program.views.contains_key(&place.var)
             && var_ty.is_integral()
             && let Expr::Int(step) = by
             && step != 0
@@ -3765,14 +3927,11 @@ impl Lower<'_> {
     }
 
     fn initialize(&mut self, reference: &ast::Ref) -> R<Vec<Stmt>> {
-        let names: Vec<String> = match self.syms.get(&reference.name) {
-            Some(Sym::Group) => self
-                .groups
-                .get(&reference.name)
-                .cloned()
-                .unwrap_or_default(),
-            _ => vec![reference.name.clone()],
-        };
+        let names = self
+            .groups
+            .get(&reference.name)
+            .cloned()
+            .unwrap_or_else(|| vec![reference.name.clone()]);
         let mut out = Vec::new();
         for name in names {
             let (var, array) = self.field(&name)?;
