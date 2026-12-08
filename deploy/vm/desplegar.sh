@@ -49,7 +49,7 @@ docker save "migrador-api:${VERSION}" "migrador-worker:${VERSION}" "migrador-fro
   migrador-api:latest migrador-worker:latest migrador-front:latest \
   | gzip -1 | ssh "$DESTINO" 'gunzip | docker load'
 
-ssh "$DESTINO" "mkdir -p ${REMOTO}/secrets ${REMOTO}/grafana && chmod 700 ${REMOTO}/secrets && touch ${REMOTO}/secrets/users_database.yml"
+ssh "$DESTINO" "mkdir -p ${REMOTO}/secrets ${REMOTO}/grafana ${REMOTO}/presentacion && chmod 700 ${REMOTO}/secrets && touch ${REMOTO}/secrets/users_database.yml"
 rsync -az --exclude 'secrets/credenciales.txt' \
   docker-compose.yml docker-compose.heatwave.yml Caddyfile prometheus.yml .env authelia grafana secrets "${DESTINO}:${REMOTO}/"
 rsync -az "${ROOT}/observability/local/grafana/dashboards" "${DESTINO}:${REMOTO}/grafana/"
