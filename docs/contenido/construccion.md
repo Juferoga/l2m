@@ -206,7 +206,7 @@ Una mejora quedó fuera de un paso concreto: con `PROJECT_FILE_CONCURRENCY=4`, u
 Las gráficas leen [`progreso.json`](progreso/progreso.json), el mismo archivo del que salen las cifras de arriba. Pasa el cursor o el foco sobre cada punto para ver el detalle.
 
 <div class="l2m-progreso" data-src="../progreso/progreso.json">
-<p>Las gráficas necesitan JavaScript. Sin él, los datos completos están en <a href="https://docs.l2m.juferoga.pro/progreso/progreso.json">progreso.json</a>: la equivalencia de archivos pasó de 15/44 a 120/120, las pruebas de 107 a 1185 y el corpus COBOL de 48,8 % a 78,4 % de archivos ok.</p>
+<p>Las gráficas necesitan JavaScript. Sin él, los datos completos están en <a href="https://docs.l2m.juferoga.pro/progreso/progreso.json">progreso.json</a>: la equivalencia de archivos pasó de 15/44 a 120/120, las pruebas de 107 a 1185 y el corpus COBOL de 48,8 % a 82,0 % de archivos ok.</p>
 </div>
 
 ## Decisiones
