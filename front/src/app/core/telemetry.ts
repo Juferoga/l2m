@@ -14,6 +14,7 @@ export interface TelemetryEvent {
 
 export const TELEMETRY_BATCH_SIZE = 100;
 export const TELEMETRY_FLUSH_MS = 5000;
+export const TELEMETRY_MAX_PENDING = 500;
 export const TELEMETRY_MAX_VALUE = 600_000;
 export const ERRORS_PER_TYPE = 5;
 export const INP_MIN_DURATION_MS = 16;
@@ -109,6 +110,7 @@ export class Telemetry {
   private readonly errors = new Map<ErrorType, number>();
   private readonly interactions = new Map<number, number>();
   private page = 'migrar';
+  private session: boolean | null = null;
   private started = false;
   private finalized = false;
   private navigation = 0;
@@ -150,19 +152,24 @@ export class Telemetry {
     });
   }
 
+  authorize(signedIn: boolean): void {
+    this.session = signedIn;
+    if (!signedIn) this.buffer.length = 0;
+  }
+
   track(name: TelemetryName): void {
-    this.buffer.push({ type: 'event', name, page: this.page });
+    this.push({ type: 'event', name, page: this.page });
   }
 
   api(route: string, ms: number): void {
     if (route.includes(API.telemetry)) return;
-    this.buffer.push({ type: 'api', route, value: Math.round(ms) });
+    this.push({ type: 'api', route, value: Math.round(ms) });
   }
 
   vital(name: VitalName, value: number, page?: string): void {
     if (!Number.isFinite(value) || value < 0 || value > TELEMETRY_MAX_VALUE) return;
     const rounded = Math.round(value * 1000) / 1000;
-    this.buffer.push(page ? { type: 'vital', name, page, value: rounded } : { type: 'vital', name, value: rounded });
+    this.push(page ? { type: 'vital', name, page, value: rounded } : { type: 'vital', name, value: rounded });
   }
 
   stopwatch(flow: Flow): (status: JobStatus) => void {
@@ -184,12 +191,17 @@ export class Telemetry {
   }
 
   flush(useBeacon = false): void {
-    if (this.buffer.length === 0) return;
+    if (this.buffer.length === 0 || this.session !== true) return;
     if (!useBeacon) {
       keepalivePost(API.telemetry, this.batch());
       return;
     }
     while (this.buffer.length) beacon(API.telemetry, this.batch());
+  }
+
+  private push(event: TelemetryEvent): void {
+    if (this.session === false || this.buffer.length >= TELEMETRY_MAX_PENDING) return;
+    this.buffer.push(event);
   }
 
   private batch(): string {

@@ -71,7 +71,7 @@ El montaje de `/var/lib/docker/containers` sigue: lo necesitan Caddy, MySQL, Val
 | Trazas | SDK OTel de Quarkus y del worker | Tempo | `service.name`, `deployment.environment` | Seguir una migración del `POST` al worker por `traceparent` |
 | Logs | stdout de `l2m-api`, `l2m-worker`, `l2m-mysql`, `l2m-valkey`, `l2m-front` | Loki | `service_name`, `deployment_environment`; metadata `level`, `trace_id`, `job_id` | Errores y auditoría sin entrar a la máquina, y salto a la traza |
 
-El front no habla con Grafana Cloud. Manda sus eventos a `POST /api/telemetry` y el API los convierte en métricas de cardinalidad acotada (listas cerradas, máximo 512 combinaciones). El navegador no necesita token y no salen URLs ni IPs.
+El front no habla con Grafana Cloud. Manda sus eventos a `POST /api/telemetry` y el API los convierte en métricas de cardinalidad acotada (listas cerradas, máximo 512 combinaciones). El navegador no necesita token y no salen URLs ni IPs. Solo envía con la sesión confirmada por `/api/me`: el endpoint está detrás de `forward_auth`, así que en las páginas públicas (inicio, ingreso y privacidad) el front descarta lo medido en vez de recibir un 401. Mientras la sesión no se conoce guarda hasta 500 eventos. Esas páginas las cuenta GoatCounter.
 
 `migrador_survey_responses_total{survey,outcome}` cuenta las ofertas de la [encuesta CES](contrato.md#encuesta-ces) que el API registra, con `outcome` `answered` o `dismissed`: dos series por encuesta. El puntaje, el contexto y los comentarios se quedan en MySQL y no salen a Grafana Cloud; se leen agregados en `GET /api/surveys/ces/summary`.
 

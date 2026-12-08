@@ -26,9 +26,12 @@
         {
           "id": "DELPHI-ASSIGN",
           "title": ":= / Inc / Dec a asignación",
-          "count": 3,
+          "count": 6,
           "lines": [
             21,
+            26,
+            31,
+            36,
             41,
             48
           ]
@@ -44,72 +47,36 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 6,
+          "count": 13,
           "lines": [
             5,
             12,
+            13,
+            14,
+            15,
             16,
             19,
+            24,
+            29,
+            34,
             39,
+            49,
             51
           ]
         }
       ],
-      "warnings": [
-        {
-          "line": 13,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "Sumar: la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 14,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "Sumar: la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 15,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "Nuevo: los métodos de clase no se traducen"
-        },
-        {
-          "line": 24,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 29,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 34,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "los métodos de clase no se traducen"
-        },
-        {
-          "line": 49,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        }
-      ],
-      "summary": "9 de 16 sentencias traducidas, 5 reglas, 7 advertencias"
+      "warnings": [],
+      "summary": "13 de 13 sentencias traducidas, 5 reglas, 0 advertencias"
     },
     "metrics": {
-      "coverage": 0.5625,
+      "coverage": 1.0,
       "blocking": 0,
       "linesIn": 52,
-      "linesOut": 43,
-      "statements": 16,
-      "statementsTranslated": 9,
+      "linesOut": 51,
+      "statements": 13,
+      "statementsTranslated": 13,
       "rulesApplied": 5,
-      "warnings": 7
+      "warnings": 0
     }
   },
   "node": {
@@ -139,9 +106,12 @@
         {
           "id": "DELPHI-ASSIGN",
           "title": ":= / Inc / Dec a asignación",
-          "count": 3,
+          "count": 6,
           "lines": [
             21,
+            26,
+            31,
+            36,
             41,
             48
           ]
@@ -157,72 +127,36 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 6,
+          "count": 13,
           "lines": [
             5,
             12,
+            13,
+            14,
+            15,
             16,
             19,
+            24,
+            29,
+            34,
             39,
+            49,
             51
           ]
         }
       ],
-      "warnings": [
-        {
-          "line": 13,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "Sumar: la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 14,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "Sumar: la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 15,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "Nuevo: los métodos de clase no se traducen"
-        },
-        {
-          "line": 24,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 29,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 34,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "los métodos de clase no se traducen"
-        },
-        {
-          "line": 49,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        }
-      ],
-      "summary": "9 de 16 sentencias traducidas, 5 reglas, 7 advertencias"
+      "warnings": [],
+      "summary": "13 de 13 sentencias traducidas, 5 reglas, 0 advertencias"
     },
     "metrics": {
-      "coverage": 0.5625,
+      "coverage": 1.0,
       "blocking": 0,
       "linesIn": 52,
-      "linesOut": 41,
-      "statements": 16,
-      "statementsTranslated": 9,
+      "linesOut": 49,
+      "statements": 13,
+      "statementsTranslated": 13,
       "rulesApplied": 5,
-      "warnings": 7
+      "warnings": 0
     }
   },
   "python": {
@@ -252,9 +186,12 @@
         {
           "id": "DELPHI-ASSIGN",
           "title": ":= / Inc / Dec a asignación",
-          "count": 3,
+          "count": 6,
           "lines": [
             21,
+            26,
+            31,
+            36,
             41,
             48
           ]
@@ -270,72 +207,36 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 6,
+          "count": 13,
           "lines": [
             5,
             12,
+            13,
+            14,
+            15,
             16,
             19,
+            24,
+            29,
+            34,
             39,
+            49,
             51
           ]
         }
       ],
-      "warnings": [
-        {
-          "line": 13,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "Sumar: la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 14,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "Sumar: la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 15,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "Nuevo: los métodos de clase no se traducen"
-        },
-        {
-          "line": 24,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 29,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 34,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "los métodos de clase no se traducen"
-        },
-        {
-          "line": 49,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        }
-      ],
-      "summary": "9 de 16 sentencias traducidas, 5 reglas, 7 advertencias"
+      "warnings": [],
+      "summary": "13 de 13 sentencias traducidas, 5 reglas, 0 advertencias"
     },
     "metrics": {
-      "coverage": 0.5625,
+      "coverage": 1.0,
       "blocking": 0,
       "linesIn": 52,
-      "linesOut": 41,
-      "statements": 16,
-      "statementsTranslated": 9,
+      "linesOut": 47,
+      "statements": 13,
+      "statementsTranslated": 13,
       "rulesApplied": 5,
-      "warnings": 7
+      "warnings": 0
     }
   },
   "go": {
@@ -365,9 +266,12 @@
         {
           "id": "DELPHI-ASSIGN",
           "title": ":= / Inc / Dec a asignación",
-          "count": 3,
+          "count": 6,
           "lines": [
             21,
+            26,
+            31,
+            36,
             41,
             48
           ]
@@ -383,72 +287,36 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 6,
+          "count": 13,
           "lines": [
             5,
             12,
+            13,
+            14,
+            15,
             16,
             19,
+            24,
+            29,
+            34,
             39,
+            49,
             51
           ]
         }
       ],
-      "warnings": [
-        {
-          "line": 13,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "Sumar: la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 14,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "Sumar: la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 15,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "Nuevo: los métodos de clase no se traducen"
-        },
-        {
-          "line": 24,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 29,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 34,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "los métodos de clase no se traducen"
-        },
-        {
-          "line": 49,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        }
-      ],
-      "summary": "9 de 16 sentencias traducidas, 5 reglas, 7 advertencias"
+      "warnings": [],
+      "summary": "13 de 13 sentencias traducidas, 5 reglas, 0 advertencias"
     },
     "metrics": {
-      "coverage": 0.5625,
+      "coverage": 1.0,
       "blocking": 0,
       "linesIn": 52,
-      "linesOut": 46,
-      "statements": 16,
-      "statementsTranslated": 9,
+      "linesOut": 54,
+      "statements": 13,
+      "statementsTranslated": 13,
       "rulesApplied": 5,
-      "warnings": 7
+      "warnings": 0
     }
   },
   "rust": {
@@ -478,9 +346,12 @@
         {
           "id": "DELPHI-ASSIGN",
           "title": ":= / Inc / Dec a asignación",
-          "count": 3,
+          "count": 6,
           "lines": [
             21,
+            26,
+            31,
+            36,
             41,
             48
           ]
@@ -496,72 +367,36 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 6,
+          "count": 13,
           "lines": [
             5,
             12,
+            13,
+            14,
+            15,
             16,
             19,
+            24,
+            29,
+            34,
             39,
+            49,
             51
           ]
         }
       ],
-      "warnings": [
-        {
-          "line": 13,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "Sumar: la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 14,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "Sumar: la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 15,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "Nuevo: los métodos de clase no se traducen"
-        },
-        {
-          "line": 24,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 29,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        },
-        {
-          "line": 34,
-          "code": "DELPHI-CLASS",
-          "severity": "warning",
-          "message": "los métodos de clase no se traducen"
-        },
-        {
-          "line": 49,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "la sobrecarga de métodos no se traduce"
-        }
-      ],
-      "summary": "9 de 16 sentencias traducidas, 5 reglas, 7 advertencias"
+      "warnings": [],
+      "summary": "13 de 13 sentencias traducidas, 5 reglas, 0 advertencias"
     },
     "metrics": {
-      "coverage": 0.5625,
+      "coverage": 1.0,
       "blocking": 0,
       "linesIn": 52,
-      "linesOut": 68,
-      "statements": 16,
-      "statementsTranslated": 9,
+      "linesOut": 77,
+      "statements": 13,
+      "statementsTranslated": 13,
       "rulesApplied": 5,
-      "warnings": 7
+      "warnings": 0
     }
   }
 }

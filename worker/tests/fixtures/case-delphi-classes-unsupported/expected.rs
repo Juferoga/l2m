@@ -1,9 +1,5 @@
 #![allow(dead_code)]
 
-// TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N : Integer);
-// TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N, M : Integer);
-// TODO(legacy2modern): DELPHI-CLASS class function TContador.Nuevo : TContador;
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -40,6 +36,15 @@ impl Contador {
         this.borrow_mut().valor = inicial;
     }
 
+    fn contador_sumar(this: &Rc<RefCell<Contador>>, n: i64) {
+        this.borrow_mut().valor += n;
+    }
+
+    fn contador_sumar2(this: &Rc<RefCell<Contador>>, n: i64, m: i64) {
+        let value = this.borrow().valor + n + m;
+        this.borrow_mut().valor = value;
+    }
+
     fn contador_valor2(this: &Rc<RefCell<Contador>>) -> i64 {
         this.borrow().valor
     }
@@ -58,8 +63,12 @@ impl FueraDeAlcance {
 
     fn run(&mut self) {
         self.c = Contador::new_contador_create(10);
-        // TODO(legacy2modern): DELPHI-UNKNOWN C.Sumar(5)
+        Contador::contador_sumar(self.c.as_ref().expect("objeto nil"), 5);
         println!("{}", Contador::contador_valor2(self.c.as_ref().expect("objeto nil")));
+    }
+
+    fn contador_nuevo() -> Option<Rc<RefCell<Contador>>> {
+        Contador::new_contador_create(0)
     }
 }
 
