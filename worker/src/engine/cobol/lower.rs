@@ -1666,6 +1666,10 @@ impl Lower<'_> {
                         format!("EXEC SQL en DATA DIVISION no se traduce: {reason}"),
                     ),
                 },
+                IssueKind::Screen => (
+                    Code::CobolScreen,
+                    "SCREEN SECTION requiere migrar la interfaz de terminal".to_string(),
+                ),
                 IssueKind::Declaratives => {
                     (Code::CobolUnknown, "DECLARATIVES no se traduce".to_string())
                 }
@@ -2476,6 +2480,10 @@ impl Lower<'_> {
                 self.tracker.translated(Rule::CobolDisplay, line);
                 Ok(vec![Stmt::Log(parts)])
             }
+            StmtKind::DisplayScreen => skip(
+                Code::CobolScreen,
+                "DISPLAY de pantalla requiere migrar la interfaz de terminal",
+            ),
             StmtKind::If {
                 cond,
                 then_body,

@@ -183,6 +183,32 @@ fn is_reserved(word: &str) -> bool {
     is_verb(word) || KEYWORDS.contains(&word) || is_terminator(word) || figurative(word).is_some()
 }
 
+fn is_screen_clause(word: &str) -> bool {
+    matches!(
+        word,
+        "LINE"
+            | "COLUMN"
+            | "COL"
+            | "POSITION"
+            | "POS"
+            | "BACKGROUND-COLOR"
+            | "BACKGROUND-COLOUR"
+            | "FOREGROUND-COLOR"
+            | "FOREGROUND-COLOUR"
+            | "BELL"
+            | "BEEP"
+            | "BLANK"
+            | "BLINK"
+            | "ERASE"
+            | "HIGHLIGHT"
+            | "LOWLIGHT"
+            | "OVERLINE"
+            | "REVERSE-VIDEO"
+            | "SCROLL"
+            | "UNDERLINE"
+    )
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
     Start,
@@ -321,6 +347,7 @@ pub struct Parser<'a> {
     conditions: HashSet<String>,
     arrays: HashSet<String>,
     data_names: HashSet<String>,
+    screen_names: HashSet<String>,
     paragraphs: HashSet<String>,
     last_rel: Option<(Expr, RelOp, bool)>,
 }
@@ -334,6 +361,7 @@ pub fn parse(tokens: &[Token], budget: &Budget) -> Result<Program, EngineError> 
         conditions: HashSet::new(),
         arrays: HashSet::new(),
         data_names: HashSet::new(),
+        screen_names: HashSet::new(),
         paragraphs: HashSet::new(),
         last_rel: None,
     };
@@ -494,7 +522,7 @@ impl<'a> Parser<'a> {
                             && self.peek_at(1).is_some_and(|next| next.kind == Kind::Word))
                             || (matches!(
                                 token.text.as_str(),
-                                "WORKING-STORAGE" | "LOCAL-STORAGE" | "LINKAGE" | "FILE"
+                                "WORKING-STORAGE" | "LOCAL-STORAGE" | "LINKAGE" | "FILE" | "SCREEN"
                             ) && self.peek_at(1).is_some_and(|next| next.is_word("SECTION")))
                     });
                     if data_start {
@@ -630,6 +658,14 @@ impl<'a> Parser<'a> {
                 if self.at_kind(Kind::Period) {
                     self.pos += 1;
                 }
+                if token.is_word("SCREEN") {
+                    program.issues.push(Issue {
+                        kind: IssueKind::Screen,
+                        line: token.line,
+                        text: self.text(start),
+                    });
+                    self.screen_section()?;
+                }
             }
             Kind::Word
                 if token.text == "FD"
@@ -686,6 +722,34 @@ impl<'a> Parser<'a> {
             }
         }
         Ok(false)
+    }
+
+    fn screen_section(&mut self) -> Res<()> {
+        let start = self.pos;
+        while let Some(token) = self.peek() {
+            self.budget.tick()?;
+            if self.division().is_some()
+                || (token.kind == Kind::Word
+                    && self.peek_at(1).is_some_and(|next| next.is_word("SECTION")))
+            {
+                break;
+            }
+            if self.pos == start || self.toks[self.pos - 1].kind == Kind::Period {
+                if token.kind == Kind::Word && is_verb(&token.text) && !token.is_word("COPY") {
+                    break;
+                }
+                if token.kind == Kind::Num
+                    && let Some(name) = self.peek_at(1)
+                    && self.is_identifier(name)
+                    && !is_screen_clause(&name.text)
+                    && !matches!(name.text.as_str(), "FILLER" | "PIC" | "PICTURE" | "VALUE")
+                {
+                    self.screen_names.insert(name.text.clone());
+                }
+            }
+            self.pos += 1;
+        }
+        Ok(())
     }
 
     fn item(&mut self, program: &mut Program, section: Section) -> Res<()> {
@@ -1509,18 +1573,84 @@ impl<'a> Parser<'a> {
     fn display(&mut self) -> Res<StmtKind> {
         self.pos += 1;
         let mut items = Vec::new();
-        while self.operand_start() {
+        while self.operand_start() && !self.at_display_screen() {
             self.budget.tick()?;
             items.push(self.primary()?);
         }
+        if self.at_display_screen() {
+            return self.display_screen();
+        }
         if self.eat_word("UPON") {
+            if self.at_word("CRT") {
+                return self.display_screen();
+            }
             self.pos += 1;
         }
         self.eat_word("WITH");
         if self.eat_word("NO") {
             self.eat_word("ADVANCING");
         }
+        if self.at_display_screen() {
+            return self.display_screen();
+        }
+        self.eat_word("END-DISPLAY");
         Ok(StmtKind::Display(items))
+    }
+
+    fn at_display_screen(&self) -> bool {
+        self.at_display_position()
+            || self.peek().is_some_and(|token| {
+                token.kind == Kind::Word
+                    && !self.data_names.contains(&token.text)
+                    && (is_screen_clause(&token.text) || self.screen_names.contains(&token.text))
+            })
+    }
+
+    fn at_display_position(&self) -> bool {
+        self.at_word("AT") && !self.peek_at(1).is_some_and(|token| token.is_word("END"))
+    }
+
+    fn display_screen(&mut self) -> Res<StmtKind> {
+        while let Some(token) = self.peek() {
+            match token.kind {
+                Kind::Period | Kind::Exec | Kind::Bad => break,
+                Kind::Word
+                    if token.is_word("END")
+                        && self.peek_at(1).is_some_and(|next| next.is_word("OF")) => {}
+                Kind::Word
+                    if is_verb(&token.text)
+                        || is_terminator(&token.text)
+                        || matches!(
+                            token.text.as_str(),
+                            "NOT" | "ON" | "EXCEPTION" | "INVALID"
+                        )
+                        || (token.is_word("AT") && !self.at_display_position()) =>
+                {
+                    break;
+                }
+                _ => {}
+            }
+            self.budget.tick()?;
+            self.pos += 1;
+        }
+        loop {
+            let negated = usize::from(self.at_word("NOT"));
+            let on = usize::from(
+                self.peek_at(negated)
+                    .is_some_and(|token| token.is_word("ON")),
+            );
+            let offset = negated + on;
+            if !self
+                .peek_at(offset)
+                .is_some_and(|token| token.is_word("EXCEPTION"))
+            {
+                break;
+            }
+            self.pos += offset + 1;
+            self.block()?;
+        }
+        self.eat_word("END-DISPLAY");
+        Ok(StmtKind::DisplayScreen)
     }
 
     fn targets(&mut self) -> Res<Vec<Target>> {
@@ -2250,10 +2380,9 @@ impl<'a> Parser<'a> {
 
     fn abbreviated(&mut self) -> Res<Expr> {
         if let Some((subject, _, _)) = self.last_rel.clone() {
-            let negated = self.at_word("NOT") && self.peek_at(1).is_some_and(relop_token);
-            if negated {
-                self.pos += 1;
-            }
+            let start = self.pos;
+            self.eat_word("IS");
+            let negated = self.eat_word("NOT");
             if self.peek().is_some_and(relop_token) {
                 let op = self.relop()?;
                 let right = self.arith()?;
@@ -2265,6 +2394,7 @@ impl<'a> Parser<'a> {
                     rel
                 });
             }
+            self.pos = start;
         }
         let expr = self.not_expr()?;
         if !self.is_boolean(&expr)
@@ -2716,6 +2846,27 @@ mod tests {
         };
         assert!(matches!(left.as_ref(), Expr::And(..)));
         assert!(matches!(right.as_ref(), Expr::Rel(RelOp::Eq, ..)));
+    }
+
+    #[test]
+    fn abbreviated_relation_accepts_is_after_and() {
+        let parsed = program(
+            "IF A(1:1) IS EQUAL TO B(1:1) AND IS EQUAL TO 1 DISPLAY 'OK' END-DISPLAY END-IF",
+        )
+        .expect("parse");
+        let StmtKind::If { cond, .. } = &parsed.leading[0].kind else {
+            panic!("expected IF");
+        };
+        let Expr::And(left, right) = cond else {
+            panic!("expected AND, got {cond:?}");
+        };
+        let (Expr::Rel(RelOp::Eq, subject, _), Expr::Rel(RelOp::Eq, repeated, value)) =
+            (left.as_ref(), right.as_ref())
+        else {
+            panic!("expected two equalities, got {cond:?}");
+        };
+        assert_eq!(repeated, subject);
+        assert_eq!(value.as_ref(), &Expr::Lit(Literal::Num("1".into())));
     }
 
     #[test]

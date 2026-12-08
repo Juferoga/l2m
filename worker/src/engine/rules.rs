@@ -285,6 +285,7 @@ pub enum Code {
     DelphiUnitMissing,
     CobolSqlPartial,
     CobolCallDynamic,
+    CobolScreen,
 }
 
 pub struct CodeInfo {
@@ -358,6 +359,13 @@ pub const CODES: &[CodeInfo] = &[
         source: Cobol,
         severity: Severity::Warning,
         message: "Sentencia COBOL no soportada; se dejó como comentario TODO",
+    },
+    CodeInfo {
+        code: Code::CobolScreen,
+        id: "COBOL-SCREEN",
+        source: Cobol,
+        severity: Severity::Blocking,
+        message: "La interfaz de terminal de COBOL requiere migración manual",
     },
     CodeInfo {
         code: Code::DelphiPointer,
