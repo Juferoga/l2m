@@ -63,6 +63,19 @@ const P_ADD: u8 = 11;
 const P_MUL: u8 = 12;
 const P_UNARY: u8 = 14;
 
+const READ_LINE: &str = r#"private static String acceptLine() {
+    var bytes = new java.io.ByteArrayOutputStream();
+    try {
+        for (int ch; (ch = System.in.read()) != -1 && ch != '\n'; ) {
+            bytes.write(ch);
+        }
+    } catch (java.io.IOException error) {
+        throw new java.io.UncheckedIOException(error);
+    }
+    String line = bytes.toString(java.nio.charset.StandardCharsets.UTF_8);
+    return line.endsWith("\r") ? line.substring(0, line.length() - 1) : line;
+}"#;
+
 const NUMVAL: &str = "private static BigDecimal numval(String text) {
     int end = text.length();
     while (end > 0 && (text.charAt(end - 1) == ' ' || text.charAt(end - 1) == '\\0')) {
@@ -191,6 +204,7 @@ private static boolean isDigit(char ch) {
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Helper {
+    ReadLine,
     FitPicture,
     FitInt,
     FormatFloat,
@@ -291,6 +305,7 @@ impl Java<'_> {
         for helper in helpers {
             self.w.blank();
             match helper {
+                Helper::ReadLine => self.w.source(READ_LINE),
                 Helper::Sql => {
                     for import in [
                         "java.math.BigDecimal",
@@ -1440,6 +1455,10 @@ impl Java<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if builtin == Builtin::ReadLine {
+            self.helpers.insert(Helper::ReadLine);
+            return call("acceptLine", vec![]);
+        }
         if builtin == Builtin::CurrentDate {
             self.imports.insert("java.time.ZonedDateTime");
             self.imports.insert("java.time.format.DateTimeFormatter");
@@ -1453,7 +1472,7 @@ impl Java<'_> {
             return atom("null");
         };
         match builtin {
-            Builtin::CurrentDate => atom("null"),
+            Builtin::CurrentDate | Builtin::ReadLine => atom("null"),
             Builtin::Max | Builtin::Min => self.extreme(builtin, args),
             Builtin::TrimStart => method(self.expr(first), "stripLeading", vec![]),
             Builtin::TrimEnd => method(self.expr(first), "stripTrailing", vec![]),

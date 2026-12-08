@@ -39,14 +39,14 @@ const PROGRAM: &str = r#"       IDENTIFICATION DIVISION.
        PRINCIPAL.
            PERFORM VALIDAR
            PERFORM UNTIL WS-FIN = "S"
-               ACCEPT WS-FIN
+               ACCEPT WS-FIN FROM DATE
                DISPLAY WS-A
            END-PERFORM
            PERFORM UNTIL WS-I > 3
-               ACCEPT WS-OTRO
+               ACCEPT WS-OTRO FROM DATE
                ADD 1 TO WS-I
            END-PERFORM
-           ACCEPT WS-OTRO
+           ACCEPT WS-OTRO FROM DATE
            STOP RUN.
        VALIDAR.
            IF FUNCTION RANDOM(WS-A) > 1
@@ -127,38 +127,38 @@ const LOOPS: &str = r#"       IDENTIFICATION DIVISION.
        PRINCIPAL.
            PERFORM LEER UNTIL FIN-DATOS
            PERFORM UNTIL WS-A > 5
-               ACCEPT WS-OTRO
+               ACCEPT WS-OTRO FROM DATE
                IF WS-OTRO = "X"
                    STOP RUN
                END-IF
            END-PERFORM
            PERFORM UNTIL WS-B > 5
-               ACCEPT WS-OTRO
+               ACCEPT WS-OTRO FROM DATE
                IF WS-OTRO = "X"
                    EXIT PERFORM
                END-IF
            END-PERFORM
            PERFORM UNTIL WS-C > 5
-               ACCEPT WS-OTRO
+               ACCEPT WS-OTRO FROM DATE
                DISPLAY WS-C
            END-PERFORM
            PERFORM UNTIL WS-D > 5
                PERFORM VARYING WS-D FROM 1 BY 1 UNTIL WS-D > 9
                    DISPLAY WS-D
                END-PERFORM
-               ACCEPT WS-OTRO
+               ACCEPT WS-OTRO FROM DATE
            END-PERFORM
            PERFORM UNTIL WS-E > 5
-               ACCEPT WS-OTRO
+               ACCEPT WS-OTRO FROM DATE
                CALL "SUBPROG" USING WS-E
            END-PERFORM
            PERFORM AVANZAR
            STOP RUN.
        LEER.
-           ACCEPT WS-FIN.
+           ACCEPT WS-FIN FROM DATE.
        AVANZAR.
            PERFORM UNTIL WS-F > 5
-               ACCEPT WS-OTRO
+               ACCEPT WS-OTRO FROM DATE
                IF WS-OTRO = "X"
                    EXIT PARAGRAPH
                END-IF

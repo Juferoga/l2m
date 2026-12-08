@@ -13,6 +13,7 @@ use super::{
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Expr, Label, MethodKind, Picture, Place, Program, ProgramKind, Round,
     RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, has_cursor, has_files, has_sql, negate,
+    reads_stdin,
 };
 
 mod archivos;
@@ -45,7 +46,7 @@ const RESERVED: &str = "
     package protected interface private public arguments eval undefined NaN Infinity db
     useDb sqlCursors sqlResult sqlQuery sqlUpdate sqlCommand sqlOpen sqlFetch sqlClose
     sqlFailure sqlScaled sqlInt sqlText logger console process Math Number String Array
-    Object pathToFileURL main nodeFs cobFiles filePath fileStatus fileOpen fileClose fileRead
+    Object Buffer pathToFileURL main nodeFs cobFiles filePath fileStatus fileOpen fileClose fileRead
     fileRecord fileWrite recNum recDigits
 ";
 
@@ -232,6 +233,7 @@ const TEST_NUMVAL: &str = "function testNumval(text) {
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Helper {
+    ReadLine,
     FloorDiv,
     CurrentDate,
     ScaleFloat,
@@ -247,6 +249,18 @@ enum Helper {
     Files,
     Records,
 }
+
+const READ_LINE: &str = r#"function acceptLine() {
+    const byte = Buffer.alloc(1);
+    const bytes = [];
+    while (nodeFs.readSync(0, byte, 0, 1, null) !== 0 && byte[0] !== 10) {
+        bytes.push(byte[0]);
+    }
+    if (bytes.at(-1) === 13) {
+        bytes.pop();
+    }
+    return Buffer.from(bytes).toString("utf8");
+}"#;
 
 struct Node<'a> {
     program: &'a Program,
@@ -299,7 +313,7 @@ pub fn generate(program: &Program, fragment: bool) -> String {
                 ));
             }
         }
-        if has_files(program) {
+        if has_files(program) || reads_stdin(program) {
             generator.w.line("import * as nodeFs from \"node:fs\";");
         }
         if !library {
@@ -338,6 +352,7 @@ impl Node<'_> {
         for helper in helpers {
             self.w.blank();
             self.w.source(match helper {
+                Helper::ReadLine => READ_LINE,
                 Helper::FloorDiv => FLOOR_DIV,
                 Helper::CurrentDate => CURRENT_DATE,
                 Helper::ScaleFloat => SCALE_FLOAT,
@@ -1226,6 +1241,10 @@ impl Node<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if builtin == Builtin::ReadLine {
+            self.helpers.insert(Helper::ReadLine);
+            return call("acceptLine", vec![]);
+        }
         if builtin == Builtin::CurrentDate {
             self.helpers.insert(Helper::CurrentDate);
             return call("currentDate", vec![]);
@@ -1234,7 +1253,7 @@ impl Node<'_> {
             return atom("undefined");
         };
         match builtin {
-            Builtin::CurrentDate => atom("undefined"),
+            Builtin::CurrentDate | Builtin::ReadLine => atom("undefined"),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 let max = builtin == Builtin::Max;

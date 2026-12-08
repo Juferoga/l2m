@@ -1,4 +1,5 @@
 import logging
+import sys
 from decimal import Decimal
 
 logger = logging.getLogger(__name__)
@@ -15,10 +16,10 @@ l2m_largo = 0
 
 
 def main():
-    global ws_value, ws_out, l2m_texto, l2m_posicion, l2m_largo
+    global ws_value, ws_text, ws_out, l2m_texto, l2m_posicion, l2m_largo
     # TODO(legacy2modern): COBOL-OCCURS (linea 14) MOVE 1 TO WS-CELL ( 1 2 )
     ws_value[1] = 7
-    # TODO(legacy2modern): COBOL-UNKNOWN (linea 16) ACCEPT WS-TEXT
+    ws_text = sys.stdin.readline().removesuffix("\n").removesuffix("\r")[:10].ljust(10)
     l2m_texto = ""
     l2m_posicion = ws_text.find(" ") + 1
     if l2m_posicion > 0:

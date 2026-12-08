@@ -2142,6 +2142,12 @@ impl Lower<'_> {
                         );
                     }
                 }
+                StmtKind::Accept(reference) => {
+                    self.hint(hints, order, &reference.name, Hint::Display, line);
+                    for subscript in &reference.subscripts {
+                        self.hint_numeric(hints, order, &[subscript], line);
+                    }
+                }
                 StmtKind::Display(items) => {
                     for item in items {
                         let mut refs = Vec::new();
@@ -2443,24 +2449,23 @@ impl Lower<'_> {
                 let mut out = Vec::new();
                 for reference in to {
                     let place = self.place(reference)?;
-                    let ty = place.ty(&self.program);
-                    let value = match self.edits.get(&place.var) {
-                        Some(routine) if value.ty(&self.program).is_numeric() => {
-                            Expr::Call(*routine, vec![value.clone()])
-                        }
-                        _ => {
-                            let value = self.adapt(value.clone(), &ty);
-                            self.fit(place.var, value)
-                        }
-                    };
-                    out.push(Stmt::Assign {
-                        place,
-                        value,
-                        round: Round::Truncate,
-                    });
+                    out.push(self.move_to(place, value.clone()));
                 }
                 self.tracker.translated(Rule::CobolMove, line);
                 Ok(out)
+            }
+            StmtKind::Accept(reference) => {
+                let place = self.place(reference)?;
+                let value = Expr::Builtin(Builtin::ReadLine, vec![]);
+                let value = if place.ty(&self.program).is_numeric()
+                    || self.edits.contains_key(&place.var)
+                {
+                    Expr::Builtin(Builtin::NumVal, vec![value])
+                } else {
+                    value
+                };
+                self.tracker.translated(Rule::CobolMove, line);
+                Ok(vec![self.move_to(place, value)])
             }
             StmtKind::Display(items) => {
                 let mut parts = Vec::new();
@@ -2869,6 +2874,23 @@ impl Lower<'_> {
                 Code::CobolUnknown,
                 "El destino de la operación debe ser un campo",
             ),
+        }
+    }
+
+    fn move_to(&self, place: Place, value: Expr) -> Stmt {
+        let value = match self.edits.get(&place.var) {
+            Some(routine) if value.ty(&self.program).is_numeric() => {
+                Expr::Call(*routine, vec![value])
+            }
+            _ => {
+                let value = self.adapt(value, &place.ty(&self.program));
+                self.fit(place.var, value)
+            }
+        };
+        Stmt::Assign {
+            place,
+            value,
+            round: Round::Truncate,
         }
     }
 
