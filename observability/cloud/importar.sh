@@ -5,7 +5,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SECRETS="${L2M_SECRETS:-$HOME/.config/l2m/secrets.env}"
 CARPETA="L2M"
 CARPETA_UID="l2m"
-DASHBOARDS=(l2m-expo.json l2m-servicio.json l2m-front.json l2m-logs.json)
+DASHBOARDS=(l2m-expo.json l2m-servicio.json l2m-front.json l2m-logs.json l2m-trafico.json)
 ALERTAS="l2m-alertas.json"
 
 fallar() {
