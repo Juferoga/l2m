@@ -2,7 +2,7 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
-import { MockError, createFromForm, projectMock, downloadProject, getProject, listProjects, resetProjectMock } from './project-mock';
+import { MockError, createFromForm, projectMock, downloadProject, getProject, listProjects, remigrate, resetProjectMock } from './project-mock';
 import { readZip } from './zip';
 
 function form(fields: Record<string, string | File>): FormData {
@@ -62,6 +62,16 @@ describe('project mock', () => {
     expect(fileName).toBe('facturacion-delphi-go.zip');
     const entries = await readZip(await blob.arrayBuffer());
     expect(entries.map((entry) => entry.path)).toContain('main.go');
+  });
+
+  it('remigrates a stored project to another target without the zip', async () => {
+    const created = await createFromForm(form({ sourceLanguage: 'delphi', targetLanguage: 'go', sampleId: 'facturacion-delphi' }));
+    const again = remigrate(created.id, { targetLanguage: 'rust' });
+    expect(again.id).not.toBe(created.id);
+    expect(again.request).toMatchObject({ sourceLanguage: 'delphi', targetLanguage: 'rust', projectName: 'facturacion-delphi', files: created.request.files });
+    expect(() => remigrate(created.id, { targetLanguage: 'go' })).toThrow(MockError);
+    expect(() => remigrate(created.id, { targetLanguage: 'cobol' })).toThrow(MockError);
+    expect(() => remigrate('P20261205-ffffffffffffffff', { targetLanguage: 'rust' })).toThrow(MockError);
   });
 
   it('filters and limits the list', () => {

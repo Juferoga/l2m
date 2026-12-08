@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
+import { Router, provideRouter } from '@angular/router';
+import { PendingZip } from '../../core/pending-zip';
 import { makeJob } from '../../core/testing';
 import { backoffDelay } from '../../core/polling';
 import { Migrate } from './migrate';
@@ -13,7 +15,9 @@ describe('Migrate', () => {
   let element: HTMLElement;
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }],
+    });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Migrate);
     component = fixture.componentInstance;
@@ -102,6 +106,20 @@ describe('Migrate', () => {
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('targetLanguage: no soportado');
   });
 
+  it('clears input, result and errors with one click', async () => {
+    component.code.set('IF A > 0\nEND-IF');
+    component.submit();
+    http.expectOne('/api/migrations').flush(makeJob(), { status: 201, statusText: 'Created' });
+    await fixture.whenStable();
+    expect(component.output()).not.toBe('');
+    element.querySelector<HTMLButtonElement>('button.clear')?.click();
+    await fixture.whenStable();
+    expect(component.code()).toBe('');
+    expect(component.output()).toBe('');
+    expect(component.phase()).toBe('idle');
+    expect(element.querySelector<HTMLButtonElement>('button.clear')?.disabled).toBe(true);
+  });
+
   it('submits with Ctrl+Enter', () => {
     component.code.set('DISPLAY "X".');
     element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
@@ -128,9 +146,92 @@ describe('Migrate', () => {
     component.code.set('A\nB\nC');
     component.job.set(makeJob());
     await fixture.whenStable();
-    const lineButton = [...element.querySelectorAll<HTMLButtonElement>('.rule .line-link')].find((button) => button.textContent?.trim() === '2');
+    const lineButton = [...element.querySelectorAll<HTMLButtonElement>('table.warnings .line-link')].find((button) => button.textContent?.trim() === '3');
     lineButton!.click();
     await fixture.whenStable();
-    expect(element.querySelector('mg-code-editor .cm-flash-line')?.textContent).toBe('B');
+    expect(element.querySelector('mg-code-editor .cm-flash-line')?.textContent).toBe('C');
+  });
+
+  it('keeps Migrar disabled until there is code and places it in the setup strip', async () => {
+    const run = () => element.querySelector<HTMLButtonElement>('.setup button.run')!;
+    expect(element.querySelector('.head button.run')).toBeNull();
+    expect(run().disabled).toBe(true);
+    component.code.set('   \n\t ');
+    await fixture.whenStable();
+    expect(run().disabled).toBe(true);
+    component.code.set('DISPLAY "X".');
+    await fixture.whenStable();
+    expect(run().disabled).toBe(false);
+  });
+
+  it('shows the empty state outside the editor and pastes from the clipboard', async () => {
+    expect(element.querySelector('mg-code-editor')?.textContent).not.toContain('Pega');
+    expect(element.querySelector('.empty-input')?.textContent).toContain('Pega tu programa COBOL o carga un ejemplo.');
+    const readText = vi.fn().mockResolvedValue('DISPLAY "X".');
+    Object.defineProperty(navigator, 'clipboard', { value: { readText }, configurable: true });
+    element.querySelector<HTMLButtonElement>('.empty-action')!.click();
+    await vi.waitFor(() => expect(component.code()).toBe('DISPLAY "X".'));
+    await fixture.whenStable();
+    expect(element.querySelector('.empty-input')).toBeNull();
+    delete (navigator as { clipboard?: unknown }).clipboard;
+  });
+
+  it('downloads the report once there is a result', async () => {
+    const download = () => element.querySelector<HTMLButtonElement>('button.report-download')!;
+    expect(download().disabled).toBe(true);
+    component.code.set('IF A > 0\nEND-IF');
+    component.submit();
+    http.expectOne('/api/migrations').flush(makeJob());
+    await fixture.whenStable();
+    const created = vi.fn((_blob: Blob) => 'blob:report');
+    Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() });
+    download().click();
+    expect(created).toHaveBeenCalledOnce();
+    const text = await created.mock.calls[0][0].text();
+    expect(text).toContain('## Pendientes por revisar (2)');
+    expect(text).toContain('| 3 | COBOL-ALTER | Error | ALTER no soportado |');
+  });
+
+  function fileEvent(type: string, file: File): Event {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', { value: { files: [file], types: ['Files'] } });
+    return event;
+  }
+
+  it('takes a zip dropped on the editor to the project flow instead of pasting it', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    component.source.set('delphi');
+    component.target.set('go');
+    const file = new File(['PK'], 'facturas.zip', { type: 'application/zip' });
+    const editor = element.querySelector('mg-code-editor')!;
+    const reached = vi.fn();
+    editor.addEventListener('drop', reached);
+    const drop = fileEvent('drop', file);
+    editor.dispatchEvent(drop);
+    expect(drop.defaultPrevented).toBe(true);
+    expect(reached).not.toHaveBeenCalled();
+    expect(component.code()).toBe('');
+    expect(navigate).toHaveBeenCalledWith('/migrar/proyecto');
+    expect(TestBed.inject(PendingZip).take()).toEqual({ file, sourceLanguage: 'delphi', targetLanguage: 'go' });
+  });
+
+  it('also catches a zip dropped anywhere on the page, recognized by its type', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const over = fileEvent('dragover', new File(['PK'], 'x.zip'));
+    element.querySelector('.page')!.dispatchEvent(over);
+    expect(over.defaultPrevented).toBe(true);
+    const file = new File(['PK'], 'SIN-EXTENSION', { type: 'application/x-zip-compressed' });
+    element.querySelector('.setup')!.dispatchEvent(fileEvent('drop', file));
+    expect(navigate).toHaveBeenCalledWith('/migrar/proyecto');
+    expect(TestBed.inject(PendingZip).take()?.file).toBe(file);
+  });
+
+  it('leaves other dropped files alone', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const drop = fileEvent('drop', new File(['IF A'], 'VALIDA.cbl', { type: 'text/plain' }));
+    element.querySelector('.setup')!.dispatchEvent(drop);
+    expect(drop.defaultPrevented).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(TestBed.inject(PendingZip).take()).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "FueraDeAlcance.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -103,17 +103,18 @@
     },
     "metrics": {
       "coverage": 0.5625,
-      "warnings": 7,
+      "blocking": 0,
       "linesIn": 52,
       "linesOut": 43,
       "statements": 16,
       "statementsTranslated": 9,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 7
     }
   },
   "node": {
     "fileName": "fuera-de-alcance.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -215,17 +216,18 @@
     },
     "metrics": {
       "coverage": 0.5625,
-      "warnings": 7,
+      "blocking": 0,
       "linesIn": 52,
       "linesOut": 41,
       "statements": 16,
       "statementsTranslated": 9,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 7
     }
   },
   "python": {
     "fileName": "fuera_de_alcance.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -327,17 +329,18 @@
     },
     "metrics": {
       "coverage": 0.5625,
-      "warnings": 7,
+      "blocking": 0,
       "linesIn": 52,
       "linesOut": 41,
       "statements": 16,
       "statementsTranslated": 9,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 7
     }
   },
   "go": {
     "fileName": "fuera_de_alcance.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -439,17 +442,18 @@
     },
     "metrics": {
       "coverage": 0.5625,
-      "warnings": 7,
+      "blocking": 0,
       "linesIn": 52,
       "linesOut": 46,
       "statements": 16,
       "statementsTranslated": 9,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 7
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -551,12 +555,13 @@
     },
     "metrics": {
       "coverage": 0.5625,
-      "warnings": 7,
+      "blocking": 0,
       "linesIn": 52,
       "linesOut": 68,
       "statements": 16,
       "statementsTranslated": 9,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 7
     }
   }
 }

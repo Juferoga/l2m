@@ -1,8 +1,8 @@
 #![allow(dead_code)]
 
 // TODO(legacy2modern): COBOL-REDEFINES (linea 15) 01 WS-BALANCE-TEXT REDEFINES WS-BALANCE PIC X(11).
-// TODO(legacy2modern): COBOL-FILE-IO (linea 9) FD CLIENTES.
 // TODO(legacy2modern): COBOL-COPY (linea 12) COPY PARAMETROS.
+// TODO(legacy2modern): COBOL-FILE-IO (linea 9) FD CLIENTES.
 
 struct CarteraLegado {
     reg_cliente: String,
@@ -47,6 +47,7 @@ impl CarteraLegado {
         }
         if i128::from(self.ws_balance) < 0 {
             // TODO(legacy2modern): COBOL-GOTO (linea 28) GO TO ERROR-EXIT
+            //   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
         }
         self.ws_month_total[(self.ws_index - 1) as usize] = fit_pic(i128::from(self.ws_balance), 9, false);
         println!("SALDO CUENTA {}: {}", fmt_pic(i128::from(self.ws_account_id), 8, 0, false), fmt_pic(i128::from(self.ws_balance), 9, 2, true));

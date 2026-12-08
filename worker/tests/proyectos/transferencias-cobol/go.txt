@@ -17,7 +17,13 @@ Go 1.22 o superior, solo biblioteca estándar.
 go run .
 ```
 
-## Módulos
+## Archivos de datos
+
+Los archivos de datos de texto que venían en el zip (`.csv`, `.txt`, `.dat` y `.json`, como los que un programa abre con `ASSIGN TO`) se copian con su ruta original desde la raíz de este proyecto: ejecútelo desde esa carpeta para que los encuentre. Los binarios, los que pasen de 256 KiB y lo que supere 1 MiB entre todos no se copian.
+
+## Módulos de origen
+
+Esta tabla es el mapa del código de origen, no del generado. Los fuentes originales (programas, copybooks o units) vienen en `legacy/`, con las mismas rutas del zip subido, para compararlos con el código traducido.
 
 | Origen | Tipo | Llama o usa |
 | --- | --- | --- |
@@ -320,9 +326,9 @@ func fmtPic(value *big.Int, digits, scale int, signed bool) string {
 package movto
 
 type Movimiento struct {
-	MovMonto int64
+	MovMonto    int64
 	MovComision int64
-	MovEstado string
+	MovEstado   string
 }
 
 func NewMovimiento() *Movimiento {

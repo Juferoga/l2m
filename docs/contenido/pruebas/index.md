@@ -6,7 +6,7 @@ Esta es la única página con cifras. El resto de la documentación enlaza aquí
 
 | Cifra | Valor | Fuente |
 | --- | --- | --- |
-| Versión del motor | 3.0.8 | `worker/Cargo.toml` |
+| Versión del motor | 3.1.0 | `worker/Cargo.toml` |
 | Reglas de migración | 24 (14 COBOL, 10 Delphi) | `RULES` en `worker/src/engine/rules.rs` |
 | Códigos de warning | 22 | `CODES` en el mismo archivo |
 | Destinos | Java, Node, Python, Go y Rust | `worker/src/engine/emit/` |
@@ -14,7 +14,8 @@ Esta es la única página con cifras. El resto de la documentación enlaza aquí
 | Casos golden | 47 casos por 5 destinos, más 2 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
 | Equivalencia por archivo | 95/95 (19 programas por 5 destinos) | clave `equivalenciaArchivos` |
 | Equivalencia por proyecto | 20/20 (4 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
-| Corpus, archivo suelto | 1305 de 1568 archivos sin error (83,2 %), 0 pánicos, 0 timeouts | clave `corpus` |
+| Corpus, archivo suelto | 1342 de 1568 archivos sin error (85,6 %), 0 pánicos, 0 timeouts | clave `corpus` |
+| Corpus ampliado (14 repos nuevos) | 699 de 1018 archivos sin error (68,7 %), proyectos 15 de 21, 0 pánicos, 0 timeouts | clave `corpus`, campo `reposAmpliados` |
 | Corpus, proyectos | 47 de 52; los otros 5 superan los límites de tamaño | clave `corpus` |
 | Caos | 200 jobs, 0 perdidos, 0 procesados dos veces | clave `robustez` |
 | Carga con caché fría | 278 trabajos/s con 96 usuarios virtuales y concurrencia 16, 0 % de 5xx | clave `carga` |
@@ -27,8 +28,8 @@ Las pruebas se cuentan como casos ejecutados, no como anotaciones: un `@Paramete
 | --- | --- | --- |
 | Unitarias del lexer, parser, nombres y emisores | `worker/src/engine/**` | Cada pieza por separado |
 | Golden | `worker/tests/golden.rs`, `worker/tests/fixtures/`; proyectos en `project_golden.rs` y `worker/tests/proyectos/` | La salida exacta no cambia sin querer; cada regla tiene su caso |
-| Entradas hostiles y tipo fuzz | `worker/tests/robustness.rs`, `hostile.rs` | 3000 entradas basura y samples mutados sin pánico; un `TODO` no puede inyectar código. Las de `hostile.rs` que ejecutan en los cinco destinos son `#[ignore]` y corren en el job `equivalence` de CI |
-| Compilación de lo generado | `worker/tests/compile_check.rs` | Lo generado compila en los cinco destinos. Es `#[ignore]`: corre en el job `equivalence` de CI con `cargo test -- --ignored` |
+| Entradas hostiles y tipo fuzz | `worker/tests/robustness.rs`, `hostile.rs` | 3000 entradas basura y samples mutados sin pánico; un `TODO` no puede inyectar código. Las de `hostile.rs` que ejecutan en los cinco destinos son `#[ignore]` y corren en el job `ignoradas` de CI |
+| Compilación de lo generado | `worker/tests/compile_check.rs` | Lo generado compila en los cinco destinos. Es `#[ignore]`: corre en el job `ignoradas` de CI con `cargo test -- --ignored` |
 | Idempotencia y lease | `worker/tests/idempotency.rs`, con MySQL y Valkey reales | Un mensaje duplicado se ejecuta una vez |
 | API | `api/src/test/` | Validación, límites, roles, outbox, idempotencia, correos, zip hostiles |
 | Front | `front/` (`npm test`) | Interceptores, guardas, errores HTTP, sondeo y páginas |
@@ -53,9 +54,11 @@ Fuente editable: [`pruebas-equivalencia.drawio`](../diagramas/pruebas-equivalenc
 
 ### El runner
 
-`tools/legacy-runner/Dockerfile` construye `legacy2modern/runner:local` en dos etapas. La primera compila el motor con `rust:1.100.1-trixie`; la segunda parte de `debian:trixie-slim` e instala GnuCOBOL 3.2, Free Pascal 3.2, JDK 21, Node, Python, Go y `rustc` desde los paquetes firmados de Debian. Se usa una imagen propia y no imágenes de terceros por tres razones: se confía solo en `debian` y `rust` oficiales, todas las compilaciones comparten locale (`C.UTF-8`) y zona (`UTC`), y las versiones quedan fijadas. La imagen no se publica.
+`tools/legacy-runner/Dockerfile` construye `legacy2modern/runner:local`. Una etapa compila el motor con `rust:1.100.1-trixie`; la final parte de `debian:trixie-slim` e instala GnuCOBOL 3.2, Free Pascal 3.2, JDK 21, Node, Python, Go y `rustc` desde los paquetes firmados de Debian. Se usa una imagen propia y no imágenes de terceros por tres razones: se confía solo en `debian` y `rust` oficiales, todas las compilaciones comparten locale (`C.UTF-8`) y zona (`UTC`), y las versiones quedan fijadas. La imagen no se publica.
 
 La primera etapa compila las dependencias con un proyecto vacío para cachearlas. Después de copiar el código real hace `touch` de los fuentes: `COPY` conserva la fecha del host, Cargo creía que nada había cambiado y dejaba el binario vacío. Una prueba de humo (`migrador-worker version` no vacío) corta la build si pasa de nuevo.
+
+En CI el job `equivalence` construye la imagen con la caché de capas de GitHub Actions (`type=gha`, scope `legacy-runner`) y el job `ignoradas` hace lo mismo con el stage `herramientas` (scope `legacy-runner-ignoradas`). Ahí casi todo el tiempo es bajar capas y compilar el motor: comparar todos los programas en los cinco destinos tarda unos 30 s y el modo proyecto unos 10 s. Por eso los toolchains de la imagen final van en una capa por paquete grande (JDK, `rustc`, Go y el resto), que BuildKit descarga en paralelo, y `ignoradas` solo exporta a la caché el stage `herramientas`, no la capa de `cargo test` que cambia en cada commit. Partir `equivalence` en una matriz por destino no acorta nada: cada pata tendría que bajar la misma imagen.
 
 ### El sandbox
 
@@ -87,7 +90,7 @@ Timeouts de 180 s por compilación y 30 s por ejecución. Como `/work/out` desap
 ```bash
 make equivalence                 # 19 programas por 5 destinos
 make equivalence ONLY=DESAFIO    # un programa
-make equivalence-projects        # cooperativa-cobol, facturacion-delphi, transferencias-cobol y despacho-cobol
+make equivalence-projects        # cooperativa-cobol, facturacion-delphi, transferencias-cobol, despacho-cobol y calculo-cobol
 make -C tools/equivalence shell  # bash dentro del sandbox
 ```
 
@@ -131,7 +134,7 @@ Al guardar, COBOL trunca los dígitos altos (`PIC 9(3)` con 1000 queda en 000). 
 
 ### Código generado hostil
 
-Las marcas `TODO(legacy2modern)` copian texto del original a un comentario. `javac` interpreta `\u000a` incluso en comentarios, así que ese texto se limita a ASCII imprimible y se neutralizan `\` y `*/`. Los literales escapan controles y caracteres bidi. `-(-x)` nunca sale como `--x`. Los nombres que generan los emisores (`fitPic`, `roundDiv`, `big`, `logging`...) están reservados. El modo proyecto tiene presupuesto de tokens expandidos y de tamaño de salida. `worker/tests/hostile.rs` ejecuta fixtures adversarios en los cinco destinos y verifica que no aparezca `PWNED` y que las cinco salidas coincidan. Esas pruebas son `#[ignore]` porque necesitan los cinco toolchains; el job `equivalence` de CI las corre con `cargo test -- --ignored` en el stage `ignoradas` de `tools/legacy-runner/Dockerfile`, con los mismos paquetes de Debian que la imagen del runner.
+Las marcas `TODO(legacy2modern)` copian texto del original a un comentario. `javac` interpreta `\u000a` incluso en comentarios, así que ese texto se limita a ASCII imprimible y se neutralizan `\` y `*/`. Los literales escapan controles y caracteres bidi. `-(-x)` nunca sale como `--x`. Los nombres que generan los emisores (`fitPic`, `roundDiv`, `big`, `logging`...) están reservados. El modo proyecto tiene presupuesto de tokens expandidos y de tamaño de salida. `worker/tests/hostile.rs` ejecuta fixtures adversarios en los cinco destinos y verifica que no aparezca `PWNED` y que las cinco salidas coincidan. Esas pruebas son `#[ignore]` porque necesitan los cinco toolchains; el job `ignoradas` de CI, en paralelo con `equivalence`, las corre con `cargo test -- --ignored` en el stage `ignoradas` de `tools/legacy-runner/Dockerfile`, con los mismos paquetes de Debian que la imagen del runner.
 
 ### Agregar un sample
 

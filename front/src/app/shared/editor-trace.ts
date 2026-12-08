@@ -56,6 +56,7 @@ const markers: Record<TraceTone, TracedLineMarker> = {
   info: new TracedLineMarker('info'),
   warning: new TracedLineMarker('warning'),
   error: new TracedLineMarker('error'),
+  blocking: new TracedLineMarker('blocking'),
 };
 
 const pinnedLine = Decoration.line({ class: 'cm-trace-pinned' });
@@ -79,7 +80,7 @@ export function renderTrace(trace: LineTrace, ruleHref: (id: string) => string, 
   const head = el('div', 'cm-trace-head');
   const parts = [`Línea ${trace.line}`];
   if (trace.rules.length) parts.push(plural(trace.rules.length, 'regla', 'reglas'));
-  if (trace.warnings.length) parts.push(plural(trace.warnings.length, 'advertencia', 'advertencias'));
+  if (trace.warnings.length) parts.push(plural(trace.warnings.length, 'pendiente', 'pendientes'));
   head.append(el('span', 'cm-trace-where', parts.join(' · ')));
   if (close) {
     const button = el('button', 'cm-trace-close', '×');

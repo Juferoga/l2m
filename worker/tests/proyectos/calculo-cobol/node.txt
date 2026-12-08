@@ -1,0 +1,212 @@
+entrada: src/calcular.js
+4 archivos, 32 de 32 sentencias traducidas, 9 reglas, 0 advertencias
+[]
+
+==== README.md ====
+# calculo-cobol
+
+Proyecto generado por Legacy2Modern desde cobol hacia node.
+
+## Requisitos
+
+Node.js 20 o superior, sin dependencias.
+
+## Ejecutar
+
+```bash
+node src/calcular.js
+```
+
+## Archivos de datos
+
+Los archivos de datos de texto que venían en el zip (`.csv`, `.txt`, `.dat` y `.json`, como los que un programa abre con `ASSIGN TO`) se copian con su ruta original desde la raíz de este proyecto: ejecútelo desde esa carpeta para que los encuentre. Los binarios, los que pasen de 256 KiB y lo que supere 1 MiB entre todos no se copian.
+
+## Módulos de origen
+
+Esta tabla es el mapa del código de origen, no del generado. Los fuentes originales (programas, copybooks o units) vienen en `legacy/`, con las mismas rutas del zip subido, para compararlos con el código traducido.
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `CALCULAR.cbl` | programa | CALCULO (copy), DESCUENTO (call), INTERES (call) |
+| `DESCUENTO.cbl` | programa | CALCULO (copy) |
+| `INTERES.cbl` | programa | CALCULO (copy) |
+| `copy/CALCULO.cpy` | copybook | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== package.json ====
+{
+  "name": "calculo-cobol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/calcular.js",
+  "scripts": {
+    "start": "node src/calcular.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
+
+==== src/calcular.js ====
+import * as descuento from "./descuento.js";
+import * as interes from "./interes.js";
+import { Calculo } from "./calculo.js";
+import { pathToFileURL } from "node:url";
+
+const logger = console;
+
+let wsI = 0;
+let wsResEd = "";
+
+let calculo = new Calculo();
+
+function editarWsResEd(valor) {
+  let digitos = "";
+  let result = "";
+  digitos = fmtPic(valor, 7, 0);
+  result = "";
+  if (valor < 0n) {
+    result += "-";
+  } else {
+    result += " ";
+  }
+  if (digitos.slice(0, 1) === "0") {
+    result += " ";
+  } else {
+    result += digitos.slice(0, 1);
+  }
+  if (digitos.slice(0, 1) === "0") {
+    result += " ";
+  } else {
+    result += ",";
+  }
+  if (digitos.slice(0, 2) === "00") {
+    result += " ";
+  } else {
+    result += digitos.slice(1, 2);
+  }
+  if (digitos.slice(0, 3) === "000") {
+    result += " ";
+  } else {
+    result += digitos.slice(2, 3);
+  }
+  if (digitos.slice(0, 4) === "0000") {
+    result += " ";
+  } else {
+    result += digitos.slice(3, 4);
+  }
+  if (digitos.slice(0, 4) === "0000") {
+    result += " ";
+  } else {
+    result += ",";
+  }
+  if (digitos.slice(0, 5) === "00000") {
+    result += " ";
+  } else {
+    result += digitos.slice(4, 5);
+  }
+  if (digitos.slice(0, 6) === "000000") {
+    result += " ";
+  } else {
+    result += digitos.slice(5, 6);
+  }
+  result += digitos.slice(6, 7);
+  return result;
+}
+
+function principal() {
+  logger.info("CALCULO FICTICIO");
+  calculo.calPorcentaje = 12;
+  for (wsI = 1; wsI <= 3; wsI++) {
+    calculo.calBase = wsI * 1500;
+    interes.call(calculo);
+    wsResEd = editarWsResEd(BigInt(calculo.calResultado));
+    logger.info(`INTERES   ${fmtPic(wsI, 1, 0)}${wsResEd}`);
+    descuento.call(calculo);
+    wsResEd = editarWsResEd(BigInt(calculo.calResultado));
+    logger.info(`DESCUENTO ${fmtPic(wsI, 1, 0)}${wsResEd}`);
+  }
+  logger.info("FIN DEL CALCULO");
+}
+
+export function main() {
+  principal();
+}
+
+function fmtPic(value, digits, scale, signed = false) {
+  const scaled = BigInt(value);
+  const width = digits + scale;
+  let text = (scaled < 0n ? -scaled : scaled).toString().padStart(width, "0").slice(-width);
+  if (scale > 0) {
+    text = `${text.slice(0, digits)}.${text.slice(digits)}`;
+  }
+  if (!signed) {
+    return text;
+  }
+  return (scaled < 0n ? "-" : "+") + text;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}
+
+==== src/calculo.js ====
+export class Calculo {
+  constructor() {
+    this.calBase = 0;
+    this.calPorcentaje = 0;
+    this.calResultado = 0;
+  }
+
+  clone() {
+    const copy = new Calculo();
+    copy.calBase = this.calBase;
+    copy.calPorcentaje = this.calPorcentaje;
+    copy.calResultado = this.calResultado;
+    return copy;
+  }
+}
+
+==== src/descuento.js ====
+import { Calculo } from "./calculo.js";
+const logger = console;
+
+let calculo = null;
+
+function descuento() {
+  calculo.calResultado = Number(fitPic((BigInt(calculo.calBase) * 10n ** 38n - BigInt(calculo.calBase * calculo.calPorcentaje) * 10n ** 38n / 100n) / 10n ** 38n, 7, true));
+}
+
+export function call(calculoRef) {
+  calculo = calculoRef;
+  descuento();
+}
+
+function fitPic(value, width, signed = false) {
+  const limit = 10n ** BigInt(width);
+  const kept = value % limit;
+  return signed || kept >= 0n ? kept : -kept;
+}
+
+==== src/interes.js ====
+import { Calculo } from "./calculo.js";
+const logger = console;
+
+let calculo = null;
+
+function interes() {
+  calculo.calResultado = Number(fitPic(BigInt(Math.trunc(calculo.calBase * calculo.calPorcentaje / 100)), 7, true));
+}
+
+export function call(calculoRef) {
+  calculo = calculoRef;
+  interes();
+}
+
+function fitPic(value, width, signed = false) {
+  const limit = 10n ** BigInt(width);
+  const kept = value % limit;
+  return signed || kept >= 0n ? kept : -kept;
+}

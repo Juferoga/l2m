@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Hostil.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -50,17 +50,18 @@
     },
     "metrics": {
       "coverage": 0.75,
-      "warnings": 2,
+      "blocking": 0,
       "linesIn": 13,
       "linesOut": 40,
       "statements": 8,
       "statementsTranslated": 6,
-      "rulesApplied": 3
+      "rulesApplied": 3,
+      "warnings": 2
     }
   },
   "node": {
     "fileName": "hostil.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -109,17 +110,18 @@
     },
     "metrics": {
       "coverage": 0.75,
-      "warnings": 2,
+      "blocking": 0,
       "linesIn": 13,
       "linesOut": 31,
       "statements": 8,
       "statementsTranslated": 6,
-      "rulesApplied": 3
+      "rulesApplied": 3,
+      "warnings": 2
     }
   },
   "python": {
     "fileName": "hostil.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -168,17 +170,18 @@
     },
     "metrics": {
       "coverage": 0.75,
-      "warnings": 2,
+      "blocking": 0,
       "linesIn": 13,
       "linesOut": 30,
       "statements": 8,
       "statementsTranslated": 6,
-      "rulesApplied": 3
+      "rulesApplied": 3,
+      "warnings": 2
     }
   },
   "go": {
     "fileName": "hostil.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -227,17 +230,18 @@
     },
     "metrics": {
       "coverage": 0.75,
-      "warnings": 2,
+      "blocking": 0,
       "linesIn": 13,
       "linesOut": 39,
       "statements": 8,
       "statementsTranslated": 6,
-      "rulesApplied": 3
+      "rulesApplied": 3,
+      "warnings": 2
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -286,12 +290,13 @@
     },
     "metrics": {
       "coverage": 0.75,
-      "warnings": 2,
+      "blocking": 0,
       "linesIn": 13,
       "linesOut": 41,
       "statements": 8,
       "statementsTranslated": 6,
-      "rulesApplied": 3
+      "rulesApplied": 3,
+      "warnings": 2
     }
   }
 }

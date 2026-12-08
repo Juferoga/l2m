@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Verbos.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -135,25 +135,26 @@
         {
           "line": 69,
           "code": "COBOL-GOTO",
-          "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "severity": "blocking",
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias"
+      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.9796,
-      "warnings": 3,
+      "blocking": 1,
       "linesIn": 73,
-      "linesOut": 111,
+      "linesOut": 112,
       "statements": 49,
       "statementsTranslated": 48,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 3
     }
   },
   "node": {
     "fileName": "verbos.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -287,25 +288,26 @@
         {
           "line": 69,
           "code": "COBOL-GOTO",
-          "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "severity": "blocking",
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias"
+      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.9796,
-      "warnings": 3,
+      "blocking": 1,
       "linesIn": 73,
-      "linesOut": 106,
+      "linesOut": 107,
       "statements": 49,
       "statementsTranslated": 48,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 3
     }
   },
   "python": {
     "fileName": "verbos.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -439,25 +441,26 @@
         {
           "line": 69,
           "code": "COBOL-GOTO",
-          "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "severity": "blocking",
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias"
+      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.9796,
-      "warnings": 3,
+      "blocking": 1,
       "linesIn": 73,
-      "linesOut": 97,
+      "linesOut": 98,
       "statements": 49,
       "statementsTranslated": 48,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 3
     }
   },
   "go": {
     "fileName": "verbos.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -591,25 +594,26 @@
         {
           "line": 69,
           "code": "COBOL-GOTO",
-          "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "severity": "blocking",
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias"
+      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.9796,
-      "warnings": 3,
+      "blocking": 1,
       "linesIn": 73,
-      "linesOut": 164,
+      "linesOut": 165,
       "statements": 49,
       "statementsTranslated": 48,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 3
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -743,20 +747,21 @@
         {
           "line": 69,
           "code": "COBOL-GOTO",
-          "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "severity": "blocking",
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias"
+      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.9796,
-      "warnings": 3,
+      "blocking": 1,
       "linesIn": 73,
-      "linesOut": 148,
+      "linesOut": 149,
       "statements": 49,
       "statementsTranslated": 48,
-      "rulesApplied": 9
+      "rulesApplied": 9,
+      "warnings": 3
     }
   }
 }

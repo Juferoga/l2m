@@ -22,8 +22,8 @@ type FiguraVirtual interface {
 
 type Figura struct {
 	vtFigura FiguraVirtual
-	nombre string
-	escala int
+	nombre   string
+	escala   int
 }
 
 type RectanguloVirtual interface {
@@ -37,8 +37,8 @@ type RectanguloVirtual interface {
 type Rectangulo struct {
 	Figura
 	vtRectangulo RectanguloVirtual
-	ancho float64
-	alto float64
+	ancho        float64
+	alto         float64
 }
 
 type CuadradoVirtual interface {
@@ -65,7 +65,7 @@ type CirculoVirtual interface {
 type Circulo struct {
 	Figura
 	vtCirculo CirculoVirtual
-	radio int
+	radio     int
 }
 
 type OperacionVirtual interface {

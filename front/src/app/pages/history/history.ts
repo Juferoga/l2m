@@ -10,7 +10,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
 import { Auth } from '../../core/auth';
 import { describeError } from '../../core/errors';
-import { JOB_STATUSES, type Job, type JobStatus, type Scope, languageLabel, statusLabel } from '../../core/models';
+import { JOB_STATUSES, blockingSummary, type Job, type JobStatus, type Scope, languageLabel, statusLabel } from '../../core/models';
 import { formatMs, formatPercent, formatShortDate } from '../../shared/format';
 import { HISTORY_MODES, ModeSwitch } from '../../shared/mode-switch';
 
@@ -31,7 +31,7 @@ function sortValue(job: Job, column: string): string | number {
     case 'coverage':
       return job.metrics?.coverage ?? -1;
     case 'warnings':
-      return job.metrics?.warnings ?? 0;
+      return (job.metrics?.blocking ?? 0) * 1_000_000 + (job.metrics?.warnings ?? 0);
     case 'totalMs':
       return job.metrics?.totalMs ?? -1;
     default:
@@ -67,6 +67,7 @@ export class History {
   protected readonly formatDate = formatShortDate;
   protected readonly formatMs = formatMs;
   protected readonly formatPercent = formatPercent;
+  protected readonly blockingSummary = blockingSummary;
 
   protected readonly canSeeAll = inject(Auth).canSeeAll;
 

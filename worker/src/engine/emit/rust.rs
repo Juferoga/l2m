@@ -14,8 +14,11 @@ use crate::engine::ir::{
 use crate::engine::names::{pascal, snake};
 use crate::model::SourceLanguage;
 
+mod archivos;
 mod flujo;
 mod sql;
+
+use archivos::{FILE_HELPERS, RECORD_HELPERS};
 
 use flujo::{Access, analyze_local, routine_access, unreachable, uses_this};
 use sql::SQL_HELPERS;
@@ -40,7 +43,8 @@ const RESERVED: &str = "
     type unsafe use where while abstract become box do final gen macro override priv try
     typeof unsized virtual yield union std core main new run i64 i128 f64 bool str usize
     atoi atof is_numeric round_div narrow dec_add dec_sub dec_mul dec_div dec_rem
-    format_scaled format_float fmt_pic same_object
+    format_scaled format_float fmt_pic same_object CobFile COB_FILES file_path file_status
+    file_failure file_open file_close file_read file_record file_write rec_num rec_digits
 ";
 
 const P_OR: u8 = 1;
@@ -59,6 +63,8 @@ enum Helper {
     Atoi,
     Atof,
     IsNumeric,
+    NumVal,
+    TestNumVal,
     DecAdd,
     DecSub,
     DecMul,
@@ -72,6 +78,8 @@ enum Helper {
     FormatFloat,
     SameObject,
     Sql,
+    Files,
+    Records,
 }
 
 const CURRENT_DATE: &str = "fn current_date() -> String {
@@ -189,6 +197,123 @@ const ATOI: &str = "fn atoi(text: &str) -> i64 {
 
 const ATOF: &str = "fn atof(text: &str) -> f64 {
     text.trim().parse().unwrap_or(0.0)
+}";
+
+const NUMVAL: &str = "fn numval(text: &str, scale: u32) -> i128 {
+    let bytes = text.trim_end_matches([' ', '\\0']).as_bytes();
+    let mut digits = String::new();
+    let mut decimals = 0u32;
+    let mut point = false;
+    let mut sign = 0;
+    for (i, &ch) in bytes.iter().enumerate() {
+        if let Some(&next) = bytes.get(i + 1) {
+            let pair = [ch.to_ascii_uppercase(), next.to_ascii_uppercase()];
+            if &pair == b\"CR\" || &pair == b\"DB\" {
+                sign = -1;
+                break;
+            }
+        }
+        match ch {
+            b'0' if digits.is_empty() && !point => {}
+            b'0'..=b'9' => {
+                digits.push(char::from(ch));
+                decimals += u32::from(point);
+            }
+            b'+' | b'-' if sign == 0 => sign = if ch == b'-' { -1 } else { 1 },
+            b'.' => point = true,
+            _ => {}
+        }
+    }
+    while decimals > scale {
+        digits.pop();
+        decimals -= 1;
+    }
+    let mut value: i128 = if digits.is_empty() {
+        0
+    } else {
+        digits.parse().expect(\"desbordamiento decimal en NUMVAL\")
+    };
+    for _ in decimals..scale {
+        value = value.checked_mul(10).expect(\"desbordamiento decimal en NUMVAL\");
+    }
+    if sign < 0 { -value } else { value }
+}";
+
+const TEST_NUMVAL: &str = "fn test_numval(text: &str) -> i64 {
+    let bytes = text.as_bytes();
+    let size = bytes.len();
+    let at = |index: usize| i64::try_from(index).unwrap_or(i64::MAX);
+    if size == 0 {
+        return 1;
+    }
+    let mut n = 0;
+    let mut sign = false;
+    while n < size {
+        match bytes[n] {
+            b'0'..=b'9' | b'.' => break,
+            b'+' | b'-' if sign => return at(n + 1),
+            b'+' | b'-' => sign = true,
+            b' ' => {}
+            _ => return at(n + 1),
+        }
+        n += 1;
+    }
+    if n == size {
+        return at(size + 1);
+    }
+    let mut digits = 0;
+    let mut point = false;
+    let mut space = false;
+    while n < size {
+        match bytes[n] {
+            b'0'..=b'9' => {
+                digits += 1;
+                if digits > 38 || space {
+                    return at(n + 1);
+                }
+            }
+            b'.' => {
+                if point || space {
+                    return at(n + 1);
+                }
+                point = true;
+                if digits > 0 && !bytes[n - 1].is_ascii_digit() {
+                    return at(n + 1);
+                }
+                if digits == 0 && n + 1 < size && !bytes[n + 1].is_ascii_digit() {
+                    return at(n + 2);
+                }
+            }
+            b' ' => space = true,
+            b'+' | b'-' => {
+                if sign {
+                    return at(n + 1);
+                }
+                n += 1;
+                break;
+            }
+            ch @ (b'C' | b'D') => {
+                if sign {
+                    return at(n + 1);
+                }
+                let next = if ch == b'C' { b'R' } else { b'B' };
+                if bytes.get(n + 1) == Some(&next) {
+                    n += 2;
+                    break;
+                }
+                return at(n + 2);
+            }
+            _ => return at(n + 1),
+        }
+        n += 1;
+    }
+    if digits == 0 {
+        return at(size + 1);
+    }
+    match bytes[n..].iter().position(|&ch| ch != b' ') {
+        Some(offset) => at(n + offset + 1),
+        None => 0,
+    }
 }";
 
 const IS_NUMERIC: &str = "fn is_numeric(text: &str) -> bool {
@@ -1442,6 +1567,8 @@ impl Rust<'_> {
                 Helper::Atoi => ATOI,
                 Helper::Atof => ATOF,
                 Helper::IsNumeric => IS_NUMERIC,
+                Helper::NumVal => NUMVAL,
+                Helper::TestNumVal => TEST_NUMVAL,
                 Helper::DecAdd => DEC_ADD,
                 Helper::DecSub => DEC_SUB,
                 Helper::DecMul => DEC_MUL,
@@ -1455,6 +1582,8 @@ impl Rust<'_> {
                 Helper::FormatFloat => FORMAT_FLOAT,
                 Helper::SameObject => SAME_OBJECT,
                 Helper::Sql => SQL_HELPERS,
+                Helper::Files => FILE_HELPERS,
+                Helper::Records => RECORD_HELPERS,
             };
             self.w.source(source);
         }
@@ -2144,6 +2273,10 @@ impl Rust<'_> {
                     self.float_to_scaled(power, want)
                 }
             },
+            Expr::Builtin(Builtin::NumVal, args) if args.len() == 1 => {
+                let scale = self.scale_of(expr, want);
+                self.numval(&args[0], scale)
+            }
             Expr::Builtin(Builtin::Abs, args) if args.len() == 1 => {
                 let value = self.scaled(&args[0], want);
                 call("i128::abs", vec![value])
@@ -2178,6 +2311,15 @@ impl Rust<'_> {
         let scale = self.scale_of(expr, want);
         let code = self.scaled(expr, want);
         self.rescale(code, scale, target, round)
+    }
+
+    fn numval(&mut self, text: &Expr, scale: u32) -> Code {
+        let text = self.str_arg(text);
+        self.helper_call(
+            Helper::NumVal,
+            "numval",
+            vec![text, atom(scale.to_string())],
+        )
     }
 
     fn rescale(&mut self, code: Code, from: u32, to: u32, round: Round) -> Code {
@@ -2558,6 +2700,14 @@ impl Rust<'_> {
             Builtin::ToStr => self.as_text(first),
             Builtin::ToInt => self.coerce(first, &Type::Int, Round::Truncate),
             Builtin::ToFloat => self.as_float(first),
+            Builtin::NumVal => {
+                let code = self.numval(first, DIVISION_SCALE);
+                self.narrowed(code)
+            }
+            Builtin::TestNumVal => {
+                let text = self.str_arg(first);
+                self.helper_call(Helper::TestNumVal, "test_numval", vec![text])
+            }
             Builtin::Fixed(digits) if matches!(self.ty(first), Type::Decimal(_)) => {
                 self.decimal_text(first, Some(digits))
             }
@@ -2629,6 +2779,53 @@ impl Rust<'_> {
                         value,
                         atom(picture.digits.to_string()),
                         atom(picture.scale.to_string()),
+                        atom(picture.signed.to_string()),
+                    ],
+                )
+            }
+            Builtin::FileOpen(mode) => {
+                self.allows.insert("dead_code");
+                let codes = vec![
+                    self.str_arg(first),
+                    self.str_arg(&args[1]),
+                    atom(quote_rust(mode.letter())),
+                    self.expr(&args[2]),
+                    self.expr(&args[3]),
+                ];
+                self.helper_call(Helper::Files, "file_open", codes)
+            }
+            Builtin::FileClose | Builtin::FileRecord | Builtin::FileRead | Builtin::FileWrite => {
+                self.allows.insert("dead_code");
+                let codes = args
+                    .iter()
+                    .map(|arg| match arg.ty(self.program) {
+                        Type::Str => self.str_arg(arg),
+                        Type::Bool => self.expr(arg),
+                        _ => self.coerce(arg, &Type::Long, Round::Truncate),
+                    })
+                    .collect();
+                let name = match builtin {
+                    Builtin::FileClose => "file_close",
+                    Builtin::FileRead => "file_read",
+                    Builtin::FileWrite => "file_write",
+                    _ => "file_record",
+                };
+                self.helper_call(Helper::Files, name, codes)
+            }
+            Builtin::RecordNum(_) => {
+                self.allows.insert("dead_code");
+                let text = self.str_arg(first);
+                self.helper_call(Helper::Records, "rec_num", vec![text])
+            }
+            Builtin::RecordDigits(picture) => {
+                self.allows.insert("dead_code");
+                let value = self.at_scale(first, picture.scale, Round::Truncate);
+                self.helper_call(
+                    Helper::Records,
+                    "rec_digits",
+                    vec![
+                        value,
+                        atom((picture.digits + picture.scale).to_string()),
                         atom(picture.signed.to_string()),
                     ],
                 )

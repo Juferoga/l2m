@@ -799,6 +799,450 @@
       "proyectosOk": 47,
       "proyectosTotal": 52,
       "nota": "Interfaces y clases genéricas en Delphi: cobertura de horse 0,145 a 0,161 y de DMVCFramework 0,096 a 0,110"
+    },
+    {
+      "motor": "3.1.0",
+      "hora": "2026-12-08T00:41:09Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 81.8,
+          "coberturaMedia": 0.666,
+          "coberturaMigrable": 0.666
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 93.8,
+          "coberturaMedia": 0.794,
+          "coberturaMigrable": 0.794
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100.0,
+          "coberturaMedia": 0.863,
+          "coberturaMigrable": 0.863
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 94.9,
+          "coberturaMedia": 0.638,
+          "coberturaMigrable": 0.647
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser (tests)",
+          "archivos": 759,
+          "okPct": 78.4,
+          "coberturaMedia": 0.655,
+          "coberturaMigrable": 0.655
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 90.7,
+          "coberturaMedia": 0.161,
+          "coberturaMigrable": 0.198
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 93.0,
+          "coberturaMedia": 0.11,
+          "coberturaMigrable": 0.132
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "nota": "Motor 3.1.0 (archivos LINE SEQUENTIAL, NUMVAL, bloqueantes, directivas >>, nivel 88 con subíndices, VALUE en OCCURS). Frente a 3.0.8: proleap-tests ok 73,8 % a 78,4 % (595 archivos ok contra 560) y cobertura media 0,676 a 0,655 porque entran archivos más difíciles; CobolCraft ok 93,8 % a 94,9 % y cobertura 0,636 a 0,638; cobol-programming-course 0,804 a 0,794 y zopeneditor 0,867 a 0,863; carddemo, horse y DMVCFramework sin cambios. Los bloqueantes no cambian okPct: el motor sale con código 0 y run.py cuenta el archivo como ok. coberturaMigrable excluye archivos generados, de interfaz, de diseño y de pruebas (reglas en corpus.md). reposAmpliados: 14 repos nuevos por nivel (issue #103), medidos aparte; 0 pánicos y 0 timeouts en los 21 repos y los 5 destinos. brechas: top 10 por lenguaje en los 21 repos, sentencias estimadas repartiendo las no traducidas entre las advertencias de cada archivo.",
+      "reposAmpliados": [
+        {
+          "repo": "IBM/Bank-of-Z",
+          "archivos": 45,
+          "okPct": 88.9,
+          "coberturaMedia": 0.671,
+          "coberturaMigrable": 0.671,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "Apache-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 4,
+          "proyectosTotal": 4
+        },
+        {
+          "repo": "IBMStockTrader/cash-account-cobol",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.842,
+          "coberturaMigrable": 0.842,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "Apache-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "fzn0x/core-banking-system",
+          "archivos": 4,
+          "okPct": 100.0,
+          "coberturaMedia": 0.968,
+          "coberturaMigrable": 0.968,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "arctic-stoat/cob-simpleinventory",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.723,
+          "coberturaMigrable": 0.723,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "HeidiSQL/HeidiSQL",
+          "archivos": 240,
+          "okPct": 78.8,
+          "coberturaMedia": 0.058,
+          "coberturaMigrable": 0.072,
+          "nivel": "normal",
+          "lenguaje": "delphi",
+          "licencia": "GPL-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 3
+        },
+        {
+          "repo": "azac/cobol-on-wheelchair",
+          "archivos": 6,
+          "okPct": 66.7,
+          "coberturaMedia": 0.674,
+          "coberturaMigrable": 0.674,
+          "nivel": "raro",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "ShaunLawrie/TicTacTOBOL",
+          "archivos": 1,
+          "okPct": 0.0,
+          "coberturaMedia": null,
+          "coberturaMigrable": null,
+          "nivel": "raro",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 0
+        },
+        {
+          "repo": "transmission-remote-gui/transgui",
+          "archivos": 67,
+          "okPct": 74.6,
+          "coberturaMedia": 0.193,
+          "coberturaMigrable": 0.193,
+          "nivel": "raro",
+          "lenguaje": "delphi",
+          "licencia": "GPL-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "lauryndbrown/Cisp",
+          "archivos": 6,
+          "okPct": 100.0,
+          "coberturaMedia": 0.949,
+          "coberturaMigrable": 0.949,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "shamrice/cbi",
+          "archivos": 37,
+          "okPct": 78.4,
+          "coberturaMedia": 0.483,
+          "coberturaMigrable": 0.483,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "GPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "mikebharris/COBOL-brainfuck",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.688,
+          "coberturaMigrable": 0.688,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "GPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 0
+        },
+        {
+          "repo": "shamrice/COBOL-Roguelike",
+          "archivos": 18,
+          "okPct": 33.3,
+          "coberturaMedia": 0.576,
+          "coberturaMigrable": 0.576,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "GPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 3,
+          "proyectosTotal": 3
+        },
+        {
+          "repo": "Kromster80/kam_remake",
+          "archivos": 353,
+          "okPct": 77.9,
+          "coberturaMedia": 0.175,
+          "coberturaMigrable": 0.178,
+          "nivel": "loco",
+          "lenguaje": "delphi",
+          "licencia": "AGPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 2
+        },
+        {
+          "repo": "red-prig/fpPS4",
+          "archivos": 238,
+          "okPct": 39.1,
+          "coberturaMedia": 0.069,
+          "coberturaMigrable": 0.073,
+          "nivel": "loco",
+          "lenguaje": "delphi",
+          "licencia": "LGPL-2.1",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 2,
+          "proyectosTotal": 2
+        }
+      ],
+      "brechas": {
+        "cobol": [
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "<id> es un grupo; las referencias a grupos completos no se traducen",
+            "apariciones": 9552,
+            "sentencias": 10511.2,
+            "archivos": 332,
+            "repos": 11,
+            "gananciaPp": 10.52
+          },
+          {
+            "codigo": "COBOL-GOTO",
+            "construccion": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado",
+            "apariciones": 4831,
+            "sentencias": 5353.2,
+            "archivos": 274,
+            "repos": 5,
+            "gananciaPp": 5.36
+          },
+          {
+            "codigo": "COBOL-REDEFINES",
+            "construccion": "<id> redefine <id> y comparte su memoria",
+            "apariciones": 4195,
+            "sentencias": 4627.4,
+            "archivos": 286,
+            "repos": 7,
+            "gananciaPp": 4.63
+          },
+          {
+            "codigo": "COBOL-FILE-IO",
+            "construccion": "El archivo <id> no se traduce: sin ORGANIZATION IS <id> <id> es un archivo secuencial de registros fijos (sin saltos de línea), que no se tr",
+            "apariciones": 2591,
+            "sentencias": 2788.2,
+            "archivos": 311,
+            "repos": 6,
+            "gananciaPp": 2.79
+          },
+          {
+            "codigo": "COBOL-COPY",
+            "construccion": "COPY incluye un copybook que no está disponible",
+            "apariciones": 857,
+            "sentencias": 1321.5,
+            "archivos": 269,
+            "repos": 7,
+            "gananciaPp": 1.32
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "Bloque EXEC no SQL",
+            "apariciones": 495,
+            "sentencias": 1243.8,
+            "archivos": 53,
+            "repos": 4,
+            "gananciaPp": 1.25
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "<id> tiene subíndice pero no es un arreglo",
+            "apariciones": 469,
+            "sentencias": 854.3,
+            "archivos": 122,
+            "repos": 9,
+            "gananciaPp": 0.86
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "Sentencia no reconocida que empieza con N",
+            "apariciones": 385,
+            "sentencias": 582.8,
+            "archivos": 43,
+            "repos": 2,
+            "gananciaPp": 0.58
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "<id> no está declarado",
+            "apariciones": 421,
+            "sentencias": 574.0,
+            "archivos": 161,
+            "repos": 7,
+            "gananciaPp": 0.57
+          },
+          {
+            "codigo": "COBOL-CALL-MISSING",
+            "construccion": "El programa llamado <id> no está incluido",
+            "apariciones": 848,
+            "sentencias": 564.4,
+            "archivos": 197,
+            "repos": 8,
+            "gananciaPp": 0.57
+          }
+        ],
+        "delphi": [
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "<id> es un método de una clase que no se traduce",
+            "apariciones": 8895,
+            "sentencias": 54686.4,
+            "archivos": 576,
+            "repos": 6,
+            "gananciaPp": 34.39
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "El tipo <id> no se reconoce; probablemente es una clase o un record",
+            "apariciones": 10279,
+            "sentencias": 28119.8,
+            "archivos": 555,
+            "repos": 6,
+            "gananciaPp": 17.69
+          },
+          {
+            "codigo": "DELPHI-UNKNOWN",
+            "construccion": "<id> no está declarado",
+            "apariciones": 2048,
+            "sentencias": 5993.1,
+            "archivos": 435,
+            "repos": 6,
+            "gananciaPp": 3.77
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "La clase <id> hereda de <id>, que no es una clase traducible",
+            "apariciones": 697,
+            "sentencias": 3857.7,
+            "archivos": 498,
+            "repos": 6,
+            "gananciaPp": 2.43
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "Create es un método de una clase que no se traduce",
+            "apariciones": 449,
+            "sentencias": 2538.0,
+            "archivos": 326,
+            "repos": 6,
+            "gananciaPp": 1.6
+          },
+          {
+            "codigo": "DELPHI-POINTER",
+            "construccion": "Los tipos puntero no tienen equivalente seguro",
+            "apariciones": 546,
+            "sentencias": 2439.8,
+            "archivos": 125,
+            "repos": 6,
+            "gananciaPp": 1.53
+          },
+          {
+            "codigo": "DELPHI-UNKNOWN",
+            "construccion": "La rutina <id> no está declarada en el código recibido",
+            "apariciones": 884,
+            "sentencias": 2346.8,
+            "archivos": 236,
+            "repos": 6,
+            "gananciaPp": 1.48
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "Destroy es un método de una clase que no se traduce",
+            "apariciones": 240,
+            "sentencias": 1466.8,
+            "archivos": 197,
+            "repos": 6,
+            "gananciaPp": 0.92
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "<id> es un record",
+            "apariciones": 474,
+            "sentencias": 1274.0,
+            "archivos": 48,
+            "repos": 6,
+            "gananciaPp": 0.8
+          },
+          {
+            "codigo": "DELPHI-POINTER",
+            "construccion": "<id> parece un tipo puntero",
+            "apariciones": 229,
+            "sentencias": 1254.2,
+            "archivos": 57,
+            "repos": 6,
+            "gananciaPp": 0.79
+          }
+        ]
+      }
     }
   ],
   "robustez": [
@@ -1755,6 +2199,144 @@
         "No explicarlo"
       ],
       "razon": "Los primeros PR se fusionan con minutos de diferencia porque son trabajo previo reorganizado; las mediciones de esos días quedan fechadas en este archivo y desde entonces cada cambio entra por PR con CI"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Release candidate antes de la versión final",
+      "eleccion": "v1.1.0-rc.1 desplegada en producción y, tras verificarla, v1.1.0 final",
+      "alternativas": [
+        "Publicar v1.1.0 directo"
+      ],
+      "razon": "El rc prueba las imágenes firmadas y el despliegue en el entorno real sin comprometer la versión estable"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Despliegue continuo instalado en la VM",
+      "eleccion": "Timer de systemd cada 5 minutos que despliega por digest el último release, verifica las firmas con cosign v3 y vuelve atrás si falla el health check",
+      "alternativas": [
+        "Despliegue manual por SSH",
+        "Push desde GitHub Actions a la VM"
+      ],
+      "razon": "Modelo pull: la VM no expone credenciales a CI y se niega a desplegar imágenes sin firma válida. El 7 de diciembre desplegó v1.1.1 sin intervención; antes de que existieran las imágenes registró digest_no_resuelto y no tocó nada"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Incidente: rollback a v1.0.0 con migraciones aplicadas",
+      "eleccion": "Avanzar a la versión nueva (roll forward) y medir la salud por /q/health/ready del API",
+      "alternativas": [
+        "Restaurar el respaldo de la base"
+      ],
+      "razon": "El criterio de salud esperaba un healthcheck de Docker que el API no tiene; el rollback a v1.0.0 no arrancó porque Flyway V10 ya estaba aplicada. Unos 5 minutos sin servicio. Pendiente en #114: el rollback no deshace migraciones"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Incidente: 403 de CSRF en el login",
+      "eleccion": "/health pública en Caddy",
+      "alternativas": [
+        "Quitar el sondeo de salud de la landing"
+      ],
+      "razon": "La landing pública consultaba /health, que pasaba por /oauth2/start y pisaba la cookie de CSRF del login en curso (#115)"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "ID token y logs por OTLP activos en producción",
+      "eleccion": "L2M_ID_TOKEN=true y L2M_LOGS_OTLP=true, con refresco de cookie a 45 minutos",
+      "alternativas": [
+        "Dejarlos apagados hasta después de la entrega"
+      ],
+      "razon": "El API verifica el token firmado por Google en vez de confiar en un header, y los logs llegan a Grafana Cloud con trace_id"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Redirección estable para el video",
+      "eleccion": "video.juferoga.pro con un 302 en Caddy configurable por variable, como grafana.juferoga.pro",
+      "alternativas": [
+        "Enlace directo de YouTube",
+        "Acortador externo"
+      ],
+      "razon": "El enlace compartido no cambia al publicar otra versión del video, y queda en un dominio propio (#120)"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Hotfix 1.1.1",
+      "eleccion": "serde_json 1.0.157 por RUSTSEC-2026-0649 y 0650, publicados ese día, más el README con tablas y el enlace al video",
+      "alternativas": [
+        "Ignorar los avisos hasta la siguiente versión"
+      ],
+      "razon": "cargo audit bloquea el CI; el worker solo parsea JSON interno, pero el aviso aplica y el arreglo es un cambio de lockfile (#123, #124)"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "CI más rápido",
+      "eleccion": "Pruebas --ignored en un job propio en paralelo, equivalence sin esperar al job worker, toolchains y dependencias de test cacheadas antes del código del motor, y equivalencia también en los PR que cambian el motor",
+      "alternativas": [
+        "Matriz por destino (#113)"
+      ],
+      "razon": "Con caché caliente equivalence tardaba 1,5 min; los ~12 min venían de reinstalar toolchains y correr en serie. Primera medición: 5 m 46 s (#125)"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Dependabot hacia develop",
+      "eleccion": "target-branch: develop en todos los ecosistemas",
+      "alternativas": [
+        "Aceptar PRs contra main"
+      ],
+      "razon": "Con git flow las dependencias entran por develop y llegan a main en un release (#127)"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Validación con usuarios reales",
+      "eleccion": "Ronda de pruebas externas: un programador audita migraciones COBOL → Java y COBOL → Node y un diseñador UI/UX revisa la interfaz; cada hallazgo se verifica contra el código y se clasifica como real, falso positivo o discutible antes de abrir issue",
+      "alternativas": [
+        "Aceptar los informes tal cual",
+        "Probar solo con el corpus interno"
+      ],
+      "razon": "Los informes externos (algunos asistidos por IA) mezclan brechas reales con falsos positivos: el truncamiento PIC por módulo es la semántica de COBOL sin ON SIZE ERROR y STOP RUN también termina con código 0. Salieron 4 brechas reales (#133, #134, #135, #136)"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Congelamiento antes de la defensa",
+      "eleccion": "Las correcciones de la ronda entran a develop por PR con ci-ok; main y producción no cambian sin una decisión explícita",
+      "alternativas": [
+        "Desplegar cada corrección apenas se fusione"
+      ],
+      "razon": "Mantener estable la versión que se presenta (v1.1.1) y agrupar las mejoras en la siguiente versión"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "PRs que tocan los mismos archivos",
+      "eleccion": "Fusionar en orden y actualizar contra develop el PR que queda, para que el CI lo valide junto con lo ya fusionado (#154 tras #147; #152 tras #149, con conflicto resuelto conservando ambas lecturas de files_json y las pruebas de los dos)",
+      "alternativas": [
+        "Fusionar todo porque GitHub los marca sin conflicto"
+      ],
+      "razon": "Sin conflicto textual no significa sin conflicto semántico: dos cambios al motor o al API pueden romperse entre sí aunque cada uno pase solo"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Incidente: correo rechazado por Mailtrap (HTTP 401)",
+      "eleccion": "Rotar el token, validarlo contra la API de Mailtrap antes de reiniciar y probar con un envío real",
+      "alternativas": [
+        "Apagar el correo hasta después de la defensa"
+      ],
+      "razon": "El primer registro después de activar el correo se descartó con 401; el MailPublisher no reintenta errores de autenticación, así que ese correo de bienvenida se perdió"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Incidente: servicio recreado a mano con digests de respaldo",
+      "eleccion": "Recrear exportando /var/lib/l2m-cd/actual.env y sincronizar los L2M_IMAGEN_* de .env con la versión desplegada",
+      "alternativas": [
+        "Esperar al siguiente ciclo del CD"
+      ],
+      "razon": "docker compose up -d api sin el estado del CD levantó la imagen de la rc.1; se corrigió en minutos sin caída y quedó #129 para que el CD actualice los respaldos solo"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Ícono del remitente en Gmail",
+      "eleccion": "Posponer BIMI",
+      "alternativas": [
+        "DMARC p=quarantine más certificado VMC/CMC"
+      ],
+      "razon": "Gmail solo muestra el logo con BIMI y un certificado pago; endurecer DMARC dos días antes de la defensa arriesga rebotes"
     }
   ]
 }

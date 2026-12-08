@@ -522,6 +522,22 @@ pub fn has_sql(program: &Program) -> bool {
     found
 }
 
+pub fn has_files(program: &Program) -> bool {
+    let mut found = false;
+    let mut visit = |stmt: &Stmt| {
+        for expr in stmt.exprs() {
+            expr.walk(&mut |inner| {
+                found |= matches!(inner, Expr::Builtin(Builtin::FileOpen(_), _));
+            });
+        }
+    };
+    walk_stmts(&program.entry, &mut visit);
+    for routine in &program.routines {
+        walk_stmts(&routine.body, &mut visit);
+    }
+    found
+}
+
 pub fn has_cursor(program: &Program) -> bool {
     let mut found = false;
     let mut visit = |stmt: &Stmt| {
@@ -620,6 +636,32 @@ pub enum Builtin {
     Max,
     Min,
     CurrentDate,
+    NumVal,
+    TestNumVal,
+    FileOpen(FileMode),
+    FileClose,
+    FileRead,
+    FileRecord,
+    FileWrite,
+    RecordNum(Picture),
+    RecordDigits(Picture),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileMode {
+    Input,
+    Output,
+    Extend,
+}
+
+impl FileMode {
+    pub fn letter(self) -> &'static str {
+        match self {
+            Self::Input => "I",
+            Self::Output => "O",
+            Self::Extend => "E",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -795,7 +837,14 @@ impl Expr {
                 | Builtin::TrimEnd
                 | Builtin::Reverse
                 | Builtin::Char
-                | Builtin::CurrentDate => Type::Str,
+                | Builtin::CurrentDate
+                | Builtin::FileOpen(_)
+                | Builtin::FileClose
+                | Builtin::FileRead
+                | Builtin::FileRecord
+                | Builtin::FileWrite
+                | Builtin::RecordDigits(_) => Type::Str,
+                Builtin::RecordNum(picture) => Type::Decimal(picture.scale),
                 Builtin::Ord | Builtin::Floor => Type::Int,
                 Builtin::Max | Builtin::Min => args
                     .iter()
@@ -806,7 +855,9 @@ impl Expr {
                 | Builtin::Length
                 | Builtin::Pos
                 | Builtin::Round
-                | Builtin::Trunc => Type::Int,
+                | Builtin::Trunc
+                | Builtin::TestNumVal => Type::Int,
+                Builtin::NumVal => Type::Decimal(UNBOUNDED_SCALE),
                 Builtin::ToFloat | Builtin::Sqrt => Type::Float,
                 Builtin::IsNumeric => Type::Bool,
                 Builtin::Abs => args

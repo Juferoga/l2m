@@ -3,6 +3,7 @@ package pro.juferoga.migrador.http;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import pro.juferoga.migrador.model.Job;
 import pro.juferoga.migrador.model.Page;
+import pro.juferoga.migrador.model.ProjectJob;
+import pro.juferoga.migrador.model.ProjectRequest;
 import pro.juferoga.migrador.model.RateLimitDecision;
 import pro.juferoga.migrador.model.Submission;
 import pro.juferoga.migrador.repository.UserRepository;
@@ -116,6 +119,40 @@ class UploadRoutesHttpTest {
         assertEquals(429, json.statusCode());
         verify(projects, never()).submit(any(), anyString(), any());
         verify(migrations, never()).submit(any(), anyString(), any());
+    }
+
+    @Test
+    void remigrateIsRateLimitedAndPassesTargetOwnerScopeAndKey() throws Exception {
+        String id = "P20261205-1a2b3c4d5e6f7a8b";
+        String body = "{\"targetLanguage\":\"node\"}";
+        for (String path : List.of("/api/projects/" + id + "/remigrate", "//api/projects/" + id + "/remigrate")) {
+            HttpResponse<String> limited = post(path, "application/json", body);
+            assertEquals(429, limited.statusCode(), path + " " + limited.body());
+        }
+        verify(projects, never()).remigrate(any(), any(), anyString(), anyBoolean(), any());
+
+        RateLimiter open = mock(RateLimiter.class);
+        when(open.tryAcquire(anyString())).thenReturn(RateLimitDecision.allow());
+        QuarkusMock.installMockForType(open, RateLimiter.class);
+        ProjectJob job = new ProjectJob("P20261205-9c8b7a6d5e4f3a2b", null, null, null, null, "queued",
+                new ProjectRequest("cobol", "node", "cooperativa", 2, 3), null, null, null, null, false, null);
+        when(projects.remigrate(eq(id), eq("node"), eq("ana.ficticia"), eq(false), eq("otra-vez-1")))
+                .thenReturn(new Submission<>(job, false));
+        HttpResponse<String> accepted = client.send(HttpRequest.newBuilder(uri("/api/projects/" + id + "/remigrate"))
+                .header("Content-Type", "application/json").header("Remote-User", "ana.ficticia")
+                .header("Idempotency-Key", "otra-vez-1").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(202, accepted.statusCode(), accepted.body());
+        assertTrue(accepted.body().contains("\"targetLanguage\":\"node\""), accepted.body());
+        assertEquals("no-store", accepted.headers().firstValue("Cache-Control").orElse(""));
+
+        HttpResponse<String> everyone = client.send(HttpRequest.newBuilder(
+                uri("/api/projects/" + id + "/remigrate?scope=all")).header("Content-Type", "application/json")
+                .header("Remote-User", "ana.ficticia").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(403, everyone.statusCode(), everyone.body());
+        verify(projects).remigrate(any(), any(), anyString(), anyBoolean(), any());
+        verify(projects, never()).submit(any(), anyString(), any());
     }
 
     @Test

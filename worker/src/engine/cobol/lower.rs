@@ -15,7 +15,9 @@ use crate::engine::rules::{Code, Rule, Tracker};
 use crate::engine::{Budget, EngineError};
 use crate::model::SourceLanguage;
 
+mod blocking;
 pub(crate) mod dynamic;
+mod files;
 mod picture;
 
 use picture::{
@@ -111,6 +113,9 @@ struct Lower<'a> {
     sqlcode: Option<VarId>,
     sqlstate: Option<VarId>,
     dynamic: BTreeMap<String, Option<BTreeSet<String>>>,
+    files: HashMap<String, files::FileEntry>,
+    record_files: HashMap<String, String>,
+    file_items: Vec<ast::DataItem>,
 }
 
 pub fn lower(
@@ -154,6 +159,9 @@ pub fn lower_with(
         } else {
             BTreeMap::new()
         },
+        files: HashMap::new(),
+        record_files: HashMap::new(),
+        file_items: Vec::new(),
     };
     lower.program.name = name
         .map(str::to_string)
@@ -167,6 +175,7 @@ pub fn lower_with(
         lower.using(ast);
     }
     lower.sql_setup(ast);
+    lower.files_setup(ast);
     lower.implicit(ast)?;
     lower.procedure(ast)?;
     let recognized = ast.program_id.is_some()
@@ -181,6 +190,7 @@ pub fn lower_with(
             lower.program.pictures.insert(*var, *picture);
         }
     }
+    blocking::loops(&lower.program, &lower.syms, &mut lower.tracker);
     Ok((lower.program, lower.tracker))
 }
 
@@ -553,7 +563,7 @@ impl Lower<'_> {
             };
             let picture = picture_info(item);
             let init = match (&item.value, size) {
-                (Some(Literal::All(text)), None)
+                (Some(Literal::All(text)), _)
                     if !text.is_empty() && matches!(picture, Some(Pic::Alpha(_))) =>
                 {
                     let width = match picture {
@@ -563,7 +573,7 @@ impl Lower<'_> {
                     let repeated = text.repeat(width as usize / text.chars().count() + 1);
                     Some(Expr::Str(fit_text(&repeated, width)))
                 }
-                (Some(value), None) => {
+                (Some(value), _) => {
                     let converted =
                         literal_value(value, &base).map(|converted| match (picture, converted) {
                             (Some(Pic::Alpha(width)), Expr::Str(text)) => {
@@ -578,24 +588,13 @@ impl Lower<'_> {
                             format!("El valor inicial de {name} no tiene equivalente; se usó el valor por defecto"),
                         );
                     }
-                    converted
-                }
-                (Some(value), Some(_)) => {
-                    let converted = literal_value(value, &base);
-                    if converted.is_some_and(|value| value != default_value(&base)) {
-                        self.tracker.warn(
-                            Code::CobolOccurs,
-                            item.line,
-                            format!("VALUE en el arreglo {name} no se replica en cada elemento"),
-                        );
-                    }
-                    None
+                    converted.filter(|value| size.is_none() || *value != default_value(&base))
                 }
                 (None, None) => match picture {
                     Some(Pic::Alpha(width)) => Some(Expr::Str(fit_text("", width))),
                     _ => None,
                 },
-                _ => None,
+                (None, Some(_)) => None,
             };
             let kind = if item.constant {
                 VarKind::Const
@@ -1658,7 +1657,7 @@ impl Lower<'_> {
                 ),
                 IssueKind::FileDescription => (
                     Code::CobolFileIo,
-                    "La descripción de archivo (FD) no se traduce".to_string(),
+                    "SD y RD (archivos de SORT y REPORT WRITER) no se traducen".to_string(),
                 ),
                 IssueKind::ExecSql => match self.data_sql(issue.line, &issue.text) {
                     Ok(()) => continue,
@@ -1676,6 +1675,10 @@ impl Lower<'_> {
                 ),
             };
             self.tracker.untranslated(code, issue.line, message, 1);
+            if matches!(issue.kind, IssueKind::Declaratives | IssueKind::Unknown) {
+                self.tracker
+                    .escalate(code.id(), issue.line, blocking::UNKNOWN_REASON);
+            }
             self.note(code, issue.line, &issue.text);
         }
     }
@@ -2406,6 +2409,13 @@ impl Lower<'_> {
             Err(Fail::Skip(code, message)) => {
                 self.tracker
                     .untranslated(code, stmt.line, message, stmt.count());
+                if let Some(jump) = blocking::control_flow(stmt) {
+                    self.tracker.escalate(
+                        code.id(),
+                        stmt.line,
+                        &format!("contiene {jump}; {}", blocking::FLOW_REASON),
+                    );
+                }
                 Ok(vec![Stmt::TodoAt(
                     Todo {
                         code: code.id(),
@@ -2664,7 +2674,7 @@ impl Lower<'_> {
             }
             StmtKind::GoTo => skip(
                 Code::CobolGoto,
-                "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control",
+                "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break",
             ),
             StmtKind::Set {
                 targets,
@@ -2700,8 +2710,19 @@ impl Lower<'_> {
             StmtKind::Unstring(unstring) => self.unstring(line, unstring),
             StmtKind::FileIo(verb) => skip(
                 Code::CobolFileIo,
-                format!("{verb} opera sobre archivos y no se traduce"),
+                match verb.as_str() {
+                    "REWRITE" | "DELETE" | "START" => format!(
+                        "{verb} requiere archivos indexados o relativos; solo se traduce E/S secuencial (OPEN, READ, WRITE, CLOSE)"
+                    ),
+                    _ => format!(
+                        "{verb} con esta forma no se traduce (KEY, INVALID KEY, WITH LOCK, END-OF-PAGE, I-O u otra cláusula no soportada)"
+                    ),
+                },
             ),
+            StmtKind::Open(groups) => self.open_files(groups),
+            StmtKind::Close(files) => self.close_files(files),
+            StmtKind::Read(read) => self.read_file(stmt, read),
+            StmtKind::Write(write) => self.write_file(stmt, write),
             StmtKind::Unsupported(word) => {
                 let known = super::parser::is_verb(word.split(' ').next().unwrap_or(""));
                 if !known {
@@ -3013,7 +3034,7 @@ impl Lower<'_> {
 
     fn reference(&mut self, reference: &ast::Ref) -> R<Expr> {
         if let Some(Sym::Cond { .. }) = self.syms.get(&reference.name) {
-            return self.cond_name(&reference.name);
+            return self.cond_name(reference);
         }
         if let Some(bounds) = &reference.slice {
             let whole = ast::Ref {
@@ -3031,20 +3052,36 @@ impl Lower<'_> {
         })
     }
 
-    fn cond_name(&mut self, name: &str) -> R<Expr> {
+    fn cond_target(&mut self, reference: &ast::Ref, parent: &str) -> R<Place> {
+        let name = &reference.name;
+        if reference.refmod || reference.slice.is_some() {
+            return skip(
+                Code::CobolUnknown,
+                format!("La modificación de referencia sobre la condición {name} no se traduce"),
+            );
+        }
+        let (var, array) = self.field(parent)?;
+        if array && reference.subscripts.is_empty() {
+            return skip(
+                Code::CobolOccurs,
+                format!("La condición {name} depende del arreglo {parent} y no tiene subíndice"),
+            );
+        }
+        let index = self.subscript(reference, array)?;
+        Ok(Place { var, index })
+    }
+
+    fn cond_name(&mut self, reference: &ast::Ref) -> R<Expr> {
+        let name = reference.name.as_str();
         let Some(Sym::Cond { parent, values }) = self.syms.get(name) else {
             return skip(Code::CobolUnknown, format!("{name} no es una condición"));
         };
         let parent = parent.clone();
         let values = values.clone();
-        let (var, array) = self.field(&parent)?;
-        if array {
-            return skip(
-                Code::CobolOccurs,
-                format!("La condición {name} depende del arreglo {parent}"),
-            );
-        }
-        let ty = self.program.var(var).ty.clone();
+        let target = self.cond_target(reference, &parent)?;
+        let var = target.var;
+        let subject = target.as_expr();
+        let ty = target.ty(&self.program);
         let mut result: Option<Expr> = None;
         for (low, high) in values {
             let Some(low) = literal_value(&low, &ty) else {
@@ -3056,12 +3093,12 @@ impl Lower<'_> {
             let cond = match high.and_then(|high| literal_value(&high, &ty)) {
                 Some(high) => Expr::binary(
                     BinOp::And,
-                    Expr::binary(BinOp::Ge, Expr::Var(var), low),
-                    Expr::binary(BinOp::Le, Expr::Var(var), high),
+                    Expr::binary(BinOp::Ge, subject.clone(), low),
+                    Expr::binary(BinOp::Le, subject.clone(), high),
                 ),
                 None => {
                     let low = self.fit(var, low);
-                    Expr::binary(BinOp::Eq, Expr::Var(var), low)
+                    Expr::binary(BinOp::Eq, subject.clone(), low)
                 }
             };
             result = Some(match result {
@@ -3165,7 +3202,8 @@ impl Lower<'_> {
             ("LENGTH", 1) if text => unary(Builtin::Length, lowered),
             ("ORD", 1) if text => unary(Builtin::Ord, lowered),
             ("CHAR", 1) if integral => unary(Builtin::Char, lowered),
-            ("NUMVAL", 1) if text => unary(Builtin::ToFloat, lowered),
+            ("NUMVAL", 1) if text => unary(Builtin::NumVal, lowered),
+            ("TEST-NUMVAL", 1) if text => unary(Builtin::TestNumVal, lowered),
             ("ABS", 1) if numeric => unary(Builtin::Abs, lowered),
             ("SQRT", 1) if numeric => unary(Builtin::Sqrt, lowered),
             ("INTEGER-PART", 1) if numeric => unary(Builtin::Trunc, lowered),
@@ -3195,8 +3233,9 @@ impl Lower<'_> {
             }
             (
                 "CURRENT-DATE" | "UPPER-CASE" | "LOWER-CASE" | "TRIM" | "TRIM LEADING"
-                | "TRIM TRAILING" | "REVERSE" | "LENGTH" | "ORD" | "CHAR" | "NUMVAL" | "ABS"
-                | "SQRT" | "INTEGER-PART" | "INTEGER" | "MAX" | "MIN" | "MOD" | "REM",
+                | "TRIM TRAILING" | "REVERSE" | "LENGTH" | "ORD" | "CHAR" | "NUMVAL"
+                | "TEST-NUMVAL" | "ABS" | "SQRT" | "INTEGER-PART" | "INTEGER" | "MAX" | "MIN"
+                | "MOD" | "REM",
                 _,
             ) => skip(
                 Code::CobolUnknown,
@@ -3303,7 +3342,7 @@ impl Lower<'_> {
             ast::Expr::Ref(reference)
                 if matches!(self.syms.get(&reference.name), Some(Sym::Cond { .. })) =>
             {
-                self.cond_name(&reference.name)
+                self.cond_name(reference)
             }
             other => {
                 let value = self.expr(other, Ctx::Value)?;
@@ -3650,20 +3689,17 @@ impl Lower<'_> {
                 }
                 let parent = parent.clone();
                 let first = values.first().map(|(low, _)| low.clone());
-                let (var, array) = self.field(&parent)?;
-                if array {
-                    return skip(Code::CobolOccurs, format!("{parent} es un arreglo"));
-                }
-                let ty = self.program.var(var).ty.clone();
+                let place = self.cond_target(target, &parent)?;
+                let ty = place.ty(&self.program);
                 let Some(value) = first.and_then(|low| literal_value(&low, &ty)) else {
                     return skip(
                         Code::CobolUnknown,
                         format!("La condición {} no tiene valor asignable", target.name),
                     );
                 };
-                let value = self.fit(var, value);
+                let value = self.fit(place.var, value);
                 out.push(Stmt::Assign {
-                    place: Place::scalar(var),
+                    place,
                     value,
                     round: Round::Truncate,
                 });

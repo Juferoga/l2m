@@ -1,0 +1,482 @@
+{
+  "java": {
+    "fileName": "Archrun.java",
+    "engineVersion": "3.1.0",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 4,
+          "lines": [
+            29,
+            37,
+            40,
+            43
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            34
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            33,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            30
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 7,
+          "lines": [
+            16,
+            19,
+            20,
+            22,
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            44
+          ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "count": 11,
+          "lines": [
+            6,
+            9,
+            11,
+            15,
+            17,
+            21,
+            28,
+            31,
+            36,
+            41,
+            42
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "27 de 27 sentencias traducidas, 7 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 44,
+      "linesOut": 302,
+      "statements": 27,
+      "statementsTranslated": 27,
+      "rulesApplied": 7,
+      "warnings": 0
+    }
+  },
+  "node": {
+    "fileName": "archrun.mjs",
+    "engineVersion": "3.1.0",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 4,
+          "lines": [
+            29,
+            37,
+            40,
+            43
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            34
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            33,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            30
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 7,
+          "lines": [
+            16,
+            19,
+            20,
+            22,
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            44
+          ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "count": 11,
+          "lines": [
+            6,
+            9,
+            11,
+            15,
+            17,
+            21,
+            28,
+            31,
+            36,
+            41,
+            42
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "27 de 27 sentencias traducidas, 7 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 44,
+      "linesOut": 238,
+      "statements": 27,
+      "statementsTranslated": 27,
+      "rulesApplied": 7,
+      "warnings": 0
+    }
+  },
+  "python": {
+    "fileName": "archrun.py",
+    "engineVersion": "3.1.0",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 4,
+          "lines": [
+            29,
+            37,
+            40,
+            43
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            34
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            33,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            30
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 7,
+          "lines": [
+            16,
+            19,
+            20,
+            22,
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            44
+          ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "count": 11,
+          "lines": [
+            6,
+            9,
+            11,
+            15,
+            17,
+            21,
+            28,
+            31,
+            36,
+            41,
+            42
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "27 de 27 sentencias traducidas, 7 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 44,
+      "linesOut": 213,
+      "statements": 27,
+      "statementsTranslated": 27,
+      "rulesApplied": 7,
+      "warnings": 0
+    }
+  },
+  "go": {
+    "fileName": "archrun.go",
+    "engineVersion": "3.1.0",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 4,
+          "lines": [
+            29,
+            37,
+            40,
+            43
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            34
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            33,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            30
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 7,
+          "lines": [
+            16,
+            19,
+            20,
+            22,
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            44
+          ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "count": 11,
+          "lines": [
+            6,
+            9,
+            11,
+            15,
+            17,
+            21,
+            28,
+            31,
+            36,
+            41,
+            42
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "27 de 27 sentencias traducidas, 7 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 44,
+      "linesOut": 331,
+      "statements": 27,
+      "statementsTranslated": 27,
+      "rulesApplied": 7,
+      "warnings": 0
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.1.0",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 4,
+          "lines": [
+            29,
+            37,
+            40,
+            43
+          ]
+        },
+        {
+          "id": "COBOL-MOVE",
+          "title": "MOVE / SET / INITIALIZE a asignación",
+          "count": 1,
+          "lines": [
+            34
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 2,
+          "lines": [
+            33,
+            35
+          ]
+        },
+        {
+          "id": "COBOL-PERFORM",
+          "title": "PERFORM a llamadas y ciclos",
+          "count": 1,
+          "lines": [
+            30
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 7,
+          "lines": [
+            16,
+            19,
+            20,
+            22,
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            44
+          ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "count": 11,
+          "lines": [
+            6,
+            9,
+            11,
+            15,
+            17,
+            21,
+            28,
+            31,
+            36,
+            41,
+            42
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "27 de 27 sentencias traducidas, 7 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 44,
+      "linesOut": 346,
+      "statements": 27,
+      "statementsTranslated": 27,
+      "rulesApplied": 7,
+      "warnings": 0
+    }
+  }
+}

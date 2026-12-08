@@ -25,7 +25,7 @@ class OpenApiHttpTest {
         HttpResponse<String> response = get("/api/openapi");
         assertEquals(200, response.statusCode());
         String spec = response.body();
-        for (String fragment : new String[] {"/api/migrations:", "/api/projects:", "/api/me:", "/api/rules:",
+        for (String fragment : new String[] {"/api/migrations:", "/api/projects:", "/api/projects/{id}/remigrate:", "/api/me:", "/api/rules:",
                 "Encolar una migración", "20261204-1a2b3c4d5e6f7a8b", "Idempotency-Key"}) {
             assertTrue(spec.contains(fragment), fragment);
         }

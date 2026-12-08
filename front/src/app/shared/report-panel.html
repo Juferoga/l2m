@@ -9,10 +9,13 @@
   </dl>
 }
 
-<mat-tab-group mat-stretch-tabs="false" class="report-tabs">
+<mat-tab-group mat-stretch-tabs="false" class="report-tabs" [selectedIndex]="tab()" (selectedIndexChange)="tab.set($event)">
   <mat-tab label="Reporte">
     <div class="tab-body">
       @if (report(); as current) {
+        @if (blocking()) {
+          <p class="blocking-note">{{ blockingSummary(blocking()) }}</p>
+        }
         <p class="summary">{{ current.summary }}</p>
         @if (current.rulesApplied.length) {
           <ul class="rules" aria-label="Reglas aplicadas">
@@ -40,11 +43,14 @@
       }
     </div>
   </mat-tab>
-  <mat-tab [label]="'Advertencias (' + warnings().length + ')'">
+  <mat-tab [label]="'Pendientes por revisar (' + warnings().length + ')'">
     <div class="tab-body">
       @if (warnings().length) {
+        @if (blocking()) {
+          <p class="blocking-note">{{ blockingSummary(blocking()) }}</p>
+        }
         <table mat-table [dataSource]="warnings()" class="warnings">
-          <caption class="sr-only">Advertencias de la migración</caption>
+          <caption class="sr-only">Pendientes por revisar de la migración</caption>
           <ng-container matColumnDef="severity">
             <th mat-header-cell *matHeaderCellDef>Severidad</th>
             <td mat-cell *matCellDef="let warning"><span class="status" [class]="warning.severity">{{ statusLabel(warning.severity) }}</span></td>
@@ -67,7 +73,7 @@
           <tr mat-row *matRowDef="let warning; columns: warningColumns" class="clickable-row" (click)="select(warning.line)"></tr>
         </table>
       } @else {
-        <p class="muted">{{ report() ? 'Sin advertencias: todo se tradujo.' : 'Sin advertencias que mostrar.' }}</p>
+        <p class="muted">{{ report() ? 'Sin pendientes: todo se tradujo.' : 'Sin pendientes que mostrar.' }}</p>
       }
     </div>
   </mat-tab>

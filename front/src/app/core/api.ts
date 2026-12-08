@@ -15,6 +15,7 @@ import type {
   RuleCatalog,
   Sample,
   Scope,
+  TargetLanguage,
   User,
 } from './models';
 
@@ -130,6 +131,12 @@ export class Api {
 
   createProject(request: ProjectRequest, key: string): Observable<ProjectJob> {
     return this.http.post<ProjectJob>(API.projects, projectForm(request), { headers: { [IDEMPOTENCY_HEADER]: key } }).pipe(retryInProgress());
+  }
+
+  remigrateProject(id: string, targetLanguage: TargetLanguage, key: string, scope?: string): Observable<ProjectJob> {
+    return this.http
+      .post<ProjectJob>(`${API.projects}/${encodeURIComponent(id)}/remigrate`, { targetLanguage }, { params: scopeParams(scope), headers: { [IDEMPOTENCY_HEADER]: key } })
+      .pipe(retryInProgress());
   }
 
   getProject(id: string): Observable<ProjectJob> {

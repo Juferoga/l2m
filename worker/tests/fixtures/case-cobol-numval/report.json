@@ -1,0 +1,397 @@
+{
+  "java": {
+    "fileName": "NumvalExacto.java",
+    "engineVersion": "3.1.0",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            11
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            19,
+            20
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 4,
+          "lines": [
+            12,
+            14,
+            15,
+            17
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            21
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 4,
+          "lines": [
+            11,
+            14,
+            15,
+            17
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "13 de 13 sentencias traducidas, 6 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 21,
+      "linesOut": 185,
+      "statements": 13,
+      "statementsTranslated": 13,
+      "rulesApplied": 6,
+      "warnings": 0
+    }
+  },
+  "node": {
+    "fileName": "numval-exacto.mjs",
+    "engineVersion": "3.1.0",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            11
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            19,
+            20
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 4,
+          "lines": [
+            12,
+            14,
+            15,
+            17
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            21
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 4,
+          "lines": [
+            11,
+            14,
+            15,
+            17
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "13 de 13 sentencias traducidas, 6 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 21,
+      "linesOut": 162,
+      "statements": 13,
+      "statementsTranslated": 13,
+      "rulesApplied": 6,
+      "warnings": 0
+    }
+  },
+  "python": {
+    "fileName": "numval_exacto.py",
+    "engineVersion": "3.1.0",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            11
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            19,
+            20
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 4,
+          "lines": [
+            12,
+            14,
+            15,
+            17
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            21
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 4,
+          "lines": [
+            11,
+            14,
+            15,
+            17
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "13 de 13 sentencias traducidas, 6 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 21,
+      "linesOut": 130,
+      "statements": 13,
+      "statementsTranslated": 13,
+      "rulesApplied": 6,
+      "warnings": 0
+    }
+  },
+  "go": {
+    "fileName": "numval_exacto.go",
+    "engineVersion": "3.1.0",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            11
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            19,
+            20
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 4,
+          "lines": [
+            12,
+            14,
+            15,
+            17
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            21
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 4,
+          "lines": [
+            11,
+            14,
+            15,
+            17
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "13 de 13 sentencias traducidas, 6 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 21,
+      "linesOut": 230,
+      "statements": 13,
+      "statementsTranslated": 13,
+      "rulesApplied": 6,
+      "warnings": 0
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.1.0",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "COBOL-IF",
+          "title": "IF / ELSE / END-IF a if/else",
+          "count": 1,
+          "lines": [
+            11
+          ]
+        },
+        {
+          "id": "COBOL-DISPLAY",
+          "title": "DISPLAY a logger",
+          "count": 2,
+          "lines": [
+            19,
+            20
+          ]
+        },
+        {
+          "id": "COBOL-ARITH",
+          "title": "Aritmética COBOL a expresiones",
+          "count": 4,
+          "lines": [
+            12,
+            14,
+            15,
+            17
+          ]
+        },
+        {
+          "id": "COBOL-DATA",
+          "title": "WORKING-STORAGE a campos tipados",
+          "count": 5,
+          "lines": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ]
+        },
+        {
+          "id": "COBOL-STOP",
+          "title": "STOP RUN / GOBACK a return o salida",
+          "count": 1,
+          "lines": [
+            21
+          ]
+        },
+        {
+          "id": "COBOL-FUNCTION",
+          "title": "Funciones intrínsecas a funciones del destino",
+          "count": 4,
+          "lines": [
+            11,
+            14,
+            15,
+            17
+          ]
+        }
+      ],
+      "warnings": [],
+      "summary": "13 de 13 sentencias traducidas, 6 reglas, 0 advertencias"
+    },
+    "metrics": {
+      "coverage": 1.0,
+      "blocking": 0,
+      "linesIn": 21,
+      "linesOut": 197,
+      "statements": 13,
+      "statementsTranslated": 13,
+      "rulesApplied": 6,
+      "warnings": 0
+    }
+  }
+}

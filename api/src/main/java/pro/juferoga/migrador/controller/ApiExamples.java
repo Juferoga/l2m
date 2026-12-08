@@ -22,7 +22,7 @@ final class ApiExamples {
             + "\"metrics\":{\"totalMs\":3,\"phasesMs\":{\"lex\":0,\"parse\":1,\"transform\":1,\"generate\":1,"
             + "\"report\":0},\"linesIn\":3,\"linesOut\":3,\"statements\":2,\"statementsTranslated\":2,"
             + "\"rulesApplied\":2,\"warnings\":0,\"coverage\":1.0},"
-            + "\"result\":{\"engineVersion\":\"3.0.8\",\"fileName\":\"Valida.java\","
+            + "\"result\":{\"engineVersion\":\"3.1.0\",\"fileName\":\"Valida.java\","
             + "\"code\":\"if (amount > 0) {\\n    approve();\\n}\","
             + "\"report\":{\"rulesApplied\":[{\"id\":\"COBOL-IF\",\"title\":\"IF / ELSE / END-IF a if/else\","
             + "\"count\":1,\"lines\":[1]}],\"warnings\":[],"
@@ -43,6 +43,20 @@ final class ApiExamples {
 
     static final String PROJECT_LIST = "[" + PROJECT + "]";
 
+    static final String REMIGRATE_REQUEST = "{\"targetLanguage\":\"node\"}";
+
+    static final String REMIGRATED = "{\"id\":\"P20261205-9c8b7a6d5e4f3a2b\","
+            + "\"createdAt\":\"2026-12-05T11:00:00.300Z\",\"updatedAt\":\"2026-12-05T11:00:00.300Z\","
+            + "\"status\":\"queued\","
+            + "\"request\":{\"sourceLanguage\":\"cobol\",\"targetLanguage\":\"node\","
+            + "\"projectName\":\"cooperativa\",\"files\":6,\"lines\":420},"
+            + "\"metrics\":{\"totalMs\":0,\"files\":6,\"linesIn\":420,\"linesOut\":0,\"statements\":0,"
+            + "\"statementsTranslated\":0,\"rulesApplied\":0,\"warnings\":0,\"coverage\":0.0},"
+            + "\"traceId\":\"0af7651916cd43dd8448eb211c80319c\",\"cacheHit\":false}";
+
+    static final String SAME_TARGET = "{\"error\":\"validation_error\",\"message\":\"La solicitud no es valida\","
+            + "\"details\":[\"targetLanguage: el proyecto ya esta en java; elige otro destino\"]}";
+
     static final String VALIDATION = "{\"error\":\"validation_error\",\"message\":\"La solicitud no es valida\","
             + "\"details\":[\"targetLanguage: debe ser java | node | python | go | rust\"]}";
 
@@ -57,7 +71,7 @@ final class ApiExamples {
     static final String ME = "{\"user\":\"ana@ejemplo.test\",\"role\":\"migrador\",\"authenticated\":true,"
             + "\"displayName\":\"Ana\"}";
 
-    static final String RULES = "{\"engineVersion\":\"3.0.8\","
+    static final String RULES = "{\"engineVersion\":\"3.1.0\","
             + "\"rules\":[{\"id\":\"COBOL-IF\",\"sourceLanguage\":\"cobol\","
             + "\"title\":\"IF / ELSE / END-IF a if/else\","
             + "\"description\":\"Condicionales con ELSE opcional y END-IF\","

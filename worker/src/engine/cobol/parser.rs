@@ -1,9 +1,10 @@
 use std::collections::HashSet;
 
 use super::ast::{
-    ArithOp, Bounds, Call, CallArg, ClassTest, DataItem, Delimiter, DivideMode, ExitKind, Expr,
-    Fig, Handlers, Issue, IssueKind, Literal, Loop, Object, Passing, Program, Ref, RelOp, Section,
-    SetMode, Stmt, StmtKind, StringInto, Subject, Target, Unit, Unstring, Varying, When,
+    Advance, ArithOp, Assign, Bounds, Call, CallArg, ClassTest, DataItem, Delimiter, DivideMode,
+    ExitKind, Expr, Fig, FileDesc, FileSelect, Handlers, Issue, IssueKind, Literal, Loop, Object,
+    OpenMode, Passing, Program, Read, Ref, RelOp, Section, SetMode, Stmt, StmtKind, StringInto,
+    Subject, Target, Unit, Unstring, Varying, When, Write,
 };
 use super::lexer::{Kind, Token};
 use crate::engine::{Budget, EngineError, MAX_DEPTH, MAX_TERMS};
@@ -447,6 +448,18 @@ impl<'a> Parser<'a> {
         .then(|| token.text.clone())
     }
 
+    fn next_division(&self) -> Option<usize> {
+        (self.pos..self.toks.len().saturating_sub(1)).find(|&index| {
+            let token = &self.toks[index];
+            token.kind == Kind::Word
+                && matches!(
+                    token.text.as_str(),
+                    "IDENTIFICATION" | "ID" | "ENVIRONMENT" | "DATA" | "PROCEDURE"
+                )
+                && self.toks[index + 1].is_word("DIVISION")
+        })
+    }
+
     fn program(&mut self) -> Res<Program> {
         let mut program = Program::default();
         let mut mode = Mode::Start;
@@ -484,7 +497,20 @@ impl<'a> Parser<'a> {
                                 "WORKING-STORAGE" | "LOCAL-STORAGE" | "LINKAGE" | "FILE"
                             ) && self.peek_at(1).is_some_and(|next| next.is_word("SECTION")))
                     });
-                    mode = if data_start { Mode::Data } else { Mode::Proc };
+                    if data_start {
+                        mode = Mode::Data;
+                    } else if let Some(next) = self.next_division() {
+                        let start = self.pos;
+                        let line = self.toks[start].line;
+                        self.pos = next;
+                        program.issues.push(Issue {
+                            kind: IssueKind::Unknown,
+                            line,
+                            text: self.text(start),
+                        });
+                    } else {
+                        mode = Mode::Proc;
+                    }
                 }
                 Mode::Ident => {
                     if self.eat_word("PROGRAM-ID") {
@@ -501,7 +527,13 @@ impl<'a> Parser<'a> {
                         self.pos += 1;
                     }
                 }
-                Mode::Env => self.pos += 1,
+                Mode::Env => {
+                    if self.at_word("SELECT") {
+                        self.select(&mut program);
+                    } else {
+                        self.pos += 1;
+                    }
+                }
                 Mode::Data => {
                     if self.data(&mut program, &mut section)? {
                         mode = Mode::Proc;
@@ -575,7 +607,17 @@ impl<'a> Parser<'a> {
                     text: token.raw.clone(),
                 });
             }
-            Kind::Num => self.item(program, *section)?,
+            Kind::Num => {
+                self.item(program, *section)?;
+                if *section == Section::File
+                    && let Some(item) = program.items.last()
+                    && item.level == 1
+                    && let Some(name) = &item.name
+                    && let Some(file) = program.files.last_mut()
+                {
+                    file.records.push(name.clone());
+                }
+            }
             Kind::Word if self.peek_at(1).is_some_and(|next| next.is_word("SECTION")) => {
                 *section = match token.text.as_str() {
                     "FILE" => Section::File,
@@ -589,8 +631,30 @@ impl<'a> Parser<'a> {
                     self.pos += 1;
                 }
             }
+            Kind::Word
+                if token.text == "FD"
+                    && *section == Section::File
+                    && self.peek_at(1).is_some_and(|next| next.kind == Kind::Word) =>
+            {
+                let name = self.toks[start + 1].text.clone();
+                self.skip_through_period();
+                program.files.push(FileDesc {
+                    name,
+                    records: Vec::new(),
+                    line: token.line,
+                    text: self.text(start),
+                });
+            }
             Kind::Word if matches!(token.text.as_str(), "FD" | "SD" | "RD") => {
                 self.skip_through_period();
+                if *section == Section::File {
+                    program.files.push(FileDesc {
+                        name: String::new(),
+                        records: Vec::new(),
+                        line: token.line,
+                        text: String::new(),
+                    });
+                }
                 program.issues.push(Issue {
                     kind: IssueKind::FileDescription,
                     line: token.line,
@@ -1054,6 +1118,27 @@ impl<'a> Parser<'a> {
                     self.skip_statement("CALL");
                     StmtKind::Call(call_info(&self.toks[start..self.pos]))
                 }
+                "OPEN" | "CLOSE" | "READ" | "WRITE" => {
+                    let verb = token.text.clone();
+                    let start = self.pos;
+                    let depth = self.depth;
+                    let parsed = match verb.as_str() {
+                        "OPEN" => self.open_stmt(),
+                        "CLOSE" => self.close_stmt(),
+                        "READ" => self.read_stmt(),
+                        _ => self.write_stmt(),
+                    };
+                    match parsed {
+                        Ok(Some(kind)) => kind,
+                        Ok(None) | Err(EngineError::Syntax { .. }) => {
+                            self.pos = start;
+                            self.depth = depth;
+                            self.skip_statement(&verb);
+                            StmtKind::FileIo(verb)
+                        }
+                        Err(other) => return Err(other),
+                    }
+                }
                 verb if FILE_VERBS.contains(&verb) => {
                     let verb = verb.to_string();
                     self.skip_statement(&verb);
@@ -1472,6 +1557,273 @@ impl<'a> Parser<'a> {
         }
         self.eat_word(end_word);
         Ok(handlers)
+    }
+
+    fn select(&mut self, program: &mut Program) {
+        let start = self.pos;
+        let line = self.toks[start].line;
+        self.pos += 1;
+        let optional = self.eat_word("OPTIONAL");
+        let Some(name) = self
+            .peek()
+            .filter(|token| token.kind == Kind::Word)
+            .map(|token| token.text.clone())
+        else {
+            self.skip_through_period();
+            return;
+        };
+        self.pos += 1;
+        let mut select = FileSelect {
+            name,
+            optional,
+            assign: None,
+            organization: None,
+            access: None,
+            status: None,
+            ignored: Vec::new(),
+            line,
+            text: String::new(),
+        };
+        while let Some(token) = self.peek() {
+            if token.kind == Kind::Period {
+                self.pos += 1;
+                break;
+            }
+            if token.is_word("SELECT") || self.division().is_some() {
+                break;
+            }
+            let next_is = |word: &str| self.peek_at(1).is_some_and(|next| next.is_word(word));
+            let word = if token.kind == Kind::Word {
+                token.text.as_str()
+            } else {
+                ""
+            };
+            match word {
+                "ASSIGN" => {
+                    self.pos += 1;
+                    self.eat_word("TO");
+                    self.eat_word("USING");
+                    self.eat_word("EXTERNAL");
+                    self.eat_word("DYNAMIC");
+                    select.assign = match self.peek() {
+                        Some(token) if token.kind == Kind::Str => {
+                            Some(Assign::Literal(token.text.clone()))
+                        }
+                        Some(token) if token.kind == Kind::Word => Some(
+                            if matches!(
+                                token.text.as_str(),
+                                "DISK"
+                                    | "PRINTER"
+                                    | "PRINT"
+                                    | "KEYBOARD"
+                                    | "DISPLAY"
+                                    | "CARD-READER"
+                                    | "CARD-PUNCH"
+                                    | "SYSIN"
+                                    | "SYSOUT"
+                                    | "SYSERR"
+                            ) {
+                                Assign::Device(token.text.clone())
+                            } else {
+                                Assign::Name(token.text.clone())
+                            },
+                        ),
+                        _ => None,
+                    };
+                    if select.assign.is_some() {
+                        self.pos += 1;
+                    }
+                }
+                "ORGANIZATION" | "ORGANISATION" => {
+                    self.pos += 1;
+                    self.eat_word("IS");
+                }
+                "LINE" | "RECORD" if next_is("SEQUENTIAL") => {
+                    select.organization = Some(format!("{word} SEQUENTIAL"));
+                    self.pos += 2;
+                }
+                "SEQUENTIAL" | "INDEXED" | "RELATIVE"
+                    if select.organization.is_none() && !next_is("KEY") =>
+                {
+                    select.organization = Some(word.to_string());
+                    self.pos += 1;
+                }
+                "ACCESS" => {
+                    self.pos += 1;
+                    self.eat_word("MODE");
+                    self.eat_word("IS");
+                    if let Some(token) = self.peek().filter(|token| token.kind == Kind::Word) {
+                        select.access = Some(token.text.clone());
+                        self.pos += 1;
+                    }
+                }
+                "FILE" | "STATUS" if word == "STATUS" || next_is("STATUS") => {
+                    self.pos += if word == "FILE" { 2 } else { 1 };
+                    self.eat_word("IS");
+                    if let Some(token) = self.peek().filter(|token| token.kind == Kind::Word) {
+                        select.status = Some(token.text.clone());
+                        self.pos += 1;
+                    }
+                }
+                _ => {
+                    select.ignored.push(token.raw.clone());
+                    self.pos += 1;
+                }
+            }
+        }
+        select.text = self.text(start);
+        program.selects.push(select);
+    }
+
+    fn file_name(&mut self) -> Option<String> {
+        let token = self.peek().filter(|token| self.is_identifier(token))?;
+        let name = token.text.clone();
+        self.pos += 1;
+        Some(name)
+    }
+
+    fn open_stmt(&mut self) -> Res<Option<StmtKind>> {
+        self.pos += 1;
+        let mut groups = Vec::new();
+        loop {
+            let mode = match self.peek().map(|token| token.text.as_str()) {
+                Some("INPUT") => OpenMode::Input,
+                Some("OUTPUT") => OpenMode::Output,
+                Some("EXTEND") => OpenMode::Extend,
+                Some("I-O") => OpenMode::InputOutput,
+                _ => break,
+            };
+            self.pos += 1;
+            let mut files = Vec::new();
+            while !["INPUT", "OUTPUT", "EXTEND", "I-O"]
+                .iter()
+                .any(|mode| self.at_word(mode))
+            {
+                let Some(name) = self.file_name() else {
+                    break;
+                };
+                files.push(name);
+            }
+            if files.is_empty() || self.at_word("WITH") || self.at_word("REVERSED") {
+                return Ok(None);
+            }
+            groups.push((mode, files));
+        }
+        if groups.is_empty() || !self.at_statement_end() {
+            return Ok(None);
+        }
+        Ok(Some(StmtKind::Open(groups)))
+    }
+
+    fn close_stmt(&mut self) -> Res<Option<StmtKind>> {
+        self.pos += 1;
+        let mut files = Vec::new();
+        while let Some(name) = self.file_name() {
+            files.push(name);
+        }
+        if files.is_empty() || !self.at_statement_end() {
+            return Ok(None);
+        }
+        Ok(Some(StmtKind::Close(files)))
+    }
+
+    fn read_stmt(&mut self) -> Res<Option<StmtKind>> {
+        self.pos += 1;
+        let Some(file) = self.file_name() else {
+            return Ok(None);
+        };
+        self.eat_word("NEXT");
+        self.eat_word("RECORD");
+        let into = if self.eat_word("INTO") {
+            if !self.at_identifier() {
+                return Ok(None);
+            }
+            Some(self.reference()?)
+        } else {
+            None
+        };
+        let mut read = Read {
+            file,
+            into,
+            at_end: None,
+            not_at_end: None,
+        };
+        loop {
+            let negated = self.at_word("NOT");
+            let offset = usize::from(negated);
+            let at = self.peek_at(offset).is_some_and(|t| t.is_word("AT"));
+            let end_at = offset + usize::from(at);
+            if !self.peek_at(end_at).is_some_and(|t| t.is_word("END")) {
+                break;
+            }
+            self.pos += end_at + 1;
+            let body = self.block()?;
+            let slot = if negated {
+                &mut read.not_at_end
+            } else {
+                &mut read.at_end
+            };
+            if slot.is_some() {
+                return Ok(None);
+            }
+            *slot = Some(body);
+        }
+        if !self.eat_word("END-READ") && !self.at_statement_end() {
+            return Ok(None);
+        }
+        Ok(Some(StmtKind::Read(read)))
+    }
+
+    fn write_stmt(&mut self) -> Res<Option<StmtKind>> {
+        self.pos += 1;
+        let Some(record) = self.file_name() else {
+            return Ok(None);
+        };
+        let from = if self.eat_word("FROM") {
+            if !self.operand_start() {
+                return Ok(None);
+            }
+            Some(self.primary()?)
+        } else {
+            None
+        };
+        let mut advancing = None;
+        if self.at_word("BEFORE") || self.at_word("AFTER") {
+            let before = self.at_word("BEFORE");
+            self.pos += 1;
+            self.eat_word("ADVANCING");
+            let advance = if self.eat_word("PAGE") {
+                Advance::Page
+            } else if self.at_kind(Kind::Num) || self.at_identifier() {
+                let lines = self.primary()?;
+                if !self.eat_word("LINES") {
+                    self.eat_word("LINE");
+                }
+                Advance::Lines(lines)
+            } else {
+                return Ok(None);
+            };
+            advancing = Some((before, advance));
+        }
+        if !self.eat_word("END-WRITE") && !self.at_statement_end() {
+            return Ok(None);
+        }
+        Ok(Some(StmtKind::Write(Write {
+            record,
+            from,
+            advancing,
+        })))
+    }
+
+    fn at_statement_end(&self) -> bool {
+        match self.peek() {
+            None => true,
+            Some(token) if matches!(token.kind, Kind::Period | Kind::Exec) => true,
+            Some(token) if token.kind == Kind::Word => {
+                is_verb(&token.text) || is_terminator(&token.text) || self.header().is_some()
+            }
+            _ => self.header().is_some(),
+        }
     }
 
     fn string_into(&mut self) -> Res<Option<StmtKind>> {
@@ -2380,6 +2732,36 @@ mod tests {
         }
         code.push_str("DISPLAY 'X'.");
         assert!(matches!(program(&code), Err(EngineError::TooDeep { .. })));
+    }
+
+    #[test]
+    fn skips_stray_text_before_the_first_division() {
+        let parsed = program(
+            "$SET SOURCEFORMAT FREE\nIDENTIFICATION DIVISION.\nPROGRAM-ID. DEMO.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 WS-A PIC 9 VALUE 1.\nPROCEDURE DIVISION.\nMAIN.\n    DISPLAY WS-A.\n    STOP RUN.",
+        )
+        .expect("parse");
+        assert_eq!(parsed.program_id.as_deref(), Some("DEMO"));
+        assert!(parsed.has_data_division);
+        assert_eq!(parsed.items.len(), 1);
+        assert_eq!(parsed.units.len(), 1);
+        assert_eq!(parsed.units[0].name, "MAIN");
+        assert_eq!(parsed.issues.len(), 1);
+        assert_eq!(parsed.issues[0].line, 1);
+        assert!(matches!(parsed.issues[0].kind, IssueKind::Unknown));
+    }
+
+    #[test]
+    fn source_format_directive_does_not_hide_the_data_division() {
+        let parsed = program(
+            ">>SOURCE FORMAT FREE\nIDENTIFICATION DIVISION.\nPROGRAM-ID. DEMO.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 WS-TABLA.\n   05 WS-VAL PIC 9(3) OCCURS 3 TIMES.\n01 WS-FLAG PIC X VALUE 'N'.\n   88 WS-LISTO VALUE 'S'.\nPROCEDURE DIVISION.\nMAIN.\n    STOP RUN.",
+        )
+        .expect("parse");
+        assert!(parsed.issues.is_empty());
+        assert_eq!(parsed.items.len(), 4);
+        assert_eq!(parsed.items[1].occurs, Some(3));
+        assert_eq!(parsed.items[3].level, 88);
+        assert_eq!(parsed.items[3].conditions.len(), 1);
+        assert_eq!(parsed.units.len(), 1);
     }
 
     #[test]

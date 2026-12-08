@@ -206,8 +206,22 @@ h1 {
 }
 
 .status.failed,
-.status.error {
+.status.error,
+.status.blocking {
   color: var(--mat-sys-error);
+}
+
+.status.blocking {
+  font-weight: 700;
+}
+
+.blocking-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--mat-sys-error);
+  border-radius: var(--mat-sys-corner-small);
+  color: var(--mat-sys-error);
+  font: 500 13px/1.5 var(--mat-sys-body-medium-font);
 }
 
 .status.queued,
@@ -306,6 +320,10 @@ h1 {
 
 .meta.over {
   color: var(--mg-code-invalid);
+}
+
+.meta + .tools {
+  margin-left: 0;
 }
 
 .tools {

@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "CarteraLegado.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -75,7 +75,7 @@
           "line": 9,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "La descripción de archivo (FD) no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 12,
@@ -93,36 +93,37 @@
           "line": 22,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "OPEN opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 28,
           "code": "COBOL-GOTO",
-          "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "severity": "blocking",
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         },
         {
           "line": 32,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "CLOSE opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
-      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias"
+      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.7,
-      "warnings": 6,
+      "blocking": 1,
       "linesIn": 37,
-      "linesOut": 161,
+      "linesOut": 162,
       "statements": 20,
       "statementsTranslated": 14,
-      "rulesApplied": 7
+      "rulesApplied": 7,
+      "warnings": 6
     }
   },
   "node": {
     "fileName": "cartera-legado.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -196,7 +197,7 @@
           "line": 9,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "La descripción de archivo (FD) no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 12,
@@ -214,36 +215,37 @@
           "line": 22,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "OPEN opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 28,
           "code": "COBOL-GOTO",
-          "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "severity": "blocking",
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         },
         {
           "line": 32,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "CLOSE opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
-      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias"
+      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.7,
-      "warnings": 6,
+      "blocking": 1,
       "linesIn": 37,
-      "linesOut": 138,
+      "linesOut": 139,
       "statements": 20,
       "statementsTranslated": 14,
-      "rulesApplied": 7
+      "rulesApplied": 7,
+      "warnings": 6
     }
   },
   "python": {
     "fileName": "cartera_legado.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -317,7 +319,7 @@
           "line": 9,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "La descripción de archivo (FD) no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 12,
@@ -335,36 +337,37 @@
           "line": 22,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "OPEN opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 28,
           "code": "COBOL-GOTO",
-          "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "severity": "blocking",
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         },
         {
           "line": 32,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "CLOSE opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
-      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias"
+      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.7,
-      "warnings": 6,
+      "blocking": 1,
       "linesIn": 37,
-      "linesOut": 148,
+      "linesOut": 149,
       "statements": 20,
       "statementsTranslated": 14,
-      "rulesApplied": 7
+      "rulesApplied": 7,
+      "warnings": 6
     }
   },
   "go": {
     "fileName": "cartera_legado.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -438,7 +441,7 @@
           "line": 9,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "La descripción de archivo (FD) no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 12,
@@ -456,36 +459,37 @@
           "line": 22,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "OPEN opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 28,
           "code": "COBOL-GOTO",
-          "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "severity": "blocking",
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         },
         {
           "line": 32,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "CLOSE opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
-      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias"
+      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.7,
-      "warnings": 6,
+      "blocking": 1,
       "linesIn": 37,
-      "linesOut": 202,
+      "linesOut": 203,
       "statements": 20,
       "statementsTranslated": 14,
-      "rulesApplied": 7
+      "rulesApplied": 7,
+      "warnings": 6
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -559,7 +563,7 @@
           "line": 9,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "La descripción de archivo (FD) no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 12,
@@ -577,31 +581,32 @@
           "line": 22,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "OPEN opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         },
         {
           "line": 28,
           "code": "COBOL-GOTO",
-          "severity": "warning",
-          "message": "GO TO rompe el flujo estructurado; se dejó como TODO para rediseñar el control"
+          "severity": "blocking",
+          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         },
         {
           "line": 32,
           "code": "COBOL-FILE-IO",
           "severity": "warning",
-          "message": "CLOSE opera sobre archivos y no se traduce"
+          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
-      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias"
+      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
     },
     "metrics": {
       "coverage": 0.7,
-      "warnings": 6,
+      "blocking": 1,
       "linesIn": 37,
-      "linesOut": 235,
+      "linesOut": 236,
       "statements": 20,
       "statementsTranslated": 14,
-      "rulesApplied": 7
+      "rulesApplied": 7,
+      "warnings": 6
     }
   }
 }

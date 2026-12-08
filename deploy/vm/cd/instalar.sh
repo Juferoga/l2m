@@ -8,6 +8,11 @@ COSIGN_SHA256_ARM64="bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d
 DESTINO_COSIGN="${DESTINO_COSIGN:-/usr/local/bin/cosign}"
 UNIDADES="${UNIDADES:-/etc/systemd/system}"
 DIR_CD="$(pwd)"
+CONFIG_CD="${CONFIG_CD:-/etc/migrador/cd.env}"
+DIR_VM="$(cd .. && pwd)"
+if [ -f "$CONFIG_CD" ] && grep -q '^L2M_CD_DIR_VM=.' "$CONFIG_CD"; then
+  DIR_VM="$(grep '^L2M_CD_DIR_VM=' "$CONFIG_CD" | tail -n 1 | cut -d= -f2-)"
+fi
 
 case "$(uname -m)" in
   x86_64) arquitectura=amd64; esperado="$COSIGN_SHA256_AMD64" ;;
@@ -45,7 +50,7 @@ fi
 
 docker buildx version > /dev/null
 install -d -m 0750 /var/lib/l2m-cd
-sed "s|/opt/migrador/repo/deploy/vm/cd|${DIR_CD}|" l2m-cd.service > "${UNIDADES}/l2m-cd.service"
+sed -e "s|/opt/migrador/repo/deploy/vm/cd|${DIR_CD}|" -e "s|^ReadWritePaths=.*|ReadWritePaths=-${DIR_VM}|" l2m-cd.service > "${UNIDADES}/l2m-cd.service"
 install -m 0644 l2m-cd.timer "${UNIDADES}/l2m-cd.timer"
 chmod 0644 "${UNIDADES}/l2m-cd.service"
 systemctl daemon-reload

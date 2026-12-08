@@ -405,7 +405,7 @@ paths:
                       warnings: 0
                       coverage: 1.0
                     result:
-                      engineVersion: 3.0.8
+                      engineVersion: 3.1.0
                       fileName: Valida.java
                       code: |-
                         if (amount > 0) {
@@ -571,7 +571,7 @@ paths:
                       warnings: 0
                       coverage: 1.0
                     result:
-                      engineVersion: 3.0.8
+                      engineVersion: 3.1.0
                       fileName: Valida.java
                       code: |-
                         if (amount > 0) {
@@ -857,7 +857,7 @@ paths:
   /api/projects/{id}/download:
     get:
       summary: Descargar el proyecto traducido
-      description: Zip con el código generado y el reporte.
+      description: Zip con el código generado y el reporte, los fuentes originales en legacy/ y los archivos de datos del zip subido en su ruta original.
       tags:
       - Proyectos
       parameters:
@@ -903,7 +903,7 @@ paths:
               examples:
                 catalogo:
                   value:
-                    engineVersion: 3.0.8
+                    engineVersion: 3.1.0
                     rules:
                     - id: COBOL-IF
                       sourceLanguage: cobol

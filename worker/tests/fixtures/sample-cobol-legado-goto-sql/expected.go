@@ -12,8 +12,8 @@ import (
 )
 
 // TODO(legacy2modern): COBOL-REDEFINES (linea 15) 01 WS-BALANCE-TEXT REDEFINES WS-BALANCE PIC X(11).
-// TODO(legacy2modern): COBOL-FILE-IO (linea 9) FD CLIENTES.
 // TODO(legacy2modern): COBOL-COPY (linea 12) COPY PARAMETROS.
+// TODO(legacy2modern): COBOL-FILE-IO (linea 9) FD CLIENTES.
 
 var regCliente = "                                                                                "
 var wsAccountId = 12345678
@@ -39,6 +39,7 @@ func mainLogic() {
 	}
 	if big.NewInt(wsBalance).Cmp(big.NewInt(0)) < 0 {
 		// TODO(legacy2modern): COBOL-GOTO (linea 28) GO TO ERROR-EXIT
+		//   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
 	}
 	wsMonthTotal[wsIndex-1] = fitPic(big.NewInt(wsBalance), 9, false)
 	log.Printf("SALDO CUENTA %s: %s", fmtPic(big.NewInt(int64(wsAccountId)), 8, 0, false), fmtPic(big.NewInt(wsBalance), 9, 2, true))

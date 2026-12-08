@@ -13,21 +13,28 @@ use crate::engine::ir::{
 };
 use crate::engine::names::pascal;
 
+mod archivos;
 mod sql;
 
+use archivos::{FILE_HELPERS, RECORD_HELPERS};
 use sql::{SQL_CURSORS, SQL_HELPERS};
 
 pub(crate) fn reserved() -> &'static [&'static str] {
     static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     WORDS.get_or_init(|| {
         super::harvest(
-            concat!(include_str!("java.rs"), include_str!("java/sql.rs")),
+            concat!(
+                include_str!("java.rs"),
+                include_str!("java/sql.rs"),
+                include_str!("java/archivos.rs")
+            ),
             RESERVED,
             &[
                 "private static BigDecimal ",
                 "private static long ",
                 "private static String ",
                 "private static int ",
+                "private static boolean ",
             ],
             &["imports.insert(\""],
             '.',
@@ -44,7 +51,8 @@ const RESERVED: &str = "
     RoundingMode MathContext Locale Arrays System Integer Long Double Object main equals
     hashCode toString getClass notify notifyAll wait clone finalize jdbcTemplate sqlCursors
     sqlResult SqlResult sqlQuery sqlUpdate sqlCommand sqlOpen sqlFetch sqlClose sqlFailure
-    sqlRow sqlDecimal sqlInt sqlLong sqlText
+    sqlRow sqlDecimal sqlInt sqlLong sqlText CobFile cobFiles filePath fileStatus fileOpen
+    fileClose fileRead fileRecord fileWrite recNum recDigits Map HashMap
 ";
 
 const P_OR: u8 = 3;
@@ -55,14 +63,144 @@ const P_ADD: u8 = 11;
 const P_MUL: u8 = 12;
 const P_UNARY: u8 = 14;
 
+const NUMVAL: &str = "private static BigDecimal numval(String text) {
+    int end = text.length();
+    while (end > 0 && (text.charAt(end - 1) == ' ' || text.charAt(end - 1) == '\\0')) {
+        end--;
+    }
+    StringBuilder digits = new StringBuilder();
+    int decimals = 0;
+    boolean point = false;
+    int sign = 0;
+    for (int i = 0; i < end; i++) {
+        char ch = text.charAt(i);
+        if (i + 1 < end) {
+            String pair = text.substring(i, i + 2).toUpperCase(Locale.ROOT);
+            if (pair.equals(\"CR\") || pair.equals(\"DB\")) {
+                sign = -1;
+                break;
+            }
+        }
+        if (ch >= '0' && ch <= '9') {
+            if (ch == '0' && digits.length() == 0 && !point) {
+                continue;
+            }
+            digits.append(ch);
+            if (point) {
+                decimals++;
+            }
+        } else if ((ch == '+' || ch == '-') && sign == 0) {
+            sign = ch == '-' ? -1 : 1;
+        } else if (ch == '.') {
+            point = true;
+        }
+    }
+    if (digits.length() == 0) {
+        return BigDecimal.ZERO;
+    }
+    BigDecimal value = new BigDecimal(new BigInteger(digits.toString()), decimals);
+    return sign < 0 ? value.negate() : value;
+}";
+
+const TEST_NUMVAL: &str = "private static int testNumval(String text) {
+    int size = text.length();
+    if (size == 0) {
+        return 1;
+    }
+    int n = 0;
+    boolean sign = false;
+    for (; n < size; n++) {
+        char ch = text.charAt(n);
+        if (isDigit(ch) || ch == '.') {
+            break;
+        }
+        if (ch == '+' || ch == '-') {
+            if (sign) {
+                return n + 1;
+            }
+            sign = true;
+        } else if (ch != ' ') {
+            return n + 1;
+        }
+    }
+    if (n == size) {
+        return size + 1;
+    }
+    int digits = 0;
+    boolean point = false;
+    boolean space = false;
+    scan:
+    for (; n < size; n++) {
+        char ch = text.charAt(n);
+        switch (ch) {
+            case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> {
+                digits++;
+                if (digits > 38 || space) {
+                    return n + 1;
+                }
+            }
+            case '.' -> {
+                if (point || space) {
+                    return n + 1;
+                }
+                point = true;
+                if (digits > 0 && !isDigit(text.charAt(n - 1))) {
+                    return n + 1;
+                }
+                if (digits == 0 && n < size - 1 && !isDigit(text.charAt(n + 1))) {
+                    return n + 2;
+                }
+            }
+            case ' ' -> space = true;
+            case '+', '-' -> {
+                if (sign) {
+                    return n + 1;
+                }
+                n++;
+                break scan;
+            }
+            case 'C', 'D' -> {
+                if (sign) {
+                    return n + 1;
+                }
+                if (n < size - 1 && text.charAt(n + 1) == (ch == 'C' ? 'R' : 'B')) {
+                    n += 2;
+                    break scan;
+                }
+                return n + 2;
+            }
+            default -> {
+                return n + 1;
+            }
+        }
+    }
+    if (digits == 0) {
+        return size + 1;
+    }
+    for (; n < size; n++) {
+        if (text.charAt(n) != ' ') {
+            return n + 1;
+        }
+    }
+    return 0;
+}
+
+private static boolean isDigit(char ch) {
+    return ch >= '0' && ch <= '9';
+}";
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Helper {
     FitPicture,
     FitInt,
     FormatFloat,
     FormatPicture,
+    NumVal,
+    TestNumVal,
     Sql,
     SqlCursors,
+    Files,
+    Records,
 }
 
 struct Java<'a> {
@@ -172,6 +310,16 @@ impl Java<'_> {
                     self.imports.insert("java.util.Iterator");
                     self.w.source(SQL_CURSORS);
                 }
+                Helper::Files => {
+                    self.imports.insert("java.util.HashMap");
+                    self.imports.insert("java.util.Map");
+                    self.w.source(FILE_HELPERS);
+                }
+                Helper::Records => {
+                    self.imports.insert("java.math.BigDecimal");
+                    self.imports.insert("java.math.RoundingMode");
+                    self.w.source(RECORD_HELPERS);
+                }
                 Helper::FitPicture => {
                     self.imports.insert("java.math.BigDecimal");
                     self.w.open(
@@ -182,6 +330,13 @@ impl Java<'_> {
                     self.w.line("return signed ? kept : kept.abs();");
                     self.w.close("}");
                 }
+                Helper::NumVal => {
+                    self.imports.insert("java.math.BigDecimal");
+                    self.imports.insert("java.math.BigInteger");
+                    self.imports.insert("java.util.Locale");
+                    self.w.source(NUMVAL);
+                }
+                Helper::TestNumVal => self.w.source(TEST_NUMVAL),
                 Helper::FitInt => {
                     self.w.open(
                         "private static long fitInt(long value, int digits, boolean signed) {",
@@ -263,9 +418,22 @@ impl Java<'_> {
     }
 
     fn initializer(&mut self, var: &Var) -> String {
+        match (&var.init, &var.ty) {
+            (Some(_), Type::Array(..)) | (None, _) => self.default_value(&var.ty),
+            (Some(init), ty) => self.coerce(init, ty, Round::Truncate).print(),
+        }
+    }
+
+    fn element_fill(&mut self, var: &Var) -> Option<String> {
+        let Type::Array(inner, _) = &var.ty else {
+            return None;
+        };
         match &var.init {
-            Some(init) => self.coerce(init, &var.ty, Round::Truncate).print(),
-            None => self.default_value(&var.ty),
+            Some(init) => Some(self.coerce(init, inner, Round::Truncate).print()),
+            None if matches!(inner.as_ref(), Type::Str | Type::Decimal(_)) => {
+                Some(self.default_value(inner))
+            }
+            None => None,
         }
     }
 
@@ -302,10 +470,7 @@ impl Java<'_> {
             } else {
                 self.w.line(format!("private {ty} {name};"));
             }
-            if let Type::Array(inner, _) = &var.ty
-                && matches!(inner.as_ref(), Type::Str | Type::Decimal(_))
-            {
-                let value = self.default_value(inner);
+            if let Some(value) = self.element_fill(var) {
                 fills.push(format!("Arrays.fill({name}, {value});"));
             }
         }
@@ -1325,6 +1490,14 @@ impl Java<'_> {
             Builtin::ToStr => self.as_text(first),
             Builtin::ToInt => self.coerce(first, &Type::Int, Round::Truncate),
             Builtin::ToFloat => self.coerce(first, &Type::Float, Round::Truncate),
+            Builtin::NumVal => {
+                self.helpers.insert(Helper::NumVal);
+                call("numval", vec![self.expr(first)])
+            }
+            Builtin::TestNumVal => {
+                self.helpers.insert(Helper::TestNumVal);
+                call("testNumval", vec![self.expr(first)])
+            }
             Builtin::Fixed(digits) => self.fixed(first, digits),
             Builtin::Length => method(self.expr(first), "length", vec![]),
             Builtin::Upper => method(self.expr(first), "toUpperCase", vec![]),
@@ -1380,6 +1553,66 @@ impl Java<'_> {
                         value,
                         atom(picture.digits.to_string()),
                         atom(picture.scale.to_string()),
+                        atom(picture.signed.to_string()),
+                    ],
+                )
+            }
+            Builtin::FileOpen(mode) => {
+                self.helpers.insert(Helper::Files);
+                let codes = vec![
+                    self.expr(first),
+                    self.as_text(&args[1]),
+                    atom(quote(mode.letter(), true)),
+                    self.expr(&args[2]),
+                    self.expr(&args[3]),
+                ];
+                call("fileOpen", codes)
+            }
+            Builtin::FileClose | Builtin::FileRecord => {
+                self.helpers.insert(Helper::Files);
+                let codes = args.iter().map(|arg| self.expr(arg)).collect();
+                let name = if builtin == Builtin::FileClose {
+                    "fileClose"
+                } else {
+                    "fileRecord"
+                };
+                call(name, codes)
+            }
+            Builtin::FileRead => {
+                self.helpers.insert(Helper::Files);
+                let codes = vec![
+                    self.expr(first),
+                    self.coerce(&args[1], &Type::Int, Round::Truncate),
+                    self.expr(&args[2]),
+                    self.expr(&args[3]),
+                ];
+                call("fileRead", codes)
+            }
+            Builtin::FileWrite => {
+                self.helpers.insert(Helper::Files);
+                let codes = vec![
+                    self.expr(first),
+                    self.as_text(&args[1]),
+                    self.coerce(&args[2], &Type::Int, Round::Truncate),
+                    self.coerce(&args[3], &Type::Int, Round::Truncate),
+                    self.expr(&args[4]),
+                ];
+                call("fileWrite", codes)
+            }
+            Builtin::RecordNum(picture) => {
+                self.helpers.insert(Helper::Records);
+                let text = self.expr(first);
+                call("recNum", vec![text, atom(picture.scale.to_string())])
+            }
+            Builtin::RecordDigits(picture) => {
+                self.helpers.insert(Helper::Records);
+                let value = self.dec(first);
+                call(
+                    "recDigits",
+                    vec![
+                        value,
+                        atom(picture.scale.to_string()),
+                        atom((picture.digits + picture.scale).to_string()),
                         atom(picture.signed.to_string()),
                     ],
                 )
@@ -1480,9 +1713,8 @@ pub fn record(program: &Program, def: &crate::engine::ir::RecordDef) -> String {
         } else {
             generator.w.line(format!("public {ty} {name};"));
         }
-        if let Type::Array(inner, _) = &var.ty {
-            if matches!(inner.as_ref(), Type::Str | Type::Decimal(_)) {
-                let value = generator.default_value(inner);
+        if let Type::Array(..) = &var.ty {
+            if let Some(value) = generator.element_fill(var) {
                 fills.push(format!("Arrays.fill({name}, {value});"));
             }
             copies.push(format!("copy.{name} = {name}.clone();"));

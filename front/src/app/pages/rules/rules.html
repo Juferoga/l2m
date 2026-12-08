@@ -93,7 +93,7 @@
 
   @if (warnings().length) {
     <section class="warnings" aria-labelledby="warnings-title">
-      <p class="eyebrow" id="warnings-title">Advertencias posibles · {{ warnings().length }}</p>
+      <p class="eyebrow" id="warnings-title">Pendientes posibles · {{ warnings().length }}</p>
       <dl>
         @for (warning of warnings(); track warning.sourceLanguage + warning.code) {
           <div>

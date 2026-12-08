@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Trunca.java",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -88,17 +88,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 55,
       "linesOut": 102,
       "statements": 43,
       "statementsTranslated": 43,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   },
   "node": {
     "fileName": "trunca.mjs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -185,17 +186,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 55,
       "linesOut": 94,
       "statements": 43,
       "statementsTranslated": 43,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   },
   "python": {
     "fileName": "trunca.py",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -282,17 +284,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 55,
       "linesOut": 82,
       "statements": 43,
       "statementsTranslated": 43,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   },
   "go": {
     "fileName": "trunca.go",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -379,17 +382,18 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 55,
       "linesOut": 141,
       "statements": 43,
       "statementsTranslated": 43,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.0.8",
+    "engineVersion": "3.1.0",
     "report": {
       "rulesApplied": [
         {
@@ -476,12 +480,13 @@
     },
     "metrics": {
       "coverage": 1.0,
-      "warnings": 0,
+      "blocking": 0,
       "linesIn": 55,
       "linesOut": 121,
       "statements": 43,
       "statementsTranslated": 43,
-      "rulesApplied": 5
+      "rulesApplied": 5,
+      "warnings": 0
     }
   }
 }

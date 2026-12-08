@@ -611,8 +611,9 @@ fn build_report(
         "sentencias traducidas"
     };
     let files = built.sources.len() as u64;
+    let blocking = report::blocking(warnings.iter().map(|warning| &warning.severity));
     let summary = format!(
-        "{} {}, {translated} de {statements} {noun}, {} {}, {} {}",
+        "{} {}, {translated} de {statements} {noun}, {} {}, {} {}{}",
         files,
         if files == 1 { "archivo" } else { "archivos" },
         rules.len(),
@@ -622,7 +623,8 @@ fn build_report(
             "advertencia"
         } else {
             "advertencias"
-        }
+        },
+        report::blocking_note(blocking)
     );
     let _ = source;
     let metrics = ProjectMetrics {
@@ -634,6 +636,7 @@ fn build_report(
         statements_translated: translated,
         rules_applied: rules.len() as u64,
         warnings: warnings.len() as u64,
+        blocking,
         coverage: report::coverage(translated, statements),
     };
     let report = ProjectReport {

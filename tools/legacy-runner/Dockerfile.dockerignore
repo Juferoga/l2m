@@ -3,3 +3,4 @@
 !worker/Cargo.lock
 !worker/src
 !worker/tests
+!samples

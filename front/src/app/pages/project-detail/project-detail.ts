@@ -1,30 +1,35 @@
-import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { Location, NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Analytics } from '../../core/analytics';
-import { Api } from '../../core/api';
+import { Api, newIdempotencyKey } from '../../core/api';
+import { Auth } from '../../core/auth';
 import { type UiError, describeError } from '../../core/errors';
-import { type ProjectFileReport, SOURCE_EXTENSIONS, isTerminal, languageLabel, phaseLabel, statusLabel } from '../../core/models';
+import { type ProjectFileReport, SOURCE_EXTENSIONS, TARGET_LANGUAGES, type TargetLanguage, blockingCount, blockingSummary, isTerminal, languageLabel, phaseLabel, statusLabel } from '../../core/models';
 import { poll } from '../../core/polling';
-import { Telemetry } from '../../core/telemetry';
 import { DependencyGraph } from '../../shared/dependency-graph';
 import { type FileFocus, FileBrowser } from '../../shared/file-browser';
-import { downloadBlob, formatDate, formatMs, formatPercent } from '../../shared/format';
+import { formatDate, formatMs, formatPercent } from '../../shared/format';
+import { injectProjectDownload } from '../../shared/project-download';
 import { ProjectStats } from '../../shared/project-stats';
 import { sortWarnings } from '../../shared/report-panel';
 
 export const PROJECT_REFRESH_MS = 1500;
 
+export const PROJECTS_URL = '/historial/proyectos';
+
 export const PROJECT_TABS = ['Archivos', 'Reporte', 'Dependencias', 'Ignorados', 'Eventos'] as const;
 
 @Component({
   selector: 'mg-project-detail',
-  imports: [NgTemplateOutlet, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatTableModule, MatTabsModule, DependencyGraph, FileBrowser, ProjectStats],
+  imports: [NgTemplateOutlet, FormsModule, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatTableModule, MatTabsModule, DependencyGraph, FileBrowser, ProjectStats],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './project-detail.html',
   styleUrl: './project-detail.scss',
@@ -34,8 +39,11 @@ export class ProjectDetail {
   readonly scope = input<string>();
 
   private readonly api = inject(Api);
-  private readonly telemetry = inject(Telemetry);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly analytics = inject(Analytics);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly canMigrate = inject(Auth).canMigrate;
   protected readonly resource = this.api.project(() => this.id(), () => this.scope());
   protected readonly project = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
   protected readonly result = computed(() => this.project()?.result ?? null);
@@ -45,17 +53,27 @@ export class ProjectDetail {
     return error ? describeError(error) : null;
   });
 
-  protected readonly tab = signal(0);
-  protected readonly file = signal<string | null>(null);
-  protected readonly focus = signal<FileFocus | null>(null);
-  protected readonly reportPath = signal<string | null>(null);
-  protected readonly downloading = signal(false);
-  protected readonly downloadError = signal<UiError | null>(null);
+  protected readonly tab = linkedSignal({ source: this.id, computation: () => 0 });
+  protected readonly file = linkedSignal<string | undefined, string | null>({ source: this.id, computation: () => null });
+  protected readonly focus = linkedSignal<string | undefined, FileFocus | null>({ source: this.id, computation: () => null });
+  protected readonly reportPath = linkedSignal<string | undefined, string | null>({ source: this.id, computation: () => null });
+  protected readonly zip = injectProjectDownload();
+
+  protected readonly otherTargets = computed(() => TARGET_LANGUAGES.filter((option) => option.value !== this.project()?.request.targetLanguage));
+  readonly remigrateTarget = linkedSignal<TargetLanguage | null>(() => this.otherTargets()[0]?.value ?? null);
+  readonly remigrating = signal(false);
+  readonly remigrateError = signal<UiError | null>(null);
+  protected readonly running = computed(() => {
+    const project = this.project();
+    return !!project && !isTerminal(project.status);
+  });
 
   protected readonly files = computed(() => this.result()?.files ?? []);
   protected readonly perFile = computed(() => this.report()?.perFile ?? []);
   protected readonly selectedReport = computed<ProjectFileReport | null>(() => this.perFile().find((item) => item.path === this.reportPath()) ?? this.perFile()[0] ?? null);
   protected readonly warnings = computed(() => [...(this.report()?.warnings ?? [])].sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line));
+  protected readonly blocking = computed(() => blockingCount(this.report()?.warnings));
+  protected readonly blockingSummary = blockingSummary;
   protected readonly fileWarnings = computed(() => sortWarnings(this.selectedReport()?.warnings ?? []));
   protected readonly entrySource = computed(() => {
     const entry = this.result()?.entrypoint;
@@ -90,20 +108,33 @@ export class ProjectDetail {
 
   protected download(): void {
     const project = this.project();
-    if (!project || this.downloading()) return;
-    this.downloading.set(true);
-    this.downloadError.set(null);
-    this.telemetry.track('project_download');
-    this.analytics.event('descargar/proyecto');
-    this.api.downloadProject(project.id, `${project.request.projectName}-${project.request.targetLanguage}.zip`, this.scope()).subscribe({
-      next: ({ blob, fileName }) => {
-        downloadBlob(fileName, blob);
-        this.downloading.set(false);
-      },
-      error: (error: unknown) => {
-        this.downloadError.set(describeError(error));
-        this.downloading.set(false);
-      },
-    });
+    if (project) this.zip.download(project, this.scope());
+  }
+
+  remigrate(): void {
+    const project = this.project();
+    const target = this.remigrateTarget();
+    if (!project || !target || this.remigrating()) return;
+    this.remigrating.set(true);
+    this.remigrateError.set(null);
+    this.analytics.event(`proyecto/enviar/${project.request.sourceLanguage}-${target}`);
+    this.api
+      .remigrateProject(project.id, target, newIdempotencyKey(), this.scope())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (created) => {
+          this.remigrating.set(false);
+          void this.router.navigate([PROJECTS_URL, created.id]);
+        },
+        error: (error: unknown) => {
+          this.remigrating.set(false);
+          this.remigrateError.set(describeError(error));
+        },
+      });
+  }
+
+  protected back(): void {
+    if (this.router.lastSuccessfulNavigation()?.previousNavigation) this.location.back();
+    else void this.router.navigateByUrl(PROJECTS_URL);
   }
 }

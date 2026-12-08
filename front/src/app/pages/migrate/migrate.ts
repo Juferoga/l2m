@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -7,12 +7,13 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Subscription, switchMap, of } from 'rxjs';
 import { Analytics } from '../../core/analytics';
 import { Api, newIdempotencyKey } from '../../core/api';
 import { type UiError, describeError } from '../../core/errors';
 import { Favicon } from '../../core/favicon';
+import { PendingZip, carriesFiles, droppedZip } from '../../core/pending-zip';
 import {
   type Job,
   type Sample,
@@ -32,6 +33,7 @@ import { type TraceSource, injectRuleHref, injectTraceTrack } from '../../shared
 import { downloadText, formatMs } from '../../shared/format';
 import { MIGRATE_MODES, ModeSwitch } from '../../shared/mode-switch';
 import { ReportPanel } from '../../shared/report-panel';
+import { reportFileName, reportMarkdown } from '../../shared/report-markdown';
 import { buildTraceIndex } from '../../shared/trace';
 
 export type RunPhase = 'idle' | 'submitting' | 'polling' | 'done' | 'failed';
@@ -53,7 +55,7 @@ export type RunPhase = 'idle' | 'submitting' | 'polling' | 'done' | 'failed';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './migrate.html',
   styleUrl: './migrate.scss',
-  host: { '(keydown)': 'onKeydown($event)' },
+  host: { '(keydown)': 'onKeydown($event)', '(dragover)': 'onDragOver($event)' },
 })
 export class Migrate {
   private readonly api = inject(Api);
@@ -61,6 +63,8 @@ export class Migrate {
   private readonly analytics = inject(Analytics);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private readonly pendingZip = inject(PendingZip);
   private run?: Subscription;
 
   protected readonly modes = MIGRATE_MODES;
@@ -93,6 +97,7 @@ export class Migrate {
     const errors = validateRequest({ code: this.code(), fileName: this.fileName() });
     return this.attempted() ? errors : errors.filter((message) => !message.startsWith('El código está vacío'));
   });
+  readonly hasCode = computed(() => this.code().trim().length > 0);
   readonly overLimit = computed(() => this.stats().bytes > MAX_CODE_BYTES || this.stats().lines > MAX_CODE_LINES);
   readonly busy = computed(() => this.phase() === 'submitting' || this.phase() === 'polling');
   readonly output = computed(() => this.job()?.result?.code ?? '');
@@ -125,6 +130,27 @@ export class Migrate {
       this.run?.unsubscribe();
       favicon.set('idle');
     });
+    const host: HTMLElement = inject(ElementRef).nativeElement;
+    const onDrop = (event: Event) => this.onDrop(event);
+    host.addEventListener('drop', onDrop, true);
+    this.destroyRef.onDestroy(() => host.removeEventListener('drop', onDrop, true));
+  }
+
+  openAsProject(file: File): void {
+    this.pendingZip.put({ file, sourceLanguage: this.source(), targetLanguage: this.target() });
+    void this.router.navigateByUrl('/migrar/proyecto');
+  }
+
+  private onDrop(event: Event): void {
+    const file = droppedZip(event);
+    if (!file) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.busy()) this.openAsProject(file);
+  }
+
+  protected onDragOver(event: Event): void {
+    if (carriesFiles(event)) event.preventDefault();
   }
 
   setSource(value: SourceLanguage): void {
@@ -138,6 +164,18 @@ export class Migrate {
     this.attempted.set(false);
     this.telemetry.track('sample_loaded');
     this.analytics.event(`ejemplo/archivo/${sample.sourceLanguage}`);
+  }
+
+  clear(): void {
+    if (this.busy()) return;
+    this.run?.unsubscribe();
+    this.code.set('');
+    this.fileName.set('');
+    this.attempted.set(false);
+    this.submitted.set('');
+    this.job.set(null);
+    this.error.set(null);
+    this.phase.set('idle');
   }
 
   submit(): void {
@@ -218,6 +256,24 @@ export class Migrate {
     downloadText(name, this.output());
     this.telemetry.track('download_output');
     this.analytics.event('descargar/archivo');
+  }
+
+  downloadReport(): void {
+    const job = this.job();
+    if (!job?.result) return;
+    downloadText(reportFileName(job), reportMarkdown(job));
+    this.analytics.event('descargar/reporte');
+  }
+
+  async pasteInput(): Promise<void> {
+    const editor = this.inputEditor();
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) this.code.set(text);
+    } catch {
+      this.snackBar.open('El navegador no dejó leer el portapapeles: pega directamente en el editor.', 'OK', { duration: 4000 });
+    }
+    editor.focus();
   }
 
   protected onKeydown(event: KeyboardEvent): void {

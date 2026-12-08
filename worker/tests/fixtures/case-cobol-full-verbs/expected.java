@@ -78,6 +78,7 @@ public class Verbos implements CommandLineRunner {
     private void subPara() {
         if (wsCount > 0) {
             // TODO(legacy2modern): COBOL-GOTO (linea 69) GO TO SUB-EXIT
+            //   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
         }
         logger.info("SUB");
     }

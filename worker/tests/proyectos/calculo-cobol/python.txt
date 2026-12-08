@@ -1,0 +1,226 @@
+entrada: app/calcular.py
+4 archivos, 32 de 32 sentencias traducidas, 9 reglas, 0 advertencias
+[]
+
+==== README.md ====
+# calculo-cobol
+
+Proyecto generado por Legacy2Modern desde cobol hacia python.
+
+## Requisitos
+
+Python 3.11 o superior, solo biblioteca estándar.
+
+## Ejecutar
+
+```bash
+python3 -m app
+```
+
+## Archivos de datos
+
+Los archivos de datos de texto que venían en el zip (`.csv`, `.txt`, `.dat` y `.json`, como los que un programa abre con `ASSIGN TO`) se copian con su ruta original desde la raíz de este proyecto: ejecútelo desde esa carpeta para que los encuentre. Los binarios, los que pasen de 256 KiB y lo que supere 1 MiB entre todos no se copian.
+
+## Módulos de origen
+
+Esta tabla es el mapa del código de origen, no del generado. Los fuentes originales (programas, copybooks o units) vienen en `legacy/`, con las mismas rutas del zip subido, para compararlos con el código traducido.
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `CALCULAR.cbl` | programa | CALCULO (copy), DESCUENTO (call), INTERES (call) |
+| `DESCUENTO.cbl` | programa | CALCULO (copy) |
+| `INTERES.cbl` | programa | CALCULO (copy) |
+| `copy/CALCULO.cpy` | copybook | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== app/__init__.py ====
+
+==== app/__main__.py ====
+import logging
+
+from app import calcular
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    calcular.main()
+
+
+if __name__ == "__main__":
+    main()
+
+==== app/calcular.py ====
+import logging
+from decimal import Decimal
+
+from app import descuento
+from app import interes
+from app.calculo import Calculo
+
+logger = logging.getLogger(__name__)
+
+ws_i = 0
+ws_res_ed = ""
+
+calculo = Calculo()
+
+
+def editar_ws_res_ed(valor: Decimal) -> str:
+    digitos = ""
+    result = ""
+    digitos = format_pic(valor, 7, 0)
+    result = ""
+    if valor < 0:
+        result += "-"
+    else:
+        result += " "
+    if digitos[0:1] == "0":
+        result += " "
+    else:
+        result += digitos[0:1]
+    if digitos[0:1] == "0":
+        result += " "
+    else:
+        result += ","
+    if digitos[0:2] == "00":
+        result += " "
+    else:
+        result += digitos[1:2]
+    if digitos[0:3] == "000":
+        result += " "
+    else:
+        result += digitos[2:3]
+    if digitos[0:4] == "0000":
+        result += " "
+    else:
+        result += digitos[3:4]
+    if digitos[0:4] == "0000":
+        result += " "
+    else:
+        result += ","
+    if digitos[0:5] == "00000":
+        result += " "
+    else:
+        result += digitos[4:5]
+    if digitos[0:6] == "000000":
+        result += " "
+    else:
+        result += digitos[5:6]
+    result += digitos[6:7]
+    return result
+
+
+def principal():
+    global ws_i, ws_res_ed
+    logger.info("CALCULO FICTICIO")
+    calculo.cal_porcentaje = 12
+    for ws_i in range(1, 4):
+        calculo.cal_base = ws_i * 1500
+        interes.call(calculo)
+        ws_res_ed = editar_ws_res_ed(Decimal(calculo.cal_resultado))
+        logger.info("INTERES   %s%s", format_pic(ws_i, 1, 0), ws_res_ed)
+        descuento.call(calculo)
+        ws_res_ed = editar_ws_res_ed(Decimal(calculo.cal_resultado))
+        logger.info("DESCUENTO %s%s", format_pic(ws_i, 1, 0), ws_res_ed)
+    logger.info("FIN DEL CALCULO")
+
+
+def main():
+    principal()
+
+
+def format_pic(value, digits, scale, signed=False):
+    scaled = int(Decimal(value).scaleb(scale))
+    text = str(abs(scaled)).zfill(digits + scale)[-(digits + scale):]
+    if scale:
+        text = f"{text[:digits]}.{text[digits:]}"
+    if signed:
+        return ("-" if scaled < 0 else "+") + text
+    return text
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    main()
+
+==== app/calculo.py ====
+from dataclasses import dataclass
+
+
+@dataclass
+class Calculo:
+    cal_base: int = 0
+    cal_porcentaje: int = 0
+    cal_resultado: int = 0
+
+==== app/descuento.py ====
+import logging
+from decimal import ROUND_DOWN, Decimal, localcontext
+
+from app.calculo import Calculo
+
+logger = logging.getLogger(__name__)
+
+calculo = None
+
+
+def descuento():
+    with localcontext(prec=78):
+        calculo.cal_resultado = fit_pic(int(calculo.cal_base - dec_div(calculo.cal_base * calculo.cal_porcentaje, 100, 38)), 7, signed=True)
+
+
+def call(calculo_ref: Calculo):
+    global calculo
+    calculo = calculo_ref
+    descuento()
+
+
+def dec_div(left, right, scale):
+    with localcontext(prec=scale + 40, rounding=ROUND_DOWN):
+        return (Decimal(left) / right).quantize(Decimal(1).scaleb(-scale))
+
+
+def fit_pic(value, digits, signed=False):
+    kept = abs(value) % 10**digits
+    return -kept if signed and value < 0 else kept
+
+==== app/interes.py ====
+import logging
+
+from app.calculo import Calculo
+
+logger = logging.getLogger(__name__)
+
+calculo = None
+
+
+def interes():
+    calculo.cal_resultado = fit_pic(calculo.cal_base * calculo.cal_porcentaje // 100, 7, signed=True)
+
+
+def call(calculo_ref: Calculo):
+    global calculo
+    calculo = calculo_ref
+    interes()
+
+
+def fit_pic(value, digits, signed=False):
+    kept = abs(value) % 10**digits
+    return -kept if signed and value < 0 else kept
+
+==== pyproject.toml ====
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "calculo_cobol"
+version = "0.1.0"
+requires-python = ">=3.11"
+
+[project.scripts]
+calculo_cobol = "app.__main__:main"
+
+[tool.setuptools]
+packages = ["app"]

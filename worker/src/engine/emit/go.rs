@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
+use super::code::{Assoc, Code, atom, bin, call, index, method, prop, slice, un};
 use super::{
     DIVISION_SCALE, Names, Piece, SqlSyntax, Style, Writer, arm_condition, assign_names,
     compound_line, compound_op, concat_parts, constant_literal, division_scale, exact_scale,
@@ -11,11 +11,14 @@ use super::{
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Expr, Label, MethodKind, Picture, Place, Program, ProgramKind, Round,
-    RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, has_cursor, has_sql, walk_stmts,
+    RoutineId, Spec, Sql, SqlAction, Stmt, Type, UnOp, Var, VarId, has_cursor, has_sql, walk_stmts,
 };
 use crate::engine::names::snake;
 
+mod archivos;
 mod sql;
+
+use archivos::{FILE_HELPERS, RECORD_HELPERS};
 
 use sql::{SQL_CURSORS, SQL_HELPERS};
 
@@ -23,7 +26,11 @@ pub(crate) fn reserved() -> &'static [&'static str] {
     static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     WORDS.get_or_init(|| {
         super::harvest(
-            concat!(include_str!("go.rs"), include_str!("go/sql.rs")),
+            concat!(
+                include_str!("go.rs"),
+                include_str!("go/sql.rs"),
+                include_str!("go/archivos.rs")
+            ),
             RESERVED,
             &["\"func ", "open(\"func "],
             &["imports.insert(\""],
@@ -40,7 +47,8 @@ const RESERVED: &str = "
     float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr
     true false iota nil append cap clear close complex copy delete imag len make max min new
     panic print println real recover any fmt log math os strconv strings main atoi atof
-    isNumeric
+    isNumeric init bufio errors io cobFile cobFiles filePath fileStatus fileFailure fileOpen
+    fileClose fileRead fileRecord fileWrite recNum recDigits big
 ";
 
 const P_OR: u8 = 1;
@@ -75,9 +83,147 @@ enum Helper {
     ScaledFloat,
     FormatScaled,
     FormatPicture,
+    NumVal,
+    TestNumVal,
     Sql,
     SqlCursors,
+    Files,
+    Records,
 }
+
+const NUMVAL: &str = "func numval(text string, scale int) *big.Int {
+    text = strings.TrimRight(text, \" \\x00\")
+    digits := \"\"
+    decimals := 0
+    point := false
+    sign := 0
+    for i := 0; i < len(text); i++ {
+        ch := text[i]
+        if i+1 < len(text) {
+            pair := strings.ToUpper(text[i : i+2])
+            if pair == \"CR\" || pair == \"DB\" {
+                sign = -1
+                break
+            }
+        }
+        switch {
+        case ch >= '0' && ch <= '9':
+            if ch == '0' && digits == \"\" && !point {
+                continue
+            }
+            digits += string(ch)
+            if point {
+                decimals++
+            }
+        case ch == '+' || ch == '-':
+            if sign == 0 {
+                sign = 1
+                if ch == '-' {
+                    sign = -1
+                }
+            }
+        case ch == '.':
+            point = true
+        }
+    }
+    if decimals > scale {
+        digits = digits[:len(digits)-(decimals-scale)]
+    } else {
+        digits += strings.Repeat(\"0\", scale-decimals)
+    }
+    value, ok := new(big.Int).SetString(digits, 10)
+    if !ok {
+        return new(big.Int)
+    }
+    if sign < 0 {
+        value.Neg(value)
+    }
+    return value
+}";
+
+const TEST_NUMVAL: &str = "func testNumval(text string) int {
+    size := len(text)
+    digit := func(ch byte) bool { return ch >= '0' && ch <= '9' }
+    if size == 0 {
+        return 1
+    }
+    n := 0
+    sign := false
+leading:
+    for ; n < size; n++ {
+        switch ch := text[n]; {
+        case digit(ch) || ch == '.':
+            break leading
+        case ch == '+' || ch == '-':
+            if sign {
+                return n + 1
+            }
+            sign = true
+        case ch != ' ':
+            return n + 1
+        }
+    }
+    if n == size {
+        return size + 1
+    }
+    digits := 0
+    point := false
+    space := false
+body:
+    for ; n < size; n++ {
+        ch := text[n]
+        switch {
+        case digit(ch):
+            digits++
+            if digits > 38 || space {
+                return n + 1
+            }
+        case ch == '.':
+            if point || space {
+                return n + 1
+            }
+            point = true
+            if digits > 0 && !digit(text[n-1]) {
+                return n + 1
+            }
+            if digits == 0 && n < size-1 && !digit(text[n+1]) {
+                return n + 2
+            }
+        case ch == ' ':
+            space = true
+        case ch == '+' || ch == '-':
+            if sign {
+                return n + 1
+            }
+            n++
+            break body
+        case ch == 'C' || ch == 'D':
+            if sign {
+                return n + 1
+            }
+            next := byte('R')
+            if ch == 'D' {
+                next = 'B'
+            }
+            if n < size-1 && text[n+1] == next {
+                n += 2
+                break body
+            }
+            return n + 2
+        default:
+            return n + 1
+        }
+    }
+    if digits == 0 {
+        return size + 1
+    }
+    for ; n < size; n++ {
+        if text[n] != ' ' {
+            return n + 1
+        }
+    }
+    return 0
+}";
 
 const DEC_ADD: &str = "func decAdd(left, right *big.Int) *big.Int {
     return new(big.Int).Add(left, right)
@@ -301,10 +447,21 @@ impl Go<'_> {
         }
     }
 
+    fn fill(&mut self, target: &str, var: &Var) {
+        let (Some(init), Type::Array(inner, _)) = (&var.init, &var.ty) else {
+            return;
+        };
+        let value = self.coerce(init, inner, Round::Truncate).print_go();
+        self.w.open(format!("for i := range {target} {{"));
+        self.w.line(format!("{target}[i] = {value}"));
+        self.w.close("}");
+    }
+
     fn declaration(&mut self, keyword: &str, name: &str, var: &Var) -> String {
         let ty = self.type_name(&var.ty);
-        let Some(init) = &var.init else {
-            return format!("{keyword} {name} {ty}");
+        let init = match (&var.init, &var.ty) {
+            (Some(_), Type::Array(..)) | (None, _) => return format!("{keyword} {name} {ty}"),
+            (Some(init), _) => init,
         };
         let natural = matches!(
             (&var.ty, init),
@@ -328,6 +485,24 @@ impl Go<'_> {
             self.declaration(if constant { "const" } else { "var" }, &name, var)
         });
         write_globals(&mut self.w, "//", program, globals);
+        let filled: Vec<VarId> = program
+            .globals
+            .iter()
+            .copied()
+            .filter(|id| {
+                let var = program.var(*id);
+                var.init.is_some() && matches!(var.ty, Type::Array(..))
+            })
+            .collect();
+        if !filled.is_empty() {
+            self.w.blank();
+            self.w.open("func init() {");
+            for id in filled {
+                let name = self.names.var(id).to_string();
+                self.fill(&name, program.var(id));
+            }
+            self.w.close("}");
+        }
         if has_sql(program) {
             self.helpers.insert(Helper::Sql);
             self.w.blank();
@@ -397,6 +572,7 @@ impl Go<'_> {
                 let name = self.names.var(*id).to_string();
                 let line = self.declaration("var", &name, var);
                 self.w.line(line);
+                self.fill(&name, var);
                 if !read.contains(id) {
                     unused.push(name);
                 }
@@ -549,14 +725,15 @@ impl Go<'_> {
                 let base = self.names.class(base).to_string();
                 self.w.line(base);
             }
+            let mut rows = Vec::new();
             if !virtuals.is_empty() {
-                let field = self.table_field(id);
-                let interface = self.interface_name(id);
-                self.w.line(format!("{field} {interface}"));
+                rows.push((self.table_field(id), self.interface_name(id)));
             }
             for field in &class.fields {
                 let var = program.var(*field);
-                let line = format!("{} {}", self.names.var(*field), self.type_name(&var.ty));
+                rows.push((self.names.var(*field).to_string(), self.type_name(&var.ty)));
+            }
+            for line in aligned(rows) {
                 self.w.line(line);
             }
             self.w.close("}");
@@ -723,10 +900,14 @@ impl Go<'_> {
                 }
                 for field in program.all_fields(id) {
                     let var = program.var(field);
-                    if let Some(init) = &var.init {
-                        let value = self.coerce(init, &var.ty, Round::Truncate).print_go();
-                        let field = self.names.var(field).to_string();
-                        self.w.line(format!("{object}.{field} = {value}"));
+                    let target = format!("{object}.{}", self.names.var(field));
+                    match &var.init {
+                        Some(_) if matches!(var.ty, Type::Array(..)) => self.fill(&target, var),
+                        Some(init) => {
+                            let value = self.coerce(init, &var.ty, Round::Truncate).print_go();
+                            self.w.line(format!("{target} = {value}"));
+                        }
+                        None => {}
                     }
                 }
                 if let Some(ctor) = ctor {
@@ -790,6 +971,17 @@ impl Go<'_> {
                     self.w.source(SQL_HELPERS);
                 }
                 Helper::SqlCursors => self.w.source(SQL_CURSORS),
+                Helper::Files => {
+                    for import in ["bufio", "errors", "fmt", "io", "os", "strings"] {
+                        self.imports.insert(import);
+                    }
+                    self.w.source(FILE_HELPERS);
+                }
+                Helper::Records => {
+                    self.imports.insert("math/big");
+                    self.imports.insert("strings");
+                    self.w.source(RECORD_HELPERS);
+                }
                 Helper::CurrentDate => {
                     self.imports.insert("time");
                     self.imports.insert("fmt");
@@ -884,6 +1076,11 @@ impl Go<'_> {
                         FORMAT_PICTURE
                     });
                 }
+                Helper::NumVal => {
+                    self.imports.insert("strings");
+                    self.big_source(NUMVAL);
+                }
+                Helper::TestNumVal => self.w.source(TEST_NUMVAL),
                 Helper::IsNumeric => {
                     self.w.open("func isNumeric(text string) bool {");
                     self.w.open("if text == \"\" {");
@@ -1410,6 +1607,10 @@ impl Go<'_> {
                     )
                 }
             },
+            Expr::Builtin(Builtin::NumVal, args) if args.len() == 1 => {
+                let scale = self.scale_of(expr);
+                self.numval(&args[0], scale)
+            }
             Expr::Builtin(Builtin::Abs, args) if args.len() == 1 => {
                 let value = self.scaled(&args[0]);
                 call("new(big.Int).Abs", vec![value])
@@ -1438,9 +1639,25 @@ impl Go<'_> {
                 vec![value, atom(target.to_string())],
             );
         }
+        if let Expr::Builtin(Builtin::NumVal, args) = expr
+            && let [text] = args.as_slice()
+        {
+            let extra = u32::from(round == Round::HalfUp);
+            let code = self.numval(text, target + extra);
+            return self.rescale(code, target + extra, target, round);
+        }
         let scale = self.scale_of(expr);
         let code = self.scaled(expr);
         self.rescale(code, scale, target, round)
+    }
+
+    fn numval(&mut self, text: &Expr, scale: u32) -> Code {
+        let text = self.expr(text);
+        self.helper(
+            Helper::NumVal,
+            "numval",
+            vec![text, atom(scale.to_string())],
+        )
     }
 
     fn rescale(&mut self, code: Code, from: u32, to: u32, round: Round) -> Code {
@@ -1797,6 +2014,11 @@ impl Go<'_> {
             Builtin::ToStr => self.as_text(first),
             Builtin::ToInt => self.coerce(first, &Type::Int, Round::Truncate),
             Builtin::ToFloat => self.as_float(first),
+            Builtin::NumVal => self.numval(first, super::NUMVAL_SCALE),
+            Builtin::TestNumVal => {
+                let text = self.expr(first);
+                self.helper(Helper::TestNumVal, "testNumval", vec![text])
+            }
             Builtin::Fixed(digits) if matches!(self.ty(first), Type::Decimal(_)) => {
                 self.decimal_text(first, Some(digits))
             }
@@ -1849,9 +2071,9 @@ impl Go<'_> {
             }
             Builtin::Substr => {
                 let (begin, end) = substr_bounds(self.program, args);
-                let begin = self.expr(&begin).print_go();
-                let end = self.expr(&end).print_go();
-                index(self.expr(first), atom(format!("{begin}:{end}")))
+                let begin = self.expr(&begin);
+                let end = self.expr(&end);
+                slice(self.expr(first), begin, end)
             }
             Builtin::Pos => {
                 self.imports.insert("strings");
@@ -1884,6 +2106,50 @@ impl Go<'_> {
                     ],
                 )
             }
+            Builtin::FileOpen(mode) => {
+                self.use_helper(Helper::Files);
+                let codes = vec![
+                    self.plain(first),
+                    self.coerce(&args[1], &Type::Str, Round::Truncate),
+                    atom(quote(mode.letter(), false)),
+                    self.plain(&args[2]),
+                    self.plain(&args[3]),
+                ];
+                call("fileOpen", codes)
+            }
+            Builtin::FileClose | Builtin::FileRecord | Builtin::FileRead | Builtin::FileWrite => {
+                self.use_helper(Helper::Files);
+                let codes = args
+                    .iter()
+                    .map(|arg| match arg.ty(self.program) {
+                        Type::Str | Type::Bool => self.plain(arg),
+                        _ => self.coerce(arg, &Type::Int, Round::Truncate),
+                    })
+                    .collect();
+                let name = match builtin {
+                    Builtin::FileClose => "fileClose",
+                    Builtin::FileRead => "fileRead",
+                    Builtin::FileWrite => "fileWrite",
+                    _ => "fileRecord",
+                };
+                call(name, codes)
+            }
+            Builtin::RecordNum(_) => {
+                self.use_helper(Helper::Records);
+                call("recNum", vec![self.plain(first)])
+            }
+            Builtin::RecordDigits(picture) => {
+                self.use_helper(Helper::Records);
+                let value = self.at_scale(first, picture.scale, Round::Truncate);
+                call(
+                    "recDigits",
+                    vec![
+                        value,
+                        atom((picture.digits + picture.scale).to_string()),
+                        atom(picture.signed.to_string()),
+                    ],
+                )
+            }
             Builtin::Pad(width) => {
                 self.imports.insert("fmt");
                 call(
@@ -1896,6 +2162,17 @@ impl Go<'_> {
             }
         }
     }
+}
+
+fn aligned(rows: Vec<(String, String)>) -> Vec<String> {
+    let width = rows
+        .iter()
+        .map(|(name, _)| name.chars().count())
+        .max()
+        .unwrap_or(0);
+    rows.into_iter()
+        .map(|(name, rest)| format!("{name:<width$} {rest}"))
+        .collect()
 }
 
 fn go_constructor(type_name: &str) -> String {
@@ -1930,28 +2207,47 @@ pub fn records(program: &Program, package: &str, defs: &[crate::engine::ir::Reco
         let class = &def.type_name;
         generator.w.blank();
         generator.w.open(format!("type {class} struct {{"));
+        let mut fields = Vec::new();
         let mut inits = Vec::new();
+        let mut arrays = Vec::new();
         for id in &def.fields {
             let var = program.var(*id);
             let name = generator.names.var(*id).to_string();
-            let ty = generator.type_name(&var.ty);
-            generator.w.line(format!("{name} {ty}"));
-            if let Some(init) = &var.init {
-                let value = generator.coerce(init, &var.ty, Round::Truncate).print_go();
-                inits.push(format!("{name}: {value},"));
+            fields.push((name.clone(), generator.type_name(&var.ty)));
+            match &var.init {
+                Some(_) if matches!(var.ty, Type::Array(..)) => arrays.push((name, var)),
+                Some(init) => {
+                    let value = generator.coerce(init, &var.ty, Round::Truncate).print_go();
+                    inits.push((format!("{name}:"), format!("{value},")));
+                }
+                None => {}
             }
+        }
+        for line in aligned(fields) {
+            generator.w.line(line);
         }
         generator.w.close("}");
         generator.w.blank();
         generator.w.open(format!("func New{class}() *{class} {{"));
-        if inits.is_empty() {
-            generator.w.line(format!("return &{class}{{}}"));
+        let head = if arrays.is_empty() {
+            "return &"
         } else {
-            generator.w.open(format!("return &{class}{{"));
-            for line in inits {
+            "record := &"
+        };
+        if inits.is_empty() {
+            generator.w.line(format!("{head}{class}{{}}"));
+        } else {
+            generator.w.open(format!("{head}{class}{{"));
+            for line in aligned(inits) {
                 generator.w.line(line);
             }
             generator.w.close("}");
+        }
+        if !arrays.is_empty() {
+            for (name, var) in arrays {
+                generator.fill(&format!("record.{name}"), var);
+            }
+            generator.w.line("return record");
         }
         generator.w.close("}");
         generator.w.blank();

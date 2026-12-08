@@ -25,7 +25,7 @@ func main() {
 	l2mTexto = ""
 	l2mPosicion = strings.Index(wsText, " ") + 1
 	if l2mPosicion > 0 {
-		l2mTexto += wsText[0:l2mPosicion - 1]
+		l2mTexto += wsText[0 : l2mPosicion-1]
 	} else {
 		l2mTexto += wsText
 	}
@@ -33,7 +33,7 @@ func main() {
 	if l2mLargo > 20 {
 		l2mLargo = 20
 	}
-	wsOut = l2mTexto[0:l2mLargo] + wsOut[l2mLargo:l2mLargo + (20 - l2mLargo)]
+	wsOut = l2mTexto[0:l2mLargo] + wsOut[l2mLargo:l2mLargo+(20-l2mLargo)]
 	wsOut = fmt.Sprintf("%-20.20s", wsText[0:2])
 	log.Printf("%s %s", strings.ToUpper(wsText), fmtPic(big.NewInt(int64(wsValue[1])), 4, 0, false))
 }

@@ -1,0 +1,106 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. NUMVALES.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  WS-TEXTO         PIC X(16) VALUE SPACES.
+       01  WS-PRUEBA        PIC 99 VALUE ZERO.
+       01  WS-VALOR         PIC S9(9)V9(4) VALUE ZERO.
+       01  WS-REDONDO       PIC S9(7)V99 VALUE ZERO.
+       01  WS-ENTERO        PIC S9(9) VALUE ZERO.
+       01  WS-DOBLE         PIC S9(9)V9(4) VALUE ZERO.
+       01  WS-GRANDE        PIC S9(13)V9(5) VALUE ZERO.
+       01  WS-TOTAL         PIC S9(9)V99 VALUE ZERO.
+       01  WS-VALIDOS       PIC 99 VALUE ZERO.
+       01  WS-RECHAZOS      PIC 99 VALUE ZERO.
+       PROCEDURE DIVISION.
+       PRINCIPAL.
+           MOVE "123" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "  12.50" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "-7.25" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "7.25-" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "+3" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE " - 4 " TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "1.5 -" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "12.5CR" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "12.5 DB" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE ".5" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "5." TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "0012.3400" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "0.123456789" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "2.675" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "-2.675" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE SPACES TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "-" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "abc" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "12a" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "1e3" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "1.2.3" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "1,5" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "+-1" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "1 2" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "12.5cr" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "12.5C" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "12 CR 3" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "-1-" TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "." TO WS-TEXTO
+           PERFORM PROBAR
+           MOVE "$12" TO WS-TEXTO
+           PERFORM PROBAR
+           DISPLAY "VALIDOS " WS-VALIDOS " RECHAZOS " WS-RECHAZOS
+           DISPLAY "TOTAL " WS-TOTAL
+           COMPUTE WS-GRANDE = FUNCTION NUMVAL("1234567890123.45678")
+           DISPLAY "GRANDE " WS-GRANDE
+           COMPUTE WS-GRANDE = FUNCTION NUMVAL("9999999999999.99999-")
+           DISPLAY "GRANDE NEG " WS-GRANDE
+           COMPUTE WS-PRUEBA = FUNCTION TEST-NUMVAL("12.5-")
+           DISPLAY "LITERAL " WS-PRUEBA
+           COMPUTE WS-PRUEBA = FUNCTION TEST-NUMVAL("12..5")
+           DISPLAY "LITERAL MAL " WS-PRUEBA
+           IF FUNCTION NUMVAL("  100.01") > 100
+              DISPLAY "MAYOR QUE CIEN"
+           ELSE
+              DISPLAY "NO MAYOR QUE CIEN"
+           END-IF
+           STOP RUN.
+       PROBAR.
+           COMPUTE WS-PRUEBA = FUNCTION TEST-NUMVAL(WS-TEXTO)
+           COMPUTE WS-VALOR = FUNCTION NUMVAL(WS-TEXTO)
+           COMPUTE WS-REDONDO ROUNDED = FUNCTION NUMVAL(WS-TEXTO)
+           COMPUTE WS-ENTERO = FUNCTION NUMVAL(WS-TEXTO)
+           COMPUTE WS-DOBLE = FUNCTION NUMVAL(WS-TEXTO) * 2 + 1
+           DISPLAY "[" WS-TEXTO "] " WS-PRUEBA " " WS-VALOR " "
+               WS-REDONDO " " WS-ENTERO " " WS-DOBLE
+           IF FUNCTION TEST-NUMVAL(WS-TEXTO) NOT = 0
+              ADD 1 TO WS-RECHAZOS
+           ELSE
+              ADD 1 TO WS-VALIDOS
+              ADD FUNCTION NUMVAL(WS-TEXTO) TO WS-TOTAL
+           END-IF.

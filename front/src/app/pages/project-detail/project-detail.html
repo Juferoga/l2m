@@ -10,11 +10,27 @@
       </h1>
     </div>
     <div class="head-actions">
-      <button matButton="outlined" type="button" (click)="download()" [disabled]="project()?.status !== 'done' || downloading()">
+      @if (canMigrate() && project(); as current) {
+        <form class="remigrate" (ngSubmit)="remigrate()" aria-label="Migrar a otro lenguaje">
+          <label class="remigrate-target">
+            <span class="cell-label">Migrar a</span>
+            <select name="remigrateTarget" [ngModel]="remigrateTarget()" (ngModelChange)="remigrateTarget.set($event)" [disabled]="remigrating()">
+              @for (option of otherTargets(); track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+              }
+            </select>
+          </label>
+          <button mat-flat-button type="submit" class="remigrate-run" [disabled]="remigrating() || !remigrateTarget()" [attr.aria-label]="'Migrar ' + current.request.projectName + ' a ' + label(remigrateTarget() ?? '')">
+            <mat-icon>{{ remigrating() ? 'hourglass_top' : 'play_arrow' }}</mat-icon>
+            {{ remigrating() ? 'Creando…' : 'Migrar' }}
+          </button>
+        </form>
+      }
+      <button matButton="outlined" type="button" (click)="download()" [disabled]="project()?.status !== 'done' || zip.downloading()">
         <mat-icon>download</mat-icon>
-        {{ downloading() ? 'Descargando…' : 'Descargar zip' }}
+        {{ zip.downloading() ? 'Descargando…' : 'Descargar zip' }}
       </button>
-      <a matButton="outlined" routerLink="/historial/proyectos"><mat-icon>arrow_back</mat-icon>Volver</a>
+      <button matButton="outlined" type="button" (click)="back()"><mat-icon>arrow_back</mat-icon>Volver</button>
     </div>
   </header>
 
@@ -34,8 +50,24 @@
     </div>
   }
 
-  @if (downloadError(); as current) {
+  @if (zip.error(); as current) {
     <div class="alert" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ current.message }}</div>
+  }
+
+  @if (remigrateError(); as current) {
+    <div class="alert" [class.offline]="current.kind === 'offline' || current.kind === 'busy'" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      <div>
+        {{ current.message }}
+        @if (current.details.length) {
+          <ul>
+            @for (detail of current.details; track $index) {
+              <li>{{ detail }}</li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
   }
 
   @if (project(); as current) {
@@ -54,6 +86,16 @@
       }
     </p>
 
+    @if (running()) {
+      <footer class="statusbar run-status">
+        <mat-progress-bar mode="indeterminate" aria-label="Migración del proyecto en curso" />
+        <p role="status" aria-live="polite" class="status-line">
+          <span class="status" [class]="current.status">{{ statusLabel(current.status) }}</span>
+          <span>Proyecto {{ current.id }} · {{ current.metrics.files ?? current.request.files }} archivos · {{ label(current.request.sourceLanguage) }} → {{ label(current.request.targetLanguage) }}</span>
+        </p>
+      </footer>
+    }
+
     <mg-project-stats [project]="current" />
 
     @if (current.error) {
@@ -61,6 +103,9 @@
     }
 
     @if (report(); as report) {
+      @if (blocking()) {
+        <p class="blocking-note">{{ blockingSummary(blocking()) }}</p>
+      }
       <p class="summary">{{ report.summary }}</p>
 
       <mat-tab-group mat-stretch-tabs="false" class="tabs" [selectedIndex]="tab()" (selectedIndexChange)="tab.set($event)" animationDuration="0ms">
@@ -94,7 +139,7 @@
                     <td mat-cell *matCellDef="let item">{{ item.rulesApplied.length }}</td>
                   </ng-container>
                   <ng-container matColumnDef="warnings">
-                    <th mat-header-cell *matHeaderCellDef>Advertencias</th>
+                    <th mat-header-cell *matHeaderCellDef>Pendientes</th>
                     <td mat-cell *matCellDef="let item">{{ item.warnings.length }}</td>
                   </ng-container>
                   <tr mat-header-row *matHeaderRowDef="fileColumns"></tr>
@@ -135,7 +180,7 @@
                   <p class="muted">Ninguna regla aplicada.</p>
                 }
                 @if (fileWarnings().length) {
-                  <ul class="warnings" aria-label="Advertencias del archivo">
+                  <ul class="warnings" aria-label="Pendientes por revisar del archivo">
                     @for (warning of fileWarnings(); track $index) {
                       <li>
                         <button type="button" class="line-link" (click)="openSource(item.path, warning.line)" [attr.aria-label]="'Abrir ' + item.path + ', línea ' + warning.line">{{ warning.line }}</button>
@@ -146,13 +191,13 @@
                     }
                   </ul>
                 } @else {
-                  <p class="muted">Sin advertencias en este archivo.</p>
+                  <p class="muted">Sin pendientes en este archivo.</p>
                 }
               </section>
             }
 
             <section class="block global" aria-labelledby="warnings-title">
-              <p class="eyebrow" id="warnings-title">Advertencias del proyecto · {{ warnings().length }}</p>
+              <p class="eyebrow" id="warnings-title">Pendientes por revisar del proyecto · {{ warnings().length }}</p>
               @if (warnings().length) {
                 <ul class="warnings">
                   @for (warning of warnings(); track $index) {
@@ -165,7 +210,7 @@
                   }
                 </ul>
               } @else {
-                <p class="muted">Sin advertencias: todo se tradujo.</p>
+                <p class="muted">Sin pendientes: todo se tradujo.</p>
               }
             </section>
           </div>

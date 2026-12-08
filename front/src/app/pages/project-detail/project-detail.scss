@@ -9,7 +9,57 @@
 .head-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+
+.remigrate {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid #0e0e0e;
+  border-radius: 2px;
+  background: var(--mat-sys-surface);
+}
+
+.remigrate-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 12px;
+  cursor: pointer;
+}
+
+.remigrate-target:focus-within {
+  box-shadow: inset 0 0 0 2px #0e0e0e;
+}
+
+.cell-label {
+  color: var(--mat-sys-on-surface-variant);
+  font: 500 11px/1.4 var(--mg-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.remigrate select {
+  min-width: 0;
+  margin: 0;
+  padding: 0 22px 0 0;
+  border: 0;
+  appearance: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%230e0e0e' stroke-width='1.6'/%3E%3C/svg%3E") right center no-repeat;
+  color: var(--mat-sys-on-surface);
+  font: 500 14px/1.4 var(--mat-sys-body-medium-font);
+  outline: none;
+  cursor: pointer;
+}
+
+.remigrate-run {
+  border-radius: 0;
+}
+
+.run-status {
+  border: 1px solid #0e0e0e;
 }
 
 h1 {

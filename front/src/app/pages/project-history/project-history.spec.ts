@@ -14,6 +14,8 @@ describe('ProjectHistory', () => {
   it('sorts by project name and date', () => {
     expect(sortProjects([newer, older], { active: 'name', direction: 'asc' }).map((item) => item.id)).toEqual([older.id, newer.id]);
     expect(sortProjects([older, newer], { active: 'createdAt', direction: 'desc' }).map((item) => item.id)).toEqual([newer.id, older.id]);
+    const blocked = { ...older, id: 'P-bloqueado', metrics: { ...older.metrics!, warnings: 1, blocking: 1 } };
+    expect(sortProjects([newer, blocked], { active: 'warnings', direction: 'desc' }).map((item) => item.id)).toEqual([blocked.id, newer.id]);
   });
 
   it('shows the id without its date prefix', () => {

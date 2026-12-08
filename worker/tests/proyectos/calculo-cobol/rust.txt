@@ -1,0 +1,261 @@
+entrada: src/main.rs
+4 archivos, 32 de 32 sentencias traducidas, 9 reglas, 0 advertencias
+[]
+
+==== Cargo.toml ====
+[package]
+name = "calculo-cobol"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+==== README.md ====
+# calculo-cobol
+
+Proyecto generado por Legacy2Modern desde cobol hacia rust.
+
+## Requisitos
+
+Rust 1.85 o superior (edición 2024), sin dependencias.
+
+## Ejecutar
+
+```bash
+cargo run --release
+```
+
+## Archivos de datos
+
+Los archivos de datos de texto que venían en el zip (`.csv`, `.txt`, `.dat` y `.json`, como los que un programa abre con `ASSIGN TO`) se copian con su ruta original desde la raíz de este proyecto: ejecútelo desde esa carpeta para que los encuentre. Los binarios, los que pasen de 256 KiB y lo que supere 1 MiB entre todos no se copian.
+
+## Módulos de origen
+
+Esta tabla es el mapa del código de origen, no del generado. Los fuentes originales (programas, copybooks o units) vienen en `legacy/`, con las mismas rutas del zip subido, para compararlos con el código traducido.
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `CALCULAR.cbl` | programa | CALCULO (copy), DESCUENTO (call), INTERES (call) |
+| `DESCUENTO.cbl` | programa | CALCULO (copy) |
+| `INTERES.cbl` | programa | CALCULO (copy) |
+| `copy/CALCULO.cpy` | copybook | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== src/calculo.rs ====
+#![allow(dead_code)]
+
+#[derive(Clone)]
+pub struct Calculo {
+    pub cal_base: i64,
+    pub cal_porcentaje: i64,
+    pub cal_resultado: i64,
+}
+
+impl Calculo {
+    pub fn new() -> Self {
+        Self {
+            cal_base: 0,
+            cal_porcentaje: 0,
+            cal_resultado: 0,
+        }
+    }
+}
+
+==== src/descuento.rs ====
+pub struct Descuento {
+    calculo: crate::calculo::Calculo,
+}
+
+impl Descuento {
+    pub fn new() -> Self {
+        Self {
+            calculo: crate::calculo::Calculo::new(),
+        }
+    }
+
+    fn run(&mut self) {
+        self.descuento();
+    }
+
+    pub fn call(&mut self, calculo_ref: &mut crate::calculo::Calculo) {
+        self.calculo = calculo_ref.clone();
+        self.run();
+        *calculo_ref = self.calculo.clone();
+    }
+
+    fn descuento(&mut self) {
+        self.calculo.cal_resultado = fit_pic(dec_sub(i128::from(self.calculo.cal_base), dec_div(i128::from(self.calculo.cal_base * self.calculo.cal_porcentaje), 100)), 7, true);
+    }
+}
+
+fn dec_sub(left: i128, right: i128) -> i128 {
+    left.checked_sub(right).expect("desbordamiento decimal")
+}
+
+fn dec_div(left: i128, right: i128) -> i128 {
+    left.checked_div(right).expect("desbordamiento decimal o división por cero")
+}
+
+fn narrow(value: i128) -> i64 {
+    i64::try_from(value).expect("desbordamiento decimal: el valor no cabe en i64")
+}
+
+fn fit_pic(value: i128, width: u32, signed: bool) -> i64 {
+    let kept = value % 10i128.pow(width);
+    narrow(if signed { kept } else { kept.abs() })
+}
+
+==== src/interes.rs ====
+pub struct Interes {
+    calculo: crate::calculo::Calculo,
+}
+
+impl Interes {
+    pub fn new() -> Self {
+        Self {
+            calculo: crate::calculo::Calculo::new(),
+        }
+    }
+
+    fn run(&mut self) {
+        self.interes();
+    }
+
+    pub fn call(&mut self, calculo_ref: &mut crate::calculo::Calculo) {
+        self.calculo = calculo_ref.clone();
+        self.run();
+        *calculo_ref = self.calculo.clone();
+    }
+
+    fn interes(&mut self) {
+        self.calculo.cal_resultado = fit_pic(i128::from(self.calculo.cal_base * self.calculo.cal_porcentaje / 100), 7, true);
+    }
+}
+
+fn narrow(value: i128) -> i64 {
+    i64::try_from(value).expect("desbordamiento decimal: el valor no cabe en i64")
+}
+
+fn fit_pic(value: i128, width: u32, signed: bool) -> i64 {
+    let kept = value % 10i128.pow(width);
+    narrow(if signed { kept } else { kept.abs() })
+}
+
+==== src/main.rs ====
+mod calculo;
+mod descuento;
+mod interes;
+
+pub struct Calcular {
+    ws_i: i64,
+    ws_res_ed: String,
+    calculo: crate::calculo::Calculo,
+    descuento: crate::descuento::Descuento,
+    interes: crate::interes::Interes,
+}
+
+impl Calcular {
+    pub fn new() -> Self {
+        Self {
+            ws_i: 0,
+            ws_res_ed: String::new(),
+            calculo: crate::calculo::Calculo::new(),
+            descuento: crate::descuento::Descuento::new(),
+            interes: crate::interes::Interes::new(),
+        }
+    }
+
+    fn run(&mut self) {
+        self.principal();
+    }
+
+    fn editar_ws_res_ed(valor: i64) -> String {
+        let digitos: String = fmt_pic(i128::from(valor), 7, 0, false);
+        let mut result: String = String::from("");
+        if i128::from(valor) < 0 {
+            result += "-";
+        } else {
+            result += " ";
+        }
+        if digitos[0..1].to_string() == "0" {
+            result += " ";
+        } else {
+            result += &digitos[0..1].to_string();
+        }
+        if digitos[0..1].to_string() == "0" {
+            result += " ";
+        } else {
+            result += ",";
+        }
+        if digitos[0..2].to_string() == "00" {
+            result += " ";
+        } else {
+            result += &digitos[1..2].to_string();
+        }
+        if digitos[0..3].to_string() == "000" {
+            result += " ";
+        } else {
+            result += &digitos[2..3].to_string();
+        }
+        if digitos[0..4].to_string() == "0000" {
+            result += " ";
+        } else {
+            result += &digitos[3..4].to_string();
+        }
+        if digitos[0..4].to_string() == "0000" {
+            result += " ";
+        } else {
+            result += ",";
+        }
+        if digitos[0..5].to_string() == "00000" {
+            result += " ";
+        } else {
+            result += &digitos[4..5].to_string();
+        }
+        if digitos[0..6].to_string() == "000000" {
+            result += " ";
+        } else {
+            result += &digitos[5..6].to_string();
+        }
+        result += &digitos[6..7].to_string();
+        result
+    }
+
+    fn principal(&mut self) {
+        println!("CALCULO FICTICIO");
+        self.calculo.cal_porcentaje = 12;
+        self.ws_i = 1;
+        while self.ws_i <= 3 {
+            self.calculo.cal_base = self.ws_i * 1500;
+            self.interes.call(&mut self.calculo);
+            self.ws_res_ed = Self::editar_ws_res_ed(self.calculo.cal_resultado);
+            println!("INTERES   {}{}", fmt_pic(i128::from(self.ws_i), 1, 0, false), self.ws_res_ed);
+            self.descuento.call(&mut self.calculo);
+            self.ws_res_ed = Self::editar_ws_res_ed(self.calculo.cal_resultado);
+            println!("DESCUENTO {}{}", fmt_pic(i128::from(self.ws_i), 1, 0, false), self.ws_res_ed);
+            self.ws_i += 1;
+        }
+        println!("FIN DEL CALCULO");
+    }
+}
+
+fn main() {
+    Calcular::new().run();
+}
+
+fn fmt_pic(value: i128, digits: usize, scale: usize, signed: bool) -> String {
+    let width = digits + scale;
+    let text = format!("{:0width$}", value.unsigned_abs());
+    let text = &text[text.len() - width..];
+    let body = if scale > 0 {
+        format!("{}.{}", &text[..digits], &text[digits..])
+    } else {
+        text.to_string()
+    };
+    match (signed, value < 0) {
+        (false, _) => body,
+        (true, true) => format!("-{body}"),
+        (true, false) => format!("+{body}"),
+    }
+}

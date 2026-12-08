@@ -10,6 +10,8 @@ pub enum SourceLanguage {
 }
 
 impl SourceLanguage {
+    pub const ALL: [SourceLanguage; 2] = [Self::Cobol, Self::Delphi];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Cobol => "cobol",
@@ -97,6 +99,13 @@ pub enum Severity {
     Info,
     Warning,
     Error,
+    Blocking,
+}
+
+impl Severity {
+    pub fn is_blocking(self) -> bool {
+        self == Self::Blocking
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -120,6 +129,8 @@ pub struct JobMetrics {
     pub statements_translated: u64,
     pub rules_applied: u64,
     pub warnings: u64,
+    #[serde(default)]
+    pub blocking: u64,
     pub coverage: f64,
 }
 
@@ -258,6 +269,8 @@ pub struct ProjectMetrics {
     pub statements_translated: u64,
     pub rules_applied: u64,
     pub warnings: u64,
+    #[serde(default)]
+    pub blocking: u64,
     pub coverage: f64,
 }
 

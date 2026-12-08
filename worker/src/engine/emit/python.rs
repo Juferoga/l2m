@@ -14,15 +14,21 @@ use crate::engine::ir::{
 };
 use crate::engine::transform::fold;
 
+mod archivos;
 mod sql;
 
+use archivos::{FILE_HELPERS, RECORD_HELPERS};
 use sql::{SQL_CURSORS, SQL_HELPERS};
 
 pub(crate) fn reserved() -> &'static [&'static str] {
     static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     WORDS.get_or_init(|| {
         super::harvest(
-            concat!(include_str!("python.rs"), include_str!("python/sql.rs")),
+            concat!(
+                include_str!("python.rs"),
+                include_str!("python/sql.rs"),
+                include_str!("python/archivos.rs")
+            ),
             RESERVED,
             &["def "],
             &["imports.insert(\"", "decimals.insert(\""],
@@ -36,7 +42,8 @@ const RESERVED: &str = "
     class continue def del elif else except finally for from global if import in is lambda
     nonlocal not or pass raise return try while with yield match case type print input len
     str int float list dict set sum min max abs round format range id object bool open map
-    filter logger logging sys math Decimal main ROUND_DOWN ROUND_HALF_UP
+    filter logger logging sys math Decimal main ROUND_DOWN ROUND_HALF_UP os cob_files file_path
+    file_status file_open file_close file_read file_record file_write rec_num rec_digits
 ";
 
 const P_OR: u8 = 1;
@@ -58,10 +65,14 @@ struct Python<'a> {
     dec_div: bool,
     fit_pic: bool,
     current_date: bool,
+    numval: bool,
+    test_numval: bool,
     precision: u32,
     in_ctor: bool,
     sql: bool,
     cursors: bool,
+    files: bool,
+    records: bool,
 }
 
 fn precision(program: &Program) -> u32 {
@@ -203,10 +214,14 @@ impl<'a> Python<'a> {
             dec_div: false,
             fit_pic: false,
             current_date: false,
+            numval: false,
+            test_numval: false,
             precision: precision(program),
             in_ctor: false,
             sql,
             cursors,
+            files: false,
+            records: false,
         }
     }
 }
@@ -217,6 +232,17 @@ impl Python<'_> {
     }
 
     fn helpers(&mut self) {
+        if self.files {
+            self.imports.insert("os");
+            self.imports.insert("sys");
+            self.w.blanks(2);
+            self.w.source(FILE_HELPERS);
+        }
+        if self.records {
+            self.decimals.insert("Decimal");
+            self.w.blanks(2);
+            self.w.source(RECORD_HELPERS);
+        }
         if self.sql {
             self.decimals.insert("Decimal");
             self.decimals.insert("ROUND_DOWN");
@@ -259,6 +285,15 @@ impl Python<'_> {
             self.w
                 .line("return now.strftime(\"%Y%m%d%H%M%S\") + hundredths + now.strftime(\"%z\")");
             self.w.dedent();
+        }
+        if self.numval {
+            self.decimal();
+            self.w.blanks(2);
+            self.w.source(NUMVAL);
+        }
+        if self.test_numval {
+            self.w.blanks(2);
+            self.w.source(TEST_NUMVAL);
         }
         if !self.format_pic {
             return;
@@ -314,9 +349,15 @@ impl Python<'_> {
     }
 
     fn initializer(&mut self, var: &Var) -> String {
-        match &var.init {
-            Some(init) => self.coerce(init, &var.ty, Round::Truncate).print(),
-            None => self.default_value(&var.ty),
+        let Some(init) = &var.init else {
+            return self.default_value(&var.ty);
+        };
+        match &var.ty {
+            Type::Array(inner, size) => {
+                let value = self.coerce(init, inner, Round::Truncate).print();
+                format!("[{value}] * {size}")
+            }
+            ty => self.coerce(init, ty, Round::Truncate).print(),
         }
     }
 
@@ -1143,6 +1184,14 @@ impl Python<'_> {
                 _ => call("int", vec![self.expr(first)]),
             },
             Builtin::ToFloat => call("float", vec![self.expr(first)]),
+            Builtin::NumVal => {
+                self.numval = true;
+                call("numval", vec![self.expr(first)])
+            }
+            Builtin::TestNumVal => {
+                self.test_numval = true;
+                call("test_numval", vec![self.expr(first)])
+            }
             Builtin::Fixed(digits) => call(
                 "format",
                 vec![self.expr(first), atom(quote(&format!(".{digits}f"), false))],
@@ -1189,6 +1238,54 @@ impl Python<'_> {
                 }
                 call("format_pic", args)
             }
+            Builtin::FileOpen(mode) => {
+                self.files = true;
+                let codes = vec![
+                    self.expr(first),
+                    self.coerce(&args[1], &Type::Str, Round::Truncate),
+                    atom(quote(mode.letter(), false)),
+                    self.expr(&args[2]),
+                    self.expr(&args[3]),
+                ];
+                call("file_open", codes)
+            }
+            Builtin::FileClose | Builtin::FileRecord | Builtin::FileRead | Builtin::FileWrite => {
+                self.files = true;
+                let codes = args
+                    .iter()
+                    .map(|arg| match arg.ty(self.program) {
+                        Type::Str | Type::Bool => self.expr(arg),
+                        _ => self.coerce(arg, &Type::Int, Round::Truncate),
+                    })
+                    .collect();
+                let name = match builtin {
+                    Builtin::FileClose => "file_close",
+                    Builtin::FileRead => "file_read",
+                    Builtin::FileWrite => "file_write",
+                    _ => "file_record",
+                };
+                call(name, codes)
+            }
+            Builtin::RecordNum(picture) => {
+                self.records = true;
+                call(
+                    "rec_num",
+                    vec![self.expr(first), atom(picture.scale.to_string())],
+                )
+            }
+            Builtin::RecordDigits(picture) => {
+                self.records = true;
+                let value = self.expr(first);
+                call(
+                    "rec_digits",
+                    vec![
+                        value,
+                        atom(picture.scale.to_string()),
+                        atom((picture.digits + picture.scale).to_string()),
+                        atom(if picture.signed { "True" } else { "False" }),
+                    ],
+                )
+            }
             Builtin::Pad(width) => {
                 let cut = index(self.expr(first), atom(format!(":{width}")));
                 method(cut, "ljust", vec![atom(width.to_string())])
@@ -1234,6 +1331,91 @@ pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> Stri
     decimal_import(&mut header, decimals);
     format!("{header}\n\n{}", body.trim_start_matches('\n'))
 }
+
+const NUMVAL: &str = "def numval(text):
+    text = text.rstrip(\" \\0\")
+    digits = \"\"
+    decimals = 0
+    point = False
+    sign = 0
+    for i, ch in enumerate(text):
+        if text[i:i + 2].upper() in (\"CR\", \"DB\"):
+            sign = -1
+            break
+        if \"0\" <= ch <= \"9\":
+            if ch == \"0\" and not digits and not point:
+                continue
+            digits += ch
+            if point:
+                decimals += 1
+        elif ch in (\"+\", \"-\"):
+            if not sign:
+                sign = -1 if ch == \"-\" else 1
+        elif ch == \".\":
+            point = True
+    if not digits:
+        return Decimal(0)
+    return Decimal(f\"{'-' if sign < 0 else ''}{digits}E-{decimals}\")";
+
+const TEST_NUMVAL: &str = "def test_numval(text):
+    size = len(text)
+    if size == 0:
+        return 1
+    n = 0
+    sign = False
+    while n < size:
+        ch = text[n]
+        if \"0\" <= ch <= \"9\" or ch == \".\":
+            break
+        if ch in (\"+\", \"-\"):
+            if sign:
+                return n + 1
+            sign = True
+        elif ch != \" \":
+            return n + 1
+        n += 1
+    if n == size:
+        return size + 1
+    digits = 0
+    point = False
+    space = False
+    while n < size:
+        ch = text[n]
+        if \"0\" <= ch <= \"9\":
+            digits += 1
+            if digits > 38 or space:
+                return n + 1
+        elif ch == \".\":
+            if point or space:
+                return n + 1
+            point = True
+            if digits and not \"0\" <= text[n - 1] <= \"9\":
+                return n + 1
+            if not digits and n < size - 1 and not \"0\" <= text[n + 1] <= \"9\":
+                return n + 2
+        elif ch == \" \":
+            space = True
+        elif ch in (\"+\", \"-\"):
+            if sign:
+                return n + 1
+            n += 1
+            break
+        elif ch in (\"C\", \"D\"):
+            if sign:
+                return n + 1
+            if n < size - 1 and text[n + 1] == (\"R\" if ch == \"C\" else \"B\"):
+                n += 2
+                break
+            return n + 2
+        else:
+            return n + 1
+        n += 1
+    if not digits:
+        return size + 1
+    for rest in range(n, size):
+        if text[rest] != \" \":
+            return rest + 1
+    return 0";
 
 const SQL_SYNTAX: [&str; 12] = [
     "sql_result.row",

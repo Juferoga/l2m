@@ -37,6 +37,7 @@ describe('traceTone', () => {
     expect(traceTone([], [info])).toBe('info');
     expect(traceTone([move], [{ ...info, severity: 'warning' }])).toBe('warning');
     expect(traceTone([move], [info, error])).toBe('error');
+    expect(traceTone([move], [error, { ...error, severity: 'blocking' }])).toBe('blocking');
   });
 });
 
@@ -55,7 +56,7 @@ describe('renderTrace', () => {
     const links = [...dom.querySelectorAll('a')];
 
     expect(dom.dataset['tone']).toBe('rule');
-    expect(dom.querySelector('.cm-trace-where')?.textContent).toBe('Línea 14 · 2 reglas · 1 advertencia');
+    expect(dom.querySelector('.cm-trace-where')?.textContent).toBe('Línea 14 · 2 reglas · 1 pendiente');
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/reglas?regla=COBOL-DATA', '/reglas?regla=COBOL-MOVE']);
     expect(links.every((link) => link.target === '_blank' && link.rel === 'noopener')).toBe(true);
     expect(dom.querySelector('.cm-trace-warning')?.getAttribute('data-severity')).toBe('info');

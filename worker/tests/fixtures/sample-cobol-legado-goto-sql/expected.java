@@ -20,8 +20,8 @@ public class CarteraLegado implements CommandLineRunner {
     private static final Logger logger = LoggerFactory.getLogger(CarteraLegado.class);
 
     // TODO(legacy2modern): COBOL-REDEFINES (linea 15) 01 WS-BALANCE-TEXT REDEFINES WS-BALANCE PIC X(11).
-    // TODO(legacy2modern): COBOL-FILE-IO (linea 9) FD CLIENTES.
     // TODO(legacy2modern): COBOL-COPY (linea 12) COPY PARAMETROS.
+    // TODO(legacy2modern): COBOL-FILE-IO (linea 9) FD CLIENTES.
 
     private String regCliente = "                                                                                ";
     private int wsAccountId = 12345678;
@@ -56,6 +56,7 @@ public class CarteraLegado implements CommandLineRunner {
         }
         if (wsBalance.compareTo(BigDecimal.ZERO) < 0) {
             // TODO(legacy2modern): COBOL-GOTO (linea 28) GO TO ERROR-EXIT
+            //   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
         }
         wsMonthTotal[wsIndex - 1] = fitPic(wsBalance, 7, false);
         logger.info("SALDO CUENTA {}: {}", fmtPic(BigDecimal.valueOf(wsAccountId), 8, 0, false), fmtPic(wsBalance, 9, 2, true));

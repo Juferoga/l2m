@@ -12,9 +12,11 @@ RUN touch src/main.rs src/lib.rs \
  && test "$(./target/release/migrador-worker version)" != ""
 
 # Pruebas #[ignore] del motor (compilación y ejecución en los cinco destinos).
-# Mismos paquetes de Debian trixie que la imagen final. CI construye este stage
-# en el job equivalence; `make image` no lo construye.
-FROM engine AS ignoradas
+# Mismos paquetes de Debian trixie que la imagen final. Las herramientas y las
+# dependencias en perfil de test van antes del código del motor: un cambio en
+# worker/src solo recompila el crate y no reinstala el JDK ni Go. CI construye
+# este stage en el job `ignoradas`; `make image` no lo construye.
+FROM rust:1.100.1-trixie@sha256:81a87d0b3d296888fc77f27fa8cd09a17b211a77f029254cbd6e67d148ec4539 AS herramientas
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       openjdk-21-jdk-headless \
@@ -30,23 +32,44 @@ ENV LANG=C.UTF-8 \
     GOTOOLCHAIN=local \
     GOTELEMETRY=off \
     CGO_ENABLED=0
+WORKDIR /src
+COPY worker/Cargo.toml worker/Cargo.lock ./
+RUN mkdir src \
+ && echo 'fn main() {}' > src/main.rs \
+ && touch src/lib.rs \
+ && cargo test --locked --no-run \
+ && rm -rf src target/debug/deps/migrador_worker* target/debug/deps/libmigrador_worker* target/debug/migrador-worker*
+
+FROM herramientas AS ignoradas
+COPY worker/src ./src
 COPY worker/tests ./tests
-RUN cargo test --locked --tests -- --ignored
+COPY samples /samples
+RUN touch src/main.rs src/lib.rs \
+ && cargo test --locked --tests -- --ignored
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
     TZ=UTC
+# Una capa por toolchain grande en vez de una sola de ~530 MB: en CI las capas
+# salen de la caché de GitHub Actions y BuildKit las descarga en paralelo; un
+# solo blob grande se baja en serie y tardaba casi tres minutos.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openjdk-21-jdk-headless \
+ && rm -rf /var/lib/apt/lists/*
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends rustc \
+ && rm -rf /var/lib/apt/lists/*
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends golang-go \
+ && rm -rf /var/lib/apt/lists/*
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       gnucobol3 \
       fp-compiler \
-      openjdk-21-jdk-headless \
       nodejs \
       python3 \
-      golang-go \
-      rustc \
       make \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 10001 runner \
