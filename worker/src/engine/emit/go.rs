@@ -404,7 +404,7 @@ struct Go<'a> {
     upcasts: BTreeSet<(usize, usize)>,
     factories: BTreeSet<(usize, Option<usize>)>,
     members: BTreeSet<String>,
-    closures: Vec<excepciones::Closure>,
+    closures: Vec<crate::engine::emit::excepciones::Closure>,
     caught: Vec<String>,
     catchers: BTreeSet<usize>,
     loops: usize,

@@ -1,19 +1,9 @@
 use super::Go;
+use crate::engine::emit::Writer;
 use crate::engine::emit::code::{atom, call};
 use crate::engine::emit::comun::Lowered;
-use crate::engine::emit::excepciones::escapes;
-use crate::engine::ir::{ClassId, Expr, Handler, Round, Stmt};
-
-#[derive(Clone)]
-pub(super) struct Closure {
-    flow: Option<String>,
-    ret: Option<String>,
-    base: usize,
-}
-
-const RETURN: u8 = 1;
-const BREAK: u8 = 2;
-const CONTINUE: u8 = 3;
+use crate::engine::emit::excepciones::{BREAK, CONTINUE, Closure, FlowEmit, RETURN};
+use crate::engine::ir::{ClassId, Expr, Handler, Round, Stmt, Type};
 
 impl Go<'_> {
     pub(super) fn stmt(&mut self, stmt: &Stmt) {
@@ -58,18 +48,6 @@ impl Go<'_> {
         self.jump_out(RETURN);
     }
 
-    fn jump_out(&mut self, kind: u8) {
-        if let Some(flow) = self.closures.last().and_then(|top| top.flow.clone()) {
-            self.w.line(format!("{flow} = {kind}"));
-            self.w.line("return");
-        }
-    }
-
-    fn fresh(&mut self, base: &str) -> String {
-        self.tries += 1;
-        self.names.fresh(base, self.tries)
-    }
-
     fn closure(&mut self, body: &[Stmt], flow: &Option<String>, ret: &Option<String>) {
         self.closures.push(Closure {
             flow: flow.clone(),
@@ -80,55 +58,8 @@ impl Go<'_> {
         self.closures.pop();
     }
 
-    fn dispatch(&mut self, body: &[Stmt], flow: &Option<String>, ret: &Option<String>) {
-        let Some(flow) = flow else {
-            return;
-        };
-        let found = escapes(body);
-        if found.ret {
-            self.w.open(format!("if {flow} == {RETURN} {{"));
-            if self.closures.is_empty() {
-                match ret {
-                    Some(ret) => self.w.line(format!("return {ret}")),
-                    None => self.w.line("return"),
-                }
-            } else {
-                if let (Some(ret), Some(top)) = (ret, self.closures.last().cloned())
-                    && let Some(target) = top.ret
-                {
-                    self.w.line(format!("{target} = {ret}"));
-                }
-                self.jump_out(RETURN);
-            }
-            self.w.close("}");
-        }
-        if found.brk {
-            self.w.open(format!("if {flow} == {BREAK} {{"));
-            if self.escaping() {
-                self.jump_out(BREAK);
-            } else {
-                self.w.line("break");
-            }
-            self.w.close("}");
-        }
-        if found.cont {
-            self.w.open(format!("if {flow} == {CONTINUE} {{"));
-            if self.escaping() {
-                self.jump_out(CONTINUE);
-            } else {
-                self.w.line("continue");
-            }
-            self.w.close("}");
-        }
-    }
-
     fn declare(&mut self, body: &[Stmt]) -> (Option<String>, Option<String>) {
-        let found = escapes(body);
-        let flow = found.any().then(|| self.fresh("flujo"));
-        let ret = match (found.ret, self.ret.clone()) {
-            (true, Some(ty)) => Some((self.fresh("retorno"), ty)),
-            _ => None,
-        };
+        let (flow, ret) = self.plan(body);
         if let Some(flow) = &flow {
             self.w.line(format!("var {flow} int"));
         }
@@ -248,6 +179,40 @@ impl Go<'_> {
             self.w.line("}");
             self.w.line("return nil");
             self.w.close("}");
+        }
+    }
+}
+
+impl FlowEmit for Go<'_> {
+    const END: &'static str = "";
+
+    fn writer(&mut self) -> &mut Writer {
+        &mut self.w
+    }
+
+    fn closures(&self) -> &[Closure] {
+        &self.closures
+    }
+
+    fn fresh(&mut self, base: &str) -> String {
+        self.tries += 1;
+        self.names.fresh(base, self.tries)
+    }
+
+    fn result_type(&self) -> Option<Type> {
+        self.ret.clone()
+    }
+
+    fn return_of(ret: &str) -> String {
+        format!("return {ret}")
+    }
+
+    fn exit_loop(&mut self, kind: u8) {
+        if self.escaping() {
+            self.jump_out(kind);
+        } else {
+            self.w
+                .line(if kind == BREAK { "break" } else { "continue" });
         }
     }
 }

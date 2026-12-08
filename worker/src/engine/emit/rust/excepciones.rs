@@ -1,18 +1,8 @@
 use super::{Helper, Rust};
+use crate::engine::emit::Writer;
 use crate::engine::emit::code::{atom, method};
-use crate::engine::emit::excepciones::escapes;
-use crate::engine::ir::{ClassId, Expr, Handler, Round, Stmt};
-
-#[derive(Clone)]
-pub(super) struct Closure {
-    flow: Option<String>,
-    ret: Option<String>,
-    base: usize,
-}
-
-const RETURN: u8 = 1;
-const BREAK: u8 = 2;
-const CONTINUE: u8 = 3;
+use crate::engine::emit::excepciones::{BREAK, Closure, FlowEmit, RETURN};
+use crate::engine::ir::{ClassId, Expr, Handler, Round, Stmt, Type};
 
 impl Rust<'_> {
     pub(super) fn exception_helpers(&self) -> String {
@@ -90,25 +80,8 @@ fn delphi_catch(payload: Box<dyn std::any::Any + Send>) -> Option<std::rc::Rc<st
         false
     }
 
-    fn jump_out(&mut self, kind: u8) {
-        if let Some(flow) = self.closures.last().and_then(|top| top.flow.clone()) {
-            self.w.line(format!("{flow} = {kind};"));
-            self.w.line("return;");
-        }
-    }
-
-    fn fresh(&mut self, base: &str) -> String {
-        self.tries += 1;
-        self.names.fresh(base, self.tries)
-    }
-
     fn declare(&mut self, body: &[Stmt]) -> (Option<String>, Option<String>) {
-        let found = escapes(body);
-        let flow = found.any().then(|| self.fresh("flujo"));
-        let ret = match (found.ret, self.ret.clone()) {
-            (true, Some(ty)) => Some((self.fresh("retorno"), ty)),
-            _ => None,
-        };
+        let (flow, ret) = self.plan(body);
         if let Some(flow) = &flow {
             self.w.line(format!("let mut {flow} = 0u8;"));
         }
@@ -135,40 +108,6 @@ fn delphi_catch(payload: Box<dyn std::any::Any + Send>) -> Option<std::rc::Rc<st
         self.closures.pop();
         self.w.close("}));");
         self.results.push(result);
-    }
-
-    fn dispatch(&mut self, body: &[Stmt], flow: &Option<String>, ret: &Option<String>) {
-        let Some(flow) = flow else {
-            return;
-        };
-        let found = escapes(body);
-        if found.ret {
-            self.w.open(format!("if {flow} == {RETURN} {{"));
-            if self.closures.is_empty() {
-                match ret {
-                    Some(ret) => self.w.line(format!("return {ret}.unwrap();")),
-                    None => self.w.line("return;"),
-                }
-            } else {
-                if let (Some(ret), Some(top)) = (ret, self.closures.last().cloned())
-                    && let Some(target) = top.ret
-                {
-                    self.w.line(format!("{target} = {ret};"));
-                }
-                self.jump_out(RETURN);
-            }
-            self.w.close("}");
-        }
-        if found.brk {
-            self.w.open(format!("if {flow} == {BREAK} {{"));
-            self.stmt(&Stmt::Break);
-            self.w.close("}");
-        }
-        if found.cont {
-            self.w.open(format!("if {flow} == {CONTINUE} {{"));
-            self.stmt(&Stmt::Continue);
-            self.w.close("}");
-        }
     }
 
     fn condition(&self, class: ClassId, name: &str) -> Option<String> {
@@ -278,5 +217,38 @@ fn delphi_catch(payload: Box<dyn std::any::Any + Send>) -> Option<std::rc::Rc<st
     pub(super) fn caught_code(&self) -> crate::engine::emit::code::Code {
         let name = self.caught.last().cloned().unwrap_or_default();
         method(atom(name), "clone", Vec::new())
+    }
+}
+
+impl FlowEmit for Rust<'_> {
+    const END: &'static str = ";";
+
+    fn writer(&mut self) -> &mut Writer {
+        &mut self.w
+    }
+
+    fn closures(&self) -> &[Closure] {
+        &self.closures
+    }
+
+    fn fresh(&mut self, base: &str) -> String {
+        self.tries += 1;
+        self.names.fresh(base, self.tries)
+    }
+
+    fn result_type(&self) -> Option<Type> {
+        self.ret.clone()
+    }
+
+    fn return_of(ret: &str) -> String {
+        format!("return {ret}.unwrap();")
+    }
+
+    fn exit_loop(&mut self, kind: u8) {
+        self.stmt(&if kind == BREAK {
+            Stmt::Break
+        } else {
+            Stmt::Continue
+        });
     }
 }

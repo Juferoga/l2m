@@ -397,7 +397,7 @@ struct Rust<'a> {
     type_name: String,
     current: Option<ClassId>,
     guard: bool,
-    closures: Vec<excepciones::Closure>,
+    closures: Vec<crate::engine::emit::excepciones::Closure>,
     caught: Vec<String>,
     results: Vec<String>,
     tries: usize,
