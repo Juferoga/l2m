@@ -12,15 +12,15 @@ import { ComponentPortal } from '@angular/cdk/portal';
 import { DOCUMENT } from '@angular/common';
 import { ApplicationRef, type ComponentRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { type Subscription, animationFrameScheduler, auditTime, filter, fromEvent, merge } from 'rxjs';
 import { TourPopover } from '../shared/tour-popover';
-import { Analytics } from './analytics';
+import { Analytics, HELP_SCREENS, type HelpScreen } from './analytics';
 import { API, Api } from './api';
 import { Auth, JOURNEY_STORAGE_PREFIX, shortHash } from './auth';
 import type { JourneyAction, JourneyEvent, JourneyEvents, JourneyStatus, Role } from './models';
 import { RunState } from './run-state';
-import { beacon } from './telemetry';
+import { beacon, pageName } from './telemetry';
 
 export const TOUR_KEY = 'principal';
 export const TOUR_VERSION = 1;
@@ -33,7 +33,7 @@ export const TOUR_VEIL_CLASS = 'mg-tour-veil';
 export const TOUR_HOLE_PADDING = 12;
 export const TOUR_SAMPLE_LABEL = 'Cargar un ejemplo';
 
-export type TourMode = 'first' | 'replay';
+export type TourMode = 'first' | 'replay' | 'screen';
 export type TourPlacement = 'below' | 'right';
 
 export interface TourStep {
@@ -44,6 +44,7 @@ export interface TourStep {
   route?: string;
   placement?: TourPlacement;
   action?: 'sample';
+  roles?: readonly Role[];
 }
 
 const BELOW: ConnectedPosition = { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 12 };
@@ -110,6 +111,49 @@ export const TOUR_STEPS: Readonly<Record<Role, readonly TourStep[]>> = {
   auditor: AUDITOR_STEPS,
 };
 
+const MIGRATORS: readonly Role[] = ['admin', 'migrador'];
+
+const STATUS_STEP: TourStep = { anchor: 'estado', title: 'Filtra por estado', text: 'Deja solo lo que terminó, falló o sigue en curso.' };
+
+export const SCREEN_TOURS: Readonly<Partial<Record<HelpScreen, readonly TourStep[]>>> = {
+  historial: [
+    { anchor: 'tipo', title: 'Archivos o proyectos', text: 'Pasa del historial de archivos sueltos al de proyectos.' },
+    { anchor: 'alcance', title: 'Mías o todas', text: 'Cambia entre lo que migraste tú y lo de todo el equipo.' },
+    STATUS_STEP,
+    { anchor: 'fila', title: 'Abre una migración', text: 'Pulsa el id para ver el código generado y el reporte.' },
+  ],
+  'historial-proyectos': [
+    { anchor: 'tipo', title: 'Archivos o proyectos', text: 'Vuelve al historial de archivos sueltos desde aquí.' },
+    { anchor: 'alcance', title: 'Míos o todos', text: 'Cambia entre los proyectos que subiste tú y los de todo el equipo.' },
+    STATUS_STEP,
+    { anchor: 'fila', title: 'Abre un proyecto', text: 'Pulsa el id para ver sus archivos, el reporte y descargarlo.' },
+  ],
+  detalle: [
+    { anchor: 'resultado', title: 'Código generado', text: 'Cópialo o descárgalo desde estos botones.' },
+    { anchor: 'reporte', title: 'Reporte', text: 'Pulsa una línea del reporte y te llevamos a ella en el código.' },
+    { anchor: 'fases', title: 'Estado y tiempos', text: 'Cuánto tardó cada fase o si salió de la caché.' },
+  ],
+  proyecto: [
+    { anchor: 'remigrar', roles: MIGRATORS, title: 'Otro destino', text: 'Migra el mismo proyecto a otro lenguaje sin volver a subirlo.' },
+    { anchor: 'descargar', title: 'Descarga', text: 'Baja el proyecto migrado en un .zip cuando termina.' },
+    { anchor: 'pestanas', title: 'Archivos y reporte', text: 'Revisa cada archivo, sus advertencias y el grafo de dependencias.' },
+  ],
+  reglas: [
+    { anchor: 'lenguaje', title: 'Lenguaje de origen', text: 'Muestra solo las reglas de un lenguaje.' },
+    { anchor: 'lista', placement: 'right', title: 'Reglas', text: 'Elige una para ver qué traduce y qué advierte.' },
+    { anchor: 'ejemplo', title: 'Ejemplo', text: 'El código de entrada y lo que sale en cada destino.' },
+  ],
+  metricas: [
+    { anchor: 'totales', title: 'Totales', text: 'Cuántas migraciones hubo, cuántas fallaron y cuánto tardan.' },
+    { anchor: 'grafana', title: 'Servicios', text: 'El detalle técnico de cada servicio se abre en Grafana.' },
+  ],
+  usuarios: [
+    { anchor: 'buscar', roles: ['admin'], title: 'Busca a alguien', text: 'Filtra la lista por nombre o por correo.' },
+    { anchor: 'resumen', roles: ['admin'], title: 'Recorrido guiado', text: 'Quién lo terminó o lo saltó, siempre en cifras.' },
+    { anchor: 'usuarios', roles: ['admin'], title: 'Usuarios', text: 'Actividad, rol y estado del recorrido de cada persona.' },
+  ],
+};
+
 export function tourStorageKey(user: string): string {
   return `${JOURNEY_STORAGE_PREFIX}${TOUR_KEY}.${shortHash(user)}`;
 }
@@ -156,18 +200,22 @@ export class Tour {
   private moves = 0;
   private reached = 0;
   private moving = false;
+  private readonly list = signal<readonly TourStep[]>([]);
 
   readonly mode = signal<TourMode | null>(null);
   readonly index = signal(0);
   readonly active = computed(() => this.mode() !== null);
-  readonly steps = computed(() => TOUR_STEPS[this.auth.role() ?? 'migrador']);
+  readonly steps = this.list.asReadonly();
 
   get pending(): readonly JourneyEvent[] {
     return this.buffer;
   }
 
   arm(): () => void {
-    const navigation = this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => this.onNavigation());
+    const navigation = this.router.events.pipe(filter((event) => event instanceof NavigationStart || event instanceof NavigationEnd)).subscribe((event) => {
+      if (event instanceof NavigationStart) this.onLeave();
+      else if (!this.active()) this.schedule();
+    });
     const onHidden = () => {
       if (this.document.visibilityState === 'hidden') this.leave();
     };
@@ -213,8 +261,32 @@ export class Tour {
     void this.start(this.seen() ? 'replay' : 'first');
   }
 
-  async start(mode: TourMode): Promise<void> {
+  help(): void {
+    if (this.active()) {
+      this.popover?.instance.focus();
+      return;
+    }
+    const screen = pageName(this.router.url);
+    if ((HELP_SCREENS as readonly string[]).includes(screen)) this.analytics.event(`ayuda/${screen as HelpScreen}`);
+    const steps = this.screenSteps(screen);
+    if (steps.length) void this.open('screen', steps);
+    else this.replay();
+  }
+
+  screenSteps(screen: string): readonly TourStep[] {
+    const role = this.auth.role();
+    return (SCREEN_TOURS[screen as HelpScreen] ?? []).filter(
+      (step) => (!step.roles || (role !== null && step.roles.includes(role))) && (!step.anchor || this.anchor(step.anchor) !== null),
+    );
+  }
+
+  start(mode: Exclude<TourMode, 'screen'>): Promise<void> {
+    return this.open(mode, TOUR_STEPS[this.auth.role() ?? 'migrador']);
+  }
+
+  private async open(mode: TourMode, steps: readonly TourStep[]): Promise<void> {
     if (this.active()) return;
+    this.list.set(steps);
     this.mode.set(mode);
     this.reached = 0;
     this.returnFocus = this.document.activeElement instanceof HTMLElement ? this.document.activeElement : null;
@@ -289,21 +361,8 @@ export class Tour {
     });
   }
 
-  private onNavigation(): void {
-    if (!this.active()) {
-      this.schedule();
-      return;
-    }
-    if (this.moving) return;
-    const target = this.target;
-    void this.appRef.whenStable().then(() => {
-      if (!this.active() || this.moving) return;
-      if (target && !target.isConnected) this.skip();
-      else {
-        this.overlay?.updatePosition();
-        this.place();
-      }
-    });
+  private onLeave(): void {
+    if (this.active() && !this.moving) this.skip();
   }
 
   private async show(index: number): Promise<void> {
@@ -325,7 +384,7 @@ export class Tour {
       this.reached = index;
       this.record(index, 'step');
     }
-    const target = step.anchor ? this.document.querySelector<HTMLElement>(`[data-tour="${step.anchor}"]`) : null;
+    const target = step.anchor ? this.anchor(step.anchor) : null;
     this.render(step, index, target);
   }
 
@@ -368,6 +427,10 @@ export class Tour {
       if (edges) veil.style.setProperty(`--mg-tour-${edge}`, `${edges[edge]}px`);
       else veil.style.removeProperty(`--mg-tour-${edge}`);
     }
+  }
+
+  private anchor(name: string): HTMLElement | null {
+    return this.document.querySelector<HTMLElement>(`[data-tour="${name}"]`);
   }
 
   private iconsOnly(target: HTMLElement): boolean {
@@ -449,7 +512,7 @@ export class Tour {
   }
 
   private record(step: number, action: JourneyAction): void {
-    if (!this.measured() && (action === 'step' || action === 'replayed')) return;
+    if (this.mode() === 'screen' || (!this.measured() && (action === 'step' || action === 'replayed'))) return;
     this.buffer.push({ step, action });
     this.flushTimer ??= setTimeout(() => this.flush(), TOUR_FLUSH_MS);
   }

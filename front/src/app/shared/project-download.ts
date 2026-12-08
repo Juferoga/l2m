@@ -28,7 +28,8 @@ export function injectProjectDownload() {
       error.set(null);
       telemetry.track('project_download');
       analytics.event('descargar/proyecto');
-      loading.track(api.downloadProject(project.id, projectZipName(project), scope)).subscribe({
+      const name = projectZipName(project);
+      loading.track(api.downloadProject(project.id, name, scope), { label: `Descargando ${name}…`, detachable: true }).subscribe({
         next: ({ blob, fileName }) => {
           downloadBlob(fileName, blob);
           downloading.set(false);

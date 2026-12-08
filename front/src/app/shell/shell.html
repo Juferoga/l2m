@@ -31,7 +31,7 @@
           <span class="role">{{ roles[user.role] }}</span>
         </span>
       }
-      <button type="button" class="help" data-tour="ayuda" (click)="replayTour()" aria-label="Ver recorrido" matTooltip="Ver recorrido">
+      <button type="button" class="help" data-tour="ayuda" (click)="help()" [attr.aria-label]="helpLabel()" [matTooltip]="helpLabel()">
         <mat-icon>help</mat-icon>
       </button>
       <button type="button" class="out" (click)="signOut()" aria-label="Cerrar sesión" matTooltip="Cerrar sesión">

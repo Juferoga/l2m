@@ -11,7 +11,7 @@
     </div>
     <div class="head-actions">
       @if (canMigrate() && project(); as current) {
-        <form class="remigrate" (ngSubmit)="remigrate()" aria-label="Migrar a otro lenguaje">
+        <form class="remigrate" data-tour="remigrar" (ngSubmit)="remigrate()" aria-label="Migrar a otro lenguaje">
           <label class="remigrate-target">
             <span class="cell-label">Migrar a</span>
             <select name="remigrateTarget" [ngModel]="remigrateTarget()" (ngModelChange)="remigrateTarget.set($event)" [disabled]="remigrating()">
@@ -26,7 +26,7 @@
           </button>
         </form>
       }
-      <button matButton="outlined" type="button" (click)="download()" [disabled]="project()?.status !== 'done' || zip.downloading()">
+      <button matButton="outlined" type="button" data-tour="descargar" (click)="download()" [disabled]="project()?.status !== 'done' || zip.downloading()">
         <mat-icon>download</mat-icon>
         {{ zip.downloading() ? 'Descargando…' : 'Descargar zip' }}
       </button>
@@ -108,7 +108,7 @@
       }
       <p class="summary">{{ report.summary }}</p>
 
-      <mat-tab-group mat-stretch-tabs="false" class="tabs" [selectedIndex]="tab()" (selectedIndexChange)="tab.set($event)" animationDuration="0ms">
+      <mat-tab-group mat-stretch-tabs="false" class="tabs" data-tour="pestanas" [selectedIndex]="tab()" (selectedIndexChange)="tab.set($event)" animationDuration="0ms">
         <mat-tab [label]="tabs[0] + ' (' + files().length + ')'">
           <div class="tab-body">
             <mg-file-browser [files]="files()" [entry]="result()?.entrypoint ?? null" [(selected)]="file" [focus]="focus()" label="Archivos generados" />

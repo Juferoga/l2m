@@ -4,11 +4,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { map } from 'rxjs';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { Auth, ROLE_LABELS, initials } from '../core/auth';
 import { SystemStatus } from '../core/system-status';
-import { Tour } from '../core/tour';
+import { pageName } from '../core/telemetry';
+import { SCREEN_TOURS, Tour } from '../core/tour';
 import { Brand } from '../shared/brand';
 import { ShaderBackdrop } from '../shared/shader-backdrop';
 import { StatusDialog } from './status-dialog';
@@ -55,6 +56,16 @@ export class Shell {
   private readonly status = inject(SystemStatus);
   private readonly dialog = inject(MatDialog);
   private readonly tour = inject(Tour);
+  private readonly router = inject(Router);
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  protected readonly helpLabel = computed(() => (pageName(this.url()) in SCREEN_TOURS ? 'Ayuda de esta pantalla' : 'Ver recorrido'));
 
   protected readonly state = this.status.state;
   protected readonly stateLabel = this.status.label;
@@ -63,8 +74,8 @@ export class Shell {
     inject(DestroyRef).onDestroy(this.tour.arm());
   }
 
-  protected replayTour(): void {
-    this.tour.replay();
+  protected help(): void {
+    this.tour.help();
   }
 
   protected openStatus(): void {

@@ -6,7 +6,7 @@
     </div>
     <div class="actions">
       @if (grafana()) {
-        <a matButton="outlined" [href]="grafana()" target="_blank" rel="noopener" (click)="openGrafana()" aria-label="Abrir el tablero de servicios en Grafana (se abre en otra pestaña)">
+        <a matButton="outlined" data-tour="grafana" [href]="grafana()" target="_blank" rel="noopener" (click)="openGrafana()" aria-label="Abrir el tablero de servicios en Grafana (se abre en otra pestaña)">
           <mat-icon>monitoring</mat-icon>Servicios en Grafana<mat-icon iconPositionEnd>open_in_new</mat-icon>
         </a>
       }
@@ -33,7 +33,7 @@
   }
 
   @if (charts(); as chart) {
-    <ul class="tiles" aria-label="Totales" [style.--count]="tiles().length">
+    <ul class="tiles" data-tour="totales" aria-label="Totales" [style.--count]="tiles().length">
       @for (tile of tiles(); track tile.label) {
         <li class="tile">
           <span class="label">{{ tile.label }}</span>

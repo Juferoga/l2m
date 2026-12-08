@@ -2573,6 +2573,16 @@
         "Velo opaco sin hueco"
       ],
       "razon": "Pedido del dueño del producto: con la página nítida el popover se perdía y no se distinguía qué era lo principal. El hueco conserva el contexto del elemento señalado; con prefers-reduced-transparency o sin backdrop-filter el velo es un tinte sólido"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Ayuda por pantalla",
+      "eleccion": "El botón de ayuda abre, bajo demanda, un recorrido corto de la pantalla actual (2 a 4 pasos, solo los que tienen ancla en la página y corresponden al rol); en Migrar sigue abriendo el principal. No tiene estado en el API: se mide solo con el evento de GoatCounter ayuda/<pantalla>",
+      "alternativas": [
+        "Guardar cada recorrido por pantalla en user_journey con su propia clave",
+        "Abrir siempre el recorrido principal"
+      ],
+      "razon": "La ayuda por pantalla no se repite sola, así que no hace falta recordar si se vio; guardarla obligaría a cambiar el API, que solo acepta principal. El evento de analítica dice dónde se pide ayuda y ya respeta No medirme, DNT y GPC"
     }
   ]
 }

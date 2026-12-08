@@ -5,14 +5,14 @@
       <h1>Historial</h1>
     </div>
     <div class="head-actions">
-      <mg-mode-switch [links]="modes" label="Tipo de historial" />
+      <mg-mode-switch data-tour="tipo" [links]="modes" label="Tipo de historial" />
       @if (canSeeAll()) {
-        <mat-button-toggle-group class="scope" [value]="scope()" (change)="changeScope($event.value)" aria-label="Alcance" hideSingleSelectionIndicator>
+        <mat-button-toggle-group class="scope" data-tour="alcance" [value]="scope()" (change)="changeScope($event.value)" aria-label="Alcance" hideSingleSelectionIndicator>
           <mat-button-toggle value="mine">Mías</mat-button-toggle>
           <mat-button-toggle value="all">Todas</mat-button-toggle>
         </mat-button-toggle-group>
       }
-      <mat-button-toggle-group class="status-filter" [value]="status()" (change)="filter($event.value)" aria-label="Filtrar por estado" hideSingleSelectionIndicator>
+      <mat-button-toggle-group class="status-filter" data-tour="estado" [value]="status()" (change)="filter($event.value)" aria-label="Filtrar por estado" hideSingleSelectionIndicator>
         <mat-button-toggle [value]="null">Todas</mat-button-toggle>
         @for (option of statuses; track option) {
           <mat-button-toggle [value]="option">{{ statusLabel(option) }}</mat-button-toggle>
@@ -38,7 +38,7 @@
         <caption class="sr-only">{{ server() ? 'Migraciones recientes, de la más reciente a la más antigua' : 'Migraciones recientes, ordenables por columna' }}</caption>
         <ng-container matColumnDef="id">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Id</th>
-          <td mat-cell *matCellDef="let job"><a class="id" [routerLink]="['/historial', job.id]" [queryParams]="detailParams()" (click)="$event.stopPropagation()">{{ job.id }}</a></td>
+          <td mat-cell *matCellDef="let job; let first = first"><a class="id" [attr.data-tour]="first ? 'fila' : null" [routerLink]="['/historial', job.id]" [queryParams]="detailParams()" (click)="$event.stopPropagation()">{{ job.id }}</a></td>
         </ng-container>
         <ng-container matColumnDef="owner">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Dueño</th>

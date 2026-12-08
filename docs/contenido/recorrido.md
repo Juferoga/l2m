@@ -13,7 +13,8 @@ El recorrido no debe estorbar a quien ya sabe usar la app, pero mientras está a
 - No arranca solo mientras el usuario escribe en un campo; abierto a mano desde el botón de ayuda, toma el foco.
 - Arranca solo si el usuario está en su pantalla de inicio (Migrar, o Historial para el auditor), nunca lo empezó (o lo vio en una versión anterior), no hay una migración en curso ni un diálogo abierto, y pasaron unos 600 ms desde que la página quedó lista.
 - En pantallas de 900 px o menos no arranca solo.
-- Se repite desde el botón de ayuda del pie del sidebar ("Ver recorrido").
+- Se repite desde el botón de ayuda del pie del sidebar ("Ver recorrido") cuando se está en Migrar o en una pantalla sin ayuda propia.
+- Cualquier navegación que no haga el propio recorrido (un enlace, el menú, el botón Atrás del navegador) lo cierra y cuenta como `skipped` en el paso en que iba. Las navegaciones de los pasos con ruta no lo cierran, aunque pasen por una redirección.
 
 Pasos de la versión 1, anclados con `data-tour` a los elementos reales. Con la barra lateral colapsada, los textos nombran el icono ("el icono de Historial").
 
@@ -23,6 +24,24 @@ Pasos de la versión 1, anclados con `data-tour` a los elementos reales. Con la 
 | `auditor` | Bienvenida, Historial, Reglas, Métricas, botón de ayuda |
 
 El paso de Ejemplos ofrece "Cargar un ejemplo" cuando hay ejemplos publicados; carga el primero disponible para que el usuario llegue a una migración exitosa sin traer su propio código. El de Migrar avisa que el botón se activa cuando hay código y que también sirve Ctrl/⌘+Enter.
+
+## Ayuda por pantalla
+
+Fuera de Migrar, el mismo botón de ayuda ("Ayuda de esta pantalla") abre un recorrido corto de la pantalla actual, con el mismo velo y el mismo popover. Nunca arranca solo, no cambia de ruta y se cierra igual que el principal: Esc, "Saltar" o navegar.
+
+Al abrirlo se arma la lista solo con los pasos cuyo ancla está en la página y que corresponden al rol; el contador "Paso N de M" cuenta solo esos. Si no queda ninguno (la página aún carga, por ejemplo), abre el recorrido principal.
+
+| Pantalla | Pasos |
+| --- | --- |
+| Historial (archivos) | Archivos o proyectos, Mías o todas (si puedes ver todas), filtro de estado, abrir una migración (si la tabla tiene filas) |
+| Historial (proyectos) | Archivos o proyectos, Míos o todos, filtro de estado, abrir un proyecto |
+| Detalle de migración | Código generado (copiar y descargar), reporte con trazabilidad a la línea, estado y tiempos por fase |
+| Detalle de proyecto | Migrar a otro destino (solo `migrador` y `admin`), descargar el .zip, pestañas de archivos y reporte |
+| Reglas | Lenguaje de origen, lista de reglas, ejemplo |
+| Métricas | Totales, servicios en Grafana (si está configurado) |
+| Usuarios | Buscar, resumen del recorrido, tabla de usuarios (solo `admin`) |
+
+Estos recorridos no tienen estado: no escriben en `user_journey` ni en `journey_event` y no llaman al API, que solo acepta el recorrido `principal`. Lo único que se mide es el evento de GoatCounter `ayuda/<pantalla>` (por ejemplo `ayuda/detalle`) cada vez que se pulsa el botón, que se apaga con "No medirme", Do Not Track o Global Privacy Control como el resto de GoatCounter.
 
 ## Qué se guarda
 
@@ -43,7 +62,7 @@ El estado llega al front dentro de `/api/me` (`journeys.tour`), sin otra llamada
 
 Los eventos se acumulan y se mandan en lote a `POST /api/journeys/tour/principal/events` al terminar o cada pocos segundos; al cerrar la pestaña salen con el mismo `sendBeacon`/`keepalive` de la telemetría. Si el envío falla no se reintenta en bucle. Un `replayed` (el usuario lo abrió desde el botón de ayuda) cuenta en el embudo pero no cambia su estado. El detalle de cada acción está en el [contrato](contrato.md#recorrido-guiado).
 
-No depende de GoatCounter ni de ningún tercero.
+El recorrido principal no depende de GoatCounter ni de ningún tercero.
 
 ## Embudo
 

@@ -7,7 +7,7 @@
       </p>
       <h1>Reglas</h1>
     </div>
-    <mat-button-toggle-group [value]="source()" (change)="source.set($event.value)" aria-label="Filtrar por lenguaje de origen" hideSingleSelectionIndicator>
+    <mat-button-toggle-group data-tour="lenguaje" [value]="source()" (change)="source.set($event.value)" aria-label="Filtrar por lenguaje de origen" hideSingleSelectionIndicator>
       <mat-button-toggle [value]="null">Todos</mat-button-toggle>
       @for (option of sources; track option.value) {
         <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
@@ -29,7 +29,7 @@
         <input type="search" name="query" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Buscar regla" aria-label="Buscar regla" autocomplete="off" />
       </label>
       <p class="eyebrow count">{{ rules().length }} {{ rules().length === 1 ? 'regla' : 'reglas' }}</p>
-      <ul aria-label="Reglas">
+      <ul data-tour="lista" aria-label="Reglas">
         @for (rule of rules(); track rule.id) {
           <li>
             <button type="button" class="item" [class.active]="rule.id === selected()?.id" [attr.aria-current]="rule.id === selected()?.id ? 'true' : null" (click)="select(rule)">
@@ -60,7 +60,7 @@
           }
         </div>
 
-        <section class="workbench" aria-label="Ejemplo de conversión">
+        <section class="workbench" data-tour="ejemplo" aria-label="Ejemplo de conversión">
           <div class="pane">
             <header class="pane-head">
               <span class="lang">{{ label(rule.sourceLanguage) }}</span>
