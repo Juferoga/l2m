@@ -1908,6 +1908,12 @@ impl Go<'_> {
         let decimal = matches!(from, Type::Decimal(_));
         match to {
             Type::Object(dest) => self.upcast(expr, &from, *dest),
+            Type::Opaque(_) if matches!(from, Type::Object(_)) => {
+                let value = self.expr(expr).print_go();
+                atom(format!(
+                    "func() any {{ if value := {value}; value != nil {{ return value }}; return nil }}()"
+                ))
+            }
             Type::Decimal(scale) => {
                 let code = self.at_scale(expr, *scale, round);
                 self.narrowed(code)

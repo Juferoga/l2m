@@ -412,7 +412,7 @@ impl Lower<'_> {
     }
 
     fn declare_fields(&mut self, class: ClassId, field: &ast::FieldDecl) {
-        let resolved = match self.resolve_type(&field.ty) {
+        let resolved = match self.storage_type(&field.ty, field.line) {
             Ok(Type::Array(..)) => Err((
                 Code::DelphiClass,
                 "los campos de tipo arreglo no se traducen".to_string(),
@@ -634,10 +634,12 @@ impl Lower<'_> {
         let Some(ty) = &prop.ty else {
             return;
         };
-        if let Err((code, reason)) = self.resolve_type(ty) {
+        if let Err((code, reason)) = self.signature_type(ty, true) {
+            self.settle_opaque(false, prop.line);
             self.broken_member(class, &prop.name, code, reason, prop.line);
             return;
         }
+        let pending = std::mem::take(&mut self.opaque_pending);
         let read = match &prop.read {
             Some(name) => match self.accessor(class, name, 0) {
                 Some(access) => Some(access),
@@ -674,6 +676,8 @@ impl Lower<'_> {
             prop.name.to_ascii_lowercase(),
             MemberSym::Prop(Prop { read, write }),
         );
+        self.opaque_pending = pending;
+        self.settle_opaque(true, prop.line);
         self.tracker.translated(Rule::DelphiVar, prop.line);
     }
 

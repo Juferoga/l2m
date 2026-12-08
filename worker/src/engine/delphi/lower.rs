@@ -15,6 +15,7 @@ use crate::engine::{Budget, EngineError};
 use crate::model::{DisplayMode, SourceLanguage};
 
 mod classes;
+mod opaque;
 
 #[derive(Clone)]
 enum Access {
@@ -619,6 +620,11 @@ impl Lower<'_> {
                             );
                             self.note(Code::DelphiClass, text);
                         }
+                        TypeDef::Alias(ty)
+                            if self.opaque_alias(ty) && self.is_opaque_name(name) =>
+                        {
+                            self.tracker.translated(Rule::DelphiVar, *line);
+                        }
                         TypeDef::Alias(ty) => {
                             let resolved = self.resolve_type(ty);
                             let low = self.low_of(ty);
@@ -692,13 +698,16 @@ impl Lower<'_> {
                     line,
                     text,
                 } => {
-                    let resolved = self.resolve_type(ty);
+                    let resolved = self.storage_type(ty, *line);
                     let low = self.low_of(ty);
                     match resolved {
                         Ok(resolved) => {
                             let init = match init {
                                 Some(init) => match self.try_expr(init) {
-                                    Ok(value) => Some(self.adapt(value, &resolved)),
+                                    Ok(value) => {
+                                        let value = self.adapt(value, &resolved);
+                                        self.opaque_init(&resolved, value, *line)
+                                    }
                                     Err(Fail::Engine(error)) => return Err(error),
                                     Err(Fail::Skip(code, reason)) => {
                                         self.tracker.warn(
@@ -1499,7 +1508,7 @@ impl Lower<'_> {
         let value_ty = self.program.ty(value);
         let ok = match (ty.element(), &value_ty) {
             (_, Type::Unknown) => true,
-            (Type::Opaque(_), Type::Opaque(_)) => true,
+            (Type::Opaque(_), Type::Opaque(_) | Type::Object(_)) => true,
             (Type::Opaque(_), _) | (_, Type::Opaque(_)) => false,
             (Type::Object(target), Type::Object(actual)) => {
                 self.program.is_subclass(*actual, *target)

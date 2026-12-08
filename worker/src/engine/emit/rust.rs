@@ -1431,7 +1431,10 @@ impl Rust<'_> {
     fn field_read(&mut self, object: &Expr, field: VarId, owned: bool) -> Code {
         let recv = self.recv(object);
         let name = self.names.var(field).to_string();
-        let shared = matches!(self.program.var(field).ty, Type::Str | Type::Object(_));
+        let shared = matches!(
+            self.program.var(field).ty,
+            Type::Str | Type::Object(_) | Type::Opaque(_)
+        );
         let read = prop(method(recv, "borrow", Vec::new()), name);
         if self.guard {
             let value = if shared {
@@ -2119,7 +2122,7 @@ impl Rust<'_> {
         }
         let reads_field = Self::has_field(value);
         let value = self.store(value, &ty, round).print();
-        if matches!(ty, Type::Object(_)) && reads_field {
+        if matches!(ty, Type::Object(_) | Type::Opaque(_)) && reads_field {
             let temp = self.names.fresh("value", 0);
             self.w.line(format!("let {temp} = {value};"));
             self.w.line(format!("{target} = {temp};"));
@@ -2645,6 +2648,11 @@ impl Rust<'_> {
                 _ => self.as_float(expr),
             },
             Type::Str => self.as_text(expr),
+            Type::Opaque(_) if matches!(from, Type::Object(_)) => method(
+                self.expr(expr),
+                "map",
+                vec![atom("|value| value as std::rc::Rc<dyn std::any::Any>")],
+            ),
             _ => self.expr(expr),
         }
     }
