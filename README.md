@@ -42,7 +42,7 @@ El trabajo empezó el viernes 4 de diciembre de 2026, después de la jornada lab
 | 4. Despliegue | On-premise y nube | [On-premise](docs/contenido/despliegue-onpremise.md), [Google Cloud](docs/contenido/despliegue-gcp.md) (donde corre producción), [AWS](docs/contenido/despliegue-cloud-aws.md), [Oracle Always Free](docs/contenido/despliegue-oracle.md) (sin capacidad A1 al desplegar), [despliegue continuo](docs/contenido/despliegue-continuo.md) y [costos](docs/contenido/costos.md) |
 | 5. Seguridad | Al menos 3 riesgos y su mitigación | [Seguridad](docs/contenido/seguridad.md) |
 
-Además del reto: una [prueba de equivalencia](docs/contenido/pruebas/index.md#equivalencia) que compila y ejecuta el original con GnuCOBOL o Free Pascal y compara su salida con la de las cinco traducciones, un [corpus](docs/contenido/corpus.md) de código público, [robustez](docs/contenido/robustez.md) ante caídas con outbox y lease, y [carga](docs/contenido/carga.md) medida con k6. Las cifras están en [Pruebas y calidad](docs/contenido/pruebas/index.md#cifras).
+Además del reto: una [prueba de equivalencia](docs/contenido/pruebas/index.md#equivalencia) que compila y ejecuta el original con GnuCOBOL o Free Pascal y compara su salida con la de las cinco traducciones, un [corpus](docs/contenido/corpus.md) de código público, [robustez](docs/contenido/robustez.md) ante caídas con outbox y lease, [carga](docs/contenido/carga.md) medida con k6 y una [ronda de validación con usuarios reales](docs/contenido/validacion.md) antes de la 1.2.0. Las cifras están en [Pruebas y calidad](docs/contenido/pruebas/index.md#cifras).
 
 ## Arquitectura
 
@@ -92,7 +92,7 @@ El sitio se genera con MkDocs desde `docs/` (configuración en `docs/mkdocs.yml`
 | --- | --- |
 | Arquitectura y contrato | [arquitectura.md](docs/contenido/arquitectura.md), [contrato.md](docs/contenido/contrato.md) |
 | Motor | [motor.md](docs/contenido/motor.md), [corpus.md](docs/contenido/corpus.md) |
-| Calidad | [pruebas/index.md](docs/contenido/pruebas/index.md), [carga.md](docs/contenido/carga.md), [robustez.md](docs/contenido/robustez.md) |
+| Calidad | [pruebas/index.md](docs/contenido/pruebas/index.md), [carga.md](docs/contenido/carga.md), [robustez.md](docs/contenido/robustez.md), [validacion.md](docs/contenido/validacion.md) |
 | Seguridad e identidad | [seguridad.md](docs/contenido/seguridad.md), [autenticacion.md](docs/contenido/autenticacion.md), [correos.md](docs/contenido/correos.md) |
 | Despliegue | [despliegue/index.md](docs/contenido/despliegue/index.md), [despliegue-gcp.md](docs/contenido/despliegue-gcp.md), [despliegue-continuo.md](docs/contenido/despliegue-continuo.md), [costos.md](docs/contenido/costos.md) |
 | Observabilidad | [observabilidad.md](docs/contenido/observabilidad.md) |
