@@ -125,11 +125,18 @@ Descartados:
 | NCompPOS | Se consideró; casi todo interfaz |
 | promet-erp | Se consideró; depende de submódulos que no se descargan y sin ellos queda incompleto |
 
-Resultados: (se mide con el motor de la 1.4.0).
+Resultados con el motor 3.3.0 (1.4.0): 92,5 % de archivos ok (626 de 677), cobertura global de sentencias 0,258, 6 de 7 proyectos ok, ningún pánico ni timeout.
+
+| Repo | Licencia | Archivos | ok | Cobertura media | Cobertura global | Proyectos ok |
+| --- | --- | --- | --- | --- | --- | --- |
+| acbr | LGPL-2.1 | 173 | 84,4 % | 0,27 | 0,20 | 1/2 |
+| t2ti-erp | MIT AND LGPL-2.1 | 360 | 99,4 % | 0,32 | 0,30 | 2/2 |
+| zugferd-delphi | Apache-2.0 | 84 | 73,8 % | 0,72 | 0,34 | 1/1 |
+| einvoice4d | LGPL-3.0 | 60 | 100 % | 0,43 | 0,47 | 2/2 |
 
 ## Resultados por repositorio
 
-Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, último registro. Archivo suelto, destino `java`; los estados son iguales en los cinco destinos porque lo que falla, falla en el lexer o el parser.
+Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, registro del motor 3.3.0 (1.4.0). Los siete repos siguen en 86,0 % de archivos ok (1349 de 1568) y 47 de 52 proyectos ok. Archivo suelto, destino `java`; los estados son iguales en los cinco destinos porque lo que falla, falla en el lexer o el parser.
 
 | Repo | Archivos | ok | Cobertura media de los ok | Cobertura migrable | Archivos ok excluidos |
 | --- | --- | --- | --- | --- | --- |
@@ -138,12 +145,12 @@ Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, último registr
 | zopeneditor-sample | 5 | 100 % | 0,89 | 0,89 | - |
 | cobolcraft | 176 | 94,9 % | 0,64 | 0,65 | pruebas 12 |
 | proleap-tests | 759 | 78,4 % | 0,76 | 0,76 | generado 2 |
-| horse | 193 | 91,7 % | 0,19 | 0,22 | generado 1, interfaz 7, pruebas 72 |
-| delphimvcframework | 359 | 94,4 % | 0,19 | 0,20 | generado 4, interfaz 55 |
+| horse | 193 | 91,7 % | 0,38 | 0,39 | generado 1, interfaz 7, pruebas 72 |
+| delphimvcframework | 359 | 94,4 % | 0,38 | 0,35 | generado 4, interfaz 55 |
 
 Con el motor 3.2.0, frente al 3.1.0: los siete repos pasan de 85,6 % a 86,0 % de archivos ok. En COBOL la cobertura media de carddemo sube de 0,666 a 0,75, la de cobol-programming-course de 0,794 a 0,913, la de zopeneditor de 0,863 a 0,891 y la de proleap-tests de 0,655 a 0,756, por las referencias a grupos completos y los `REDEFINES` (PR #190 y #191); CobolCraft se queda en 0,638. En Delphi, DMVCFramework pasa de 0,110 a 0,191 (93,0 % a 94,4 % de archivos ok) y horse de 0,161 a 0,191 (90,7 % a 91,7 %), por los métodos de clases con herencia no traducible (PR #202). Los proyectos siguen en 47 de 52 y no hay pánicos ni timeouts. Las sentencias bloqueantes no mueven el porcentaje de ok: el archivo se traduce, sale con código 0 y la sentencia cuenta como no traducida.
 
-En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa genéricos de la RTL, interfaces múltiples, eventos y RTTI, que quedan como `TODO`. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
+En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa genéricos de la RTL, interfaces múltiples, eventos y RTTI, que quedan como `TODO`. Con el motor 3.2.0 la cobertura global de sentencias Delphi era 0,177; la 1.4.0 ataca las brechas mayores (tipos no reconocidos, RTL, herencia, records, arreglos dinámicos y excepciones, ver [Motor](motor.md#delphi)). Con el motor 3.3.0 sube a 0,340 en los repos difíciles (horse 0,19 → 0,38 y DMVCFramework 0,19 → 0,38 de cobertura media) y es 0,258 en el tier de negocio; COBOL se mantiene en 0,839. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
 
 ### Corpus ampliado
 
@@ -157,16 +164,16 @@ De los 146 archivos que no terminan, 95 superan el límite de tamaño (`limit_ex
 | normal | cash-account-cobol | COBOL | 1 | 100 % | 0,85 | 0,85 | 1/1 |
 | normal | core-banking-system | COBOL | 4 | 100 % | 1,00 | 1,00 | 1/1 |
 | normal | cob-simpleinventory | COBOL | 1 | 100 % | 0,89 | 0,89 | 1/1 |
-| normal | heidisql | Delphi / Free Pascal | 240 | 83,8 % | 0,15 | 0,17 | 0/3 |
+| normal | heidisql | Delphi / Free Pascal | 240 | 84,6 % | 0,31 | 0,32 | 0/3 |
 | raro | cobol-on-wheelchair | COBOL | 6 | 83,3 % | 0,60 | 0,60 | 1/1 |
-| raro | tictactobol | COBOL | 1 | 100 % | 0,87 | 0,87 | 0/0 |
-| raro | transgui | Delphi / Free Pascal | 67 | 82,1 % | 0,34 | 0,34 | 0/1 |
+| raro | tictactobol | COBOL | 1 | 100 % | 0,86 | 0,86 | 0/0 |
+| raro | transgui | Delphi / Free Pascal | 67 | 85,1 % | 0,52 | 0,52 | 0/1 |
 | loco | cisp | COBOL | 6 | 100 % | 0,95 | 0,95 | 1/1 |
 | loco | cbi | COBOL | 37 | 86,5 % | 0,50 | 0,50 | 1/1 |
 | loco | cobol-brainfuck | COBOL | 1 | 100 % | 0,76 | 0,76 | 0/0 |
 | loco | cobol-roguelike | COBOL | 18 | 72,2 % | 0,54 | 0,54 | 3/3 |
-| loco | kam-remake | Delphi / Free Pascal | 353 | 85,3 % | 0,21 | 0,21 | 0/2 |
-| loco | fpps4 | Delphi / Free Pascal | 238 | 88,2 % | 0,14 | 0,15 | 2/2 |
+| loco | kam-remake | Delphi / Free Pascal | 353 | 85,6 % | 0,41 | 0,40 | 0/2 |
+| loco | fpps4 | Delphi / Free Pascal | 238 | 88,2 % | 0,24 | 0,23 | 2/2 |
 
 ### Brechas principales
 
@@ -257,7 +264,7 @@ Una clase genérica (`TCaja<T> = class`) se instancia por cada uso concreto del 
 
 Con el motor 3.0.8 la cobertura de horse pasó de 0,145 a 0,161 y la de DMVCFramework de 0,096 a 0,110; en los proyectos de horse se traducen entre 26 y 38 sentencias más. Los avisos `DELPHI-CLASS` por interfaces bajaron de 285 a 127 (en Java); los que quedan son clases con varias interfaces, que es lo común en esos repos. Ningún estado cambió y no hay pánicos.
 
-Quedan como `TODO` con `DELPHI-CLASS`: `class of`, métodos de clase, eventos, `is`/`as`, propiedades indexadas, sobrecarga, records con métodos y métodos que escriben variables globales. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
+Desde el motor 3.3.0 se traducen también la herencia entre clases propias, los métodos de clase, la sobrecarga, las constantes de clase y los records con métodos ([Motor](motor.md#delphi)). Quedan como `TODO` con `DELPHI-CLASS`: `class of`, eventos, `is`/`as`, propiedades indexadas, `class var`, `class property`, tipos anidados en una clase, constructores de clase, una sobrecarga ambigua, métodos que usan variables globales y la herencia entre units de un proyecto. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
 
 ### Clases que heredan de algo que no se traduce
 
@@ -312,11 +319,11 @@ Sentencias completas `EXEC … END-EXEC` fuera de comentarios, en todos los `.cb
 
 | Repo | Archivos COBOL | Con CICS | `EXEC CICS` | Con DLI | `EXEC DLI` |
 | --- | --- | --- | --- | --- | --- |
-| carddemo | 106 | 25 | 240 | 4 | 26 |
-| proleap-tests | 829 | 6 | 16 | 0 | 0 |
-| cobol-programming-course | 32 | 0 | 0 | 0 | 0 |
-| zopeneditor-sample | 13 | 0 | 0 | 0 | 0 |
-| cobolcraft | 268 | 0 | 0 | 0 | 0 |
+| carddemo | 44 | 81,8 % | 0,75 | 0,75 | 26 |
+| proleap-tests | 759 | 78,4 % | 0,76 | 0,76 | 0 |
+| cobol-programming-course | 32 | 93,8 % | 0,91 | 0,91 | 0 |
+| zopeneditor-sample | 5 | 100 % | 0,89 | 0,89 | 0 |
+| cobolcraft | 176 | 94,9 % | 0,64 | 0,65 | 0 |
 
 Verbos en carddemo: `RETURN` 38, `XCTL` 32, `READ` 27, `SEND MAP` 26, `RECEIVE MAP` 21, `SYNCPOINT` 16, `HANDLE ABEND` 10, `SEND TEXT` 9, `STARTBR`/`READPREV`/`ENDBR` 6 cada uno, `ASKTIME`/`FORMATTIME`/`SEND FROM`/`ABEND`/`REWRITE` 5 cada uno, `READNEXT` 4, `RETRIEVE` y `WRITE` 3, y 8 más con 1 o 2. De DLI: `SCHD` 6, `GNP` 5, `TERM` 4, `GU` 3, `DLET`/`REPL`/`ISRT` 2, `GN` y `CHKP` 1. En proleap son 6 programas de prueba del parser con `RETURN`, `RECEIVE INTO` y `SEND FROM`. Solo 8 de los 38 `RETURN` de carddemo van sin opciones; el resto lleva `TRANSID` y `COMMAREA`.
 

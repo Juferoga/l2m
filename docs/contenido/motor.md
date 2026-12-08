@@ -23,21 +23,40 @@ En un archivo suelto, `COBOL-CALL` genera un stub que falla al ejecutarse; en un
 
 En `COBOL-DATA`, un `VALUE` dentro de una tabla `OCCURS` de una dimensión (`10 WS-ESTADO PIC X VALUE "P".` bajo `05 WS-VENTA OCCURS 7 TIMES`, o `PIC 9 OCCURS 5 VALUE 1`) se copia en cada elemento del arreglo; los campos sin `VALUE` quedan con el valor por defecto del destino.
 
+`INITIALIZE` de un grupo o una tabla con `OCCURS` pone espacios o ceros según el tipo en cada campo: sin subíndice recorre los arreglos completos y con subíndice (`INITIALIZE TABLA(I)`) inicializa solo ese elemento; `FILLER` no se toca. Quedan como `TODO` `OCCURS DEPENDING ON`, un `OCCURS` dentro de otro e `INITIALIZE` con modificación de referencia ([#260](https://github.com/Juferoga/l2m/pull/260)).
+
+Un entero con `PIC` de más de 15 dígitos (`PIC 9(18)`, `S9(18)`, `COMP`, `COMP-3`) es `BigInt` en Node, porque un `Number` solo representa 53 bits exactos; en todos los destinos el truncamiento al guardar se calcula en `i128` ([#258](https://github.com/Juferoga/l2m/pull/258)).
+
+## Delphi
+
+Además de las reglas de la tabla, el motor 3.3.0 traduce en Delphi y Free Pascal:
+
+- **Tipos no reconocidos como opacos.** Un tipo que el motor no conoce (`TObject`, `TStrings`, un tipo de otra unit o de la RTL) en una firma, un campo, una variable, una propiedad o un alias se trata como opaco: `Object` en Java, `object` en Python, `any` en Go, `Option<Rc<dyn Any>>` en Rust y sin tipo en Node. Asignarlo, pasarlo, devolverlo, `Assigned(x)` y comparar con `nil` se traducen; usar sus miembros, hacer aritmética o convertirlo queda como `TODO` solo en esa sentencia ([#229](https://github.com/Juferoga/l2m/pull/229), [#246](https://github.com/Juferoga/l2m/pull/246)).
+- **Herencia entre clases propias, métodos de clase y sobrecarga.** Los métodos de clase salen como rutinas libres (`<Clase>_<Nombre>`), las sobrecargas se resuelven por aridad y por tipo (un empate queda como `TODO`), se respeta la ocultación de Delphi, se traducen las constantes de clase e `inherited` con y sin nombre, también en expresiones y sobre propiedades. Los constructores sobrecargados reciben nombres distintos (`create`, `create2`) ([#249](https://github.com/Juferoga/l2m/pull/249)).
+- **Rutinas de la RTL.** Unas 35 rutinas comunes de cadenas, conversión y matemática (`Copy`, `Delete`, `Insert`, `StringReplace`, `PosEx`, `StrToIntDef`, `StrToFloatDef`, `Max`, `Floor`, `SetLength` de cadenas, entre otras) con la semántica de Free Pascal; los helpers se emiten solo si se usan y una rutina del programa con el mismo nombre tiene prioridad. `div` y `mod` truncan como en FPC en los cinco destinos (`-7 div 2` da -3) ([#247](https://github.com/Juferoga/l2m/pull/247)).
+- **Records como tipos valor.** Se copian al asignar y al pasarlos por valor, y se comparten con `var`; pueden tener métodos y propiedades.
+- **Arreglos dinámicos.** `array of`, `SetLength`, `Length`, `High`, `Inc`/`Dec` sobre elementos y literales de arreglo.
+- **Excepciones reales.** `try..except`, `try..finally`, `on E: T do`, `raise` y `E.Message`, con las clases estándar de excepción (`EConvertError`, `EDivByZero` y otras) y las del programa. Java y Node usan `try`/`catch`/`finally`, Python `try`/`except`/`finally`, Go `panic` y `recover`, y Rust `catch_unwind` ([#261](https://github.com/Juferoga/l2m/pull/261)).
+
+Cada una tiene su prueba de equivalencia contra Free Pascal en los cinco destinos (`worker/tests/delphi_*.rs`).
+
 ## Warnings
 
 | Código | Severidad | Motivo |
 | --- | --- | --- |
 | `COBOL-GOTO`, `DELPHI-GOTO` | blocking | Sin equivalente estructurado; el flujo sigue de largo |
-| `COBOL-REDEFINES` | warning | Memoria compartida entre campos |
+| `COBOL-REDEFINES` | warning | Un `REDEFINES` cuyo almacenamiento compartido no se pudo representar |
 | `COBOL-COPY` | warning | Copybook no disponible en un archivo suelto |
 | `COBOL-CALL-MISSING`, `COBOL-COPY-MISSING`, `DELPHI-UNIT-MISSING` | warning | El programa, copybook o unit no está en el proyecto |
 | `COBOL-CALL-DYNAMIC` | warning | `CALL` con el nombre en una variable que no recibe solo literales; se despacha por tabla entre los programas del proyecto |
 | `COBOL-EXEC-SQL` | warning | WHENEVER, SQL dinámico, WHERE CURRENT OF o variables host no soportadas |
 | `COBOL-SQL-PARTIAL` | warning | Se ignoró INCLUDE SQLCA, FOR UPDATE o WITH HOLD |
-| `COBOL-FILE-IO` | warning | Archivo INDEXED, RELATIVE o SEQUENTIAL de registro fijo, acceso RANDOM o DYNAMIC, REWRITE, DELETE, START, SORT o un registro que no es DISPLAY |
+| `COBOL-CALL` | warning | `CALL` con una forma que el modo proyecto no traduce (`RETURNING`, literales o campos elementales como parámetro) |
+| `COBOL-FILE-IO` | warning | Archivo INDEXED o RELATIVE, acceso RANDOM o DYNAMIC, REWRITE, DELETE, START, SORT o un registro que no es DISPLAY |
+| `COBOL-SCREEN` | blocking | `SCREEN SECTION` y `DISPLAY`/`ACCEPT` de pantalla: la interfaz de terminal requiere migración manual |
 | `COBOL-OCCURS` | warning | OCCURS en grupo, anidado o con DEPENDING ON; nivel 88 de un elemento de OCCURS usado sin subíndice |
 | `COBOL-LEVEL88`, `COBOL-UNDECLARED` | info | Nivel 88 expandido (con subíndice si cuelga de un elemento de OCCURS); variable con tipo inferido |
-| `DELPHI-POINTER`, `DELPHI-WITH`, `DELPHI-CLASS`, `DELPHI-VAR-PARAM` | warning | Sin equivalente seguro (en clases: lo heredado de una clase que no está en el programa, genéricos de la RTL, `class of`, eventos, `is`/`as`, sobrecarga) |
+| `DELPHI-POINTER`, `DELPHI-WITH`, `DELPHI-CLASS`, `DELPHI-VAR-PARAM` | warning | Sin equivalente seguro (en clases: lo heredado de una clase que no está en el programa, genéricos de la RTL, `class of`, eventos, `is`/`as`, `class var`, `class property`, tipos anidados, constructores de clase, propiedades indexadas, una sobrecarga ambigua, métodos que usan variables globales) |
 | `DELPHI-ASM` | error | Ensamblador en línea |
 | `COBOL-UNKNOWN`, `DELPHI-UNKNOWN` | warning | Sentencia no soportada |
 
@@ -103,7 +122,7 @@ Reporte: 3 de 3 sentencias, `COBOL-IF` en la línea 1 y `COBOL-DISPLAY` en las l
 
 ## Organización del código
 
-Cada archivo largo del motor es una fase completa del compilador (el parser de un origen, la bajada a IR de un origen o el emisor de un destino) y se mantiene en una sola pieza por cohesión: el `impl` de la fase comparte estado y helpers privados, y partirlo por tamaño obligaría a abrir visibilidad sin separar responsabilidades. Solo se sacan a submódulos los bloques que son otra responsabilidad: las cláusulas PICTURE y máscaras de edición (`cobol/lower/picture.rs`), las clases Delphi (`delphi/lower/classes.rs`), el runtime SQL y el de archivos que cada emisor inserta en el código generado (`emit/<destino>/sql.rs` y `emit/<destino>/archivos.rs`), la bajada de archivos (`cobol/lower/files.rs`) y el análisis de flujo de Rust (`emit/rust/flujo.rs`). Es la práctica habitual en compiladores de producción, donde una fase ocupa miles de líneas en un archivo:
+Cada archivo largo del motor es una fase completa del compilador (el parser de un origen, la bajada a IR de un origen o el emisor de un destino) y se mantiene en una sola pieza por cohesión: el `impl` de la fase comparte estado y helpers privados, y partirlo por tamaño obligaría a abrir visibilidad sin separar responsabilidades. Solo se sacan a submódulos los bloques que son otra responsabilidad: las cláusulas PICTURE y máscaras de edición (`cobol/lower/picture.rs`), las clases Delphi (`delphi/lower/classes.rs`), el runtime SQL y el de archivos que cada emisor inserta en el código generado (`emit/<destino>/sql.rs` y `emit/<destino>/archivos.rs`), la bajada de archivos (`cobol/lower/files.rs`), el análisis de flujo de Rust (`emit/rust/flujo.rs`) y, desde el motor 3.3.0, lo nuevo de Delphi: tipos opacos, herencia, records, arreglos dinámicos y excepciones (`delphi/lower/opaque.rs`, `herencia.rs`, `records.rs`, `dynamic.rs` y `exceptions.rs`), la RTL (`delphi/rtl.rs` y `emit/<destino>/rtl.rs`) y las excepciones de cada emisor (`emit/<destino>/excepciones.rs`). Es la práctica habitual en compiladores de producción, donde una fase ocupa miles de líneas en un archivo:
 
 | Archivo | Proyecto (versión medida) | Líneas |
 | --- | --- | --- |
@@ -112,20 +131,20 @@ Cada archivo largo del motor es una fase completa del compilador (el parser de u
 | [`cobc/typeck.c`](https://github.com/OCamlPro/gnucobol/blob/gnucobol-3.2/cobc/typeck.c) | GnuCOBOL, tag `gnucobol-3.2` (`895b37d`, espejo git) | 15301 |
 | [`cobc/parser.y`](https://github.com/OCamlPro/gnucobol/blob/gnucobol-3.2/cobc/parser.y) | GnuCOBOL, tag `gnucobol-3.2` (`895b37d`, espejo git) | 20517 |
 | [`compiler/pexpr.pas`](https://github.com/fpc/FPCSource/blob/release_3_2_4/compiler/pexpr.pas) | Free Pascal, tag `release_3_2_4` (`66940ee`) | 4666 |
-| `engine/cobol/lower.rs` (+ `lower/picture.rs`) | Legacy2Modern | 3601 (+ 218) |
-| `engine/emit/rust.rs` (+ `rust/flujo.rs`, `rust/sql.rs`) | Legacy2Modern | 2776 (+ 389, 144) |
-| `engine/cobol/parser.rs` | Legacy2Modern | 2395 |
-| `engine/delphi/lower.rs` (+ `lower/classes.rs`) | Legacy2Modern | 2273 (+ 973) |
-| `engine/emit/go.rs` (+ `go/sql.rs`) | Legacy2Modern | 2169 (+ 154) |
-| `engine/delphi/parser.rs` | Legacy2Modern | 1988 |
-| `engine/emit/java.rs` (+ `java/sql.rs`) | Legacy2Modern | 1706 (+ 100) |
-| `engine/emit/node.rs` (+ `node/sql.rs`) | Legacy2Modern | 1460 (+ 97) |
-| `engine/emit/python.rs` (+ `python/sql.rs`) | Legacy2Modern | 1386 (+ 106) |
+| `engine/cobol/lower.rs` (+ `lower/picture.rs`) | Legacy2Modern | 4062 (+ 218) |
+| `engine/emit/rust.rs` (+ `rust/flujo.rs`, `rust/sql.rs`) | Legacy2Modern | 3300 (+ 450, 144) |
+| `engine/cobol/parser.rs` | Legacy2Modern | 3169 |
+| `engine/delphi/lower.rs` (+ `lower/classes.rs`) | Legacy2Modern | 2672 (+ 1499) |
+| `engine/emit/go.rs` (+ `go/sql.rs`) | Legacy2Modern | 2568 (+ 154) |
+| `engine/delphi/parser.rs` | Legacy2Modern | 2858 |
+| `engine/emit/java.rs` (+ `java/sql.rs`) | Legacy2Modern | 2013 (+ 100) |
+| `engine/emit/node.rs` (+ `node/sql.rs`) | Legacy2Modern | 1770 (+ 97) |
+| `engine/emit/python.rs` (+ `python/sql.rs`) | Legacy2Modern | 1691 (+ 106) |
 
-Las cifras externas se midieron con `wc -l` sobre el archivo crudo de cada tag el 2026-12-06.
+Las cifras externas se midieron con `wc -l` sobre el archivo crudo de cada tag el 2026-12-06; las de Legacy2Modern, con el motor 3.3.0.
 
 ## Límites
 
-`CALL` dinámico se resuelve solo en modo proyecto. `COPY REPLACING` se aplica en modo proyecto; la sentencia `REPLACE` no. `EXEC CICS` y `EXEC DLI` quedan fuera de alcance; la medición y la decisión están en [Corpus](corpus.md#cics-e-imsdli-evaluación). En Delphi se traducen interfaces con una sola por clase y clases genéricas propias del programa ([Corpus](corpus.md#interfaces-y-genéricos)); una clase que hereda de una clase que no está en el programa (`TComponent`, `TThread`, otra unit) o que implementa varias interfaces se traduce sin esa herencia, y lo que use de ahí queda como `TODO`; quedan fuera los genéricos de la RTL, los métodos genéricos, los eventos y los métodos de clase. El desbordamiento al guardar y `ON SIZE ERROR` sí se modelan.
+`CALL` dinámico se resuelve solo en modo proyecto. `COPY REPLACING` se aplica en modo proyecto; la sentencia `REPLACE` no. `EXEC CICS` y `EXEC DLI` quedan fuera de alcance; la medición y la decisión están en [Corpus](corpus.md#cics-e-imsdli-evaluación). En Delphi se traducen interfaces con una sola por clase, clases genéricas propias del programa ([Corpus](corpus.md#interfaces-y-genéricos)), herencia entre clases propias del mismo archivo, métodos de clase, sobrecarga, records, arreglos dinámicos y excepciones ([Delphi](#delphi)); una clase que hereda de una clase que no está en el programa (`TComponent`, `TThread`, otra unit) o que implementa varias interfaces se traduce sin esa herencia, y lo que use de ahí queda como `TODO`. Quedan fuera los genéricos de la RTL, los métodos genéricos, los eventos, la herencia entre units de un proyecto, `class var`, `class property`, los tipos anidados en una clase, los constructores de clase, el `object` de FPC, los records con partes variantes o con `class operator`, los arreglos de arreglos y los arreglos de varias dimensiones, `raise` sin expresión, `Abort` y `E.ClassName`. La interfaz VCL/FMX no se traduce. El desbordamiento al guardar y `ON SIZE ERROR` sí se modelan.
 
 Cómo se verifica que las reglas funcionan: [Pruebas y calidad](pruebas/index.md).

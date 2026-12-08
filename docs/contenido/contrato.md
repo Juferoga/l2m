@@ -1,6 +1,6 @@
 # Contrato entre componentes
 
-El front solo habla con `/api/*` y `/health`. El API es dueño del esquema (Flyway V1 a V12) y nunca ejecuta el motor. El worker consume la cola, ejecuta el motor y guarda el resultado. MySQL es la fuente de verdad; Valkey es cola y caché.
+El front solo habla con `/api/*` y `/health`. El API es dueño del esquema (Flyway V1 a V13) y nunca ejecuta el motor. El worker consume la cola, ejecuta el motor y guarda el resultado. MySQL es la fuente de verdad; Valkey es cola y caché.
 
 ## Convenciones
 
@@ -88,7 +88,7 @@ Entrada `MigrationRequest { sourceLanguage, targetLanguage, code, fileName?, ret
   "metrics": { "totalMs": 3, "phasesMs": { "lex": 0, "parse": 1, "transform": 1, "generate": 1, "report": 0 },
                "linesIn": 6, "linesOut": 5, "statements": 3, "statementsTranslated": 3, "rulesApplied": 2, "warnings": 0, "blocking": 0, "coverage": 1.0 },
   "result": {
-    "engineVersion": "3.2.0",
+    "engineVersion": "3.3.0",
     "fileName": "Valida.java",
     "code": "...",
     "report": {
@@ -172,11 +172,11 @@ Razones de rechazo (`error` y etiqueta `reason` de `migrador_request_rejected_to
 ```json
 {
   "id": "P20261205-1a2b3c4d5e6f7a8b", "status": "done", "createdAt": "...", "updatedAt": "...", "finishedAt": "...",
-  "request": { "sourceLanguage": "cobol", "targetLanguage": "java", "projectName": "cooperativa", "files": 6, "lines": 420 },
+  "request": { "sourceLanguage": "cobol", "targetLanguage": "java", "projectName": "cooperativa", "files": 6, "lines": 420, "display": "logger" },
   "metrics": { "totalMs": 40, "files": 6, "linesIn": 420, "linesOut": 610, "statements": 180, "statementsTranslated": 178,
                "rulesApplied": 14, "warnings": 2, "blocking": 0, "coverage": 0.99 },
   "result": {
-    "engineVersion": "3.2.0",
+    "engineVersion": "3.3.0",
     "files": [ { "path": "pom.xml", "content": "..." }, { "path": "src/main/java/app/migrated/Coopmain.java", "content": "..." } ],
     "entrypoint": "src/main/java/app/migrated/Coopmain.java",
     "report": {
