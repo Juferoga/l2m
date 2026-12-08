@@ -7,66 +7,21 @@ use crate::engine::emit::comun::{
 use crate::engine::ir::{Expr, Round, Type};
 use crate::engine::rtl::Rtl;
 
-const SLICE: &str = r#"private static String _rtlSlice(String text, int start, int count) {
-    int from = Math.max(start, 1) - 1;
-    if (count <= 0 || from >= text.length()) {
-        return "";
-    }
-    return text.substring(from, (int) Math.min((long) text.length(), (long) from + count));
-}"#;
+const SLICE: &str = include_str!("rtl/slice.java");
 
-const DELETE: &str = r#"private static String _rtlDelete(String text, int from, int count) {
-    if (from < 1 || from > text.length() || count <= 0) {
-        return text;
-    }
-    int end = (int) Math.min((long) text.length(), (long) from - 1 + count);
-    return text.substring(0, from - 1) + text.substring(end);
-}"#;
+const DELETE: &str = include_str!("rtl/delete.java");
 
-const INSERT: &str = r#"private static String _rtlInsert(String piece, String text, int at) {
-    int cut = Math.min(Math.max(at, 1), text.length() + 1) - 1;
-    return text.substring(0, cut) + piece + text.substring(cut);
-}"#;
+const INSERT: &str = include_str!("rtl/insert.java");
 
-const REPLACE: &str = r#"private static String _rtlReplace(String text, String from, String to, boolean all) {
-    if (from.isEmpty()) {
-        return text;
-    }
-    if (all) {
-        return text.replace(from, to);
-    }
-    return text.replaceFirst(java.util.regex.Pattern.quote(from), java.util.regex.Matcher.quoteReplacement(to));
-}"#;
+const REPLACE: &str = include_str!("rtl/replace.java");
 
-const SET_LENGTH: &str = r#"private static String _rtlSetLength(String text, int size) {
-    if (size <= 0) {
-        return "";
-    }
-    return size <= text.length() ? text.substring(0, size) : text + "\0".repeat(size - text.length());
-}"#;
+const SET_LENGTH: &str = include_str!("rtl/set_length.java");
 
-const POS_EX: &str = r#"private static int _rtlPosEx(String sub, String text, int start) {
-    if (sub.isEmpty() || start < 1 || start > text.length()) {
-        return 0;
-    }
-    return text.indexOf(sub, start - 1) + 1;
-}"#;
+const POS_EX: &str = include_str!("rtl/pos_ex.java");
 
-const TO_INT_DEF: &str = r#"private static int _rtlStrToIntDef(String text, int fallback) {
-    try {
-        return Integer.parseInt(text.stripLeading());
-    } catch (NumberFormatException error) {
-        return fallback;
-    }
-}"#;
+const TO_INT_DEF: &str = include_str!("rtl/to_int_def.java");
 
-const TO_FLOAT_DEF: &str = r#"private static double _rtlStrToFloatDef(String text, double fallback) {
-    String trimmed = text.strip();
-    if (!trimmed.matches("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][+-]?\\d+)?")) {
-        return fallback;
-    }
-    return Double.parseDouble(trimmed);
-}"#;
+const TO_FLOAT_DEF: &str = include_str!("rtl/to_float_def.java");
 
 const SOURCES: &[(Rtl, &str)] = &[
     (Rtl::Slice, SLICE),

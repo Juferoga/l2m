@@ -7,59 +7,21 @@ use crate::engine::emit::comun::{
 use crate::engine::ir::{Expr, Type};
 use crate::engine::rtl::Rtl;
 
-const SLICE: &str = r#"function _rtlSlice(text, start, count) {
-    const from = Math.max(start, 1) - 1;
-    if (count <= 0 || from >= text.length) {
-        return "";
-    }
-    return text.slice(from, Math.min(text.length, from + count));
-}"#;
+const SLICE: &str = include_str!("rtl/slice.js");
 
-const DELETE: &str = r#"function _rtlDelete(text, from, count) {
-    if (from < 1 || from > text.length || count <= 0) {
-        return text;
-    }
-    return text.slice(0, from - 1) + text.slice(Math.min(text.length, from - 1 + count));
-}"#;
+const DELETE: &str = include_str!("rtl/delete.js");
 
-const INSERT: &str = r#"function _rtlInsert(piece, text, at) {
-    const cut = Math.min(Math.max(at, 1), text.length + 1) - 1;
-    return text.slice(0, cut) + piece + text.slice(cut);
-}"#;
+const INSERT: &str = include_str!("rtl/insert.js");
 
-const REPLACE: &str = r#"function _rtlReplace(text, from, to, all) {
-    if (from === "") {
-        return text;
-    }
-    return all ? text.split(from).join(to) : text.replace(from, () => to);
-}"#;
+const REPLACE: &str = include_str!("rtl/replace.js");
 
-const SET_LENGTH: &str = r#"function _rtlSetLength(text, size) {
-    if (size <= 0) {
-        return "";
-    }
-    return size <= text.length ? text.slice(0, size) : text + "\0".repeat(size - text.length);
-}"#;
+const SET_LENGTH: &str = include_str!("rtl/set_length.js");
 
-const POS_EX: &str = r#"function _rtlPosEx(sub, text, start) {
-    if (sub === "" || start < 1 || start > text.length) {
-        return 0;
-    }
-    return text.indexOf(sub, start - 1) + 1;
-}"#;
+const POS_EX: &str = include_str!("rtl/pos_ex.js");
 
-const TO_INT_DEF: &str = r#"function _rtlStrToIntDef(text, fallback) {
-    if (!/^\s*[+-]?\d+$/.test(text)) {
-        return fallback;
-    }
-    const value = Number.parseInt(text, 10);
-    return value >= -2147483648 && value <= 2147483647 ? value : fallback;
-}"#;
+const TO_INT_DEF: &str = include_str!("rtl/to_int_def.js");
 
-const TO_FLOAT_DEF: &str = r#"function _rtlStrToFloatDef(text, fallback) {
-    const trimmed = text.trim();
-    return /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(trimmed) ? Number(trimmed) : fallback;
-}"#;
+const TO_FLOAT_DEF: &str = include_str!("rtl/to_float_def.js");
 
 const SOURCES: &[(Rtl, &str)] = &[
     (Rtl::Slice, SLICE),
