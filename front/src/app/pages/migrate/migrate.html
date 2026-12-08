@@ -47,10 +47,17 @@
         }
       </select>
     </label>
+    <label class="cell">
+      <span class="cell-label"><span id="display-label">Salida de DISPLAY</span><mg-field-help label="Salida de DISPLAY" helpId="display-hint" [text]="displayHelp" /></span>
+      <select name="display" [ngModel]="display()" (ngModelChange)="display.set($event)" aria-labelledby="display-label" aria-describedby="display-hint">
+        @for (option of displayModes; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
     <label class="cell grow">
-      <span class="cell-label">Nombre del archivo · opcional</span>
-      <input name="fileName" [ngModel]="fileName()" (ngModelChange)="fileName.set($event)" maxlength="100" autocomplete="off" spellcheck="false" placeholder="VALIDA.cbl" aria-describedby="file-name-hint" />
-      <span class="cell-hint" id="file-name-hint">Nombra lo generado (VALIDA.cbl → Valida.java) y lo identifica en el historial.</span>
+      <span class="cell-label"><span id="file-name-label">Nombre del archivo</span><mg-field-help label="Nombre del archivo" helpId="file-name-hint" text="Opcional. Nombra lo generado (VALIDA.cbl → Valida.java) y lo identifica en el historial." /></span>
+      <input name="fileName" [ngModel]="fileName()" (ngModelChange)="fileName.set($event)" maxlength="100" autocomplete="off" spellcheck="false" placeholder="VALIDA.cbl (opcional)" aria-labelledby="file-name-label" aria-describedby="file-name-hint" />
     </label>
     <div class="cell run-cell">
       <button mat-flat-button class="run" type="button" data-tour="migrar" (click)="submit()" [disabled]="busy() || overLimit() || !hasCode()" [matTooltip]="'Migrar (' + shortcut.label + ')'" [attr.aria-keyshortcuts]="shortcut.keys">

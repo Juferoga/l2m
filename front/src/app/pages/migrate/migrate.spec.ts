@@ -62,7 +62,7 @@ describe('Migrate', () => {
     component.target.set('python');
     component.submit();
     const post = http.expectOne('/api/migrations');
-    expect(post.request.body).toEqual({ sourceLanguage: 'cobol', targetLanguage: 'python', code: 'IF A > 0\nEND-IF' });
+    expect(post.request.body).toEqual({ sourceLanguage: 'cobol', targetLanguage: 'python', code: 'IF A > 0\nEND-IF', display: 'logger' });
     post.flush(makeJob({}, 'queued'), { status: 202, statusText: 'Accepted' });
     expect(component.phase()).toBe('polling');
 
@@ -119,6 +119,38 @@ describe('Migrate', () => {
       .flush({ error: 'validation', message: 'Entrada inválida', details: ['targetLanguage: no soportado'] }, { status: 400, statusText: 'Bad Request' });
     await fixture.whenStable();
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('targetLanguage: no soportado');
+  });
+
+  it('offers the DISPLAY output with logger by default, explains it and sends the choice', async () => {
+    const select = element.querySelector<HTMLSelectElement>('select[name="display"]')!;
+    const hint = element.querySelector(`#${select.getAttribute('aria-describedby')}`);
+    expect(element.querySelector(`#${select.getAttribute('aria-labelledby')}`)?.textContent).toBe('Salida de DISPLAY');
+    expect(select.closest('.cell')?.querySelector('mg-field-help button')?.getAttribute('aria-label')).toBe('Ayuda: Salida de DISPLAY');
+    expect([...select.options].map((option) => option.textContent?.trim())).toEqual(['Registro (logger)', 'Consola (stdout)']);
+    expect(select.value).toBe('logger');
+    expect(hint?.textContent).toContain('stderr');
+
+    select.value = 'stdout';
+    select.dispatchEvent(new Event('change'));
+    component.code.set('DISPLAY "X".');
+    component.submit();
+    const post = http.expectOne('/api/migrations');
+    expect(post.request.body.display).toBe('stdout');
+    post.flush({ error: 'invalid_display', message: 'La salida de DISPLAY no es valida', details: ['display: debe ser logger | stdout'] }, { status: 400, statusText: 'Bad Request' });
+    await fixture.whenStable();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('Registro (logger) o Consola (stdout)');
+  });
+
+  it('explains the file name behind a help button instead of text under the field', async () => {
+    const input = element.querySelector<HTMLInputElement>('input[name="fileName"]')!;
+    const cell = input.closest('.cell')!;
+    expect(element.querySelector(`#${input.getAttribute('aria-labelledby')}`)?.textContent).toBe('Nombre del archivo');
+    expect(cell.querySelector(':scope > .cell-hint, :scope > p')).toBeNull();
+    expect(element.querySelector(`#${input.getAttribute('aria-describedby')}`)?.textContent).toContain('Nombra lo generado');
+    cell.querySelector<HTMLButtonElement>('mg-field-help button')!.click();
+    await fixture.whenStable();
+    expect(document.querySelector('.cdk-overlay-container .panel')?.textContent).toContain('Nombra lo generado');
+    expect(input.getAttribute('aria-describedby')).toBe('file-name-hint');
   });
 
   it('clears input, result and errors with one click', async () => {

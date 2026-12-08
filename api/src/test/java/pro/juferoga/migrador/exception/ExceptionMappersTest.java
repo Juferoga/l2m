@@ -13,6 +13,7 @@ import jakarta.ws.rs.core.Response;
 import java.sql.SQLException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import pro.juferoga.migrador.model.DisplayModes;
 import pro.juferoga.migrador.model.ErrorResponse;
 
 class ExceptionMappersTest {
@@ -28,6 +29,15 @@ class ExceptionMappersTest {
         ErrorResponse body = (ErrorResponse) response.getEntity();
         assertEquals("validation_error", body.error());
         assertEquals(List.of("code: no puede estar vacio"), body.details());
+        assertEquals(1.0, rejected("validation"));
+    }
+
+    @Test
+    void invalidDisplayIs400WithItsOwnCode() {
+        Response response = mappers.invalidRequest(new InvalidRequestException(DisplayModes.INVALID,
+                "La salida de DISPLAY no es valida", List.of("display: debe ser logger | stdout")));
+        assertEquals(400, response.getStatus());
+        assertEquals("invalid_display", ((ErrorResponse) response.getEntity()).error());
         assertEquals(1.0, rejected("validation"));
     }
 

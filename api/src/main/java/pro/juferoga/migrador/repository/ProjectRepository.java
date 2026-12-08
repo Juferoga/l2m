@@ -29,7 +29,8 @@ import pro.juferoga.migrador.model.ProjectSummaryRow;
 public class ProjectRepository {
 
     private static final String LIST_COLUMNS = "id, created_at, updated_at, started_at, finished_at, status, "
-            + "source_language, target_language, project_name, metrics_json, error, trace_id, cache_hit";
+            + "source_language, target_language, project_name, metrics_json, error, trace_id, cache_hit, "
+            + "display_mode";
     private static final String OWNER_COLUMNS = ", owner, (SELECT display_name FROM app_user "
             + "WHERE app_user.email = project_job.owner) AS owner_name";
     private static final String DETAIL_COLUMNS = LIST_COLUMNS + ", result_json";
@@ -46,8 +47,8 @@ public class ProjectRepository {
             List<JobEvent> events, OutboxMessage outbox, IdempotencyRecord idempotency) {
         String sql = "INSERT INTO project_job (id, created_at, updated_at, started_at, finished_at, status, "
                 + "source_language, target_language, project_name, archive_sha256, files_json, metrics_json, "
-                + "result_json, error, trace_id, cache_hit, owner, retain) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "result_json, error, trace_id, cache_hit, owner, retain, display_mode) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection connection = dataSource.getConnection()) {
             connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             connection.setAutoCommit(false);
@@ -74,6 +75,7 @@ public class ProjectRepository {
                 statement.setBoolean(16, job.cacheHit());
                 statement.setString(17, owner);
                 statement.setBoolean(18, retain);
+                statement.setString(19, request.display());
                 statement.executeUpdate();
                 for (JobEvent event : events) {
                     insertEvent(connection, event);
@@ -137,8 +139,8 @@ public class ProjectRepository {
     }
 
     private Optional<ProjectSource> findSourceWhere(String where, List<String> params) {
-        String sql = "SELECT id, source_language, target_language, project_name, archive_sha256, files_json, retain "
-                + "FROM project_job WHERE " + where;
+        String sql = "SELECT id, source_language, target_language, project_name, archive_sha256, files_json, retain, "
+                + "display_mode FROM project_job WHERE " + where;
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             bind(statement, params);
@@ -148,7 +150,8 @@ public class ProjectRepository {
                 }
                 return Optional.of(new ProjectSource(rows.getString("id"), rows.getString("source_language"),
                         rows.getString("target_language"), rows.getString("project_name"),
-                        rows.getString("archive_sha256"), rows.getString("files_json"), rows.getBoolean("retain")));
+                        rows.getString("archive_sha256"), rows.getString("files_json"), rows.getBoolean("retain"),
+                        rows.getString("display_mode")));
             }
         } catch (SQLException exception) {
             throw new DataAccessException("No se pudo leer el proyecto", exception);
@@ -249,7 +252,8 @@ public class ProjectRepository {
                 rows.getString("target_language"),
                 rows.getString("project_name"),
                 metrics == null ? 0 : metrics.path("files").asInt(0),
-                metrics == null ? 0 : metrics.path("linesIn").asInt(0));
+                metrics == null ? 0 : metrics.path("linesIn").asInt(0),
+                rows.getString("display_mode"));
         return new ProjectJob(
                 rows.getString("id"),
                 instant(rows, "created_at"),

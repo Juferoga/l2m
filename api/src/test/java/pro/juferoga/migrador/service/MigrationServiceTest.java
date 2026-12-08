@@ -111,7 +111,7 @@ class MigrationServiceTest {
     @Test
     void cacheHitCreatesDoneJobWithoutEnqueueing() {
         when(cache.peek(CacheKeys.ENGINE_VERSION)).thenReturn(Optional.of("2.0.0\n"));
-        String key = CacheKeys.result("2.0.0", "delphi", "node", CODE);
+        String key = CacheKeys.result("2.0.0", "delphi", "node", CODE, "logger");
         when(cache.get("result", key)).thenReturn(Optional.of(
                 "{\"result\":{\"engineVersion\":\"2.0.0\",\"code\":\"x\"},\"metrics\":{\"totalMs\":3,\"linesIn\":2}}"));
 
@@ -127,6 +127,30 @@ class MigrationServiceTest {
         verify(cache).delete(CacheKeys.SUMMARY);
         verify(cache).delete(CacheKeys.summary(OWNER));
         verifyNoInteractions(outbox);
+    }
+
+    @Test
+    void stdoutIsStoredAndLooksUpItsOwnCachedResult() {
+        when(cache.peek(CacheKeys.ENGINE_VERSION)).thenReturn(Optional.of("2.0.0"));
+        when(cache.get("result", CacheKeys.result("2.0.0", "cobol", "go", CODE, "stdout")))
+                .thenReturn(Optional.empty());
+
+        Job job = migrations.create(new MigrationRequest("cobol", "go", CODE, null, null, "stdout"), OWNER);
+
+        assertEquals("stdout", job.request().display());
+        verify(cache, never()).get("result", CacheKeys.result("2.0.0", "cobol", "go", CODE, "logger"));
+        verify(repository).insert(any(Job.class), eq(OWNER), eq(true), anyList(),
+                eq(OutboxMessage.file(job.id(), null)), isNull());
+    }
+
+    @Test
+    void unknownDisplayIsRejectedWithItsOwnCode() {
+        InvalidRequestException error = assertThrows(InvalidRequestException.class,
+                () -> migrations.create(new MigrationRequest("cobol", "go", CODE, null, null, "printf"), OWNER));
+
+        assertEquals("invalid_display", error.code());
+        assertEquals(List.of("display: debe ser logger | stdout"), error.details());
+        verifyNoInteractions(repository, outbox);
     }
 
     @Test

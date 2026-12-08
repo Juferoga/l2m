@@ -24,6 +24,7 @@ import pro.juferoga.migrador.exception.UploadRejectedException;
 import pro.juferoga.migrador.model.CachedBody;
 import pro.juferoga.migrador.model.CachedResult;
 import pro.juferoga.migrador.model.CodeStats;
+import pro.juferoga.migrador.model.DisplayModes;
 import pro.juferoga.migrador.model.IdempotencyRecord;
 import pro.juferoga.migrador.model.JobEvent;
 import pro.juferoga.migrador.model.JobStatus;
@@ -88,19 +89,20 @@ public class ProjectService {
 
     public Submission<ProjectJob> submit(ProjectUpload upload, String owner, String idempotencyKey) {
         String key = IdempotencyService.validate(idempotencyKey);
+        String display = DisplayModes.require(upload.display());
         String requestedName = validate(upload);
         Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         String fingerprint = IdempotencyService.fingerprint("project", upload.sourceLanguage(),
                 upload.targetLanguage(), upload.projectName(), upload.fileName(),
                 upload.archive() == null ? null : Hashing.sha256Hex(upload.archive()),
-                upload.sampleId() == null ? null : upload.sampleId().strip());
+                upload.sampleId() == null ? null : upload.sampleId().strip(), display);
         return idempotency.create(owner, key, fingerprint, now,
                 id -> repository.findById(id, owner).map(ProjectJob::withoutContents),
-                () -> insertNew(upload, owner, requestedName, now, key, fingerprint));
+                () -> insertNew(upload, display, owner, requestedName, now, key, fingerprint));
     }
 
-    private ProjectJob insertNew(ProjectUpload upload, String owner, String requestedName, Instant now, String key,
-            String fingerprint) {
+    private ProjectJob insertNew(ProjectUpload upload, String display, String owner, String requestedName,
+            Instant now, String key, String fingerprint) {
         byte[] zip = upload.archive();
         String fallbackName = null;
         if (zip == null) {
@@ -113,7 +115,7 @@ public class ProjectService {
                 : fallbackName != null ? fallbackName : deriveName(upload.fileName());
         String filesJson = ProjectFilesJson.write(archive.files());
         ProjectRequest info = new ProjectRequest(upload.sourceLanguage(), upload.targetLanguage(), projectName,
-                archive.accepted(), archive.lines());
+                archive.accepted(), archive.lines(), display);
         return enqueue(info, owner, Hashing.sha256Hex(zip), filesJson, upload.kept(), now, key, fingerprint,
                 "Proyecto encolado");
     }
@@ -142,7 +144,7 @@ public class ProjectService {
                     List<ProjectFile> accepted = files.stream().filter(file -> !file.isIgnored()).toList();
                     int lines = accepted.stream().mapToInt(file -> CodeStats.lines(file.content())).sum();
                     ProjectRequest info = new ProjectRequest(original.sourceLanguage(), target,
-                            original.projectName(), accepted.size(), lines);
+                            original.projectName(), accepted.size(), lines, original.display());
                     return enqueue(info, owner, original.archiveSha256(), original.filesJson(), original.retain(),
                             now, key, fingerprint, "Proyecto encolado desde " + original.id());
                 });
@@ -336,7 +338,7 @@ public class ProjectService {
             return Optional.empty();
         }
         String key = CacheKeys.projectResult(engineVersion.get(), info.sourceLanguage(), info.targetLanguage(),
-                info.projectName(), filesJson);
+                info.projectName(), filesJson, info.display());
         return cache.get("project_result", key).flatMap(this::parseCachedResult);
     }
 

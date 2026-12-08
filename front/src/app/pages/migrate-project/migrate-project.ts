@@ -16,6 +16,8 @@ import { Loading } from '../../core/loading';
 import { MigrationDraft } from '../../core/migration-draft';
 import { PendingZip } from '../../core/pending-zip';
 import {
+  DISPLAY_HELP,
+  DISPLAY_MODES,
   type ProjectJob,
   type ProjectSample,
   SOURCE_LANGUAGES,
@@ -36,6 +38,7 @@ import { acceptedExtensions, defaultProjectName, validateProject, validateZip } 
 import { DropZone } from '../../shared/drop-zone';
 import { FileBrowser } from '../../shared/file-browser';
 import { formatCount, formatMs } from '../../shared/format';
+import { FieldHelp } from '../../shared/field-help';
 import { MIGRATE_MODES, ModeSwitch } from '../../shared/mode-switch';
 import { injectProjectDownload } from '../../shared/project-download';
 import { openProjectNameDialog } from '../../shared/project-name-dialog';
@@ -46,7 +49,7 @@ import { openSampleDialog } from './sample-dialog';
 
 @Component({
   selector: 'mg-migrate-project',
-  imports: [FormsModule, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule, DropZone, FileBrowser, ModeSwitch, ProjectStats],
+  imports: [FormsModule, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule, DropZone, FieldHelp, FileBrowser, ModeSwitch, ProjectStats],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './migrate-project.html',
   styleUrls: ['../migrate/migrate.scss', './migrate-project.scss'],
@@ -66,6 +69,8 @@ export class MigrateProject {
   protected readonly modes = MIGRATE_MODES;
   protected readonly sources = SOURCE_LANGUAGES;
   protected readonly targets = TARGET_LANGUAGES;
+  protected readonly displayModes = DISPLAY_MODES;
+  protected readonly displayHelp = DISPLAY_HELP;
   protected readonly label = languageLabel;
   protected readonly statusLabel = statusLabel;
   protected readonly shortcut = submitShortcut();
@@ -73,6 +78,7 @@ export class MigrateProject {
   readonly source = this.draft.source;
   readonly target = this.draft.target;
   readonly projectName = this.draft.projectName;
+  readonly display = this.draft.display;
   readonly file = this.draft.file;
   readonly sample = this.draft.sample;
   readonly attempted = signal(false);
@@ -210,6 +216,7 @@ export class MigrateProject {
               sourceLanguage: this.source(),
               targetLanguage: this.target(),
               projectName: this.projectName(),
+              display: this.display(),
               ...(sample ? { sampleId: sample.id } : { file: file ?? undefined }),
             },
             newIdempotencyKey(),

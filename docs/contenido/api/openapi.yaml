@@ -120,6 +120,8 @@ components:
         lines:
           type: integer
           format: int32
+        display:
+          type: string
     JourneyActivation:
       type: object
       properties:
@@ -321,6 +323,13 @@ components:
           type: boolean
           description: "false: se borra al pasar la ventana corta de retención"
           default: true
+        display:
+          type: string
+          description: Salida de DISPLAY y WriteLn en el código generado
+          default: logger
+          enum:
+          - logger
+          - stdout
     ProjectJob:
       type: object
       properties:
@@ -373,6 +382,8 @@ components:
         lines:
           type: integer
           format: int32
+        display:
+          type: string
     RemigrateRequest:
       type: object
       required:
@@ -816,6 +827,7 @@ paths:
                       fileName: VALIDA.cbl
                       codeSha256: 9f2c4e1b7a5d3c8e0f6a2b4d1c7e9a3b5d8f0e2c4a6b8d1f3e5a7c9b0d2f4e6a
                       lines: 3
+                      display: logger
                     metrics:
                       totalMs: 3
                       phasesMs:
@@ -881,6 +893,7 @@ paths:
                   sourceLanguage: cobol
                   targetLanguage: java
                   fileName: VALIDA.cbl
+                  display: logger
                   code: |2-
                            IF AMOUNT > 0
                                PERFORM APPROVE
@@ -909,6 +922,7 @@ paths:
                       fileName: VALIDA.cbl
                       codeSha256: 9f2c4e1b7a5d3c8e0f6a2b4d1c7e9a3b5d8f0e2c4a6b8d1f3e5a7c9b0d2f4e6a
                       lines: 3
+                      display: logger
                     traceId: 4bf92f3577b34da6a3ce929d0e0e4736
                     cacheHit: false
               schema:
@@ -982,6 +996,7 @@ paths:
                       fileName: VALIDA.cbl
                       codeSha256: 9f2c4e1b7a5d3c8e0f6a2b4d1c7e9a3b5d8f0e2c4a6b8d1f3e5a7c9b0d2f4e6a
                       lines: 3
+                      display: logger
                     metrics:
                       totalMs: 3
                       phasesMs:
@@ -1084,6 +1099,7 @@ paths:
                       projectName: cooperativa
                       files: 6
                       lines: 420
+                      display: logger
                     metrics:
                       totalMs: 40
                       files: 6
@@ -1159,6 +1175,15 @@ paths:
                   enum:
                   - "true"
                   - "false"
+                display:
+                  description: Salida de DISPLAY y WriteLn en el código generado
+                  type: string
+                  examples:
+                  - logger
+                  default: logger
+                  enum:
+                  - logger
+                  - stdout
         required: true
       responses:
         "202":
@@ -1180,6 +1205,7 @@ paths:
                       projectName: cooperativa
                       files: 6
                       lines: 420
+                      display: logger
                     metrics:
                       totalMs: 40
                       files: 6
@@ -1253,6 +1279,7 @@ paths:
                       projectName: cooperativa
                       files: 6
                       lines: 420
+                      display: logger
                     metrics:
                       totalMs: 40
                       files: 6
@@ -1374,6 +1401,7 @@ paths:
                       projectName: cooperativa
                       files: 6
                       lines: 420
+                      display: logger
                     metrics:
                       totalMs: 0
                       files: 6
