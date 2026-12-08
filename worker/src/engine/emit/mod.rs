@@ -39,7 +39,32 @@ macro_rules! emitter_sources {
 }
 
 pub mod code;
+macro_rules! rtl_sources {
+    ($ext:literal) => {
+        &[
+            (Rtl::Slice, include_str!(concat!("rtl/slice.", $ext))),
+            (Rtl::Delete, include_str!(concat!("rtl/delete.", $ext))),
+            (Rtl::Insert, include_str!(concat!("rtl/insert.", $ext))),
+            (Rtl::ReplaceAll, include_str!(concat!("rtl/replace.", $ext))),
+            (
+                Rtl::SetLength,
+                include_str!(concat!("rtl/set_length.", $ext)),
+            ),
+            (Rtl::PosEx, include_str!(concat!("rtl/pos_ex.", $ext))),
+            (
+                Rtl::StrToIntDef,
+                include_str!(concat!("rtl/to_int_def.", $ext)),
+            ),
+            (
+                Rtl::StrToFloatDef,
+                include_str!(concat!("rtl/to_float_def.", $ext)),
+            ),
+        ]
+    };
+}
+
 mod comun;
+pub mod excepciones;
 pub mod go;
 pub mod java;
 pub mod node;
@@ -727,6 +752,9 @@ pub fn assign_names(program: &Program, style: &Style) -> Names {
 }
 
 fn class_display(display: &str) -> String {
+    if display == "Exception" {
+        return "DelphiException".into();
+    }
     let mut chars = display.chars();
     match (chars.next(), chars.next()) {
         (Some('T' | 't'), Some(second)) if second.is_ascii_uppercase() => display[1..].to_string(),
@@ -754,6 +782,7 @@ fn member_names(
     let mut scopes: Vec<Option<HashSet<String>>> = vec![None; program.classes.len()];
     let mut constructors: Vec<std::collections::HashMap<String, String>> =
         vec![std::collections::HashMap::new(); program.classes.len()];
+    let mut seen: HashSet<(usize, String)> = HashSet::new();
     for (position, class) in program.classes.iter().enumerate() {
         let id = super::ir::ClassId(position);
         let root = program.root_class(id);
@@ -774,12 +803,15 @@ fn member_names(
             }
             if method.kind == super::ir::MethodKind::Constructor {
                 let key = display.to_ascii_lowercase();
-                if let Some(name) = constructors[root.0].get(&key) {
+                let repeated = !seen.insert((position, key.clone()));
+                if !repeated && let Some(name) = constructors[root.0].get(&key) {
                     routines[routine.0] = name.clone();
                     continue;
                 }
                 let name = unique(style, convert(style, display), scope, "Ctor");
-                constructors[root.0].insert(key, name.clone());
+                constructors[root.0]
+                    .entry(key)
+                    .or_insert_with(|| name.clone());
                 routines[routine.0] = name;
                 continue;
             }
@@ -1468,11 +1500,86 @@ pub fn store_picture(program: &Program, place: &Place, value: &Expr) -> Option<P
     if !place.ty(program).is_numeric() {
         return None;
     }
+    if picture.digits + picture.scale > EXACT_DIGITS {
+        return (!exact_fit(program, value, &picture)).then_some(picture);
+    }
     let high = picture_limit(&picture) - picture_unit(&picture);
     let low = if picture.signed { -high } else { 0.0 };
     match bounds(program, value) {
         Some((min, max)) if min >= low && max <= high => None,
         _ => Some(picture),
+    }
+}
+
+pub const EXACT_DIGITS: u32 = 15;
+
+fn exact_fit(program: &Program, value: &Expr, picture: &Picture) -> bool {
+    let Some((min, max, scale)) = exact_bounds(program, value) else {
+        return false;
+    };
+    let common = scale.max(picture.scale);
+    let lift = |value: i128, from: u32| {
+        10i128
+            .checked_pow(common - from)
+            .and_then(|factor| value.checked_mul(factor))
+    };
+    let high = 10i128
+        .checked_pow(picture.digits + picture.scale)
+        .and_then(|limit| lift(limit - 1, picture.scale));
+    match (lift(min, scale), lift(max, scale), high) {
+        (Some(min), Some(max), Some(high)) => {
+            min >= if picture.signed { -high } else { 0 } && max <= high
+        }
+        _ => false,
+    }
+}
+
+fn exact_bounds(program: &Program, expr: &Expr) -> Option<(i128, i128, u32)> {
+    if let Some(text) = literal_number(expr) {
+        let scale = literal_scale(&text);
+        let value: i128 = scaled_literal(&text, scale, false)?
+            .replace('_', "")
+            .parse()
+            .ok()?;
+        return Some((value, value, scale));
+    }
+    match expr {
+        Expr::Var(id) | Expr::Index(id, _) => {
+            let picture = program.pictures.get(id)?;
+            let high = 10i128.checked_pow(picture.digits + picture.scale)? - 1;
+            Some((if picture.signed { -high } else { 0 }, high, picture.scale))
+        }
+        Expr::Unary(super::ir::UnOp::Neg, inner) => {
+            let (low, high, scale) = exact_bounds(program, inner)?;
+            Some((-high, -low, scale))
+        }
+        Expr::Binary(BinOp::Mul, left, right) => {
+            let (a, b, ls) = exact_bounds(program, left)?;
+            let (c, d, rs) = exact_bounds(program, right)?;
+            let products = [
+                a.checked_mul(c)?,
+                a.checked_mul(d)?,
+                b.checked_mul(c)?,
+                b.checked_mul(d)?,
+            ];
+            let low = products.iter().copied().min()?;
+            let high = products.iter().copied().max()?;
+            Some((low, high, ls.checked_add(rs)?))
+        }
+        Expr::Binary(op @ (BinOp::Add | BinOp::Sub), left, right) => {
+            let (a, b, ls) = exact_bounds(program, left)?;
+            let (c, d, rs) = exact_bounds(program, right)?;
+            let scale = ls.max(rs);
+            let lift =
+                |value: i128, from: u32| value.checked_mul(10i128.checked_pow(scale - from)?);
+            let (a, b, c, d) = (lift(a, ls)?, lift(b, ls)?, lift(c, rs)?, lift(d, rs)?);
+            Some(if *op == BinOp::Add {
+                (a.checked_add(c)?, b.checked_add(d)?, scale)
+            } else {
+                (a.checked_sub(d)?, b.checked_sub(c)?, scale)
+            })
+        }
+        _ => None,
     }
 }
 

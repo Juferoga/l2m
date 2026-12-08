@@ -20,7 +20,10 @@ use crate::engine::ir::{
     has_sql, walk_stmts,
 };
 use crate::engine::names::snake;
+use crate::engine::rtl::Rtl;
 use crate::model::DisplayMode;
+
+mod rtl;
 
 emitter_sources!(
     "go",
@@ -28,6 +31,8 @@ emitter_sources!(
     &["imports.insert(\""],
     '/'
 );
+
+mod excepciones;
 
 const RESERVED: &str = "
     db UseDB sql sqlOutcome sqlResult sqlCursors sqlQuery sqlUpdate sqlCommand sqlOpen
@@ -121,6 +126,7 @@ enum Helper {
     GroupRaw,
     GroupCompare,
     GroupOverpunch,
+    Rtl(Rtl),
 }
 
 const READ_LINE: &str = r#"func acceptLine() string {
@@ -398,6 +404,11 @@ struct Go<'a> {
     upcasts: BTreeSet<(usize, usize)>,
     factories: BTreeSet<(usize, Option<usize>)>,
     members: BTreeSet<String>,
+    closures: Vec<crate::engine::emit::excepciones::Closure>,
+    caught: Vec<String>,
+    catchers: BTreeSet<usize>,
+    loops: usize,
+    tries: usize,
 }
 
 pub fn generate(program: &Program, fragment: bool) -> String {
@@ -421,10 +432,16 @@ pub fn generate(program: &Program, fragment: bool) -> String {
         upcasts: BTreeSet::new(),
         factories: BTreeSet::new(),
         members: BTreeSet::new(),
+        closures: Vec::new(),
+        caught: Vec::new(),
+        catchers: BTreeSet::new(),
+        loops: 0,
+        tries: 0,
     };
     generator.collect_members();
     generator.module(fragment);
     generator.class_support();
+    generator.exception_support();
     generator.helpers();
     let Go { w, imports, .. } = generator;
     let body = w.finish();
@@ -577,11 +594,36 @@ impl Go<'_> {
             Type::Str => "string".into(),
             Type::Bool => "bool".into(),
             Type::Array(inner, size) => format!("[{size}]{}", self.type_name(inner)),
-            Type::Unknown => "any".into(),
+            Type::Dynamic(inner) => format!("[]{}", self.type_name(inner)),
+            Type::Opaque(_) | Type::Unknown => "any".into(),
         }
     }
 
+    fn new_array(&mut self, elem: &Type, len: &str) -> String {
+        let name = self.type_name(elem);
+        match self.program.record_class(elem) {
+            Some(class) if len != "0" => {
+                let value = self.record_instance(class);
+                format!(
+                    "func() []{name} {{ items := make([]{name}, {len}); for at := range items {{ items[at] = {value} }}; return items }}()"
+                )
+            }
+            _ => format!("make([]{name}, {len})"),
+        }
+    }
+
+    fn record_instance(&mut self, class: ClassId) -> String {
+        self.instance(class, None, &[]).print_go()
+    }
+
     fn fill(&mut self, target: &str, var: &Var) {
+        if let Some(class) = self.program.record_elements(&var.ty) {
+            let value = self.record_instance(class);
+            self.w.open(format!("for i := range {target} {{"));
+            self.w.line(format!("{target}[i] = {value}"));
+            self.w.close("}");
+            return;
+        }
         let (Some(init), Type::Array(inner, _)) = (&var.init, &var.ty) else {
             return;
         };
@@ -593,6 +635,10 @@ impl Go<'_> {
 
     fn declaration(&mut self, keyword: &str, name: &str, var: &Var) -> String {
         let ty = self.type_name(&var.ty);
+        if let Some(class) = self.program.record_class(&var.ty) {
+            let value = self.record_instance(class);
+            return format!("{keyword} {name} {ty} = {value}");
+        }
         let init = match (&var.init, &var.ty) {
             (Some(_), Type::Array(..)) | (None, _) => return format!("{keyword} {name} {ty}"),
             (Some(init), _) => init,
@@ -632,7 +678,8 @@ impl Go<'_> {
             .copied()
             .filter(|id| {
                 let var = program.var(*id);
-                var.init.is_some() && matches!(var.ty, Type::Array(..))
+                (var.init.is_some() && matches!(var.ty, Type::Array(..)))
+                    || program.record_elements(&var.ty).is_some()
             })
             .collect();
         if !filled.is_empty() {
@@ -1040,7 +1087,14 @@ impl Go<'_> {
                             let value = self.coerce(init, &var.ty, Round::Truncate).print_go();
                             self.w.line(format!("{target} = {value}"));
                         }
-                        None => {}
+                        None => {
+                            if let Some(class) = program.record_class(&var.ty) {
+                                let value = self.record_instance(class);
+                                self.w.line(format!("{target} = {value}"));
+                            } else if program.record_elements(&var.ty).is_some() {
+                                self.fill(&target, var);
+                            }
+                        }
                     }
                 }
                 if let Some(ctor) = ctor {
@@ -1125,6 +1179,12 @@ impl Go<'_> {
                 Helper::GroupRaw => self.w.source(GROUP_RAW),
                 Helper::GroupCompare => self.w.source(GROUP_COMPARE),
                 Helper::GroupOverpunch => self.w.source(GROUP_OVERPUNCH),
+                Helper::Rtl(op) => {
+                    if let Some((text, imports)) = rtl::source(op) {
+                        self.imports.extend(imports.iter().copied());
+                        self.w.source(text);
+                    }
+                }
                 Helper::Records => {
                     self.imports.insert("math/big");
                     self.imports.insert("strings");
@@ -1310,9 +1370,28 @@ impl Go<'_> {
         finish_sql(self, program, sql, &SqlSyntax::new(SQL_SYNTAX));
     }
 
-    fn stmt(&mut self, stmt: &Stmt) {
+    fn stmt_inner(&mut self, stmt: &Stmt) {
         let program = self.program;
         match stmt {
+            Stmt::TryExcept { .. } | Stmt::TryFinally { .. } | Stmt::Raise(_) | Stmt::Reraise => {
+                self.stmt(stmt)
+            }
+            Stmt::SetElem {
+                array,
+                index: position,
+                value,
+                round,
+            } => {
+                let elem = self
+                    .ty(array)
+                    .dynamic_element()
+                    .cloned()
+                    .unwrap_or(Type::Unknown);
+                let position = self.coerce(position, &Type::Int, Round::Truncate);
+                let target = index(self.expr(array), position).print_go();
+                let value = self.coerce(value, &elem, *round).print_go();
+                self.w.line(format!("{target} = {value}"));
+            }
             Stmt::SetField {
                 object,
                 field,
@@ -1908,6 +1987,12 @@ impl Go<'_> {
         let decimal = matches!(from, Type::Decimal(_));
         match to {
             Type::Object(dest) => self.upcast(expr, &from, *dest),
+            Type::Opaque(_) if matches!(from, Type::Object(_)) => {
+                let value = self.expr(expr).print_go();
+                atom(format!(
+                    "func() any {{ if value := {value}; value != nil {{ return value }}; return nil }}()"
+                ))
+            }
             Type::Decimal(scale) => {
                 let code = self.at_scale(expr, *scale, round);
                 self.narrowed(code)
@@ -1947,12 +2032,21 @@ impl Go<'_> {
     fn plain(&mut self, expr: &Expr) -> Code {
         match expr {
             Expr::SelfRef(_) => atom("self"),
+            Expr::Caught(class) => self.caught_expr(*class),
             Expr::Nil => atom("nil"),
             Expr::Field(object, field) => {
                 let object = self.expr(object);
                 prop(object, self.names.var(*field))
             }
             Expr::Index(id, idx) => self.element(*id, idx),
+            Expr::Elem(array, position) => {
+                let position = self.coerce(position, &Type::Int, Round::Truncate);
+                index(self.expr(array), position)
+            }
+            Expr::NewArray { elem, len } => {
+                let len = self.coerce(len, &Type::Int, Round::Truncate).print_go();
+                atom(self.new_array(elem, &len))
+            }
             Expr::New { class, ctor, args } => self.instance(*class, *ctor, args),
             Expr::Method {
                 object,
@@ -2109,6 +2203,7 @@ impl Go<'_> {
         };
         match builtin {
             Builtin::CurrentDate | Builtin::ReadLine => atom("nil"),
+            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 if let Type::Decimal(scale) = ty {
@@ -2196,6 +2291,7 @@ impl Go<'_> {
                     vec![atom(quote(&format!("%.{digits}f"), false)), value],
                 )
             }
+            Builtin::ArrayLength => call("len", vec![self.expr(first)]),
             Builtin::Length => {
                 let text = self.expr(first);
                 let value = if self.program.storage.is_empty() {
@@ -2385,6 +2481,11 @@ pub fn records(program: &Program, package: &str, defs: &[crate::engine::ir::Reco
         upcasts: BTreeSet::new(),
         factories: BTreeSet::new(),
         members: BTreeSet::new(),
+        closures: Vec::new(),
+        caught: Vec::new(),
+        catchers: BTreeSet::new(),
+        loops: 0,
+        tries: 0,
     };
     for def in defs {
         let class = &def.type_name;

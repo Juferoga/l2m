@@ -1,0 +1,1729 @@
+{
+  "__inputs": [],
+  "title": "L2M · Tráfico",
+  "uid": "l2m-trafico",
+  "description": "Accesos a los sitios que sirve Caddy (Loki): peticiones por sitio y ruta, estados, bots frente a navegadores, User-Agent, duración y redes /24 únicas.",
+  "tags": [
+    "l2m",
+    "legacy2modern",
+    "trafico",
+    "logs"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "annotations": {
+    "list": []
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "logs",
+        "type": "datasource",
+        "query": "loki",
+        "label": "Logs",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "regex": "",
+        "options": []
+      },
+      {
+        "name": "entorno",
+        "type": "query",
+        "label": "Entorno",
+        "datasource": {
+          "type": "loki",
+          "uid": "${logs}"
+        },
+        "query": {
+          "type": 1,
+          "label": "deployment_environment",
+          "stream": "{service_name=\"l2m-caddy\"}",
+          "refId": "LokiVariableQueryEditor-VariableQuery"
+        },
+        "definition": "label_values({service_name=\"l2m-caddy\"}, deployment_environment)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "sort": 1,
+        "hide": 0,
+        "options": [],
+        "regex": ""
+      },
+      {
+        "name": "sitio",
+        "type": "textbox",
+        "label": "Sitio (regex)",
+        "query": ".*",
+        "current": {
+          "text": ".*",
+          "value": ".*"
+        },
+        "hide": 0,
+        "options": [
+          {
+            "selected": true,
+            "text": ".*",
+            "value": ".*"
+          }
+        ]
+      },
+      {
+        "name": "bots",
+        "type": "constant",
+        "label": "Regex de bots",
+        "query": "bot|crawl|spider|preview|curl|wget|python|go-http|headless|scrapy|okhttp|httpclient|libwww|java/|node-fetch|axios|monitor|uptime|slurp|facebookexternalhit|whatsapp|telegram|lighthouse",
+        "current": {
+          "text": "bot|crawl|spider|preview|curl|wget|python|go-http|headless|scrapy|okhttp|httpclient|libwww|java/|node-fetch|axios|monitor|uptime|slurp|facebookexternalhit|whatsapp|telegram|lighthouse",
+          "value": "bot|crawl|spider|preview|curl|wget|python|go-http|headless|scrapy|okhttp|httpclient|libwww|java/|node-fetch|axios|monitor|uptime|slurp|facebookexternalhit|whatsapp|telegram|lighthouse"
+        },
+        "hide": 2,
+        "options": [
+          {
+            "selected": true,
+            "text": "bot|crawl|spider|preview|curl|wget|python|go-http|headless|scrapy|okhttp|httpclient|libwww|java/|node-fetch|axios|monitor|uptime|slurp|facebookexternalhit|whatsapp|telegram|lighthouse",
+            "value": "bot|crawl|spider|preview|curl|wget|python|go-http|headless|scrapy|okhttp|httpclient|libwww|java/|node-fetch|axios|monitor|uptime|slurp|facebookexternalhit|whatsapp|telegram|lighthouse"
+          }
+        ]
+      }
+    ]
+  },
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Resumen",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Peticiones",
+      "description": "Líneas de acceso de Caddy en el rango, de los sitios elegidos.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum(count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Redes /24 únicas",
+      "description": "Direcciones distintas en el rango. Caddy guarda la IP enmascarada a /24 (IPv4) o /48 (IPv6), así que cuenta redes, no personas.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "count(sum by (ip) (count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" [$__range])))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Bots y herramientas",
+      "description": "Proporción de peticiones cuyo User-Agent coincide con la variable bots (bot, crawler, curl, python, headless, vistas previas) o viene vacío.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum(count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | ua=~\"(?i)(|.*($bots).*)\" [$__range])) / sum(count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          },
+          "noValue": "0",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Respuestas 4xx",
+      "description": "Peticiones con estado 400 a 499 en el rango.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum(count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | status >= 400 | status < 500 [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Respuestas 5xx",
+      "description": "Peticiones con estado 500 o más en el rango.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum(count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | status >= 500 [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Duración p95",
+      "description": "p95 de la duración que Caddy mide por petición (incluye el upstream), en el rango.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "quantile_over_time(0.95, {service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | unwrap duracion [$__range]) by (deployment_environment)",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          },
+          "noValue": "0",
+          "decimals": 3
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "Peticiones",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Peticiones por sitio",
+      "description": "Líneas de acceso por intervalo, apiladas por host (incluye hosts raros: escáneres que piden por IP).",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum by (host) (count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" [$__auto]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "{{host}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "bargauge",
+      "title": "Rutas más pedidas (top 10)",
+      "description": "Host y ruta sin query string, en el rango. No cuenta /health, que llega del monitoreo.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "topk(10, sum by (host, uri) (count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | uri != \"/health\" [$__range])))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{host}}{{uri}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Peticiones por método",
+      "description": "GET, POST y el resto, apilados por intervalo.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum by (method) (count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" [$__auto]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "{{method}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "bargauge",
+      "title": "Sitios en el rango",
+      "description": "Peticiones por host en el rango elegido.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum by (host) (count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{host}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true
+      }
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Estados",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Estados por clase",
+      "description": "2xx, 3xx, 4xx y 5xx por intervalo.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum by (clase) (count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | label_format clase=`{{ substr 0 1 .status }}xx` [$__auto]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "{{clase}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "3xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "4xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "piechart",
+      "title": "Código de estado en el rango",
+      "description": "Reparto por código exacto (200, 304, 401, 404...).",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum by (status) (count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value"
+          ]
+        },
+        "pieType": "donut"
+      }
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Rutas con 4xx y 5xx",
+      "description": "Las 15 combinaciones host, ruta y estado con más errores en el rango. Un 401 en /api/* sin sesión es esperado; un 404 repetido suele ser un escáner.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "topk(15, sum by (host, uri, status) (count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | status >= 400 [$__range])))",
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Veces"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estado"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sitio"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 220
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "host": "Sitio",
+              "uri": "Ruta",
+              "status": "Estado",
+              "Value": "Veces"
+            },
+            "indexByName": {
+              "Value": 0,
+              "status": 1,
+              "host": 2,
+              "uri": 3
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Veces",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "row",
+      "title": "Bots y navegadores",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Bots frente a navegadores",
+      "description": "Clasifica por User-Agent con la regex de la variable bots (sin distinguir mayúsculas). Es una heurística: un bot que se haga pasar por navegador cuenta como navegador.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum(count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | ua=~\"(?i)(|.*($bots).*)\" [$__auto]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "bots y herramientas"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum(count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | ua!~\"(?i)(|.*($bots).*)\" [$__auto]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "navegadores"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "navegadores"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bots y herramientas"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "piechart",
+      "title": "Reparto bots y navegadores",
+      "description": "Peticiones en el rango según la misma regex.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum(count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | ua=~\"(?i)(|.*($bots).*)\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "bots y herramientas"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum(count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | ua!~\"(?i)(|.*($bots).*)\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "navegadores"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "navegadores"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bots y herramientas"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "pieType": "donut"
+      }
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "User agents más frecuentes (top 10)",
+      "description": "Cadena completa del header User-Agent, en el rango.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 50,
+        "w": 14,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "topk(10, sum by (ua) (count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" [$__range])))",
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Veces"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ua": "User-Agent",
+              "Value": "Veces"
+            },
+            "indexByName": {
+              "Value": 0,
+              "ua": 1
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Veces",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "type": "bargauge",
+      "title": "Bots y herramientas por User-Agent (top 10)",
+      "description": "Solo los User-Agent que coinciden con la regex de bots.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 50,
+        "w": 10,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "topk(10, sum by (ua) (count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | ua=~\"(?i)(|.*($bots).*)\" [$__range])))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{ua}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true
+      }
+    },
+    {
+      "id": 22,
+      "type": "row",
+      "title": "Rendimiento y redes",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 59,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Duración p95 por sitio",
+      "description": "p95 de la duración por petición según Caddy, por host.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "quantile_over_time(0.95, {service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | unwrap duracion [$__auto]) by (host)",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "{{host}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "type": "table",
+      "title": "Rutas más lentas (p95)",
+      "description": "Las 10 combinaciones host y ruta con mayor p95 en el rango.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 60,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "topk(10, quantile_over_time(0.95, {service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | uri != \"/health\" | unwrap duracion [$__range]) by (host, uri))",
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95 (s)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sitio"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 220
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "host": "Sitio",
+              "uri": "Ruta",
+              "Value": "p95 (s)"
+            },
+            "indexByName": {
+              "Value": 0,
+              "host": 1,
+              "uri": 2
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "p95 (s)",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Redes /24 únicas por día",
+      "description": "Direcciones /24 distintas en una ventana móvil de 1 día, evaluada cada hora: a medianoche coincide con el conteo del día. La retención es de 14 días.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "count(sum by (ip) (count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" [1d])))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "redes únicas"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "1h"
+    },
+    {
+      "id": 26,
+      "type": "bargauge",
+      "title": "Redes /24 con más peticiones (top 10)",
+      "description": "IP enmascarada a /24 (IPv4) o /48 (IPv6), en el rango.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 68,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "topk(10, sum by (ip) (count_over_time({service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" [$__range])))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{ip}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true
+      }
+    },
+    {
+      "id": 27,
+      "type": "row",
+      "title": "Líneas",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 76,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 28,
+      "type": "logs",
+      "title": "Accesos recientes",
+      "description": "Una línea por petición: método, sitio, ruta, estado, duración y User-Agent. Sin IP completa ni query string (Caddy los filtra antes de escribir).",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "{service_name=\"l2m-caddy\", deployment_environment=~\"$entorno\"} | tipo=\"acceso\" | json host=`request.host`, uri=`request.uri`, method=`request.method`, ua=`request.headers[\"User-Agent\"][0]`, ip=`request.remote_ip`, status=`status`, duracion=`duration` | host=~\"$sitio\" | line_format `{{.method}} {{.host}}{{.uri}} {{.status}} {{.duracion}}s {{.ua}}`",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    }
+  ]
+}

@@ -110,4 +110,4 @@ En un módulo aislado dentro del API, no en una función serverless. La identida
 
 ## Después
 
-`user_journey` ya admite `kind = survey`. Primero va una encuesta CES corta; NPS y PMF están diseñadas pero apagadas hasta que haya usuarios con antigüedad suficiente para responderlas. Sus respuestas nunca se mostrarán por usuario, solo agregadas.
+`user_journey` también guarda, con `kind = survey`, cuándo se ofreció la [encuesta CES](encuesta.md). NPS y PMF están diseñadas pero apagadas hasta que haya usuarios con antigüedad suficiente para responderlas. Sus respuestas nunca se mostrarán por usuario, solo agregadas.

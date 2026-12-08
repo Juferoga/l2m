@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Auth, type Me, initials, shortHash, signInUrl } from './auth';
 import { MigrationDraft } from './migration-draft';
+import { Telemetry } from './telemetry';
 
 describe('Auth', () => {
   let auth: Auth;
@@ -64,6 +65,21 @@ describe('Auth', () => {
     expect(auth.role()).toBeNull();
   });
 
+  it('lets telemetry send only with a confirmed session', async () => {
+    const telemetry = TestBed.inject(Telemetry);
+    telemetry.track('page_view');
+    await signIn({ user: 'anonymous', role: 'migrador', authenticated: false });
+    expect(telemetry.pending.length).toBe(0);
+
+    auth.expire();
+    await signIn({ user: 'ana@ejemplo.test', role: 'migrador', authenticated: true });
+    telemetry.track('page_view');
+    expect(telemetry.pending.length).toBe(1);
+
+    auth.expire();
+    expect(telemetry.pending.length).toBe(0);
+  });
+
   it('signs out through the proxy and forgets the tour kept in this browser', async () => {
     await signIn({ user: 'ana@ejemplo.test', role: 'admin', authenticated: true });
     const draft = TestBed.inject(MigrationDraft);
@@ -87,6 +103,14 @@ describe('Auth', () => {
     await signIn({ user: 'ana@ejemplo.test', role: 'admin', authenticated: true, journeys: { tour: null } });
     auth.markJourney({ key: 'principal', version: 1, status: 'skipped', step: 2 });
     expect(auth.profile()?.journeys?.tour).toEqual({ key: 'principal', version: 1, status: 'skipped', step: 2 });
+  });
+
+  it('marks the survey as offered without reloading the profile', async () => {
+    auth.markSurveyOffered();
+    expect(auth.profile()).toBeNull();
+    await signIn({ user: 'ana@ejemplo.test', role: 'migrador', authenticated: true, surveys: { ces: { due: true } } });
+    auth.markSurveyOffered();
+    expect(auth.profile()?.surveys).toEqual({ ces: { due: false } });
   });
 
   it('hashes users into short, stable keys without the email', () => {

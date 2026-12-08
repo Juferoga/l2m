@@ -12,6 +12,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -20,6 +21,7 @@ import java.net.URL;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,14 +34,19 @@ import pro.juferoga.migrador.model.ProjectJob;
 import pro.juferoga.migrador.model.RateLimitDecision;
 import pro.juferoga.migrador.model.Submission;
 import pro.juferoga.migrador.repository.H2Database;
+import pro.juferoga.migrador.repository.JobRepository;
 import pro.juferoga.migrador.repository.JourneyRepository;
+import pro.juferoga.migrador.repository.ProjectRepository;
+import pro.juferoga.migrador.repository.SurveyRepository;
 import pro.juferoga.migrador.repository.UserRepository;
+import pro.juferoga.migrador.service.CatalogService;
 import pro.juferoga.migrador.service.JourneyLimiter;
 import pro.juferoga.migrador.service.MigrationService;
 import pro.juferoga.migrador.service.ProjectService;
 import pro.juferoga.migrador.service.Owners;
 import pro.juferoga.migrador.service.RateLimiter;
 import pro.juferoga.migrador.service.RevealLimiter;
+import pro.juferoga.migrador.service.SurveyLimiter;
 
 @QuarkusTest
 class AuthHttpTest {
@@ -55,6 +62,7 @@ class AuthHttpTest {
     private static final InMemoryUsers users = new InMemoryUsers();
     private static final String TOUR_BODY = "{\"version\":1,\"events\":[{\"step\":0,\"action\":\"started\"},"
             + "{\"step\":2,\"action\":\"step\"},{\"step\":4,\"action\":\"completed\"}]}";
+    private static final String CES_DUE = "\"surveys\":{\"ces\":{\"due\":true}}";
 
     @TestHTTPResource("/")
     URL base;
@@ -64,6 +72,8 @@ class AuthHttpTest {
     private ProjectService projects;
     private JourneyLimiter journeyLimiter;
     private RevealLimiter revealLimiter;
+    private SurveyLimiter surveyLimiter;
+    private H2Database surveyStore;
 
     @BeforeEach
     void setUp() {
@@ -99,6 +109,15 @@ class AuthHttpTest {
         QuarkusMock.installMockForType(revealLimiter, RevealLimiter.class);
         QuarkusMock.installMockForType(new JourneyRepository(H2Database.create().dataSource()),
                 JourneyRepository.class);
+        surveyLimiter = mock(SurveyLimiter.class);
+        when(surveyLimiter.tryAcquire(anyString())).thenReturn(RateLimitDecision.allow());
+        QuarkusMock.installMockForType(surveyLimiter, SurveyLimiter.class);
+        surveyStore = H2Database.create();
+        ObjectMapper mapper = new ObjectMapper();
+        QuarkusMock.installMockForType(new SurveyRepository(surveyStore.dataSource()), SurveyRepository.class);
+        QuarkusMock.installMockForType(new JobRepository(surveyStore.dataSource(), mapper), JobRepository.class);
+        QuarkusMock.installMockForType(new ProjectRepository(surveyStore.dataSource(), mapper),
+                ProjectRepository.class);
     }
 
     private static String fresh(String name) {
@@ -125,7 +144,9 @@ class AuthHttpTest {
 
         HttpResponse<String> anonymous = get(null, "/api/me");
         assertEquals("{\"user\":\"anonymous\",\"role\":\"migrador\",\"authenticated\":false,"
-                + "\"revealEmails\":false,\"journeys\":{\"tour\":null}}", anonymous.body());
+                + "\"revealEmails\":false,\"journeys\":{\"tour\":null},\"surveys\":{\"ces\":{\"due\":false}}}",
+                anonymous.body());
+        assertTrue(me.body().endsWith(CES_DUE + "}"), me.body());
         assertTrue(me.body().contains("\"revealEmails\":false,\"journeys\":{\"tour\":null}"), me.body());
         assertTrue(get(ADMIN, "/api/me").body().contains("\"revealEmails\":true"));
         assertTrue(get(ADMIN, "/api/me").body().contains("\"role\":\"admin\""));
@@ -306,8 +327,94 @@ class AuthHttpTest {
         assertEquals(429, postEvents(email, "principal", TOUR_BODY).statusCode());
     }
 
+    @Test
+    void theCesSurveyIsOfferedOnceToWritersAndSummarizedForAdmins() throws Exception {
+        String email = fresh("eva");
+        String other = fresh("otro");
+        String auditor = auditor();
+        surveyStore.job("migration_job", "s-eva", email, "done", Instant.now());
+        surveyStore.job("migration_job", "s-otro", other, "done", Instant.now());
+        surveyStore.job("project_job", "p-eva", email, "running", Instant.now());
+        String answer = "{\"version\":1,\"outcome\":\"answered\",\"score\":6,\"jobId\":\"s-eva\"}";
+
+        assertTrue(get(email, "/api/me").body().contains(CES_DUE));
+        assertTrue(get(ADMIN, "/api/me").body().contains(CES_DUE));
+        assertTrue(get(auditor, "/api/me").body().contains("\"surveys\":{\"ces\":{\"due\":false}}"));
+        assertEquals(401, postSurvey(null, "ces", answer).statusCode());
+        assertEquals(403, postSurvey(auditor, "ces", answer).statusCode());
+        assertEquals(404, postSurvey(email, "nps", answer).statusCode());
+        for (String body : List.of("{\"version\":1,\"outcome\":\"answered\",\"jobId\":\"s-eva\"}",
+                "{\"version\":1,\"outcome\":\"answered\",\"score\":8,\"jobId\":\"s-eva\"}",
+                "{\"version\":1,\"outcome\":\"later\",\"jobId\":\"s-eva\"}",
+                "{\"version\":1,\"outcome\":\"answered\",\"score\":6,\"comment\":\"" + "x".repeat(501)
+                        + "\",\"jobId\":\"s-eva\"}")) {
+            HttpResponse<String> invalid = postSurvey(email, "ces", body);
+            assertEquals(400, invalid.statusCode(), body);
+            assertTrue(invalid.body().contains("\"error\":\"validation_error\""), invalid.body());
+        }
+        HttpResponse<String> foreign = postSurvey(email, "ces", answer.replace("s-eva", "s-otro"));
+        assertEquals(404, foreign.statusCode());
+        assertTrue(foreign.body().contains("\"error\":\"survey_target_not_found\""), foreign.body());
+        HttpResponse<String> running = postSurvey(email, "ces",
+                "{\"version\":1,\"outcome\":\"dismissed\",\"projectId\":\"p-eva\"}");
+        assertEquals(409, running.statusCode());
+        assertTrue(running.body().contains("\"error\":\"survey_target_not_done\""), running.body());
+
+        assertEquals(204, postSurvey(email, "ces", answer).statusCode());
+        assertTrue(get(email, "/api/me").body().contains("\"surveys\":{\"ces\":{\"due\":false}}"));
+        HttpResponse<String> again = postSurvey(email, "ces", answer);
+        assertEquals(409, again.statusCode());
+        assertTrue(again.body().contains("\"error\":\"survey_not_due\""), again.body());
+        verify(surveyLimiter, atLeastOnce()).tryAcquire("owner:" + Owners.tag(email));
+
+        assertEquals(403, get(email, "/api/surveys/ces/summary").statusCode());
+        assertEquals(403, get(auditor, "/api/surveys/ces/summary").statusCode());
+        assertEquals(404, get(ADMIN, "/api/surveys/nps/summary").statusCode());
+        HttpResponse<String> summary = get(ADMIN, "/api/surveys/ces/summary");
+        assertEquals(200, summary.statusCode(), summary.body());
+        assertEquals("private, no-store", summary.headers().firstValue("Cache-Control").orElse(""));
+        assertEquals("{\"version\":1,\"responses\":1,\"dismissed\":0,\"score\":null,\"easy\":null,"
+                + "\"distribution\":null,\"pairs\":[],\"comments\":[]}", summary.body());
+
+        when(surveyLimiter.tryAcquire(anyString())).thenReturn(RateLimitDecision.reject(60));
+        HttpResponse<String> limited = postSurvey(other, "ces", answer.replace("s-eva", "s-otro"));
+        assertEquals(429, limited.statusCode());
+        assertTrue(limited.body().contains("\"error\":\"rate_limited\""), limited.body());
+    }
+
     private String idOf(String email) {
         return users.find(email.toLowerCase()).orElseThrow().publicId();
+    }
+
+    @Test
+    void houseSamplesDownloadAsZipWithASessionAndCorpusSamplesDoNot() throws Exception {
+        CatalogService catalog = mock(CatalogService.class);
+        when(catalog.projectSamples()).thenReturn("[{\"id\":\"cooperativa-cobol\",\"sourceLanguage\":\"cobol\","
+                + "\"title\":\"Cooperativa\",\"files\":[{\"path\":\"MAIN.cbl\",\"content\":\"x\"}]},"
+                + "{\"id\":\"ompf-cobol-curso4\",\"sourceLanguage\":\"cobol\",\"title\":\"Curso\",\"files\":[],"
+                + "\"origen\":{\"repo\":\"o/r\",\"commit\":\"abc\",\"url\":\"u\",\"licencia\":\"MIT\",\"ruta\":\".\"}}]");
+        QuarkusMock.installMockForType(catalog, CatalogService.class);
+        String email = fresh("zip");
+
+        HttpResponse<String> list = get(email, "/api/samples/projects");
+        assertEquals(200, list.statusCode());
+        assertTrue(list.body().contains("\"nivel\":\"medio\""), list.body());
+        assertTrue(list.body().contains("\"descargable\":true"), list.body());
+        assertTrue(list.body().contains("\"descargable\":false"), list.body());
+
+        HttpResponse<String> zip = get(email, "/api/samples/projects/cooperativa-cobol/zip");
+        assertEquals(200, zip.statusCode());
+        assertEquals("application/zip", zip.headers().firstValue("Content-Type").orElse(""));
+        assertEquals("attachment; filename=\"cooperativa-cobol.zip\"",
+                zip.headers().firstValue("Content-Disposition").orElse(""));
+        assertEquals("private, max-age=3600", zip.headers().firstValue("Cache-Control").orElse(""));
+        assertTrue(zip.body().startsWith("PK"));
+
+        for (String id : List.of("ompf-cobol-curso4", "no-existe")) {
+            HttpResponse<String> missing = get(email, "/api/samples/projects/" + id + "/zip");
+            assertEquals(404, missing.statusCode(), id);
+            assertTrue(missing.body().contains("\"error\":\"sample_not_downloadable\""), missing.body());
+        }
     }
 
     private HttpResponse<String> reveal(String who, String id) throws Exception {
@@ -317,6 +424,11 @@ class AuthHttpTest {
 
     private HttpResponse<String> postEvents(String who, String key, String body) throws Exception {
         return send(who, HttpRequest.newBuilder(uri("/api/journeys/tour/" + key + "/events"))
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)));
+    }
+
+    private HttpResponse<String> postSurvey(String who, String key, String body) throws Exception {
+        return send(who, HttpRequest.newBuilder(uri("/api/surveys/" + key + "/responses"))
                 .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)));
     }
 

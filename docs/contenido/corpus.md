@@ -93,6 +93,40 @@ Código que el motor nunca vio, agrupado por dificultad (campo `nivel` del manif
 
 En los repos de Lazarus y Free Pascal solo se toman `.pas`, `.dpr` e `.inc`, igual que en Delphi; los `.lpr` y `.pp` quedan fuera.
 
+### Tier de negocio
+
+Los repos Delphi de arriba son frameworks (horse, DMVCFramework), clientes de escritorio (HeidiSQL, transgui), un juego (kam-remake) y un emulador (fpPS4). Una empresa no migra eso: migra facturación, nómina, contabilidad y reglas bancarias. Por eso hay un segundo grupo, marcado con `"tier": "negocio"` en el manifiesto. Los demás repos no se quitan; sin el campo cuentan como tier `dificil`, y el reporte da las dos cifras por separado (sección «Por tier» de `out/corpus-report.md`, `summary.byTier` en `out/corpus.json`), con cobertura global y media, y la migrable, por lenguaje.
+
+Criterios, fijados antes de medir:
+
+- licencia OSI declarada en el repo o en la cabecera de cada archivo;
+- sobre todo lógica, no formularios;
+- al menos unos 20 archivos `.pas`;
+- alguna señal de uso real (estrellas, forks, issues, años de mantenimiento);
+- el README describe un dominio de negocio;
+- no es un framework de interfaz.
+
+| Nivel | Nombre | Repositorio | Licencia | Dominio | Qué se usa | Proyectos |
+| --- | --- | --- | --- | --- | --- | --- |
+| raro | acbr | frones/ACBr | LGPL-2.1 | Boletos bancarios y remesas de pago (CNAB) de Brasil | `Fontes/ACBrBoleto/` (sin `FC/`, que es la impresión) y `Fontes/ACBrPagFor/`, con `ACBrComum/` en los proyectos | 2 |
+| normal | t2ti-erp | alberteije/T2TiERP-1-Delphi | MIT y LGPL-2.1 | ERP: nómina, contabilidad, inventario y servidor de reglas | `servidor/Servidor/Controller/`, `folha/`, `contabilidade/`, `estoque/` y `Componentes/ACBrFolha/` (SEFIP y CAGED) | 2 |
+| normal | zugferd-delphi | LandrixSoftware/ZUGFeRD-for-Delphi | Apache-2.0 | Factura electrónica europea (ZUGFeRD, Factur-X, XRechnung) | La librería, sin pruebas, ejemplos ni esquemas | 1 |
+| normal | einvoice4d | delphiforce/eInvoice4D | LGPL-3.0 | Factura electrónica italiana (FatturaPA, SdI) | `source/` y `companions/` | 2 |
+
+Las licencias no salen de `gh api` en todos los casos. ACBr no declara una que GitHub reconozca; su `Doctos/LICENSE.TXT` es la LGPL 2.1. T2TiERP tampoco: cada archivo trae la cabecera MIT, salvo `Componentes/ACBrFolha/`, que viene de ACBr y es LGPL 2.1. eInvoice4D trae `LICENSE_GPL` y `LICENSE_LGPL` y GitHub informa GPL-3.0, pero el README y las cabeceras dicen LGPL 3 o posterior, y esa es la que se registra. Como en el resto del corpus, los repos de la familia GPL (aquí ACBr, eInvoice4D y la parte de nómina de T2TiERP) solo se miden en el servidor de pruebas y no entran al catálogo de la app. El servidor de T2TiERP (262 archivos) supera el límite de 200 por proyecto, así que solo se mide en modo archivo suelto; en modo proyecto van nómina y contabilidad.
+
+Descartados:
+
+| Repositorio | Motivo |
+| --- | --- |
+| RaptorInvoice, T2TiERP-2, senCille/Accounting y otros | Sin licencia: no se pueden descargar para medir |
+| ledger, warren, ac-pdv, iban4pas | Juguetes o ejemplos de pocos archivos |
+| Vestis PCP | Casi todo formularios |
+| NCompPOS | Se consideró; casi todo interfaz |
+| promet-erp | Se consideró; depende de submódulos que no se descargan y sin ellos queda incompleto |
+
+Resultados: (se mide con el motor de la 1.4.0).
+
 ## Resultados por repositorio
 
 Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, último registro. Archivo suelto, destino `java`; los estados son iguales en los cinco destinos porque lo que falla, falla en el lexer o el parser.
@@ -348,7 +382,7 @@ make clean-repos
 
 `make equivalence` vacía `out/`: corre el corpus después o copia sus reportes.
 
-Para agregar un repo: licencia OSI o CC, SHA fijo (`gh api repos/<r>/commits/<rama> --jq .sha`) y una entrada en `manifest.json` con `single.include`, `projects` y `prune`.
+Para agregar un repo: licencia OSI o CC, SHA fijo (`gh api repos/<r>/commits/<rama> --jq .sha`) y una entrada en `manifest.json` con `single.include`, `projects` y `prune` (y `"tier": "negocio"` si cumple los criterios del [tier de negocio](#tier-de-negocio)).
 
 ## Catálogo de repos públicos
 
@@ -381,3 +415,39 @@ Por qué el commit fijo: el código que se muestra y se traduce es exactamente e
 Por qué no se aceptan URLs arbitrarias: descargar lo que pide el usuario convertiría al worker en un cliente HTTP controlado desde afuera (SSRF hacia la red interna o los metadatos de la nube), permitiría tars enormes o bombas de compresión y traería contenido sin licencia revisada. Con la lista fija nada se descarga en tiempo de ejecución. El modelo de amenazas, el diseño que haría falta (solo `codeload.github.com`, IP fijada y filtrada, sin redirecciones, topes y licencia) y la decisión de no hacerlo por ahora están en [Seguridad, R14](seguridad.md#r14-urls-de-repos-públicos).
 
 Para cambiar la selección: editar `catalogo` en el manifiesto (solo proyectos que ya den `ok` en el corpus), correr `make -C tools/corpus catalogo` y reconstruir el worker (`docker compose build worker`). Si GitHub cambia el tar de un commit, la construcción falla por el SHA-256; `make catalogo` lo vuelve a fijar después de revisar el cambio.
+
+### Nivel, cobertura y descarga
+
+Cada ejemplo, de la casa o del corpus, trae en `GET /api/samples/projects` su nivel, la cobertura por destino, archivos, líneas y la versión del motor y la fecha del reporte de donde salen. Esos datos viven en `api/src/main/resources/samples/project-meta.json`, que no se edita a mano: lo escribe `tools/corpus/ejemplos.py`.
+
+```bash
+make -C tools/corpus ejemplos            # usa out/corpus.json y out/equivalence.json
+make -C tools/corpus ejemplos OUT=/ruta  # con los reportes en otra carpeta
+```
+
+El script lee la clave `catalogo` y los `repos` del manifiesto, el lock del catálogo y los reportes. Cruza cada entrada con los registros `project` de `corpus.json` resolviendo el nombre de la unidad con el manifiesto (un proyecto con nombre propio, o `perSubdir` con y sin el prefijo de la carpeta). Los de la casa salen de `worker/src/project_samples/<id>/`: archivos y líneas se cuentan ahí, y la cobertura se suma por destino desde `equivalence.json` solo si su lista de archivos coincide; si no, queda `null`. Termina con un error claro si falta el reporte, un registro del corpus, el destino de referencia o el commit del lock no coincide con el del manifiesto.
+
+Nivel: se suman puntos y se cuenta 1 cuando no hay cobertura.
+
+| Medida | 0 puntos | 1 punto | 2 puntos |
+| --- | --- | --- | --- |
+| Líneas | hasta 300 | hasta 1500 | más de 1500 |
+| Archivos | hasta 3 | hasta 10 | más de 10 |
+| Cobertura en Java | 0,75 o más | 0,40 o más | menos de 0,40 |
+
+De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes del 4 y el 5 de diciembre (motor 2.1.0 para los de la casa, 3.0.0 para el corpus):
+
+| id | Origen | Archivos | Líneas | Cobertura en Java | Nivel |
+| --- | --- | --- | --- | --- | --- |
+| `facturacion-delphi` | casa | 3 | 113 | 0,92 | básico |
+| `cooperativa-cobol` | casa | 6 | 115 | 0,47 | medio |
+| `ompf-cobol-curso4` | corpus | 2 | 90 | 1,00 | básico |
+| `ompf-cobol-curso3` | corpus | 5 | 932 | 0,74 | medio |
+| `ibm-zopeneditor-sam` | corpus | 6 | 1256 | 0,76 | medio |
+| `dmvc-bloom-filter` | corpus | 1 | 478 | 0,48 | medio |
+| `dmvc-console-colors` | corpus | 1 | 143 | 0,32 | medio |
+| `dmvc-articles-crud` | corpus | 10 | 890 | 0,14 | difícil |
+
+La cobertura de `cooperativa-cobol` viene de la corrida de equivalencia, que traduce archivo por archivo sin resolver los copybooks; en modo proyecto sale más alta.
+
+Solo los de la casa se descargan en .zip (`GET /api/samples/projects/{id}/zip`, ver [Contrato](contrato.md#proyectos)). Los del corpus no se redistribuyen: la interfaz enlaza a la carpeta en GitHub fijada al commit (`https://github.com/<owner>/<repo>/tree/<commit>/<raiz>`) y explica cómo armar el .zip con esa carpeta dentro de los límites de subida.

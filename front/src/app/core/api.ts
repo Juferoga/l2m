@@ -17,6 +17,8 @@ import type {
   RuleCatalog,
   Sample,
   Scope,
+  SurveyAnswer,
+  SurveySummary,
   TargetLanguage,
   TourSummary,
   User,
@@ -34,6 +36,7 @@ export const API = {
   me: '/api/me',
   users: '/api/users',
   journeys: '/api/journeys',
+  surveys: '/api/surveys',
 } as const;
 
 export const HISTORY_LIMIT = 200;
@@ -81,6 +84,7 @@ export function projectForm(request: ProjectRequest): FormData {
   if (name) form.append('projectName', name);
   if (request.sampleId) form.append('sampleId', request.sampleId);
   else if (request.file) form.append('file', request.file, request.file.name);
+  form.append('display', request.display);
   return form;
 }
 
@@ -148,7 +152,15 @@ export class Api {
   }
 
   downloadProject(id: string, fallback = 'proyecto.zip', scope?: string): Observable<Download> {
-    return this.http.get(`${API.projects}/${encodeURIComponent(id)}/download`, { params: scopeParams(scope), observe: 'response', responseType: 'blob' }).pipe(
+    return this.downloadZip(`${API.projects}/${encodeURIComponent(id)}/download`, fallback, scopeParams(scope));
+  }
+
+  downloadProjectSample(id: string): Observable<Download> {
+    return this.downloadZip(`${API.projectSamples}/${encodeURIComponent(id)}/zip`, `${id}.zip`);
+  }
+
+  private downloadZip(url: string, fallback: string, params: Record<string, string> = {}): Observable<Download> {
+    return this.http.get(url, { params, observe: 'response', responseType: 'blob' }).pipe(
       map((response: HttpResponse<Blob>) => ({
         blob: response.body ?? new Blob([], { type: 'application/zip' }),
         fileName: attachmentName(response.headers.get('Content-Disposition'), fallback),
@@ -232,6 +244,14 @@ export class Api {
 
   tourSummary(key: string) {
     return httpResource<TourSummary>(() => `${API.journeys}/tour/${encodeURIComponent(key)}/summary`);
+  }
+
+  surveyResponse(key: string, body: SurveyAnswer): Observable<void> {
+    return this.http.post<void>(`${API.surveys}/${encodeURIComponent(key)}/responses`, body);
+  }
+
+  surveySummary(key: string) {
+    return httpResource<SurveySummary>(() => `${API.surveys}/${encodeURIComponent(key)}/summary`);
   }
 
   private list<T>(url: string, status: () => JobStatus | null, page: () => Page, scope: () => Scope): PagedList<T> {

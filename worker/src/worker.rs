@@ -15,9 +15,9 @@ use crate::config::Config;
 use crate::engine::project::{self, ProjectRequest, ProjectTranslation};
 use crate::engine::{self, EngineError, Options, Phase, PhaseRecord, Request, Translation};
 use crate::model::{
-    CachedProject, CachedResult, ENGINE_VERSION, Job, JobMetrics, JobResult, JobStatus,
-    ProjectEntry, ProjectFile, ProjectJob, ProjectMetrics, ProjectResult, RuleUsage, Severity,
-    SourceLanguage, TargetLanguage,
+    CachedProject, CachedResult, DisplayMode, ENGINE_VERSION, Job, JobMetrics, JobResult,
+    JobStatus, ProjectEntry, ProjectFile, ProjectJob, ProjectMetrics, ProjectResult, RuleUsage,
+    Severity, SourceLanguage, TargetLanguage,
 };
 use crate::store::{Event, Finish, ProjectFinish, Store, Table};
 use crate::telemetry::{self, METRICS};
@@ -50,15 +50,33 @@ pub struct Pipeline {
     pub valkey: Valkey,
 }
 
-pub fn cache_key(source: &str, target: &str, code: &str) -> String {
+pub fn cache_key(source: &str, target: &str, code: &str, display: DisplayMode) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(format!("{ENGINE_VERSION}|{source}|{target}|{code}").as_bytes());
+    hasher.update(
+        format!(
+            "{ENGINE_VERSION}|{source}|{target}|{code}{}",
+            display.cache_suffix()
+        )
+        .as_bytes(),
+    );
     hex::encode(hasher.finalize())
 }
 
-pub fn project_cache_key(source: &str, target: &str, name: &str, files_json: &str) -> String {
+pub fn project_cache_key(
+    source: &str,
+    target: &str,
+    name: &str,
+    files_json: &str,
+    display: DisplayMode,
+) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(format!("{ENGINE_VERSION}|{source}|{target}|{name}|{files_json}").as_bytes());
+    hasher.update(
+        format!(
+            "{ENGINE_VERSION}|{source}|{target}|{name}|{files_json}{}",
+            display.cache_suffix()
+        )
+        .as_bytes(),
+    );
     hex::encode(hasher.finalize())
 }
 
@@ -221,7 +239,12 @@ impl Kind for FileKind {
     fn cache_key(job: &Job, source: SourceLanguage, target: TargetLanguage) -> String {
         format!(
             "{RESULT_PREFIX}{}",
-            cache_key(source.as_str(), target.as_str(), &job.source_code)
+            cache_key(
+                source.as_str(),
+                target.as_str(),
+                &job.source_code,
+                job.display
+            )
         )
     }
 
@@ -234,6 +257,7 @@ impl Kind for FileKind {
         let lines_in = job.source_code.lines().count() as u64;
         let code = job.source_code.clone();
         let file_name = job.file_name.clone();
+        let display = job.display;
         Ok(Prepared {
             lines_in,
             announce: format!(
@@ -254,7 +278,7 @@ impl Kind for FileKind {
                     Options {
                         fragment: false,
                         deadline: Some(deadline),
-                        ..Options::default()
+                        display,
                     },
                 )
             }),
@@ -362,7 +386,8 @@ impl Kind for ProjectKind {
                 source.as_str(),
                 target.as_str(),
                 &job.project_name,
-                &job.files_json
+                &job.files_json,
+                job.display
             )
         )
     }
@@ -374,6 +399,7 @@ impl Kind for ProjectKind {
         _config: &Config,
     ) -> Result<Prepared<ProjectTranslation>, String> {
         let request = project_request(source, target, &job.project_name, &job.files_json)?;
+        let job_display = job.display;
         let lines_in: u64 = request
             .files
             .iter()
@@ -394,7 +420,9 @@ impl Kind for ProjectKind {
                 project::translate_project_isolated(
                     request,
                     Some(deadline),
-                    project::ProjectOptions::default(),
+                    project::ProjectOptions {
+                        display: job_display,
+                    },
                 )
             }),
         })
@@ -1078,10 +1106,34 @@ mod tests {
     #[test]
     fn cache_key_follows_the_contract() {
         let mut hasher = Sha256::new();
-        hasher.update(b"3.2.0|cobol|java|DISPLAY \"A\"");
+        hasher.update(b"3.3.0|cobol|java|DISPLAY \"A\"");
         let expected = hex::encode(hasher.finalize());
-        assert_eq!(cache_key("cobol", "java", "DISPLAY \"A\""), expected);
-        assert_eq!(ENGINE_VERSION, "3.2.0");
+        assert_eq!(
+            cache_key("cobol", "java", "DISPLAY \"A\"", DisplayMode::Logger),
+            expected
+        );
+        assert_eq!(ENGINE_VERSION, "3.3.0");
+        let mut hasher = Sha256::new();
+        hasher.update(b"3.3.0|cobol|java|DISPLAY \"A\"|stdout");
+        assert_eq!(
+            cache_key("cobol", "java", "DISPLAY \"A\"", DisplayMode::Stdout),
+            hex::encode(hasher.finalize())
+        );
+    }
+
+    #[test]
+    fn display_mode_column_defaults_to_logger() {
+        assert_eq!(DisplayMode::from_column(None), DisplayMode::Logger);
+        assert_eq!(DisplayMode::from_column(Some("")), DisplayMode::Logger);
+        assert_eq!(DisplayMode::from_column(Some("otro")), DisplayMode::Logger);
+        assert_eq!(
+            DisplayMode::from_column(Some("stdout")),
+            DisplayMode::Stdout
+        );
+        assert_eq!(
+            DisplayMode::from_column(Some("logger")),
+            DisplayMode::Logger
+        );
     }
 
     #[test]
@@ -1090,7 +1142,13 @@ mod tests {
         let mut hasher = Sha256::new();
         hasher.update(format!("{ENGINE_VERSION}|cobol|java|demo|{files}").as_bytes());
         assert_eq!(
-            project_cache_key("cobol", "java", "demo", files),
+            project_cache_key("cobol", "java", "demo", files, DisplayMode::Logger),
+            hex::encode(hasher.finalize())
+        );
+        let mut hasher = Sha256::new();
+        hasher.update(format!("{ENGINE_VERSION}|cobol|java|demo|{files}|stdout").as_bytes());
+        assert_eq!(
+            project_cache_key("cobol", "java", "demo", files, DisplayMode::Stdout),
             hex::encode(hasher.finalize())
         );
         let request = project_request(SourceLanguage::Cobol, TargetLanguage::Java, "demo", files)
@@ -1114,6 +1172,7 @@ mod tests {
             target_language: target.into(),
             file_name: Some("input.cbl".into()),
             source_code: WARNED.into(),
+            display: DisplayMode::Logger,
         }
     }
 
@@ -1125,12 +1184,42 @@ mod tests {
             target_language: "python".into(),
             project_name: "demo".into(),
             files_json,
+            display: DisplayMode::Logger,
         }
     }
 
     fn run_work<T>(prepared: Prepared<T>) -> T {
         let deadline = Instant::now() + prepared.timeout;
         (prepared.work)(deadline).expect("traducción")
+    }
+
+    #[test]
+    fn file_kind_uses_the_display_mode_of_the_job() {
+        let config = config();
+        let mut job = file_job("cobol", "python");
+        let logger = FileKind::split(run_work(
+            FileKind::prepare(&job, SourceLanguage::Cobol, TargetLanguage::Python, &config)
+                .expect("prepare"),
+        ))
+        .0
+        .code;
+        job.display = DisplayMode::Stdout;
+        assert_ne!(
+            FileKind::cache_key(&job, SourceLanguage::Cobol, TargetLanguage::Python),
+            format!(
+                "{RESULT_PREFIX}{}",
+                cache_key("cobol", "python", WARNED, DisplayMode::Logger)
+            )
+        );
+        let stdout = FileKind::split(run_work(
+            FileKind::prepare(&job, SourceLanguage::Cobol, TargetLanguage::Python, &config)
+                .expect("prepare"),
+        ))
+        .0
+        .code;
+        assert!(logger.contains("logging"));
+        assert!(stdout.contains("print("));
+        assert_ne!(logger, stdout);
     }
 
     #[test]
@@ -1143,7 +1232,10 @@ mod tests {
         );
         assert_eq!(
             FileKind::cache_key(&job, SourceLanguage::Cobol, TargetLanguage::Java),
-            format!("{RESULT_PREFIX}{}", cache_key("cobol", "java", WARNED))
+            format!(
+                "{RESULT_PREFIX}{}",
+                cache_key("cobol", "java", WARNED, DisplayMode::Logger)
+            )
         );
         let config = config();
         let prepared =
@@ -1208,7 +1300,7 @@ mod tests {
             ProjectKind::cache_key(&job, SourceLanguage::Cobol, TargetLanguage::Python),
             format!(
                 "{PROJECT_RESULT_PREFIX}{}",
-                project_cache_key("cobol", "python", "demo", &files)
+                project_cache_key("cobol", "python", "demo", &files, DisplayMode::Logger)
             )
         );
         let prepared = ProjectKind::prepare(

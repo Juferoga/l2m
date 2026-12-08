@@ -29,7 +29,7 @@ public class ExceptionMappers {
     @ServerExceptionMapper
     public Response invalidRequest(InvalidRequestException exception) {
         reject("validation");
-        return respond(400, new ErrorResponse("validation_error", exception.getMessage(), exception.details()));
+        return respond(400, new ErrorResponse(exception.code(), exception.getMessage(), exception.details()));
     }
 
     @ServerExceptionMapper
@@ -73,7 +73,7 @@ public class ExceptionMappers {
 
     @ServerExceptionMapper
     public Response notFound(NotFoundException exception) {
-        return respond(404, ErrorResponse.of("not_found", exception.getMessage()));
+        return respond(404, ErrorResponse.of(exception.code(), exception.getMessage()));
     }
 
     @ServerExceptionMapper

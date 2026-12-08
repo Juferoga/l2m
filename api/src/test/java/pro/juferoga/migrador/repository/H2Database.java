@@ -25,7 +25,8 @@ public final class H2Database {
                 + "source_code CLOB NOT NULL, metrics_json CLOB NOT NULL, result_json CLOB, error CLOB, "
                 + "trace_id VARCHAR(32), cache_hit BOOLEAN DEFAULT FALSE NOT NULL, "
                 + "owner VARCHAR(100) DEFAULT 'anonymous' NOT NULL, lease_owner VARCHAR(100), "
-                + "lease_until TIMESTAMP(3), runs INT DEFAULT 0 NOT NULL, retain BOOLEAN DEFAULT TRUE NOT NULL)",
+                + "lease_until TIMESTAMP(3), runs INT DEFAULT 0 NOT NULL, retain BOOLEAN DEFAULT TRUE NOT NULL, "
+                + "display_mode VARCHAR(8) DEFAULT 'logger' NOT NULL)",
         "CREATE TABLE project_job (id VARCHAR(40) PRIMARY KEY, created_at TIMESTAMP(3) NOT NULL, "
                 + "updated_at TIMESTAMP(3) NOT NULL, started_at TIMESTAMP(3), finished_at TIMESTAMP(3), "
                 + "status VARCHAR(16) NOT NULL, source_language VARCHAR(16) NOT NULL, "
@@ -33,7 +34,8 @@ public final class H2Database {
                 + "archive_sha256 CHAR(64) NOT NULL, files_json CLOB NOT NULL, metrics_json CLOB NOT NULL, "
                 + "result_json CLOB, error CLOB, trace_id VARCHAR(32), cache_hit BOOLEAN DEFAULT FALSE NOT NULL, "
                 + "owner VARCHAR(100) DEFAULT 'anonymous' NOT NULL, lease_owner VARCHAR(100), "
-                + "lease_until TIMESTAMP(3), runs INT DEFAULT 0 NOT NULL, retain BOOLEAN DEFAULT TRUE NOT NULL)",
+                + "lease_until TIMESTAMP(3), runs INT DEFAULT 0 NOT NULL, retain BOOLEAN DEFAULT TRUE NOT NULL, "
+                + "display_mode VARCHAR(8) DEFAULT 'logger' NOT NULL)",
         "CREATE TABLE migration_event (id BIGINT AUTO_INCREMENT PRIMARY KEY, job_id VARCHAR(40) NOT NULL, "
                 + "ts TIMESTAMP(3) NOT NULL, phase VARCHAR(16), level VARCHAR(8) NOT NULL, "
                 + "message VARCHAR(2000) NOT NULL, duration_ms INT)",
@@ -59,6 +61,11 @@ public final class H2Database {
         "CREATE TABLE journey_event (id BIGINT AUTO_INCREMENT PRIMARY KEY, kind VARCHAR(16) NOT NULL, "
                 + "journey_key VARCHAR(32) NOT NULL, version SMALLINT NOT NULL, step SMALLINT NOT NULL, "
                 + "action VARCHAR(16) NOT NULL, role VARCHAR(16) NOT NULL, created_at TIMESTAMP(3) NOT NULL)",
+        "CREATE TABLE survey_response (id BIGINT AUTO_INCREMENT PRIMARY KEY, survey_key VARCHAR(16) NOT NULL, "
+                + "version SMALLINT NOT NULL, score TINYINT NOT NULL, comment VARCHAR(500), "
+                + "source_language VARCHAR(32) NOT NULL, target_language VARCHAR(32) NOT NULL, kind VARCHAR(8) NOT NULL, "
+                + "cached BOOLEAN NOT NULL, duration_bucket VARCHAR(8) NOT NULL, engine_version VARCHAR(32), "
+                + "created_on DATE NOT NULL)",
         "CREATE TABLE email_reveal (id BIGINT AUTO_INCREMENT PRIMARY KEY, actor VARCHAR(100) NOT NULL, "
                 + "target_public_id CHAR(36) NOT NULL, revealed_at TIMESTAMP(3) NOT NULL)",
         "CREATE TABLE mail_outbox (id BIGINT AUTO_INCREMENT PRIMARY KEY, event_key VARCHAR(160) NOT NULL, "

@@ -2,6 +2,7 @@ export type SourceLanguage = 'cobol' | 'delphi';
 export type TargetLanguage = 'java' | 'node' | 'python' | 'go' | 'rust';
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
 export type Severity = 'info' | 'warning' | 'error' | 'blocking';
+export type DisplayMode = 'logger' | 'stdout';
 export type Phase = 'lex' | 'parse' | 'transform' | 'generate' | 'report';
 export type Scope = 'mine' | 'all';
 export type Role = 'admin' | 'migrador' | 'auditor';
@@ -11,6 +12,7 @@ export interface MigrationRequest {
   targetLanguage: TargetLanguage;
   code: string;
   fileName?: string;
+  display: DisplayMode;
 }
 
 export interface JobRequestInfo {
@@ -19,6 +21,7 @@ export interface JobRequestInfo {
   fileName: string | null;
   codeSha256: string;
   lines: number;
+  display?: DisplayMode;
 }
 
 export interface JobMetrics {
@@ -101,6 +104,7 @@ export interface ProjectRequestInfo {
   projectName: string;
   files: number;
   lines: number;
+  display?: DisplayMode;
 }
 
 export interface ProjectMetrics {
@@ -191,6 +195,7 @@ export interface ProjectRequest {
   projectName?: string;
   file?: File;
   sampleId?: string;
+  display: DisplayMode;
 }
 
 export interface SampleOrigin {
@@ -201,6 +206,16 @@ export interface SampleOrigin {
   ruta: string;
 }
 
+export type SampleLevel = 'basico' | 'medio' | 'dificil';
+
+export const SAMPLE_LEVELS: readonly LanguageOption<SampleLevel>[] = [
+  { value: 'basico', label: 'Básico' },
+  { value: 'medio', label: 'Medio' },
+  { value: 'dificil', label: 'Difícil' },
+];
+
+export const SAMPLE_REFERENCE_TARGET: TargetLanguage = 'java';
+
 export interface ProjectSample {
   id: string;
   sourceLanguage: SourceLanguage;
@@ -209,6 +224,13 @@ export interface ProjectSample {
   origen?: SampleOrigin;
   archivos?: number;
   lineas?: number;
+  nivel?: SampleLevel;
+  cobertura?: Partial<Record<TargetLanguage, number>> | null;
+  estado?: string | null;
+  motor?: string | null;
+  fecha?: string | null;
+  github?: string;
+  descargable?: boolean;
 }
 
 export const SOURCE_EXTENSIONS: Readonly<Record<SourceLanguage, readonly string[]>> = {
@@ -278,6 +300,45 @@ export interface TourSummary {
   skipped: number;
   steps: { step: number; reached: number }[];
   activation: { group: ActivationGroup; users: number; withSuccess: number }[];
+}
+
+export type SurveyOutcome = 'answered' | 'dismissed';
+
+export interface SurveyState {
+  due: boolean;
+}
+
+export interface SurveyAnswer {
+  version: number;
+  outcome: SurveyOutcome;
+  score?: number;
+  comment?: string;
+  jobId: string | null;
+  projectId: string | null;
+}
+
+export interface SurveyPair {
+  source: string;
+  target: string;
+  responses: number;
+  score: number;
+}
+
+export interface SurveyComment {
+  on: string;
+  score: number;
+  text: string;
+}
+
+export interface SurveySummary {
+  version: number;
+  responses: number;
+  dismissed: number;
+  score: number | null;
+  easy: number | null;
+  distribution: number[] | null;
+  pairs?: SurveyPair[] | null;
+  comments?: SurveyComment[] | null;
 }
 
 export interface ErrorResponse {
@@ -378,6 +439,14 @@ export const TARGET_LANGUAGES: readonly LanguageOption<TargetLanguage>[] = [
   { value: 'rust', label: 'Rust' },
 ];
 
+export const DISPLAY_MODES: readonly LanguageOption<DisplayMode>[] = [
+  { value: 'logger', label: 'Registro (logger)' },
+  { value: 'stdout', label: 'Consola (stdout)' },
+];
+
+export const DISPLAY_HELP =
+  'Consola (stdout) conviene para programas interactivos (ACCEPT, ReadLn) o para ver la salida tal cual en la terminal. El registro (logger) agrega nivel y hora y en Python y Go escribe a stderr.';
+
 export const JOB_STATUSES: readonly JobStatus[] = ['queued', 'running', 'done', 'failed'];
 
 const STATUS_LABELS: Readonly<Record<string, string>> = {
@@ -431,6 +500,10 @@ export const PHASE_LABELS: Record<Phase, string> = {
 
 export function isTerminal(status: JobStatus): boolean {
   return status === 'done' || status === 'failed';
+}
+
+export function displayLabel(value: DisplayMode | undefined): string {
+  return DISPLAY_MODES.find((option) => option.value === (value ?? 'logger'))?.label ?? value ?? '';
 }
 
 export function languageLabel(value: string): string {

@@ -8,7 +8,7 @@ Motor que traduce COBOL y Delphi a Java Spring Boot, Node.js, Python, Go o Rust,
 | Documentación | https://docs.l2m.juferoga.pro |
 | Video (6 y 15 min) | https://video.juferoga.pro |
 | Observabilidad en vivo | https://grafana.juferoga.pro |
-| Versión actual | [v1.3.0](https://github.com/Juferoga/l2m/releases/tag/v1.3.0), imágenes firmadas con cosign y procedencia SLSA |
+| Versión actual | [v1.4.0](https://github.com/Juferoga/l2m/releases/tag/v1.4.0), imágenes firmadas con cosign y procedencia SLSA |
 
 [![Video de presentación](https://img.youtube.com/vi/jjEA3y3OE-k/hqdefault.jpg)](https://video.juferoga.pro)
 

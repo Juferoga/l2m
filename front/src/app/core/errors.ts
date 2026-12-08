@@ -24,6 +24,7 @@ export interface UiError {
 export const OFFLINE_MESSAGE = 'API no disponible. Revisa que el backend esté arriba en http://localhost:8080 e intenta de nuevo.';
 export const NOT_FOUND_MESSAGE = 'No existe o no pertenece a tu usuario.';
 export const USER_NOT_FOUND_MESSAGE = 'El usuario no existe.';
+export const SURVEY_TARGET_MESSAGE = 'La migración de la encuesta no existe o no es tuya.';
 export const REVEAL_FORBIDDEN_MESSAGE = 'Solo el administrador fijado puede ver correos completos.';
 
 const CONFLICT_MESSAGES: Readonly<Record<string, string>> = {
@@ -31,6 +32,8 @@ const CONFLICT_MESSAGES: Readonly<Record<string, string>> = {
   idempotency_key_reused: 'Esta solicitud ya se envió con otro contenido. Vuelve a enviarla para crear un trabajo nuevo.',
   last_admin: 'No puedes quitar el último administrador.',
   admin_pinned: 'Este administrador está fijo por configuración; su rol no se puede cambiar.',
+  survey_not_due: 'Ya respondiste la encuesta hace poco.',
+  survey_target_not_done: 'La migración aún no termina; la encuesta se ofrece al terminar.',
 };
 
 const CODE_MESSAGES: Readonly<Record<string, string>> = {
@@ -52,6 +55,8 @@ const CODE_MESSAGES: Readonly<Record<string, string>> = {
   zip_sources_too_large: 'Los archivos fuente superan 8 MiB en total.',
   zip_files_json_too_large: 'El proyecto es demasiado grande para procesarse.',
   sample_not_found: 'El proyecto de ejemplo no existe.',
+  invalid_display: 'La salida de DISPLAY debe ser Registro (logger) o Consola (stdout).',
+  sample_not_downloadable: 'Ese ejemplo no se puede descargar: solo los de la casa traen .zip.',
 };
 
 function busyMessage(retryAfter: string | null): string {
@@ -82,6 +87,8 @@ export function describeError(error: unknown, notFound = NOT_FOUND_MESSAGE): UiE
       };
     case code === 'reveal_forbidden':
       return { kind: 'forbidden', message: REVEAL_FORBIDDEN_MESSAGE, details: [] };
+    case code === 'survey_target_not_found':
+      return { kind: 'not-found', message: SURVEY_TARGET_MESSAGE, details: [] };
     case code in CONFLICT_MESSAGES:
       return { kind: 'conflict', message: CONFLICT_MESSAGES[code], details: [] };
     case code in CODE_MESSAGES:

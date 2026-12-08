@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { OFFLINE_MESSAGE, PollTimeoutError, REVEAL_FORBIDDEN_MESSAGE, USER_NOT_FOUND_MESSAGE, describeError } from './errors';
+import { OFFLINE_MESSAGE, PollTimeoutError, REVEAL_FORBIDDEN_MESSAGE, SURVEY_TARGET_MESSAGE, USER_NOT_FOUND_MESSAGE, describeError } from './errors';
 
 const http = (status: number, error: unknown = null) => new HttpErrorResponse({ status, error });
 
@@ -31,6 +31,12 @@ describe('describeError', () => {
   it('explains missing and unfinished resources', () => {
     expect(describeError(http(404)).message).toBe('No existe o no pertenece a tu usuario.');
     expect(describeError(http(409)).kind).toBe('conflict');
+  });
+
+  it('explains survey rejections', () => {
+    expect(describeError(http(404, { error: 'survey_target_not_found', message: 'x', details: [] }))).toEqual({ kind: 'not-found', message: SURVEY_TARGET_MESSAGE, details: [] });
+    expect(describeError(http(409, { error: 'survey_target_not_done', message: 'x', details: [] })).message).toContain('aún no termina');
+    expect(describeError(http(409, { error: 'survey_not_due', message: 'x', details: [] })).kind).toBe('conflict');
   });
 
   it('explains idempotency conflicts', () => {

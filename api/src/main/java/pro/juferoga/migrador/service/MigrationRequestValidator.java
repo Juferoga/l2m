@@ -7,6 +7,7 @@ import java.util.regex.Pattern;
 import pro.juferoga.migrador.exception.InvalidRequestException;
 import pro.juferoga.migrador.exception.PayloadTooLargeException;
 import pro.juferoga.migrador.model.CodeStats;
+import pro.juferoga.migrador.model.DisplayModes;
 import pro.juferoga.migrador.model.Languages;
 import pro.juferoga.migrador.model.MigrationRequest;
 
@@ -26,6 +27,7 @@ public class MigrationRequestValidator {
         if (CodeStats.utf8Bytes(request.code()) > MAX_CODE_BYTES) {
             throw new PayloadTooLargeException("code supera el maximo de 64 KiB en UTF-8");
         }
+        String display = DisplayModes.require(request.display());
         List<String> details = new ArrayList<>();
         if (!Languages.isSource(request.sourceLanguage())) {
             details.add("sourceLanguage: debe ser " + String.join(" | ", Languages.SOURCES));
@@ -57,7 +59,7 @@ public class MigrationRequestValidator {
             throw new InvalidRequestException("La solicitud no es valida", details);
         }
         return new MigrationRequest(request.sourceLanguage(), request.targetLanguage(), request.code(), fileName,
-                request.retain());
+                request.retain(), display);
     }
 
     private static String normalizeFileName(String fileName) {

@@ -1,28 +1,34 @@
-use super::code::{Assoc, Code, atom, bin, call, method, prop, un};
+use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
 use super::comun::{
     self, Branch, Group, Grouped, LoopStyle, Looping, Lowered, Scaling, Sink, StorageApi,
     braced_loop, entry_bindings, entry_parameters, finish_sql, flag_lower, group_builtin, jump,
     plain_literal, position, rescaled, scaled_expr, storage_builtin, storage_chr, storage_line,
     storage_ord, storage_read, substring, unary, write_storage_source,
 };
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use super::{
-    DIVISION_SCALE, FLOAT_SCALE, Names, Piece, SqlSyntax, Style, Writer, assign_names,
-    compound_line, compound_op, concat_parts, constant_literal, division_scale, entry_uses_sql,
-    exact_scale, format_pieces, global_lines, has_literal_text, holder_lines, is_library,
-    literal_labels, literal_number, literal_scale, log_pieces, may_exceed, natural_scale,
-    power_exponent, power_of_ten, quote, scaled_literal, sql_head, sql_routines, store_picture,
-    switch_has_break, switch_to_if, write_globals, write_holders,
+    DIVISION_SCALE, EXACT_DIGITS, FLOAT_SCALE, Names, Piece, SqlSyntax, Style, Writer,
+    assign_names, compound_line, compound_op, concat_parts, constant_literal, division_scale,
+    entry_uses_sql, exact_scale, format_pieces, global_lines, has_literal_text, holder_lines,
+    is_library, literal_labels, literal_number, literal_scale, log_pieces, may_exceed,
+    natural_scale, power_exponent, power_of_ten, quote, scaled_literal, sql_head, sql_routines,
+    store_picture, switch_has_break, switch_to_if, write_globals, write_holders,
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Expr, Label, MethodKind, Picture, Place, Program, ProgramKind, Round,
     RoutineId, Spec, Sql, SqlAction, Stmt, StorageView, Type, UnOp, Var, VarId, has_cursor,
     has_files, has_sql, reads_stdin,
 };
+use crate::engine::rtl::Rtl;
 use crate::model::DisplayMode;
 
+mod rtl;
+
 emitter_sources!("node", &["function "], &[], '/');
+
+mod excepciones;
 
 const RESERVED: &str = "
     break case catch class const constructor continue debugger default delete do else export
@@ -265,6 +271,7 @@ enum Helper {
     GroupRaw,
     GroupCompare,
     GroupOverpunch,
+    Rtl(Rtl),
 }
 
 const READ_LINE: &str = r#"function acceptLine() {
@@ -289,9 +296,41 @@ struct Node<'a> {
     constructing: bool,
     asyncs: BTreeSet<RoutineId>,
     async_entry: bool,
+    caught: Vec<String>,
+}
+
+fn exact_integers(program: &Program) -> Cow<'_, Program> {
+    let wide: Vec<VarId> = program
+        .pictures
+        .iter()
+        .filter(|(_, picture)| picture.scale == 0 && picture.digits > EXACT_DIGITS)
+        .map(|(id, _)| *id)
+        .filter(|id| widened(&program.var(*id).ty).is_some())
+        .collect();
+    if wide.is_empty() {
+        return Cow::Borrowed(program);
+    }
+    let mut program = program.clone();
+    for id in wide {
+        let var = &mut program.vars[id.0];
+        if let Some(ty) = widened(&var.ty) {
+            var.ty = ty;
+        }
+    }
+    Cow::Owned(program)
+}
+
+fn widened(ty: &Type) -> Option<Type> {
+    match ty {
+        Type::Long => Some(Type::Decimal(0)),
+        Type::Array(inner, size) => Some(Type::Array(Box::new(widened(inner)?), *size)),
+        _ => None,
+    }
 }
 
 pub fn generate(program: &Program, fragment: bool) -> String {
+    let exact = exact_integers(program);
+    let program: &Program = &exact;
     let names = assign_names(
         program,
         &Style {
@@ -311,6 +350,7 @@ pub fn generate(program: &Program, fragment: bool) -> String {
         constructing: false,
         asyncs: sql_routines(program),
         async_entry: false,
+        caught: Vec::new(),
     };
     generator.async_entry = entry_uses_sql(program, &generator.asyncs);
     let library = is_library(program) || program.link.called();
@@ -495,6 +535,7 @@ impl Node<'_> {
                 Helper::GroupCompare => GROUP_COMPARE,
                 Helper::GroupOverpunch => GROUP_OVERPUNCH,
                 Helper::Records => RECORD_HELPERS,
+                Helper::Rtl(op) => rtl::source(op).unwrap_or(""),
             });
         }
     }
@@ -530,6 +571,19 @@ impl Node<'_> {
             && let Some(digits) = scaled_literal(&text, literal_scale(&text), false)
         {
             return self.big(&digits);
+        }
+        if let Expr::Binary(BinOp::IntDiv, left, right) = expr
+            && [left, right]
+                .iter()
+                .any(|side| matches!(self.ty(side), Type::Decimal(_)))
+        {
+            return self.quotient(left, right);
+        }
+        if let Expr::Builtin(Builtin::Trunc, args) = expr
+            && let [inner] = args.as_slice()
+            && matches!(self.ty(inner), Type::Decimal(_))
+        {
+            return self.at_scale(inner, 0, Round::Truncate);
         }
         let ty = self.ty(expr);
         let wide = matches!(expr, Expr::Binary(BinOp::Add | BinOp::Sub | BinOp::Mul, ..))
@@ -597,6 +651,13 @@ impl Node<'_> {
             _ if !matches!(ty, Type::Decimal(_)) => call("BigInt", vec![self.plain(expr)]),
             _ => self.plain(expr),
         }
+    }
+
+    fn quotient(&mut self, left: &Expr, right: &Expr) -> Code {
+        let scale = self.scale_of(left).max(self.scale_of(right));
+        let l = self.at_scale(left, scale, Round::Truncate);
+        let r = self.at_scale(right, scale, Round::Truncate);
+        bin("/", P_MUL, Assoc::Left, l, r)
     }
 
     fn at_scale(&mut self, expr: &Expr, target: u32, round: Round) -> Code {
@@ -680,16 +741,39 @@ impl Node<'_> {
 
     fn default_value(&self, ty: &Type) -> String {
         match ty {
+            Type::Object(class) if self.program.class(*class).record => {
+                format!("new {}()", self.names.class(*class))
+            }
             Type::Object(_) => "null".into(),
             Type::Decimal(_) => "0n".into(),
             Type::Int | Type::Long | Type::Float => "0".into(),
             Type::Str => "\"\"".into(),
             Type::Bool => "false".into(),
+            Type::Array(inner, size) if self.program.is_record(inner) => {
+                format!(
+                    "Array.from({{ length: {size} }}, () => {})",
+                    self.default_value(inner)
+                )
+            }
             Type::Array(inner, size) => {
                 format!("new Array({size}).fill({})", self.default_value(inner))
             }
-            Type::Unknown => "null".into(),
+            Type::Dynamic(_) => "[]".into(),
+            Type::Opaque(_) | Type::Unknown => "null".into(),
         }
+    }
+
+    fn new_array(&self, elem: &Type, len: &str) -> String {
+        if len == "0" {
+            return "[]".into();
+        }
+        if self.program.is_record(elem) {
+            return format!(
+                "Array.from({{ length: {len} }}, () => {})",
+                self.default_value(elem)
+            );
+        }
+        format!("new Array({len}).fill({})", self.default_value(elem))
     }
 
     fn initializer(&mut self, var: &Var) -> String {
@@ -705,11 +789,18 @@ impl Node<'_> {
 
     fn module(&mut self, fragment: bool) {
         let program = self.program;
+        let mut late = Vec::new();
         let globals = global_lines(program, |id, var, constant| {
             let value = self.initializer(var);
             let keyword = if constant { "const" } else { "let" };
-            format!("{keyword} {} = {value};", self.names.var(id))
-        });
+            let line = format!("{keyword} {} = {value};", self.names.var(id));
+            if program.is_record(&var.ty) || program.record_elements(&var.ty).is_some() {
+                late.push(line);
+                return String::new();
+            }
+            line
+        })
+        .map(|group| group.into_iter().filter(|line| !line.is_empty()).collect());
         write_globals(&mut self.w, "//", program, globals);
         for (area, bytes) in program.storage.iter().enumerate() {
             let name = super::storage_name(area);
@@ -744,6 +835,12 @@ impl Node<'_> {
         }
         for position in 0..program.classes.len() {
             self.class(ClassId(position));
+        }
+        if !late.is_empty() {
+            self.w.blank();
+            for line in late {
+                self.w.line(line);
+            }
         }
         if fragment && program.kind == ProgramKind::Program {
             self.w.blank();
@@ -821,11 +918,12 @@ impl Node<'_> {
                 "class {name} extends {} {{",
                 self.names.class(base)
             )),
+            None if class.exception => self.w.open(format!("class {name} extends Error {{")),
             None => self.w.open(format!("class {name} {{")),
         }
         if !class.fields.is_empty() {
             self.w.open("constructor() {");
-            if class.base.is_some() {
+            if class.base.is_some() || class.exception {
                 self.w.line("super();");
             }
             for field in &class.fields {
@@ -896,6 +994,22 @@ impl Node<'_> {
     fn stmt(&mut self, stmt: &Stmt) {
         let program = self.program;
         match stmt {
+            Stmt::SetElem {
+                array,
+                index: position,
+                value,
+                round,
+            } => {
+                let elem = self
+                    .ty(array)
+                    .dynamic_element()
+                    .cloned()
+                    .unwrap_or(Type::Unknown);
+                let position = self.coerce(position, &Type::Int, Round::Truncate);
+                let target = index(self.expr(array), position).print();
+                let value = self.coerce(value, &elem, *round).print();
+                self.w.line(format!("{target} = {value};"));
+            }
             Stmt::SetField {
                 object,
                 field,
@@ -1035,6 +1149,26 @@ impl Node<'_> {
                     }
                 }
             }
+            Stmt::For {
+                var,
+                from,
+                to,
+                step,
+                body,
+            } if matches!(program.var(*var).ty, Type::Decimal(_)) => {
+                let ty = program.var(*var).ty.clone();
+                let name = self.names.var(*var).to_string();
+                let from = self.coerce(from, &ty, Round::Truncate).print();
+                let to = self.coerce(to, &ty, Round::Truncate);
+                let (compare, sign) = if *step > 0 { ("<=", "+") } else { (">=", "-") };
+                let compare = bin(compare, P_REL, Assoc::None, atom(name.clone()), to).print();
+                self.w.open(format!(
+                    "for ({name} = {from}; {compare}; {name} {sign}= {}n) {{",
+                    step.unsigned_abs()
+                ));
+                self.looped(body);
+                self.w.close("}");
+            }
             Stmt::While { .. } | Stmt::DoUntil { .. } | Stmt::For { .. } | Stmt::Times { .. } => {
                 braced_loop(self, program, stmt, (), &LOOPS);
             }
@@ -1056,6 +1190,10 @@ impl Node<'_> {
                 jump(self, stmt, ";", "//");
             }
             Stmt::Sql(sql) => self.sql(sql),
+            Stmt::TryExcept { body, handlers } => self.try_except(body, handlers),
+            Stmt::TryFinally { body, finally } => self.try_finally(body, finally),
+            Stmt::Raise(value) => self.raise(value),
+            Stmt::Reraise => self.reraise(),
             Stmt::Fail(text) => self
                 .w
                 .line(format!("throw new Error({});", quote(text, false))),
@@ -1220,9 +1358,18 @@ impl Node<'_> {
     fn plain(&mut self, expr: &Expr) -> Code {
         match expr {
             Expr::SelfRef(_) => atom("this"),
+            Expr::Caught(_) => atom(self.caught_name()),
             Expr::Nil => atom("null"),
             Expr::Field(object, field) => prop(self.expr(object), self.names.var(*field)),
             Expr::Index(id, idx) => self.element(*id, idx),
+            Expr::Elem(array, position) => {
+                let position = self.coerce(position, &Type::Int, Round::Truncate);
+                index(self.expr(array), position)
+            }
+            Expr::NewArray { elem, len } => {
+                let len = self.coerce(len, &Type::Int, Round::Truncate).print();
+                atom(self.new_array(elem, &len))
+            }
             Expr::New { class, ctor, args } => {
                 let created = call(format!("new {}", self.names.class(*class)), vec![]);
                 match ctor {
@@ -1271,13 +1418,13 @@ impl Node<'_> {
         let lt = self.ty(left);
         let rt = self.ty(right);
         let decimal = matches!(lt, Type::Decimal(_)) || matches!(rt, Type::Decimal(_));
-        if decimal && (op.is_comparison() || op == BinOp::IntDiv) {
+        if decimal && op == BinOp::IntDiv {
+            return call("Number", vec![self.quotient(left, right)]);
+        }
+        if decimal && op.is_comparison() {
             let scale = self.scale_of(left).max(self.scale_of(right));
             let l = self.at_scale(left, scale, Round::Truncate);
             let r = self.at_scale(right, scale, Round::Truncate);
-            if op == BinOp::IntDiv {
-                return call("Number", vec![bin("/", P_MUL, Assoc::Left, l, r)]);
-            }
             let (symbol, prec) = match op {
                 BinOp::Eq => ("===", P_EQ),
                 BinOp::Ne => ("!==", P_EQ),
@@ -1343,6 +1490,7 @@ impl Node<'_> {
         };
         match builtin {
             Builtin::CurrentDate | Builtin::ReadLine => atom("undefined"),
+            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 let max = builtin == Builtin::Max;
@@ -1419,7 +1567,7 @@ impl Node<'_> {
                 call("testNumval", vec![self.expr(first)])
             }
             Builtin::Fixed(digits) => self.piece(first, Spec::Fixed(digits)),
-            Builtin::Length => prop(self.expr(first), "length"),
+            Builtin::Length | Builtin::ArrayLength => prop(self.expr(first), "length"),
             Builtin::Upper => method(self.expr(first), "toUpperCase", vec![]),
             Builtin::Lower => method(self.expr(first), "toLowerCase", vec![]),
             Builtin::Trim => method(self.expr(first), "trim", vec![]),
@@ -1551,6 +1699,8 @@ fn escape_template(text: &str) -> String {
 }
 
 pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> String {
+    let exact = exact_integers(program);
+    let program: &Program = &exact;
     let names = assign_names(
         program,
         &Style {
@@ -1570,6 +1720,7 @@ pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> Stri
         constructing: false,
         asyncs: BTreeSet::new(),
         async_entry: false,
+        caught: Vec::new(),
     };
     for def in defs {
         let class = &def.type_name;

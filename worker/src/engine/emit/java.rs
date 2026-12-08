@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::code::{Assoc, Code, atom, bin, call, method, prop, un};
+use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
 use super::comun::{
     self, Branch, Group, Grouped, LoopStyle, Looping, Lowered, Sink, StorageApi, braced_loop,
     entry_bindings, entry_parameters, finish_sql, flag_lower, group_builtin, jump, position,
@@ -17,7 +17,10 @@ use crate::engine::ir::{
     VarId, VarKind, Visibility, has_cursor, has_sql,
 };
 use crate::engine::names::pascal;
+use crate::engine::rtl::Rtl;
 use crate::model::DisplayMode;
+
+mod rtl;
 
 emitter_sources!(
     "java",
@@ -31,6 +34,8 @@ emitter_sources!(
     &["imports.insert(\""],
     '.'
 );
+
+mod excepciones;
 
 const RESERVED: &str = "
     abstract assert boolean break byte case catch char class const continue default do
@@ -239,6 +244,7 @@ enum Helper {
     GroupRaw,
     GroupCompare,
     GroupOverpunch,
+    Rtl(Rtl),
 }
 
 struct Java<'a> {
@@ -249,6 +255,7 @@ struct Java<'a> {
     w: Writer,
     loops: usize,
     ctor: bool,
+    caught: Vec<(String, ClassId)>,
 }
 
 pub fn generate(program: &Program, fragment: bool) -> String {
@@ -269,6 +276,7 @@ pub fn generate(program: &Program, fragment: bool) -> String {
         w: Writer::new("    "),
         loops: 0,
         ctor: false,
+        caught: Vec::new(),
     };
     if fragment {
         generator.members(true);
@@ -464,6 +472,11 @@ impl Java<'_> {
                     self.w.source(NUMVAL);
                 }
                 Helper::TestNumVal => self.w.source(TEST_NUMVAL),
+                Helper::Rtl(op) => {
+                    if let Some(text) = rtl::source(op) {
+                        self.w.source(text);
+                    }
+                }
                 Helper::FitInt => {
                     self.w.open(
                         "private static long fitInt(long value, int digits, boolean signed) {",
@@ -523,13 +536,16 @@ impl Java<'_> {
             Type::Float => "double".into(),
             Type::Str => "String".into(),
             Type::Bool => "boolean".into(),
-            Type::Array(inner, _) => format!("{}[]", self.type_name(inner)),
-            Type::Unknown => "Object".into(),
+            Type::Array(inner, _) | Type::Dynamic(inner) => format!("{}[]", self.type_name(inner)),
+            Type::Opaque(_) | Type::Unknown => "Object".into(),
         }
     }
 
     fn default_value(&mut self, ty: &Type) -> String {
         match ty {
+            Type::Object(class) if self.program.class(*class).record => {
+                format!("new {}()", self.names.class(*class))
+            }
             Type::Object(_) => "null".into(),
             Type::Int | Type::Long => "0".into(),
             Type::Decimal(_) => {
@@ -539,8 +555,39 @@ impl Java<'_> {
             Type::Float => "0.0".into(),
             Type::Str => "\"\"".into(),
             Type::Bool => "false".into(),
-            Type::Array(inner, size) => format!("new {}[{size}]", self.type_name(inner)),
-            Type::Unknown => "null".into(),
+            Type::Array(inner, size) => match self.program.record_class(inner) {
+                Some(class) => {
+                    self.imports.insert("java.util.stream.Stream");
+                    let name = self.names.class(class);
+                    format!("Stream.generate({name}::new).limit({size}).toArray({name}[]::new)")
+                }
+                None => format!("new {}[{size}]", self.type_name(inner)),
+            },
+            Type::Dynamic(inner) => self.new_array(inner, "0"),
+            Type::Opaque(_) | Type::Unknown => "null".into(),
+        }
+    }
+
+    fn new_array(&mut self, elem: &Type, len: &str) -> String {
+        let fill = match elem {
+            _ if len == "0" => None,
+            Type::Str => Some("() -> \"\"".to_string()),
+            Type::Decimal(_) => {
+                self.imports.insert("java.math.BigDecimal");
+                Some("() -> BigDecimal.ZERO".to_string())
+            }
+            Type::Object(class) if self.program.class(*class).record => {
+                Some(format!("{}::new", self.names.class(*class)))
+            }
+            _ => None,
+        };
+        let name = self.type_name(elem);
+        match fill {
+            Some(supplier) => {
+                self.imports.insert("java.util.stream.Stream");
+                format!("Stream.generate({supplier}).limit({len}).toArray({name}[]::new)")
+            }
+            None => format!("new {name}[{len}]"),
         }
     }
 
@@ -601,7 +648,11 @@ impl Java<'_> {
             let ty = self.type_name(&var.ty);
             let name = self.names.var(*id).to_string();
             let needs_value = var.init.is_some()
-                || matches!(var.ty, Type::Decimal(_) | Type::Str | Type::Array(..));
+                || matches!(
+                    var.ty,
+                    Type::Decimal(_) | Type::Str | Type::Array(..) | Type::Dynamic(_)
+                )
+                || program.is_record(&var.ty);
             if needs_value {
                 let value = self.initializer(var);
                 self.w.line(format!("private {ty} {name} = {value};"));
@@ -739,6 +790,7 @@ impl Java<'_> {
                 format!(" implements {}", self.names.class(base))
             }
             Some(base) => format!(" extends {}", self.names.class(base)),
+            None if info.exception => " extends RuntimeException".to_string(),
             None => String::new(),
         };
         self.w.open(format!("{modifier} {name}{extends} {{"));
@@ -939,9 +991,7 @@ impl Java<'_> {
     }
 
     fn block(&mut self, body: &[Stmt], ret: Option<&Type>) {
-        for stmt in body {
-            self.stmt(stmt, ret);
-        }
+        self.guarded(body, ret);
     }
 
     fn stmt(&mut self, stmt: &Stmt, ret: Option<&Type>) {
@@ -956,6 +1006,22 @@ impl Java<'_> {
                 let ty = program.var(*field).ty.clone();
                 let target = prop(self.receiver(object), self.names.var(*field)).print();
                 let value = self.coerce(value, &ty, *round).print();
+                self.w.line(format!("{target} = {value};"));
+            }
+            Stmt::SetElem {
+                array,
+                index: position,
+                value,
+                round,
+            } => {
+                let elem = self
+                    .ty(array)
+                    .dynamic_element()
+                    .cloned()
+                    .unwrap_or(Type::Unknown);
+                let position = self.coerce(position, &Type::Int, Round::Truncate);
+                let target = index(self.expr(array), position).print();
+                let value = self.coerce(value, &elem, *round).print();
                 self.w.line(format!("{target} = {value};"));
             }
             Stmt::CallMethod {
@@ -1060,6 +1126,10 @@ impl Java<'_> {
                 jump(self, stmt, ";", "//");
             }
             Stmt::Sql(sql) => self.sql(sql),
+            Stmt::TryExcept { body, handlers } => self.try_except(body, handlers, ret),
+            Stmt::TryFinally { body, finally } => self.try_finally(body, finally, ret),
+            Stmt::Raise(value) => self.raise(value),
+            Stmt::Reraise => self.reraise(),
             Stmt::Fail(text) => self.w.line(format!(
                 "throw new UnsupportedOperationException({});",
                 quote(text, true)
@@ -1351,8 +1421,17 @@ impl Java<'_> {
     fn expr(&mut self, expr: &Expr) -> Code {
         match expr {
             Expr::SelfRef(_) => atom("this"),
+            Expr::Caught(class) => atom(self.caught_expr(*class)),
             Expr::Nil => atom("null"),
             Expr::Field(object, field) => prop(self.receiver(object), self.names.var(*field)),
+            Expr::Elem(array, position) => {
+                let position = self.coerce(position, &Type::Int, Round::Truncate);
+                index(self.expr(array), position)
+            }
+            Expr::NewArray { elem, len } => {
+                let len = self.coerce(len, &Type::Int, Round::Truncate).print();
+                atom(self.new_array(elem, &len))
+            }
             Expr::New { class, ctor, args } => {
                 let created = call(format!("new {}", self.names.class(*class)), vec![]);
                 let Some(ctor) = ctor else {
@@ -1585,6 +1664,7 @@ impl Java<'_> {
         match builtin {
             Builtin::CurrentDate | Builtin::ReadLine => atom("null"),
             Builtin::Max | Builtin::Min => self.extreme(builtin, args),
+            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
             Builtin::TrimStart => method(self.expr(first), "stripLeading", vec![]),
             Builtin::TrimEnd => method(self.expr(first), "stripTrailing", vec![]),
             Builtin::Reverse => {
@@ -1640,6 +1720,7 @@ impl Java<'_> {
             }
             Builtin::Fixed(digits) => self.fixed(first, digits),
             Builtin::Length => method(self.expr(first), "length", vec![]),
+            Builtin::ArrayLength => prop(self.expr(first), "length"),
             Builtin::Upper => method(self.expr(first), "toUpperCase", vec![]),
             Builtin::Lower => method(self.expr(first), "toLowerCase", vec![]),
             Builtin::Trim => method(self.expr(first), "trim", vec![]),
@@ -1838,6 +1919,7 @@ pub fn record(program: &Program, def: &crate::engine::ir::RecordDef) -> String {
         w: Writer::new("    "),
         loops: 0,
         ctor: false,
+        caught: Vec::new(),
     };
     let class = &def.type_name;
     generator.w.indent();

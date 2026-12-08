@@ -6,49 +6,10 @@
     </div>
     <div class="head-actions">
       <mg-mode-switch [links]="modes" label="Tipo de migración" />
-      <button matButton="outlined" type="button" [matMenuTriggerFor]="samplesMenu">
+      <button matButton="outlined" type="button" class="samples-button" (click)="openSamples()" [disabled]="!samples.hasValue()" aria-haspopup="dialog">
         <mat-icon>menu_book</mat-icon>
-        Ejemplos
+        {{ samples.isLoading() ? 'Cargando ejemplos…' : samples.error() ? 'Ejemplos no disponibles' : 'Ejemplos' }}
       </button>
-      <mat-menu #samplesMenu="matMenu" class="mg-samples-menu">
-        @if (samples.isLoading()) {
-          <button mat-menu-item disabled>Cargando…</button>
-        } @else if (samples.error()) {
-          <button mat-menu-item disabled>Ejemplos no disponibles</button>
-        } @else {
-          @if (ownSamples().length) {
-            <div role="group" aria-labelledby="own-samples">
-              <p class="menu-group" id="own-samples">Ejemplos propios</p>
-              @for (option of ownSamples(); track option.id) {
-                <button mat-menu-item type="button" (click)="selectSample(option)">
-                  <span>{{ option.title }}</span>
-                </button>
-              }
-            </div>
-          }
-          @if (repoSamples().length) {
-            <div role="group" aria-labelledby="repo-samples" aria-describedby="repo-note">
-              <p class="menu-group" id="repo-samples">Repos públicos (fijados por commit)</p>
-              <p class="menu-note" id="repo-note">{{ thirdPartyNote }}</p>
-              @for (option of repoSamples(); track option.id) {
-                @if (option.origen; as origin) {
-                  <button mat-menu-item type="button" class="repo-item" (click)="selectSample(option)">
-                    <span class="repo-title">{{ option.title }}</span>
-                    <span class="repo-meta">
-                      <span class="mono">{{ origin.repo }}&#64;{{ shortCommit(origin.commit) }}</span>
-                      <span class="license">{{ origin.licencia }}</span>
-                      <span>{{ countLabel(option) }}</span>
-                    </span>
-                  </button>
-                }
-              }
-            </div>
-          }
-          @if (!sampleList().length) {
-            <button mat-menu-item disabled>No hay ejemplos {{ label(source()) }}</button>
-          }
-        }
-      </mat-menu>
     </div>
   </header>
 
@@ -66,6 +27,14 @@
       <span class="cell-label">Destino</span>
       <select name="target" [ngModel]="target()" (ngModelChange)="target.set($event)">
         @for (option of targets; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="cell">
+      <span class="cell-label"><span id="project-display-label">Salida de DISPLAY</span><mg-field-help label="Salida de DISPLAY" helpId="project-display-hint" [text]="displayHelp" /></span>
+      <select name="display" [ngModel]="display()" (ngModelChange)="display.set($event)" aria-labelledby="project-display-label" aria-describedby="project-display-hint">
+        @for (option of displayModes; track option.value) {
           <option [value]="option.value">{{ option.label }}</option>
         }
       </select>
@@ -116,11 +85,11 @@
     <section class="sample" aria-labelledby="sample-title">
       <header class="sample-head">
         <div>
-          <p class="eyebrow">{{ current.origen ? 'Repo público' : 'Ejemplo' }} · {{ label(current.sourceLanguage) }} · {{ countLabel(current) }}</p>
+          <p class="eyebrow">{{ current.origen ? 'Repo público' : 'De la casa' }} · {{ label(current.sourceLanguage) }} · {{ countLabel(current) }}</p>
           <h2 id="sample-title">{{ current.title }}</h2>
           @if (current.origen; as origin) {
             <p class="origin">
-              <a class="mono" [href]="origin.url" target="_blank" rel="noopener">{{ origin.repo }}&#64;{{ shortCommit(origin.commit) }} ↗</a>
+              <a class="mono" [href]="origin.url" target="_blank" rel="noopener noreferrer">{{ origin.repo }}&#64;{{ shortCommit(origin.commit) }} ↗</a>
               <span class="license">{{ origin.licencia }}</span>
               <span class="mono">{{ origin.ruta }}</span>
             </p>

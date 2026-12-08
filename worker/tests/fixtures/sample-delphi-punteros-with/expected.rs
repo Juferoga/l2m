@@ -1,11 +1,18 @@
 #![allow(dead_code)]
 
 // TODO(legacy2modern): DELPHI-POINTER PNode = ^TNode;
-// TODO(legacy2modern): DELPHI-CLASS TNode = record Value : Integer; Next : PNode; end;
+// TODO(legacy2modern): DELPHI-POINTER Next : PNode;
 // TODO(legacy2modern): DELPHI-POINTER Head : PNode;
 
 use std::cell::RefCell;
 use std::rc::Rc;
+
+struct Node {
+    value: i64,
+}
+
+impl Node {
+}
 
 struct Counter {
     count: i64,

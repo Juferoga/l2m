@@ -4,7 +4,7 @@ import { DestroyRef, Injectable, InjectionToken, computed, inject, isDevMode, si
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { GOATCOUNTER_ENDPOINT } from './goatcounter';
-import { type JobStatus, type Role, SOURCE_LANGUAGES, type SourceLanguage, TARGET_LANGUAGES, type TargetLanguage } from './models';
+import { type JobStatus, type Role, SOURCE_LANGUAGES, type SurveyOutcome, type SourceLanguage, TARGET_LANGUAGES, type TargetLanguage } from './models';
 import { pageName } from './telemetry';
 
 export const GOATCOUNTER_SCRIPT = 'https://gc.zgo.at/count.js';
@@ -21,11 +21,15 @@ export const API_ERROR_CODES = [
   'busy',
   'unavailable',
   'sample_not_found',
+  'sample_not_downloadable',
   'idempotency_in_progress',
   'idempotency_key_reused',
   'last_admin',
   'admin_pinned',
   'reveal_forbidden',
+  'survey_not_due',
+  'survey_target_not_found',
+  'survey_target_not_done',
   'invalid_archive',
   'invalid_multipart',
   'payload_too_large',
@@ -65,6 +69,8 @@ export type AnalyticsEvent =
   | `proyecto/terminado/${RunOutcome}`
   | 'proyecto/cache'
   | `ejemplo/${DownloadKind}/${SourceLanguage}`
+  | 'ejemplo/descargar'
+  | 'ejemplo/github'
   | `descargar/${DownloadKind}`
   | 'descargar/reporte'
   | 'copiar-resultado'
@@ -76,13 +82,15 @@ export type AnalyticsEvent =
   | 'logout'
   | `rol/${Role}`
   | 'grafana/abrir'
-  | `ayuda/${HelpScreen}`;
+  | `ayuda/${HelpScreen}`
+  | `encuesta/ces/${SurveyOutcome}`;
 
 const sources = SOURCE_LANGUAGES.map((option) => option.value);
 const pairs = sources.flatMap((source) => TARGET_LANGUAGES.map((target) => `${source}-${target.value}`));
 const kinds: DownloadKind[] = ['archivo', 'proyecto'];
 const outcomes: RunOutcome[] = ['done', 'failed'];
 const roles: Role[] = ['admin', 'migrador', 'auditor'];
+const surveyOutcomes: SurveyOutcome[] = ['answered', 'dismissed'];
 
 export const ANALYTICS_EVENTS: readonly AnalyticsEvent[] = [
   ...pairs.map((pair) => `migrar/enviar/${pair}`),
@@ -92,6 +100,8 @@ export const ANALYTICS_EVENTS: readonly AnalyticsEvent[] = [
   ...outcomes.map((outcome) => `proyecto/terminado/${outcome}`),
   'proyecto/cache',
   ...kinds.flatMap((kind) => sources.map((source) => `ejemplo/${kind}/${source}`)),
+  'ejemplo/descargar',
+  'ejemplo/github',
   ...kinds.map((kind) => `descargar/${kind}`),
   'descargar/reporte',
   'copiar-resultado',
@@ -104,6 +114,7 @@ export const ANALYTICS_EVENTS: readonly AnalyticsEvent[] = [
   ...roles.map((role) => `rol/${role}`),
   'grafana/abrir',
   ...HELP_SCREENS.map((screen) => `ayuda/${screen}`),
+  ...surveyOutcomes.map((outcome) => `encuesta/ces/${outcome}`),
 ] as AnalyticsEvent[];
 
 const known = new Set<string>(ANALYTICS_EVENTS);

@@ -19,14 +19,16 @@ const LINES = RIGHT.map((target, index) => {
   template: `
     <svg viewBox="0 0 64 64" aria-hidden="true">
       <circle class="disc" cx="32" cy="32" r="32" />
-      <circle class="ring" cx="32" cy="32" r="28.5" pathLength="100" />
-      @for (line of lines; track $index) {
-        <path [attr.d]="line.crossed">
-          @if (!still) {
-            <animate attributeName="d" [attr.values]="line.values" [attr.dur]="cycle" keyTimes="0;0.5;1" calcMode="spline" [attr.keySplines]="splines" repeatCount="indefinite" />
-          }
-        </path>
-      }
+      <circle class="ring" cx="32" cy="32" r="29.5" pathLength="100" />
+      <g class="lines">
+        @for (line of lines; track $index) {
+          <path [attr.d]="line.crossed">
+            @if (!still) {
+              <animate attributeName="d" [attr.values]="line.values" [attr.dur]="cycle" keyTimes="0;0.5;1" calcMode="spline" [attr.keySplines]="splines" repeatCount="indefinite" />
+            }
+          </path>
+        }
+      </g>
     </svg>
   `,
   styles: `
@@ -48,8 +50,8 @@ const LINES = RIGHT.map((target, index) => {
     }
 
     .ring {
-      stroke: var(--mg-code-accent);
-      stroke-width: 5;
+      stroke: color-mix(in srgb, var(--mg-paper) 85%, transparent);
+      stroke-width: 2.5;
       stroke-linecap: round;
       stroke-dasharray: 60 40;
       transform-box: fill-box;
@@ -57,9 +59,14 @@ const LINES = RIGHT.map((target, index) => {
       animation: spin var(--spin) linear infinite;
     }
 
+    .lines {
+      transform: scale(0.72);
+      transform-origin: 32px 32px;
+    }
+
     path {
       stroke: var(--mg-paper);
-      stroke-width: 4.5;
+      stroke-width: 6;
       stroke-linecap: round;
       stroke-linejoin: round;
     }

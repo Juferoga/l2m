@@ -20,6 +20,7 @@ public class Misc implements CommandLineRunner {
     private double x;
     private boolean ok;
     private String c = "";
+    private DelphiException e;
 
     @Override
     public void run(String... args) {
@@ -52,10 +53,17 @@ public class Misc implements CommandLineRunner {
             case 0 -> logger.info("cero");
             case 1 -> logger.info("pos");
         }
-        k = k / n;
-        // TODO(legacy2modern): DELPHI-UNKNOWN except on E : Exception do WriteLn('Error') end
-        logger.info("cuerpo");
-        logger.info("fin");
+        try {
+            k = k / n;
+        } catch (DelphiException caught) {
+            e = caught;
+            logger.info("Error");
+        }
+        try {
+            logger.info("cuerpo");
+        } finally {
+            logger.info("fin");
+        }
         // TODO(legacy2modern): DELPHI-GOTO goto Fin
     }
 
@@ -87,6 +95,15 @@ public class Misc implements CommandLineRunner {
             return result;
         }
         return result;
+    }
+
+    class DelphiException extends RuntimeException {
+        public String message = "";
+
+        public DelphiException create(String msg) {
+            this.message = msg;
+            return this;
+        }
     }
 
     private static String formatFloat(double value) {

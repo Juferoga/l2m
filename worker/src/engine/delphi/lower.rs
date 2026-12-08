@@ -1,10 +1,11 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::ast::{
     self, BinOp as DBin, Body, CaseLabel, Decl, Member, ParamMode, RoutineKind, SetItem, StmtKind,
     TypeDef, TypeRef, UnOp as DUn, Vis,
 };
 use super::parser::is_reserved;
+use super::rtl;
 use crate::engine::ir::{
     Arm, BinOp, Builtin, Class, ClassId, Dispatch, Expr, Extern, Label, Method, MethodKind, Part,
     Place, Program, ProgramKind, Round, Routine, RoutineId, Spec, Stmt, Todo, Type, UnOp, Var,
@@ -15,6 +16,11 @@ use crate::engine::{Budget, EngineError};
 use crate::model::{DisplayMode, SourceLanguage};
 
 mod classes;
+mod dynamic;
+mod exceptions;
+mod herencia;
+mod opaque;
+mod records;
 
 #[derive(Clone)]
 enum Access {
@@ -33,6 +39,8 @@ enum MemberSym {
     Field(VarId),
     Method(RoutineId),
     Prop(Prop),
+    Static(RoutineId),
+    Const(VarId),
     Broken(Code, String),
 }
 
@@ -92,6 +100,13 @@ struct Lower<'a> {
     frame: Option<Frame>,
     snippet: bool,
     strings: bool,
+    opaque: HashMap<String, String>,
+    opaque_noted: HashSet<String>,
+    opaque_pending: Vec<String>,
+    herencia: herencia::Herencia,
+    records: records::RecordState,
+    dynamic: dynamic::DynamicState,
+    exceptions: exceptions::ExceptionState,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -143,6 +158,13 @@ pub fn lower_with(
         frame: None,
         snippet: ast.name.is_none(),
         strings: false,
+        opaque: HashMap::new(),
+        opaque_noted: HashSet::new(),
+        opaque_pending: Vec::new(),
+        herencia: herencia::Herencia::default(),
+        records: records::RecordState::default(),
+        dynamic: dynamic::DynamicState::default(),
+        exceptions: exceptions::ExceptionState::default(),
     };
     lower.program.name = name
         .map(str::to_string)
@@ -158,6 +180,7 @@ pub fn lower_with(
     if env.project {
         lower.imports(ast, env);
     }
+    lower.synthesize_exceptions(ast);
     lower.decls(&ast.decls, true)?;
     let mut routines = Vec::new();
     lower.flatten(&ast.routines, &mut routines);
@@ -172,9 +195,13 @@ pub fn lower_with(
     }
     if let Some(body) = &ast.body {
         lower.program.entry = lower.block(body)?;
+        let handlers = lower.take_handler_vars();
+        lower.program.globals.extend(handlers);
     }
     if let Some(body) = &ast.initialization {
         let stmts = lower.block(body)?;
+        let handlers = lower.take_handler_vars();
+        lower.program.globals.extend(handlers);
         lower.program.routines.push(Routine {
             display: "Initialize".into(),
             params: Vec::new(),
@@ -187,6 +214,7 @@ pub fn lower_with(
             line: body.first().map(|stmt| stmt.line).unwrap_or(1),
         });
     }
+    lower.finish_records();
     if lower.snippet
         && lower.tracker.translated == 0
         && ast.decls.is_empty()
@@ -361,6 +389,9 @@ impl Lower<'_> {
             if let Some(class) = frame.class
                 && let Some((_, member)) = self.member(class, &key)
             {
+                if let MemberSym::Const(id) = member {
+                    return Some(Sym::Var(id));
+                }
                 return Some(Sym::Member(member));
             }
         }
@@ -409,7 +440,7 @@ impl Lower<'_> {
             )),
             TypeRef::Array { low, high, elem } => {
                 let elem = self.resolve_type(elem)?;
-                if matches!(elem, Type::Array(..)) {
+                if matches!(elem, Type::Array(..) | Type::Dynamic(_)) {
                     return Err((
                         Code::DelphiUnknown,
                         "Arreglos de varias dimensiones no se traducen".into(),
@@ -426,10 +457,7 @@ impl Lower<'_> {
                     )),
                 }
             }
-            TypeRef::Dynamic(_) => Err((
-                Code::DelphiUnknown,
-                "Los arreglos dinámicos no se traducen en esta versión".into(),
-            )),
+            TypeRef::Dynamic(inner) => self.dynamic_type(inner),
             TypeRef::Unsupported(text) => Err((
                 Code::DelphiUnknown,
                 format!("El tipo {text} no está soportado"),
@@ -438,6 +466,56 @@ impl Lower<'_> {
                 Code::DelphiUnknown,
                 format!("El tipo {} no está soportado", super::generics::spelled(ty)),
             )),
+        }
+    }
+
+    fn is_opaque_name(&self, name: &str) -> bool {
+        let key = name.to_ascii_lowercase();
+        base_type(&key).is_none()
+            && !self.types.contains_key(&key)
+            && !self.class_keys.contains_key(&key)
+            && !(key.starts_with('p') && key.len() > 1)
+    }
+
+    fn has_opaque_signature(&self, params: &[ast::Param], returns: Option<&TypeRef>) -> bool {
+        params
+            .iter()
+            .filter_map(|param| param.ty.as_ref())
+            .chain(returns)
+            .any(|ty| matches!(ty, TypeRef::Named(name) if self.is_opaque_name(name)))
+    }
+
+    fn signature_type(&mut self, ty: &TypeRef, allow: bool) -> TypeResult {
+        if allow
+            && let TypeRef::Named(name) = ty
+            && self.is_opaque_name(name)
+        {
+            let display = self
+                .opaque
+                .entry(name.to_ascii_lowercase())
+                .or_insert_with(|| name.clone())
+                .clone();
+            self.opaque_pending.push(display.clone());
+            return Ok(Type::Opaque(display));
+        }
+        self.resolve_type(ty)
+    }
+
+    fn settle_opaque(&mut self, translated: bool, line: usize) {
+        let pending = std::mem::take(&mut self.opaque_pending);
+        if !translated {
+            return;
+        }
+        for display in pending {
+            if self.opaque_noted.insert(display.to_ascii_lowercase()) {
+                self.tracker.warn(
+                    Code::DelphiClass,
+                    line,
+                    format!(
+                        "El tipo {display} no se reconoce; se trató como opaco y lo que use de sus miembros queda como TODO"
+                    ),
+                );
+            }
         }
     }
 
@@ -551,17 +629,16 @@ impl Lower<'_> {
                             if keyword == "class" && self.class_keys.contains_key(&key) {
                                 continue;
                             }
-                            self.types.insert(
-                                key,
-                                Err((Code::DelphiClass, format!("{name} es un {keyword}"))),
-                            );
-                            self.tracker.untranslated(
-                                Code::DelphiClass,
-                                *line,
-                                format!("La declaración {keyword} {name} no se traduce"),
-                                1,
-                            );
+                            let (reason, message) = self.structured_notes(keyword, name);
+                            self.types.insert(key, Err((Code::DelphiClass, reason)));
+                            self.tracker
+                                .untranslated(Code::DelphiClass, *line, message, 1);
                             self.note(Code::DelphiClass, text);
+                        }
+                        TypeDef::Alias(ty)
+                            if self.opaque_alias(ty) && self.is_opaque_name(name) =>
+                        {
+                            self.tracker.translated(Rule::DelphiVar, *line);
                         }
                         TypeDef::Alias(ty) => {
                             let resolved = self.resolve_type(ty);
@@ -636,13 +713,16 @@ impl Lower<'_> {
                     line,
                     text,
                 } => {
-                    let resolved = self.resolve_type(ty);
+                    let resolved = self.storage_type(ty, *line);
                     let low = self.low_of(ty);
                     match resolved {
                         Ok(resolved) => {
                             let init = match init {
                                 Some(init) => match self.try_expr(init) {
-                                    Ok(value) => Some(self.adapt(value, &resolved)),
+                                    Ok(value) => {
+                                        let value = self.adapt(value, &resolved);
+                                        self.opaque_init(&resolved, value, *line)
+                                    }
                                     Err(Fail::Engine(error)) => return Err(error),
                                     Err(Fail::Skip(code, reason)) => {
                                         self.tracker.warn(
@@ -715,6 +795,15 @@ impl Lower<'_> {
     ) -> Result<Vec<Option<RoutineId>>, EngineError> {
         let mut out = Vec::new();
         let mut seen: HashMap<String, usize> = HashMap::new();
+        let plain: HashSet<String> = routines
+            .iter()
+            .filter(|routine| {
+                !routine.qualified
+                    && matches!(routine.body, Body::Block(_))
+                    && !self.has_opaque_signature(&routine.params, routine.returns.as_ref())
+            })
+            .map(|routine| routine.name.to_ascii_lowercase())
+            .collect();
         for routine in routines {
             self.budget.tick()?;
             let key = routine.name.to_ascii_lowercase();
@@ -777,11 +866,12 @@ impl Lower<'_> {
                 out.push(None);
                 continue;
             }
+            let allow = !plain.contains(&key);
             let mut params = Vec::new();
             let mut broken = None;
             for param in &routine.params {
                 let ty = match &param.ty {
-                    Some(ty) => self.resolve_type(ty),
+                    Some(ty) => self.signature_type(ty, allow),
                     None => Err((Code::DelphiUnknown, "Parámetro sin tipo".to_string())),
                 };
                 let ty = match ty {
@@ -791,7 +881,7 @@ impl Lower<'_> {
                         break;
                     }
                 };
-                if matches!(param.mode, ParamMode::Var | ParamMode::Out) {
+                if matches!(param.mode, ParamMode::Var | ParamMode::Out) && !self.is_record(&ty) {
                     self.tracker.warn(
                         Code::DelphiVarParam,
                         routine.line,
@@ -810,14 +900,13 @@ impl Lower<'_> {
                         init: None,
                         line: routine.line,
                     });
-                    if matches!(param.mode, ParamMode::Var | ParamMode::Out) {
-                        self.program.by_ref.insert(id);
-                    }
+                    self.mark_param(id, param.mode, &ty);
+                    self.mark_open_array(id, param);
                     params.push((name.clone(), id));
                 }
             }
             let returns = match &routine.returns {
-                Some(ty) => match self.resolve_type(ty) {
+                Some(ty) => match self.signature_type(ty, allow) {
                     Ok(ty) => Some(ty),
                     Err(error) => {
                         broken = Some(error);
@@ -826,6 +915,7 @@ impl Lower<'_> {
                 },
                 None => None,
             };
+            self.settle_opaque(broken.is_none(), routine.line);
             if let Some((code, reason)) = broken {
                 let reason = format!("{}: {reason}", routine.name);
                 self.tracker
@@ -875,7 +965,11 @@ impl Lower<'_> {
             let var = self.program.var(*param);
             names.insert(var.display.to_ascii_lowercase(), Sym::Var(*param));
         }
-        let class = self.program.method(id).map(|method| method.class);
+        let class = self
+            .program
+            .method(id)
+            .map(|method| method.class)
+            .or_else(|| self.static_owner(id));
         if class.is_some() {
             let declared: Vec<VarId> = ir.params.clone();
             let written: Vec<&String> = routine
@@ -913,10 +1007,13 @@ impl Lower<'_> {
                 ),
             );
         }
+        self.reset_handlers();
         let stmts = self.block(body)?;
+        let handlers = self.take_handler_vars();
         self.frame = None;
         let ir = &mut self.program.routines[id.0];
         ir.locals.extend(locals);
+        ir.locals.extend(handlers);
         ir.body = stmts;
         Ok(())
     }
@@ -972,6 +1069,7 @@ impl Lower<'_> {
         let key = name.to_ascii_lowercase();
         !is_reserved(&key)
             && !matches!(key.as_str(), "true" | "false" | "nil" | "result" | "pi")
+            && !rtl::is_constant(&key)
             && self.lookup(name).is_none()
     }
 
@@ -1063,6 +1161,7 @@ impl Lower<'_> {
                         .params
                         .iter()
                         .map(|param| match self.program.var(*param).ty.element() {
+                            Type::Opaque(_) => None,
                             Type::Str => Some(Hint::Text),
                             Type::Bool => Some(Hint::Bool),
                             Type::Float | Type::Decimal(_) => Some(Hint::Float),
@@ -1256,12 +1355,19 @@ impl Lower<'_> {
                 if let Some(out) = self.assign_member(target, None, Some(value), line)? {
                     return Ok(out);
                 }
+                if let Some(out) = self.dynamic_assign(target, None, Some(value), line)? {
+                    return Ok(out);
+                }
                 let place = self.place(target)?;
                 let ty = place.ty(&self.program);
-                let value = self.expr(value)?;
+                let value = self.expr_as(value, &ty)?;
                 let value = self.adapt(value, &ty);
                 self.check_assignable(&ty, &value)?;
                 self.done(Rule::DelphiAssign, line);
+                if self.is_record(&ty) {
+                    let assign = self.record_assign(place.as_expr(), value);
+                    return Ok(assign.into_iter().collect());
+                }
                 Ok(vec![Stmt::Assign {
                     place,
                     value,
@@ -1301,8 +1407,8 @@ impl Lower<'_> {
                         format!("La variable de control {var} debe ser entera"),
                     );
                 }
-                let from = self.expr(from)?;
-                let to = self.expr(to)?;
+                let from = self.ordinal(from)?;
+                let to = self.ordinal(to)?;
                 self.done(Rule::DelphiLoop, line);
                 let body = self.stmt(body)?;
                 Ok(vec![Stmt::For {
@@ -1330,7 +1436,7 @@ impl Lower<'_> {
                 arms,
                 default,
             } => {
-                let subject = self.expr(subject)?;
+                let subject = self.ordinal(subject)?;
                 let mut labels_per_arm = Vec::new();
                 for arm in arms {
                     let mut labels = Vec::new();
@@ -1388,57 +1494,17 @@ impl Lower<'_> {
                 body,
                 except,
                 finally,
-            } => {
-                let mut out = self.block(body)?;
-                if let Some(finally) = finally {
-                    self.tracker.translated(Rule::DelphiRoutine, line);
-                    self.tracker.warn(
-                        Code::DelphiUnknown,
-                        line,
-                        "try..finally se tradujo como ejecución secuencial sin manejo de excepciones".into(),
-                    );
-                    out.extend(self.block(finally)?);
-                }
-                if let Some(except) = except {
-                    let count = 1 + except.iter().map(ast::Stmt::count).sum::<u64>();
-                    self.tracker.untranslated(
-                        Code::DelphiUnknown,
-                        line,
-                        "El bloque except no se traduce; el cuerpo del try sí".into(),
-                        count,
-                    );
-                    let text = except
-                        .iter()
-                        .map(|stmt| stmt.text.as_str())
-                        .collect::<Vec<_>>()
-                        .join("; ");
-                    out.push(Stmt::Todo(Todo {
-                        code: Code::DelphiUnknown.id(),
-                        text: format!("except {text} end"),
-                    }));
-                }
-                Ok(out)
-            }
-            StmtKind::Raise => skip(
-                Code::DelphiUnknown,
-                "raise lanza una excepción; no se traduce en esta versión",
-            ),
+            } => self.try_stmt_exceptions(body, except.as_ref(), finally.as_ref(), line),
+            StmtKind::Raise(value) => self.raise_stmt(value.as_ref(), line),
             StmtKind::Inherited(call) => self.inherited_stmt(call.as_ref(), line),
         }
     }
 
     fn check_assignable(&self, ty: &Type, value: &Expr) -> R<()> {
         let value_ty = self.program.ty(value);
-        let ok = match (ty.element(), &value_ty) {
-            (_, Type::Unknown) => true,
-            (Type::Object(target), Type::Object(actual)) => {
-                self.program.is_subclass(*actual, *target)
-            }
-            (Type::Object(_), _) | (_, Type::Object(_)) => false,
-            (Type::Str, other) => *other == Type::Str,
-            (Type::Bool, other) => *other == Type::Bool,
-            (target, other) if target.is_numeric() => other.is_numeric(),
-            _ => true,
+        let ok = match self.check_dynamic(ty, &value_ty) {
+            Some(ok) => ok,
+            None => self.check_scalar(ty, &value_ty),
         };
         if ok {
             Ok(())
@@ -1447,6 +1513,22 @@ impl Lower<'_> {
                 Code::DelphiUnknown,
                 "Los tipos de la asignación no son compatibles",
             )
+        }
+    }
+
+    fn check_scalar(&self, ty: &Type, value_ty: &Type) -> bool {
+        match (ty.element(), value_ty) {
+            (_, Type::Unknown) => true,
+            (Type::Opaque(_), Type::Opaque(_) | Type::Object(_)) => true,
+            (Type::Opaque(_), _) | (_, Type::Opaque(_)) => false,
+            (Type::Object(target), Type::Object(actual)) => {
+                self.program.is_subclass(*actual, *target)
+            }
+            (Type::Object(_), _) | (_, Type::Object(_)) => false,
+            (Type::Str, other) => *other == Type::Str,
+            (Type::Bool, other) => *other == Type::Bool,
+            (target, other) if target.is_numeric() => other.is_numeric(),
+            _ => true,
         }
     }
 
@@ -1504,41 +1586,23 @@ impl Lower<'_> {
                 let Some(target) = args.first() else {
                     return skip(Code::DelphiUnknown, format!("{name} sin argumentos"));
                 };
-                if let Some(current) = self.member_read(target)? {
-                    if !self.program.ty(&current).is_integral() {
+                if let Some(out) = self.dynamic_step(target, args.get(1), key == "inc", line)? {
+                    return Ok(out);
+                }
+                let op = if key == "inc" { BinOp::Add } else { BinOp::Sub };
+                self.update_target(target, line, |this, current, ty| {
+                    if !ty.is_integral() {
                         return skip(
                             Code::DelphiUnknown,
                             format!("{name} sobre un valor no entero"),
                         );
                     }
                     let amount = match args.get(1) {
-                        Some(amount) => self.expr(amount)?,
+                        Some(amount) => this.ordinal(amount)?,
                         None => Expr::Int(1),
                     };
-                    let op = if key == "inc" { BinOp::Add } else { BinOp::Sub };
-                    let value = Expr::binary(op, current, amount);
-                    if let Some(out) = self.assign_member(target, Some(&value), None, line)? {
-                        return Ok(out);
-                    }
-                }
-                let place = self.place(target)?;
-                if !place.ty(&self.program).is_integral() {
-                    return skip(
-                        Code::DelphiUnknown,
-                        format!("{name} sobre un valor no entero"),
-                    );
-                }
-                let amount = match args.get(1) {
-                    Some(amount) => self.expr(amount)?,
-                    None => Expr::Int(1),
-                };
-                let op = if key == "inc" { BinOp::Add } else { BinOp::Sub };
-                self.done(Rule::DelphiAssign, line);
-                Ok(vec![Stmt::Assign {
-                    value: Expr::binary(op, place.as_expr(), amount),
-                    place,
-                    round: Round::Truncate,
-                }])
+                    Ok(Expr::binary(op, current, amount))
+                })
             }
             "exit" => {
                 let frame = self.frame.as_ref();
@@ -1547,7 +1611,9 @@ impl Lower<'_> {
                     (Some(value), Some(result)) => {
                         let ty = self.program.var(result).ty.clone();
                         let value = self.expr(value)?;
-                        vec![Stmt::Return(Some(self.adapt(value, &ty)))]
+                        let value = self.adapt(value, &ty);
+                        self.check_assignable(&ty, &value)?;
+                        vec![Stmt::Return(Some(self.copy_value(value)))]
                     }
                     (None, Some(result)) => vec![Stmt::Return(Some(Expr::Var(result)))],
                     (Some(_), None) => {
@@ -1575,9 +1641,20 @@ impl Lower<'_> {
                 format!("{name} administra memoria con punteros; no se traduce"),
             ),
             "freeandnil" => self.free_and_nil(args, line),
+            "setlength" if self.lookup(name).is_none() => match self.set_length(args, line) {
+                Err(Fail::Skip(_, message))
+                    if message == "SetLength solo se traduce sobre arreglos dinámicos" =>
+                {
+                    self.rtl_stmt(&key, name, args, line)
+                }
+                other => other,
+            },
+            _ if rtl::is_statement(&key) && self.lookup(name).is_none() => {
+                self.rtl_stmt(&key, name, args, line)
+            }
             _ => match self.lookup(name) {
-                Some(Sym::Member(MemberSym::Method(_))) => {
-                    let (object, class) = self.self_ref()?;
+                Some(Sym::Member(MemberSym::Method(_) | MemberSym::Static(_))) => {
+                    let (object, class) = self.implicit_self()?;
                     self.member_stmt(object, class, name, args, line)
                 }
                 Some(Sym::Member(MemberSym::Broken(code, reason))) => skip(code, reason),
@@ -1618,15 +1695,26 @@ impl Lower<'_> {
         let mut out = Vec::new();
         for (arg, param) in args.iter().zip(params) {
             let ty = self.program.var(param).ty.clone();
-            let value = self.expr(arg)?;
+            let value = self.expr_as(arg, &ty)?;
             let value = self.adapt(value, &ty);
             self.check_assignable(&ty, &value)?;
-            out.push(value);
+            out.push(self.pass_value(param, value));
         }
         Ok(out)
     }
 
     fn log_part(&mut self, arg: &ast::Expr) -> R<Expr> {
+        let part = self.log_value(arg)?;
+        if let Type::Opaque(name) = self.program.ty(&part) {
+            return skip(
+                Code::DelphiClass,
+                format!("No se puede mostrar un valor de {name}, un tipo opaco"),
+            );
+        }
+        Ok(part)
+    }
+
+    fn log_value(&mut self, arg: &ast::Expr) -> R<Expr> {
         match arg {
             ast::Expr::Width(value, _, Some(decimals)) => {
                 let value = self.expr(value)?;
@@ -1755,7 +1843,7 @@ impl Lower<'_> {
                 format!("{name} requiere un solo índice"),
             );
         }
-        let index = self.expr(&args[0])?;
+        let index = self.ordinal(&args[0])?;
         let low = self.lows.get(&id).copied().unwrap_or(0);
         let index = if low == 0 {
             index
@@ -1769,7 +1857,19 @@ impl Lower<'_> {
         self.expr(expr)
     }
 
+    fn ordinal(&mut self, expr: &ast::Expr) -> R<Expr> {
+        let value = self.expr(expr)?;
+        match self.program.ty(&value) {
+            Type::Opaque(name) => skip(
+                Code::DelphiClass,
+                format!("Un valor de {name}, un tipo opaco, no se usa como número"),
+            ),
+            _ => Ok(value),
+        }
+    }
+
     fn adapt(&self, value: Expr, ty: &Type) -> Expr {
+        let value = self.empty_array(value, ty);
         match (ty.element(), value) {
             (Type::Decimal(_), Expr::Real(text)) => Expr::Dec(text),
             (Type::Decimal(_), Expr::Unary(UnOp::Neg, inner))
@@ -1810,17 +1910,22 @@ impl Lower<'_> {
             }
             _ => {}
         }
+        if let Some(value) = rtl::constant(&key)
+            && self.lookup(name).is_none()
+        {
+            return Ok(value);
+        }
         match self.lookup(name) {
             Some(Sym::Member(member)) => {
                 if let Some(frame) = &self.frame
                     && frame.own.as_deref() == Some(key.as_str())
                     && frame.function
-                    && matches!(member, MemberSym::Method(_))
+                    && matches!(member, MemberSym::Method(_) | MemberSym::Static(_))
                     && let Some(result) = frame.result
                 {
                     return Ok(Expr::Var(result));
                 }
-                let (object, class) = self.self_ref()?;
+                let (object, class) = self.implicit_self()?;
                 self.member_expr(object, class, name, &[])
             }
             Some(Sym::Var(id)) => {
@@ -1890,6 +1995,9 @@ impl Lower<'_> {
                         "Asignación a través de un puntero; no se traduce",
                     );
                 }
+                if let Some(found) = self.dynamic_read(inner, args)? {
+                    return Ok(found);
+                }
                 let ast::Expr::Name(name) = inner.as_ref() else {
                     return skip(Code::DelphiUnknown, "Índice sobre una expresión compleja");
                 };
@@ -1897,7 +2005,7 @@ impl Lower<'_> {
                     && self.program.var(id).ty == Type::Str
                     && args.len() == 1
                 {
-                    let index = self.expr(&args[0])?;
+                    let index = self.ordinal(&args[0])?;
                     self.strings = true;
                     return Ok(Expr::Builtin(
                         Builtin::Substr,
@@ -1949,6 +2057,12 @@ impl Lower<'_> {
     fn binary(&mut self, op: DBin, left: &ast::Expr, right: &ast::Expr) -> R<Expr> {
         if op == DBin::In {
             let value = self.expr(left)?;
+            if let Type::Opaque(name) = self.program.ty(&value) {
+                return skip(
+                    Code::DelphiClass,
+                    format!("in sobre un valor de {name}, un tipo opaco, no se traduce"),
+                );
+            }
             let ast::Expr::Set(items) = right else {
                 return skip(
                     Code::DelphiUnknown,
@@ -2026,6 +2140,21 @@ impl Lower<'_> {
                     DBin::Gt => BinOp::Gt,
                     _ => BinOp::Ge,
                 };
+                if let Some(name) = [&lt, &rt].into_iter().find_map(|ty| match ty {
+                    Type::Opaque(name) => Some(name.clone()),
+                    _ => None,
+                }) && (!matches!(op, BinOp::Eq | BinOp::Ne)
+                    || !(matches!(left, Expr::Nil) || matches!(right, Expr::Nil)))
+                {
+                    return skip(
+                        Code::DelphiClass,
+                        format!("Un valor de {name}, un tipo opaco, solo se compara con nil"),
+                    );
+                }
+                self.reject_record_compare(&lt, &rt)?;
+                if let Some(compared) = self.dynamic_compare(op, &left, &right, &lt, &rt)? {
+                    return Ok(compared);
+                }
                 let objects = matches!(lt, Type::Object(_)) && matches!(rt, Type::Object(_));
                 if objects && !matches!(op, BinOp::Eq | BinOp::Ne) {
                     return skip(Code::DelphiClass, "Los objetos solo se comparan con = y <>");
@@ -2051,7 +2180,7 @@ impl Lower<'_> {
     fn call_expr(&mut self, name: &str, args: &[ast::Expr]) -> R<Expr> {
         let key = name.to_ascii_lowercase();
         if let Some(Sym::Member(_)) = self.lookup(name) {
-            let (object, class) = self.self_ref()?;
+            let (object, class) = self.implicit_self()?;
             return self.member_expr(object, class, name, args);
         }
         if let Some(Sym::Routine(id, arity)) = self.lookup(name) {
@@ -2069,13 +2198,26 @@ impl Lower<'_> {
         }
         let mut lowered = Vec::new();
         let format_args = key == "format";
+        let replace_args = key == "stringreplace";
         for (position, arg) in args.iter().enumerate() {
             if format_args && position == 1 {
+                break;
+            }
+            if replace_args && position == 3 {
                 break;
             }
             lowered.push(self.expr(arg)?);
         }
         let types: Vec<Type> = lowered.iter().map(|arg| self.program.ty(arg)).collect();
+        if key != "assigned"
+            && let Some(Type::Opaque(opaque)) =
+                types.iter().find(|ty| matches!(ty, Type::Opaque(_)))
+        {
+            return skip(
+                Code::DelphiClass,
+                format!("{name} no admite un valor de {opaque}, un tipo opaco"),
+            );
+        }
         let want = |count: usize| -> R<()> {
             if lowered.len() == count {
                 Ok(())
@@ -2088,6 +2230,9 @@ impl Lower<'_> {
         };
         let numeric = |index: usize| types.get(index).is_some_and(Type::is_numeric);
         let text = |index: usize| types.get(index) == Some(&Type::Str);
+        if let Some(found) = self.dynamic_call(&key, name, &lowered)? {
+            return Ok(found);
+        }
         let builtin = match key.as_str() {
             "inttostr" | "floattostr" | "currtostr" => {
                 want(1)?;
@@ -2105,7 +2250,9 @@ impl Lower<'_> {
             }
             "assigned" => {
                 want(1)?;
-                if !matches!(types.first(), Some(Type::Object(_))) {
+                if !matches!(types.first(), Some(Type::Object(_) | Type::Opaque(_)))
+                    || types.first().is_some_and(|ty| self.is_record(ty))
+                {
                     return skip(Code::DelphiClass, "Assigned solo se traduce sobre objetos");
                 }
                 let value = lowered.pop().unwrap_or(Expr::Nil);
@@ -2198,9 +2345,12 @@ impl Lower<'_> {
                 if self.program.ty(&value).is_integral() {
                     return Ok(value);
                 }
+                if self.program.ty(&value) == Type::Str {
+                    return Ok(rtl::ord_of_char(value));
+                }
                 return skip(
                     Code::DelphiUnknown,
-                    "Ord solo se traduce sobre enteros y enumeraciones",
+                    "Ord solo se traduce sobre enteros, caracteres y enumeraciones",
                 );
             }
             "succ" | "pred" => {
@@ -2230,7 +2380,17 @@ impl Lower<'_> {
                     format!("{name} solo se traduce sobre arreglos estáticos"),
                 );
             }
+            "stringreplace" => return self.string_replace(&lowered, args.get(3)),
             _ => {
+                if let Some(result) = rtl::function(&self.program, &key, &lowered) {
+                    return match result {
+                        Ok(value) => {
+                            self.strings = true;
+                            Ok(value)
+                        }
+                        Err(reason) => skip(Code::DelphiUnknown, reason),
+                    };
+                }
                 return Err(self.undeclared(
                     Code::DelphiUnknown,
                     format!("La función {name} no está soportada o no está declarada"),
@@ -2253,6 +2413,162 @@ impl Lower<'_> {
             self.strings = true;
         }
         Ok(Expr::Builtin(builtin, lowered))
+    }
+
+    fn string_replace(&mut self, lowered: &[Expr], flags: Option<&ast::Expr>) -> R<Expr> {
+        let [text, from, to] = lowered else {
+            return skip(
+                Code::DelphiUnknown,
+                format!(
+                    "StringReplace con {} argumentos no está soportada",
+                    lowered.len()
+                ),
+            );
+        };
+        let all_text = [text, from, to]
+            .iter()
+            .all(|arg| self.program.ty(arg) == Type::Str);
+        if !all_text {
+            return skip(
+                Code::DelphiUnknown,
+                "StringReplace solo se traduce sobre cadenas",
+            );
+        }
+        let Some(ast::Expr::Set(items)) = flags else {
+            return skip(
+                Code::DelphiUnknown,
+                "StringReplace requiere un conjunto literal de opciones",
+            );
+        };
+        let mut all = false;
+        for item in items {
+            match item {
+                SetItem::Value(ast::Expr::Name(flag))
+                    if flag.eq_ignore_ascii_case("rfReplaceAll") =>
+                {
+                    all = true;
+                }
+                _ => {
+                    return skip(
+                        Code::DelphiUnknown,
+                        "StringReplace con opciones distintas de rfReplaceAll no se traduce",
+                    );
+                }
+            }
+        }
+        self.strings = true;
+        Ok(rtl::replace(text.clone(), from.clone(), to.clone(), all))
+    }
+
+    fn rtl_stmt(&mut self, key: &str, name: &str, args: &[ast::Expr], line: usize) -> R<Vec<Stmt>> {
+        if key == "assert" {
+            let Some(first) = args.first() else {
+                return skip(Code::DelphiUnknown, "Assert sin argumentos");
+            };
+            let condition = self.condition(first)?;
+            let message = match args.get(1) {
+                Some(ast::Expr::Str(text)) => Some(text.as_str()),
+                _ => None,
+            };
+            let (negated, text) = rtl::assertion(condition, message);
+            self.done(Rule::DelphiRoutine, line);
+            return Ok(vec![Stmt::If {
+                cond: negated,
+                then_body: vec![Stmt::Fail(text)],
+                else_body: Vec::new(),
+            }]);
+        }
+        let (wanted, target_at) = match key {
+            "delete" => (3, 0),
+            "insert" => (3, 1),
+            _ => (2, 0),
+        };
+        if args.len() != wanted {
+            return skip(
+                Code::DelphiUnknown,
+                format!("{name} con {} argumentos no está soportada", args.len()),
+            );
+        }
+        let target = &args[target_at];
+        let mut others = Vec::new();
+        for (position, arg) in args.iter().enumerate() {
+            if position != target_at {
+                let value = self.expr(arg)?;
+                others.push(value);
+            }
+        }
+        let build = |current: Expr, others: Vec<Expr>| -> R<Expr> {
+            let mut others = others.into_iter();
+            let mut next = || others.next().unwrap_or(Expr::Int(0));
+            Ok(match key {
+                "delete" => {
+                    let (from, count) = (next(), next());
+                    rtl::delete(current, from, count)
+                }
+                "insert" => {
+                    let (piece, at) = (next(), next());
+                    rtl::insert(piece, current, at)
+                }
+                _ => rtl::set_length(current, next()),
+            })
+        };
+        let check = |ty: Type, current: &Expr, others: &[Expr], program: &Program| -> R<()> {
+            if !rtl::pure(current) {
+                return skip(
+                    Code::DelphiUnknown,
+                    format!("{name} evalúa dos veces su destino; use una variable"),
+                );
+            }
+            if ty != Type::Str {
+                return skip(
+                    Code::DelphiUnknown,
+                    format!("{name} solo se traduce sobre cadenas"),
+                );
+            }
+            let numbers = match key {
+                "insert" => &others[1..],
+                "delete" => others,
+                _ => others,
+            };
+            let text_first = key == "insert" && program.ty(&others[0]) != Type::Str;
+            if text_first || !numbers.iter().all(|arg| program.ty(arg).is_integral()) {
+                return skip(
+                    Code::DelphiUnknown,
+                    format!("{name} requiere una cadena y enteros"),
+                );
+            }
+            Ok(())
+        };
+        let out = self.update_target(target, line, |this, current, ty| {
+            check(ty, &current, &others, &this.program)?;
+            build(current, others.clone())
+        })?;
+        self.strings = true;
+        Ok(out)
+    }
+
+    fn update_target(
+        &mut self,
+        target: &ast::Expr,
+        line: usize,
+        mut build: impl FnMut(&mut Self, Expr, Type) -> R<Expr>,
+    ) -> R<Vec<Stmt>> {
+        if let Some(current) = self.member_read(target)? {
+            let ty = self.program.ty(&current);
+            let value = build(self, current, ty)?;
+            if let Some(out) = self.assign_member(target, Some(&value), None, line)? {
+                return Ok(out);
+            }
+        }
+        let place = self.place(target)?;
+        let ty = place.ty(&self.program);
+        let value = build(self, place.as_expr(), ty)?;
+        self.done(Rule::DelphiAssign, line);
+        Ok(vec![Stmt::Assign {
+            value,
+            place,
+            round: Round::Truncate,
+        }])
     }
 
     fn format(&mut self, lowered: &[Expr], values: Option<&ast::Expr>) -> R<Expr> {
@@ -2321,6 +2637,12 @@ impl Lower<'_> {
             next += 1;
             let value = self.expr(arg)?;
             let ty = self.program.ty(&value);
+            if let Type::Opaque(opaque) = &ty {
+                return skip(
+                    Code::DelphiClass,
+                    format!("Format no admite un valor de {opaque}, un tipo opaco"),
+                );
+            }
             let spec = match kind {
                 's' => Spec::Plain,
                 'd' if ty.is_integral() => Spec::Int,

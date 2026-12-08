@@ -1,6 +1,8 @@
 import { HttpErrorResponse, type HttpEvent, HttpHeaders, type HttpInterceptorFn, type HttpRequest, HttpResponse } from '@angular/common/http';
 import { type Observable, catchError, defer, delay, from, map, of, tap, throwError } from 'rxjs';
 import {
+  DISPLAY_MODES,
+  type DisplayMode,
   type JobEvent,
   type JobStatus,
   type MetricsSummary,
@@ -19,6 +21,7 @@ import { readZip, writeZip } from './zip';
 
 const PROJECT_ROUTE = /^\/api\/projects(?:\/([^/]+))?(\/download|\/remigrate)?\/?$/;
 const SAMPLES_ROUTE = '/api/samples/projects';
+const SAMPLE_ZIP_ROUTE = /^\/api\/samples\/projects\/([^/]+)\/zip$/;
 const SUMMARY_ROUTE = '/api/metrics/summary';
 const QUEUED_MS = 600;
 const RUNNING_MS = 2200;
@@ -31,6 +34,7 @@ interface Stored {
   source: SourceLanguage;
   target: TargetLanguage;
   name: string;
+  display: DisplayMode;
   files: number;
   lines: number;
   sources: { path: string; content: string }[];
@@ -104,7 +108,7 @@ function view(item: Stored, now: number, detail: boolean): ProjectJob {
     createdAt: iso(item.created),
     updatedAt: iso(Math.min(now, item.created + RUNNING_MS)),
     status,
-    request: { sourceLanguage: item.source, targetLanguage: item.target, projectName: item.name, files: item.files, lines: item.lines },
+    request: { sourceLanguage: item.source, targetLanguage: item.target, projectName: item.name, files: item.files, lines: item.lines, display: item.display },
     metrics: done && 'metrics' in item.outcome ? item.outcome.metrics : { files: item.files, linesIn: item.lines },
     cacheHit: false,
   };
@@ -126,7 +130,7 @@ function deriveName(fileName: string): string {
   return clean || 'proyecto';
 }
 
-function save(files: { path: string; content: string }[], source: SourceLanguage, target: TargetLanguage, name: string, created = Date.now(), error?: string): Stored {
+function save(files: { path: string; content: string }[], source: SourceLanguage, target: TargetLanguage, name: string, display: DisplayMode = 'logger', created = Date.now(), error?: string): Stored {
   const outcome = error ? { error } : migrateProject(files, source, target, name);
   const accepted = 'result' in outcome ? outcome.metrics.files : files.length;
   const item: Stored = {
@@ -135,6 +139,7 @@ function save(files: { path: string; content: string }[], source: SourceLanguage
     source,
     target,
     name,
+    display,
     files: accepted,
     lines: files.reduce((sum, file) => sum + file.content.split('\n').length, 0),
     sources: files,
@@ -147,9 +152,9 @@ function save(files: { path: string; content: string }[], source: SourceLanguage
 function seed(): void {
   const [cooperativa, facturacion] = PROJECT_SAMPLES;
   const now = Date.now();
-  save(facturacion.files, 'delphi', 'python', facturacion.id, now - 26 * 3600_000);
-  save(cooperativa.files, 'cobol', 'go', 'nomina-cooperativa', now - 5 * 3600_000, 'timeout');
-  save(cooperativa.files, 'cobol', 'java', cooperativa.id, now - 2 * 3600_000);
+  save(facturacion.files, 'delphi', 'python', facturacion.id, 'stdout', now - 26 * 3600_000);
+  save(cooperativa.files, 'cobol', 'go', 'nomina-cooperativa', 'logger', now - 5 * 3600_000, 'timeout');
+  save(cooperativa.files, 'cobol', 'java', cooperativa.id, 'logger', now - 2 * 3600_000);
 }
 
 export function resetProjectMock(): void {
@@ -169,6 +174,11 @@ export async function createFromForm(form: FormData): Promise<ProjectJob> {
   const name = field(form, 'projectName');
   const sampleId = field(form, 'sampleId');
   const file = form.get('file');
+  const display = field(form, 'display') ?? 'logger';
+  if (!DISPLAY_MODES.some((option) => option.value === display)) {
+    throw new MockError(400, 'invalid_display', 'La salida de DISPLAY no es valida', ['display: debe ser logger | stdout']);
+  }
+  const mode = display as DisplayMode;
   const details: string[] = [];
   if (!SOURCE_LANGUAGES.some((option) => option.value === source)) details.push('sourceLanguage: debe ser cobol | delphi');
   if (!TARGET_LANGUAGES.some((option) => option.value === target)) details.push('targetLanguage: debe ser java | node | python | go | rust');
@@ -185,7 +195,7 @@ export async function createFromForm(form: FormData): Promise<ProjectJob> {
     if (sample.sourceLanguage !== language) {
       throw new MockError(400, 'validation_error', 'La solicitud no es valida', [`sampleId: el ejemplo es de ${sample.sourceLanguage}, no de ${language}`]);
     }
-    return view(save(sample.files, language, destination, name ?? sample.id), Date.now(), false);
+    return view(save(sample.files, language, destination, name ?? sample.id, mode), Date.now(), false);
   }
   const archive = file as File;
   if (archive.size > MAX_ZIP_BYTES) throw new MockError(413, 'zip_too_large', 'El zip supera 5 MiB');
@@ -196,7 +206,7 @@ export async function createFromForm(form: FormData): Promise<ProjectJob> {
     throw new MockError(400, 'zip_invalid', 'El archivo no es un zip valido');
   }
   if (!entries.some((entry) => SOURCE_EXTENSIONS[language].some((ext) => entry.path.toLowerCase().endsWith(ext)))) throw new MockError(400, 'zip_empty', 'El zip no contiene archivos fuente', [`No hay archivos ${language} en el zip`]);
-  return view(save(entries, language, destination, name ?? deriveName(archive.name ?? '')), Date.now(), false);
+  return view(save(entries, language, destination, name ?? deriveName(archive.name ?? ''), mode), Date.now(), false);
 }
 
 export function remigrate(id: string, body: unknown): ProjectJob {
@@ -207,7 +217,7 @@ export function remigrate(id: string, body: unknown): ProjectJob {
     throw new MockError(400, 'validation_error', 'La solicitud no es valida', ['targetLanguage: debe ser java | node | python | go | rust']);
   }
   if (target === item.target) throw new MockError(400, 'validation_error', 'La solicitud no es valida', [`targetLanguage: el proyecto ya esta en ${item.target}; elige otro destino`]);
-  return view(save(item.sources, item.source, target as TargetLanguage, item.name), Date.now(), false);
+  return view(save(item.sources, item.source, target as TargetLanguage, item.name, item.display), Date.now(), false);
 }
 
 function filteredProjects(status: string | null): ProjectJob[] {
@@ -237,6 +247,13 @@ export function downloadProject(id: string): { blob: Blob; fileName: string } {
   return { blob: new Blob([writeZip(entries)], { type: 'application/zip' }), fileName: `${item.name}-${item.target}.zip` };
 }
 
+export function downloadSample(id: string): { blob: Blob; fileName: string } {
+  const sample = PROJECT_SAMPLES.find((option) => option.id === id);
+  if (!sample || sample.origen) throw new MockError(404, 'sample_not_downloadable', 'El ejemplo no existe o no se puede descargar');
+  const readme = `${sample.title}\n\nProyecto de ejemplo de Legacy2Modern (${id}). Súbelo en Migrar proyecto.\n`;
+  return { blob: new Blob([writeZip([{ path: 'README.txt', content: readme }, ...sample.files])], { type: 'application/zip' }), fileName: `${id}.zip` };
+}
+
 export function fail(request: HttpRequest<unknown>, error: unknown): Observable<never> {
   const known = error instanceof MockError ? error : new MockError(500, 'internal', 'Error del simulador');
   return throwError(
@@ -253,6 +270,12 @@ export function fail(request: HttpRequest<unknown>, error: unknown): Observable<
 function respond(request: HttpRequest<unknown>, id: string | undefined, action: string | undefined): Observable<HttpEvent<unknown>> {
   const path = request.url.split('?')[0];
   if (path === SAMPLES_ROUTE) return of(new HttpResponse({ status: 200, url: request.url, body: PROJECT_SAMPLES }));
+  const sampleZip = path.match(SAMPLE_ZIP_ROUTE);
+  if (sampleZip) {
+    const { blob, fileName } = downloadSample(decodeURIComponent(sampleZip[1]));
+    const headers = new HttpHeaders({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${fileName}"`, 'Cache-Control': 'private, max-age=3600' });
+    return of(new HttpResponse({ status: 200, url: request.url, headers, body: blob }));
+  }
   if (request.method === 'POST' && !id) {
     return from(createFromForm(request.body as FormData)).pipe(map((job) => new HttpResponse({ status: 202, url: request.url, body: job })));
   }
@@ -302,7 +325,7 @@ function withProjects(body: MetricsSummary | null): MetricsSummary | null {
 export function missingRoute(error: unknown): boolean {
   if (!(error instanceof HttpErrorResponse) || error.status !== 404) return false;
   const body = error.error as { error?: unknown } | null;
-  return body?.error !== 'not_found';
+  return body?.error !== 'not_found' && body?.error !== 'sample_not_downloadable';
 }
 
 seed();
@@ -313,7 +336,7 @@ export const projectMock: HttpInterceptorFn = (request, next) => {
     return next(request).pipe(map((event) => (!live && event instanceof HttpResponse ? event.clone({ body: withProjects(event.body as MetricsSummary) }) : event)));
   }
   const match = path.match(PROJECT_ROUTE);
-  if (!match && path !== SAMPLES_ROUTE) return next(request);
+  if (!match && path !== SAMPLES_ROUTE && !SAMPLE_ZIP_ROUTE.test(path)) return next(request);
   if (live) return next(request);
   return next(request).pipe(
     tap((event) => {

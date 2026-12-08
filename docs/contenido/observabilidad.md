@@ -71,7 +71,9 @@ El montaje de `/var/lib/docker/containers` sigue: lo necesitan Caddy, MySQL, Val
 | Trazas | SDK OTel de Quarkus y del worker | Tempo | `service.name`, `deployment.environment` | Seguir una migración del `POST` al worker por `traceparent` |
 | Logs | stdout de `l2m-api`, `l2m-worker`, `l2m-mysql`, `l2m-valkey`, `l2m-front` | Loki | `service_name`, `deployment_environment`; metadata `level`, `trace_id`, `job_id` | Errores y auditoría sin entrar a la máquina, y salto a la traza |
 
-El front no habla con Grafana Cloud. Manda sus eventos a `POST /api/telemetry` y el API los convierte en métricas de cardinalidad acotada (listas cerradas, máximo 512 combinaciones). El navegador no necesita token y no salen URLs ni IPs.
+El front no habla con Grafana Cloud. Manda sus eventos a `POST /api/telemetry` y el API los convierte en métricas de cardinalidad acotada (listas cerradas, máximo 512 combinaciones). El navegador no necesita token y no salen URLs ni IPs. Solo envía con la sesión confirmada por `/api/me`: el endpoint está detrás de `forward_auth`, así que en las páginas públicas (inicio, ingreso y privacidad) el front descarta lo medido en vez de recibir un 401. Mientras la sesión no se conoce guarda hasta 500 eventos. Esas páginas las cuenta GoatCounter.
+
+`migrador_survey_responses_total{survey,outcome}` cuenta las ofertas de la [encuesta CES](contrato.md#encuesta-ces) que el API registra, con `outcome` `answered` o `dismissed`: dos series por encuesta. El puntaje, el contexto y los comentarios se quedan en MySQL y no salen a Grafana Cloud; se leen agregados en `GET /api/surveys/ces/summary`.
 
 `service.name` lo fija `OTEL_SERVICE_NAME` en el Compose y, en métricas, el `job_name` del scrape. `deployment.environment` lo pone Alloy desde `L2M_ENVIRONMENT` (`local`, `pruebas`, `gcp`; `oracle` es el valor por omisión de `deploy/vm`), y en métricas también como etiqueta `deployment_environment` en cada serie, porque Grafana Cloud deja casi todos los atributos de recurso en `target_info`.
 
@@ -271,13 +273,35 @@ En `observability/cloud/`, en JSON importable:
 | Archivo | Título | Contenido |
 | --- | --- | --- |
 | `l2m-expo.json` | L2M · Resumen | Vista de una pantalla para la exposición (ver abajo) |
-| `l2m-servicio.json` | L2M · Servicio | RPS, latencia p50, p95 y p99 por ruta, 5xx, rechazos, `up`; trabajos por estado, throughput, duración por fase, cola, latencia de BD; caché; outbox; correos; JVM; logs con advertencias y errores |
+| `l2m-servicio.json` | L2M · Servicio | RPS, latencia p50, p95 y p99 por ruta, 5xx, rechazos, `up`; trabajos por estado, throughput, duración por fase, cola, latencia de BD; caché; outbox; correos; recorrido guiado y correos revelados; calidad del motor (cobertura, warnings, éxito por par de lenguajes, reglas); JVM; logs con advertencias y errores |
 | `l2m-front.json` | L2M · Front | p75 del vital por página, latencia del API vista desde el navegador, funnels de migración y proyectos, visitas, reintentos idempotentes, errores JS |
 | `l2m-logs.json` | L2M · Logs | Líneas por servicio y por nivel, errores y warnings por minuto (stat y serie), proporción de errores, top 10 errores con plantilla (números e identificadores como `#`), panel *Logs* y tabla con enlace de `trace_id` y `job_id` a Tempo |
+| `l2m-trafico.json` | L2M · Tráfico | Accesos de Caddy: peticiones por sitio y ruta, estados, bots frente a navegadores, User-Agent, duración p95 y redes /24 únicas |
 
 Las expresiones se validaron contra un Prometheus con las métricas reales. Usan las variables de fuente `prom` y `logs` y la variable `entorno` (`deployment_environment`), así que no dependen del nombre del stack.
 
 `l2m-logs.json` usa las variables `logs` (Loki), `traces` (Tempo), `entorno`, `service`, `level` y el texto libre `buscar` (insensible a mayúsculas, escapado como regex). Sus consultas LogQL se validaron contra un Loki 3.7.11 desechable con líneas de muestra pasadas por el mismo Alloy.
+
+### L2M · Tráfico
+
+`l2m-trafico.json` (`/d/l2m-trafico`) lee el [registro de accesos de Caddy](#registro-de-accesos-de-caddy) desde Loki, con `{service_name="l2m-caddy"} | tipo="acceso"` y `| json` sobre cada línea (`tipo` es structured metadata, por eso va como filtro y no dentro de las llaves). Sirve para responder lo que las métricas no ven: quién llega a cada sitio, por qué ruta, si es una persona o un bot y qué falla antes de llegar al API. Últimas 24 h, refresco cada minuto.
+
+Variables: `entorno` (`deployment_environment`), `sitio` (regex sobre el host; por defecto `.*`) y `bots`, una constante oculta con la regex de User-Agent que se tratan como bots o herramientas: `bot`, `crawl`, `spider`, `preview`, `curl`, `wget`, `python`, `go-http`, `headless`, `okhttp`, `monitor`, `uptime`, vistas previas de WhatsApp, Telegram y Facebook, y el User-Agent vacío. Es una heurística: un bot que se disfraza de navegador cuenta como navegador. Para ajustarla se edita la variable, no cada panel.
+
+| Fila | Paneles |
+| --- | --- |
+| Resumen | Peticiones, redes /24 únicas, proporción de bots, 4xx, 5xx y duración p95 en el rango |
+| Peticiones | Por sitio en el tiempo, rutas más pedidas (top 10, sin `/health`), por método, reparto por host |
+| Estados | Clases 2xx a 5xx en el tiempo, código exacto en el rango, tabla de rutas con 4xx y 5xx |
+| Bots y navegadores | Serie y reparto, User-Agent más frecuentes y los que son bots |
+| Rendimiento y redes | Duración p95 por sitio, rutas más lentas, redes /24 únicas por día, redes con más peticiones |
+| Líneas | Accesos recientes: método, sitio, ruta, estado, duración y User-Agent |
+
+La IP ya llega enmascarada (/24 en IPv4, /48 en IPv6) y la ruta sin query, así que las redes únicas cuentan redes, no personas. La serie por día usa una ventana móvil de un día evaluada cada hora, y la retención es de 14 días. La duración es la que mide Caddy por petición, con el upstream incluido. Un 401 en `/api/*` sin sesión es esperado; un 404 repetido, casi siempre un escáner.
+
+Las consultas se validaron contra el Loki de Grafana Cloud con los accesos reales de producción desde el 1.3.0. Hosts como una IP pelada en `sitio` son escáneres que piden sin nombre.
+
+**Recorrido guiado y correos revelados.** `l2m-servicio.json` suma una fila con `migrador_journey_events_total{kind="tour"}` (iniciados, completados, saltados, repetidos, finalización y el funnel por acción) y `migrador_users_revealed_total` (stat y serie, con tope de aviso en 20, el límite por hora de un administrador). Los contadores se crean con el primer evento, así que los paneles muestran 0 hasta que alguien haga el recorrido o revele un correo. La fila *Calidad del motor* trae la cobertura p10, p50 y p90 y la media de `migrador_coverage_ratio`, los warnings por código, la tasa de éxito por par origen y destino, y las reglas más aplicadas. El histograma de cobertura no tiene etiquetas de lenguaje, por eso la separación por lenguaje se hace con la tasa de éxito de `migrador_jobs_total`.
 
 ### L2M · Resumen
 
@@ -315,7 +339,7 @@ No hay indicador de alertas disparadas: el estado de las reglas de `L2M` no se e
 
 ### Importar los dashboards
 
-`observability/cloud/importar.sh` importa los cuatro JSON de dashboards, empezando por `l2m-expo.json`, por la API HTTP de Grafana, en la carpeta `L2M` (la crea si falta), con `overwrite: true`. Busca en `/api/datasources` los de tipo prometheus, loki y tempo cuyo nombre empieza por `grafanacloud-` (prefiere `-prom`, `-logs` y `-traces`, ignora `usage` y `alert-state-history`) y los deja seleccionados en las variables de cada dashboard.
+`observability/cloud/importar.sh` importa los cinco JSON de dashboards, empezando por `l2m-expo.json`, por la API HTTP de Grafana, en la carpeta `L2M` (la crea si falta), con `overwrite: true`. Busca en `/api/datasources` los de tipo prometheus, loki y tempo cuyo nombre empieza por `grafanacloud-` (prefiere `-prom`, `-logs` y `-traces`, ignora `usage` y `alert-state-history`) y los deja seleccionados en las variables de cada dashboard.
 
 1. Token: Grafana Cloud, Administration, Users and access, Service accounts, Add service account (`l2m-dashboards`, rol Admin: crear alertas por API lo exige), Add service account token, copiar el `glsa_…`. Se ve una sola vez.
 2. Guardarlo fuera del repo, junto a las credenciales OTLP:

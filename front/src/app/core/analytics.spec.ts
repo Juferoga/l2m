@@ -70,6 +70,9 @@ describe('analytics events', () => {
     expect(isAnalyticsEvent('ayuda/detalle')).toBe(true);
     expect(isAnalyticsEvent('ayuda/usuarios')).toBe(true);
     expect(isAnalyticsEvent('ayuda/inicio')).toBe(false);
+    expect(isAnalyticsEvent('encuesta/ces/answered')).toBe(true);
+    expect(isAnalyticsEvent('encuesta/ces/dismissed')).toBe(true);
+    expect(isAnalyticsEvent('encuesta/ces/6')).toBe(false);
     expect(isAnalyticsEvent('migrar/enviar/cobol-cobol')).toBe(false);
     expect(isAnalyticsEvent('regla/COBOL-MOVE')).toBe(false);
     expect(isAnalyticsEvent('login/ana@ejemplo.test')).toBe(false);
@@ -84,6 +87,7 @@ describe('analytics events', () => {
     const response = (error: unknown) => new HttpErrorResponse({ status: 400, error });
     expect(apiErrorCode(response({ error: 'zip_path', message: 'x' }))).toBe('zip_path');
     expect(apiErrorCode(response({ error: 'algo_nuevo' }))).toBe('otro');
+    expect(apiErrorCode(response({ error: 'survey_not_due' }))).toBe('survey_not_due');
     expect(apiErrorCode(response(null))).toBeNull();
     expect(apiErrorCode(new Error('zip_path'))).toBeNull();
   });

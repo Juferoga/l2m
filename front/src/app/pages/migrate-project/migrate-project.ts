@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
@@ -17,6 +16,8 @@ import { Loading } from '../../core/loading';
 import { MigrationDraft } from '../../core/migration-draft';
 import { PendingZip } from '../../core/pending-zip';
 import {
+  DISPLAY_HELP,
+  DISPLAY_MODES,
   type ProjectJob,
   type ProjectSample,
   SOURCE_LANGUAGES,
@@ -31,24 +32,24 @@ import {
 import { pollJob } from '../../core/polling';
 import { RunState } from '../../core/run-state';
 import { isSubmitShortcut, submitShortcut } from '../../core/shortcut';
+import { Survey } from '../../core/survey';
 import { Telemetry } from '../../core/telemetry';
 import { acceptedExtensions, defaultProjectName, validateProject, validateZip } from '../../core/validation';
 import { DropZone } from '../../shared/drop-zone';
 import { FileBrowser } from '../../shared/file-browser';
 import { formatCount, formatMs } from '../../shared/format';
+import { FieldHelp } from '../../shared/field-help';
 import { MIGRATE_MODES, ModeSwitch } from '../../shared/mode-switch';
 import { injectProjectDownload } from '../../shared/project-download';
 import { openProjectNameDialog } from '../../shared/project-name-dialog';
 import { ProjectStats } from '../../shared/project-stats';
+import { THIRD_PARTY_NOTE, sampleSize } from '../../shared/sample-catalog';
 import type { RunPhase } from '../migrate/migrate';
-
-function counted(value: number, one: string, many: string): string {
-  return `${formatCount(value)} ${value === 1 ? one : many}`;
-}
+import { openSampleDialog } from './sample-dialog';
 
 @Component({
   selector: 'mg-migrate-project',
-  imports: [FormsModule, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatProgressBarModule, MatTooltipModule, DropZone, FileBrowser, ModeSwitch, ProjectStats],
+  imports: [FormsModule, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule, DropZone, FieldHelp, FileBrowser, ModeSwitch, ProjectStats],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './migrate-project.html',
   styleUrls: ['../migrate/migrate.scss', './migrate-project.scss'],
@@ -58,6 +59,7 @@ export class MigrateProject {
   private readonly api = inject(Api);
   private readonly telemetry = inject(Telemetry);
   private readonly analytics = inject(Analytics);
+  private readonly survey = inject(Survey);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
   private readonly loading = inject(Loading);
@@ -67,6 +69,8 @@ export class MigrateProject {
   protected readonly modes = MIGRATE_MODES;
   protected readonly sources = SOURCE_LANGUAGES;
   protected readonly targets = TARGET_LANGUAGES;
+  protected readonly displayModes = DISPLAY_MODES;
+  protected readonly displayHelp = DISPLAY_HELP;
   protected readonly label = languageLabel;
   protected readonly statusLabel = statusLabel;
   protected readonly shortcut = submitShortcut();
@@ -74,6 +78,7 @@ export class MigrateProject {
   readonly source = this.draft.source;
   readonly target = this.draft.target;
   readonly projectName = this.draft.projectName;
+  readonly display = this.draft.display;
   readonly file = this.draft.file;
   readonly sample = this.draft.sample;
   readonly attempted = signal(false);
@@ -82,13 +87,9 @@ export class MigrateProject {
   readonly error = signal<UiError | null>(null);
 
   protected readonly samples = this.api.projectSamples();
-  protected readonly sampleList = computed(() => (this.samples.hasValue() ? this.samples.value() : []).filter((sample) => sample.sourceLanguage === this.source()));
-  protected readonly ownSamples = computed(() => this.sampleList().filter((sample) => !sample.origen));
-  protected readonly repoSamples = computed(() => this.sampleList().filter((sample) => sample.origen));
-  protected readonly thirdPartyNote = 'Código de terceros bajo su licencia original; se descarga al construir la imagen, nunca en tiempo de ejecución.';
+  protected readonly thirdPartyNote = THIRD_PARTY_NOTE;
   protected readonly shortCommit = (commit: string) => commit.slice(0, 7);
-  protected readonly countLabel = (sample: ProjectSample) =>
-    `${counted(sample.archivos ?? sample.files.length, 'archivo', 'archivos')}${sample.lineas === undefined ? '' : ' · ' + counted(sample.lineas, 'línea', 'líneas')}`;
+  protected readonly countLabel = sampleSize;
   protected readonly hint = computed(() => `Máximo 5 MiB · ${acceptedExtensions(this.source())}`);
   protected readonly namePlaceholder = computed(() => {
     const file = this.file();
@@ -173,6 +174,15 @@ export class MigrateProject {
       });
   }
 
+  openSamples(): void {
+    if (!this.samples.hasValue()) return;
+    openSampleDialog(this.dialog, { samples: this.samples.value(), language: this.source(), target: this.target() })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((sample) => {
+        if (sample) this.selectSample(sample);
+      });
+  }
+
   selectSample(sample: ProjectSample): void {
     this.source.set(sample.sourceLanguage);
     this.sample.set(sample);
@@ -206,6 +216,7 @@ export class MigrateProject {
               sourceLanguage: this.source(),
               targetLanguage: this.target(),
               projectName: this.projectName(),
+              display: this.display(),
               ...(sample ? { sampleId: sample.id } : { file: file ?? undefined }),
             },
             newIdempotencyKey(),
@@ -229,6 +240,7 @@ export class MigrateProject {
           finish(project.status);
           this.analytics.event(`proyecto/terminado/${project.status === 'done' ? 'done' : 'failed'}`);
           if (project.cacheHit) this.analytics.event('proyecto/cache');
+          if (project.status === 'done') this.survey.done({ projectId: project.id });
         },
         error: (error: unknown) => {
           this.error.set(describeError(error));

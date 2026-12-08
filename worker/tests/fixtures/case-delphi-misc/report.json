@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Misc.java",
-    "engineVersion": "3.2.0",
+    "engineVersion": "3.3.0",
     "report": {
       "rulesApplied": [
         {
@@ -74,7 +74,7 @@
         {
           "id": "DELPHI-WRITELN",
           "title": "WriteLn / Write / ShowMessage a logger",
-          "count": 10,
+          "count": 11,
           "lines": [
             46,
             48,
@@ -84,6 +84,7 @@
             62,
             63,
             64,
+            70,
             73,
             75
           ]
@@ -99,7 +100,7 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 8,
+          "count": 9,
           "lines": [
             9,
             18,
@@ -107,6 +108,7 @@
             30,
             34,
             60,
+            66,
             72,
             78
           ]
@@ -140,40 +142,28 @@
           "message": "Write sin salto de línea se tradujo como una línea completa de log"
         },
         {
-          "line": 66,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "El bloque except no se traduce; el cuerpo del try sí"
-        },
-        {
-          "line": 72,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "try..finally se tradujo como ejecución secuencial sin manejo de excepciones"
-        },
-        {
           "line": 77,
           "code": "DELPHI-GOTO",
           "severity": "blocking",
           "message": "goto rompe el flujo estructurado; se dejó como TODO"
         }
       ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias (1 bloqueante)"
+      "summary": "51 de 52 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.9423,
+      "coverage": 0.9808,
       "blocking": 1,
       "linesIn": 79,
-      "linesOut": 96,
+      "linesOut": 113,
       "statements": 52,
-      "statementsTranslated": 49,
+      "statementsTranslated": 51,
       "rulesApplied": 9,
-      "warnings": 5
+      "warnings": 3
     }
   },
   "node": {
     "fileName": "misc.mjs",
-    "engineVersion": "3.2.0",
+    "engineVersion": "3.3.0",
     "report": {
       "rulesApplied": [
         {
@@ -246,7 +236,7 @@
         {
           "id": "DELPHI-WRITELN",
           "title": "WriteLn / Write / ShowMessage a logger",
-          "count": 10,
+          "count": 11,
           "lines": [
             46,
             48,
@@ -256,6 +246,7 @@
             62,
             63,
             64,
+            70,
             73,
             75
           ]
@@ -271,7 +262,7 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 8,
+          "count": 9,
           "lines": [
             9,
             18,
@@ -279,6 +270,7 @@
             30,
             34,
             60,
+            66,
             72,
             78
           ]
@@ -312,545 +304,503 @@
           "message": "Write sin salto de línea se tradujo como una línea completa de log"
         },
         {
-          "line": 66,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "El bloque except no se traduce; el cuerpo del try sí"
-        },
-        {
-          "line": 72,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "try..finally se tradujo como ejecución secuencial sin manejo de excepciones"
-        },
-        {
           "line": 77,
           "code": "DELPHI-GOTO",
           "severity": "blocking",
           "message": "goto rompe el flujo estructurado; se dejó como TODO"
         }
       ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias (1 bloqueante)"
+      "summary": "51 de 52 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.9423,
-      "blocking": 1,
-      "linesIn": 79,
-      "linesOut": 88,
-      "statements": 52,
-      "statementsTranslated": 49,
-      "rulesApplied": 9,
-      "warnings": 5
-    }
-  },
-  "python": {
-    "fileName": "misc.py",
-    "engineVersion": "3.2.0",
-    "report": {
-      "rulesApplied": [
-        {
-          "id": "DELPHI-PROGRAM",
-          "title": "program / unit a clase o módulo",
-          "count": 1,
-          "lines": [
-            1
-          ]
-        },
-        {
-          "id": "DELPHI-VAR",
-          "title": "var / const a declaraciones tipadas",
-          "count": 8,
-          "lines": [
-            3,
-            4,
-            5,
-            6,
-            7,
-            11
-          ]
-        },
-        {
-          "id": "DELPHI-ASSIGN",
-          "title": ":= / Inc / Dec a asignación",
-          "count": 16,
-          "lines": [
-            13,
-            14,
-            15,
-            21,
-            23,
-            28,
-            33,
-            39,
-            40,
-            41,
-            42,
-            43,
-            44,
-            45,
-            57,
-            67
-          ]
-        },
-        {
-          "id": "DELPHI-IF",
-          "title": "if / then / else a if/else",
-          "count": 6,
-          "lines": [
-            20,
-            29,
-            31,
-            47,
-            51,
-            53
-          ]
-        },
-        {
-          "id": "DELPHI-LOOP",
-          "title": "for / while / repeat a ciclos",
-          "count": 3,
-          "lines": [
-            49,
-            52,
-            54
-          ]
-        },
-        {
-          "id": "DELPHI-WRITELN",
-          "title": "WriteLn / Write / ShowMessage a logger",
-          "count": 10,
-          "lines": [
-            46,
-            48,
-            55,
-            58,
-            59,
-            62,
-            63,
-            64,
-            73,
-            75
-          ]
-        },
-        {
-          "id": "DELPHI-CASE",
-          "title": "case..of..else a switch",
-          "count": 1,
-          "lines": [
-            61
-          ]
-        },
-        {
-          "id": "DELPHI-ROUTINE",
-          "title": "procedure / function a métodos",
-          "count": 8,
-          "lines": [
-            9,
-            18,
-            26,
-            30,
-            34,
-            60,
-            72,
-            78
-          ]
-        },
-        {
-          "id": "DELPHI-STRING",
-          "title": "Cadenas y conversiones",
-          "count": 7,
-          "lines": [
-            40,
-            41,
-            42,
-            45,
-            57,
-            58,
-            59
-          ]
-        }
-      ],
-      "warnings": [
-        {
-          "line": 9,
-          "code": "DELPHI-VAR-PARAM",
-          "severity": "warning",
-          "message": "Swap: A, B se recibe por valor; los cambios no vuelven al llamador"
-        },
-        {
-          "line": 55,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "Write sin salto de línea se tradujo como una línea completa de log"
-        },
-        {
-          "line": 66,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "El bloque except no se traduce; el cuerpo del try sí"
-        },
-        {
-          "line": 72,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "try..finally se tradujo como ejecución secuencial sin manejo de excepciones"
-        },
-        {
-          "line": 77,
-          "code": "DELPHI-GOTO",
-          "severity": "blocking",
-          "message": "goto rompe el flujo estructurado; se dejó como TODO"
-        }
-      ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias (1 bloqueante)"
-    },
-    "metrics": {
-      "coverage": 0.9423,
-      "blocking": 1,
-      "linesIn": 79,
-      "linesOut": 80,
-      "statements": 52,
-      "statementsTranslated": 49,
-      "rulesApplied": 9,
-      "warnings": 5
-    }
-  },
-  "go": {
-    "fileName": "misc.go",
-    "engineVersion": "3.2.0",
-    "report": {
-      "rulesApplied": [
-        {
-          "id": "DELPHI-PROGRAM",
-          "title": "program / unit a clase o módulo",
-          "count": 1,
-          "lines": [
-            1
-          ]
-        },
-        {
-          "id": "DELPHI-VAR",
-          "title": "var / const a declaraciones tipadas",
-          "count": 8,
-          "lines": [
-            3,
-            4,
-            5,
-            6,
-            7,
-            11
-          ]
-        },
-        {
-          "id": "DELPHI-ASSIGN",
-          "title": ":= / Inc / Dec a asignación",
-          "count": 16,
-          "lines": [
-            13,
-            14,
-            15,
-            21,
-            23,
-            28,
-            33,
-            39,
-            40,
-            41,
-            42,
-            43,
-            44,
-            45,
-            57,
-            67
-          ]
-        },
-        {
-          "id": "DELPHI-IF",
-          "title": "if / then / else a if/else",
-          "count": 6,
-          "lines": [
-            20,
-            29,
-            31,
-            47,
-            51,
-            53
-          ]
-        },
-        {
-          "id": "DELPHI-LOOP",
-          "title": "for / while / repeat a ciclos",
-          "count": 3,
-          "lines": [
-            49,
-            52,
-            54
-          ]
-        },
-        {
-          "id": "DELPHI-WRITELN",
-          "title": "WriteLn / Write / ShowMessage a logger",
-          "count": 10,
-          "lines": [
-            46,
-            48,
-            55,
-            58,
-            59,
-            62,
-            63,
-            64,
-            73,
-            75
-          ]
-        },
-        {
-          "id": "DELPHI-CASE",
-          "title": "case..of..else a switch",
-          "count": 1,
-          "lines": [
-            61
-          ]
-        },
-        {
-          "id": "DELPHI-ROUTINE",
-          "title": "procedure / function a métodos",
-          "count": 8,
-          "lines": [
-            9,
-            18,
-            26,
-            30,
-            34,
-            60,
-            72,
-            78
-          ]
-        },
-        {
-          "id": "DELPHI-STRING",
-          "title": "Cadenas y conversiones",
-          "count": 7,
-          "lines": [
-            40,
-            41,
-            42,
-            45,
-            57,
-            58,
-            59
-          ]
-        }
-      ],
-      "warnings": [
-        {
-          "line": 9,
-          "code": "DELPHI-VAR-PARAM",
-          "severity": "warning",
-          "message": "Swap: A, B se recibe por valor; los cambios no vuelven al llamador"
-        },
-        {
-          "line": 55,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "Write sin salto de línea se tradujo como una línea completa de log"
-        },
-        {
-          "line": 66,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "El bloque except no se traduce; el cuerpo del try sí"
-        },
-        {
-          "line": 72,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "try..finally se tradujo como ejecución secuencial sin manejo de excepciones"
-        },
-        {
-          "line": 77,
-          "code": "DELPHI-GOTO",
-          "severity": "blocking",
-          "message": "goto rompe el flujo estructurado; se dejó como TODO"
-        }
-      ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias (1 bloqueante)"
-    },
-    "metrics": {
-      "coverage": 0.9423,
-      "blocking": 1,
-      "linesIn": 79,
-      "linesOut": 95,
-      "statements": 52,
-      "statementsTranslated": 49,
-      "rulesApplied": 9,
-      "warnings": 5
-    }
-  },
-  "rust": {
-    "fileName": "main.rs",
-    "engineVersion": "3.2.0",
-    "report": {
-      "rulesApplied": [
-        {
-          "id": "DELPHI-PROGRAM",
-          "title": "program / unit a clase o módulo",
-          "count": 1,
-          "lines": [
-            1
-          ]
-        },
-        {
-          "id": "DELPHI-VAR",
-          "title": "var / const a declaraciones tipadas",
-          "count": 8,
-          "lines": [
-            3,
-            4,
-            5,
-            6,
-            7,
-            11
-          ]
-        },
-        {
-          "id": "DELPHI-ASSIGN",
-          "title": ":= / Inc / Dec a asignación",
-          "count": 16,
-          "lines": [
-            13,
-            14,
-            15,
-            21,
-            23,
-            28,
-            33,
-            39,
-            40,
-            41,
-            42,
-            43,
-            44,
-            45,
-            57,
-            67
-          ]
-        },
-        {
-          "id": "DELPHI-IF",
-          "title": "if / then / else a if/else",
-          "count": 6,
-          "lines": [
-            20,
-            29,
-            31,
-            47,
-            51,
-            53
-          ]
-        },
-        {
-          "id": "DELPHI-LOOP",
-          "title": "for / while / repeat a ciclos",
-          "count": 3,
-          "lines": [
-            49,
-            52,
-            54
-          ]
-        },
-        {
-          "id": "DELPHI-WRITELN",
-          "title": "WriteLn / Write / ShowMessage a logger",
-          "count": 10,
-          "lines": [
-            46,
-            48,
-            55,
-            58,
-            59,
-            62,
-            63,
-            64,
-            73,
-            75
-          ]
-        },
-        {
-          "id": "DELPHI-CASE",
-          "title": "case..of..else a switch",
-          "count": 1,
-          "lines": [
-            61
-          ]
-        },
-        {
-          "id": "DELPHI-ROUTINE",
-          "title": "procedure / function a métodos",
-          "count": 8,
-          "lines": [
-            9,
-            18,
-            26,
-            30,
-            34,
-            60,
-            72,
-            78
-          ]
-        },
-        {
-          "id": "DELPHI-STRING",
-          "title": "Cadenas y conversiones",
-          "count": 7,
-          "lines": [
-            40,
-            41,
-            42,
-            45,
-            57,
-            58,
-            59
-          ]
-        }
-      ],
-      "warnings": [
-        {
-          "line": 55,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "Write sin salto de línea se tradujo como una línea completa de log"
-        },
-        {
-          "line": 66,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "El bloque except no se traduce; el cuerpo del try sí"
-        },
-        {
-          "line": 72,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "try..finally se tradujo como ejecución secuencial sin manejo de excepciones"
-        },
-        {
-          "line": 77,
-          "code": "DELPHI-GOTO",
-          "severity": "blocking",
-          "message": "goto rompe el flujo estructurado; se dejó como TODO"
-        }
-      ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 4 advertencias (1 bloqueante)"
-    },
-    "metrics": {
-      "coverage": 0.9423,
+      "coverage": 0.9808,
       "blocking": 1,
       "linesIn": 79,
       "linesOut": 112,
       "statements": 52,
-      "statementsTranslated": 49,
+      "statementsTranslated": 51,
       "rulesApplied": 9,
-      "warnings": 4
+      "warnings": 3
+    }
+  },
+  "python": {
+    "fileName": "misc.py",
+    "engineVersion": "3.3.0",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 8,
+          "lines": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            11
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 16,
+          "lines": [
+            13,
+            14,
+            15,
+            21,
+            23,
+            28,
+            33,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            57,
+            67
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 6,
+          "lines": [
+            20,
+            29,
+            31,
+            47,
+            51,
+            53
+          ]
+        },
+        {
+          "id": "DELPHI-LOOP",
+          "title": "for / while / repeat a ciclos",
+          "count": 3,
+          "lines": [
+            49,
+            52,
+            54
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 11,
+          "lines": [
+            46,
+            48,
+            55,
+            58,
+            59,
+            62,
+            63,
+            64,
+            70,
+            73,
+            75
+          ]
+        },
+        {
+          "id": "DELPHI-CASE",
+          "title": "case..of..else a switch",
+          "count": 1,
+          "lines": [
+            61
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 9,
+          "lines": [
+            9,
+            18,
+            26,
+            30,
+            34,
+            60,
+            66,
+            72,
+            78
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 7,
+          "lines": [
+            40,
+            41,
+            42,
+            45,
+            57,
+            58,
+            59
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 9,
+          "code": "DELPHI-VAR-PARAM",
+          "severity": "warning",
+          "message": "Swap: A, B se recibe por valor; los cambios no vuelven al llamador"
+        },
+        {
+          "line": 55,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "Write sin salto de línea se tradujo como una línea completa de log"
+        },
+        {
+          "line": 77,
+          "code": "DELPHI-GOTO",
+          "severity": "blocking",
+          "message": "goto rompe el flujo estructurado; se dejó como TODO"
+        }
+      ],
+      "summary": "51 de 52 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
+    },
+    "metrics": {
+      "coverage": 0.9808,
+      "blocking": 1,
+      "linesIn": 79,
+      "linesOut": 105,
+      "statements": 52,
+      "statementsTranslated": 51,
+      "rulesApplied": 9,
+      "warnings": 3
+    }
+  },
+  "go": {
+    "fileName": "misc.go",
+    "engineVersion": "3.3.0",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 8,
+          "lines": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            11
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 16,
+          "lines": [
+            13,
+            14,
+            15,
+            21,
+            23,
+            28,
+            33,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            57,
+            67
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 6,
+          "lines": [
+            20,
+            29,
+            31,
+            47,
+            51,
+            53
+          ]
+        },
+        {
+          "id": "DELPHI-LOOP",
+          "title": "for / while / repeat a ciclos",
+          "count": 3,
+          "lines": [
+            49,
+            52,
+            54
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 11,
+          "lines": [
+            46,
+            48,
+            55,
+            58,
+            59,
+            62,
+            63,
+            64,
+            70,
+            73,
+            75
+          ]
+        },
+        {
+          "id": "DELPHI-CASE",
+          "title": "case..of..else a switch",
+          "count": 1,
+          "lines": [
+            61
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 9,
+          "lines": [
+            9,
+            18,
+            26,
+            30,
+            34,
+            60,
+            66,
+            72,
+            78
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 7,
+          "lines": [
+            40,
+            41,
+            42,
+            45,
+            57,
+            58,
+            59
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 9,
+          "code": "DELPHI-VAR-PARAM",
+          "severity": "warning",
+          "message": "Swap: A, B se recibe por valor; los cambios no vuelven al llamador"
+        },
+        {
+          "line": 55,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "Write sin salto de línea se tradujo como una línea completa de log"
+        },
+        {
+          "line": 77,
+          "code": "DELPHI-GOTO",
+          "severity": "blocking",
+          "message": "goto rompe el flujo estructurado; se dejó como TODO"
+        }
+      ],
+      "summary": "51 de 52 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
+    },
+    "metrics": {
+      "coverage": 0.9808,
+      "blocking": 1,
+      "linesIn": 79,
+      "linesOut": 136,
+      "statements": 52,
+      "statementsTranslated": 51,
+      "rulesApplied": 9,
+      "warnings": 3
+    }
+  },
+  "rust": {
+    "fileName": "main.rs",
+    "engineVersion": "3.3.0",
+    "report": {
+      "rulesApplied": [
+        {
+          "id": "DELPHI-PROGRAM",
+          "title": "program / unit a clase o módulo",
+          "count": 1,
+          "lines": [
+            1
+          ]
+        },
+        {
+          "id": "DELPHI-VAR",
+          "title": "var / const a declaraciones tipadas",
+          "count": 8,
+          "lines": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            11
+          ]
+        },
+        {
+          "id": "DELPHI-ASSIGN",
+          "title": ":= / Inc / Dec a asignación",
+          "count": 16,
+          "lines": [
+            13,
+            14,
+            15,
+            21,
+            23,
+            28,
+            33,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            57,
+            67
+          ]
+        },
+        {
+          "id": "DELPHI-IF",
+          "title": "if / then / else a if/else",
+          "count": 6,
+          "lines": [
+            20,
+            29,
+            31,
+            47,
+            51,
+            53
+          ]
+        },
+        {
+          "id": "DELPHI-LOOP",
+          "title": "for / while / repeat a ciclos",
+          "count": 3,
+          "lines": [
+            49,
+            52,
+            54
+          ]
+        },
+        {
+          "id": "DELPHI-WRITELN",
+          "title": "WriteLn / Write / ShowMessage a logger",
+          "count": 11,
+          "lines": [
+            46,
+            48,
+            55,
+            58,
+            59,
+            62,
+            63,
+            64,
+            70,
+            73,
+            75
+          ]
+        },
+        {
+          "id": "DELPHI-CASE",
+          "title": "case..of..else a switch",
+          "count": 1,
+          "lines": [
+            61
+          ]
+        },
+        {
+          "id": "DELPHI-ROUTINE",
+          "title": "procedure / function a métodos",
+          "count": 9,
+          "lines": [
+            9,
+            18,
+            26,
+            30,
+            34,
+            60,
+            66,
+            72,
+            78
+          ]
+        },
+        {
+          "id": "DELPHI-STRING",
+          "title": "Cadenas y conversiones",
+          "count": 7,
+          "lines": [
+            40,
+            41,
+            42,
+            45,
+            57,
+            58,
+            59
+          ]
+        }
+      ],
+      "warnings": [
+        {
+          "line": 55,
+          "code": "DELPHI-UNKNOWN",
+          "severity": "warning",
+          "message": "Write sin salto de línea se tradujo como una línea completa de log"
+        },
+        {
+          "line": 77,
+          "code": "DELPHI-GOTO",
+          "severity": "blocking",
+          "message": "goto rompe el flujo estructurado; se dejó como TODO"
+        }
+      ],
+      "summary": "51 de 52 sentencias traducidas, 9 reglas, 2 advertencias (1 bloqueante)"
+    },
+    "metrics": {
+      "coverage": 0.9808,
+      "blocking": 1,
+      "linesIn": 79,
+      "linesOut": 178,
+      "statements": 52,
+      "statementsTranslated": 51,
+      "rulesApplied": 9,
+      "warnings": 2
     }
   }
 }

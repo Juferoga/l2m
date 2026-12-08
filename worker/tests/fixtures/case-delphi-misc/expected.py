@@ -10,6 +10,17 @@ k = 0
 x = 0.0
 ok = False
 c = ""
+e = None
+
+
+class DelphiException(Exception):
+    def __init__(self):
+        super().__init__()
+        self.message = ""
+
+    def create(self, msg: str) -> "DelphiException":
+        self.message = msg
+        return self
 
 
 def swap(a: int, b: int):
@@ -40,13 +51,13 @@ def sign(v: int) -> int:
 
 
 def main():
-    global s, t, n, k, x, ok, c
+    global s, t, n, k, x, ok, c, e
     s = "Hola"
     t = f"{s.upper()} {s[1:4]}"
     n = len(t)
     k = t.find("LA") + 1
     x = n / 4
-    ok = n % 2 == 0 and k != 0
+    ok = _rtl_mod(n, 2) == 0 and k != 0
     c = s[0:1]
     logger.info("%s %s %.3f %s", s, n, x, str(ok).upper())
     if c >= "A" and c <= "Z" or c == "h":
@@ -57,7 +68,7 @@ def main():
         if n == 2:
             break
         logger.info("%s", n)
-    k = int("42") // 5
+    k = _rtl_div(int("42"), 5)
     logger.info("%s %s", fact(5), format(math.sqrt(16.0), ".15g"))
     logger.info("%d de %s: %.2f", k, s, x)
     swap(n, k)
@@ -68,11 +79,25 @@ def main():
             logger.info("cero")
         case 1:
             logger.info("pos")
-    k = k // n
-    # TODO(legacy2modern): DELPHI-UNKNOWN except on E : Exception do WriteLn('Error') end
-    logger.info("cuerpo")
-    logger.info("fin")
+    try:
+        k = _rtl_div(k, n)
+    except DelphiException as caught:
+        e = caught
+        logger.info("Error")
+    try:
+        logger.info("cuerpo")
+    finally:
+        logger.info("fin")
     # TODO(legacy2modern): DELPHI-GOTO goto Fin
+
+
+def _rtl_div(left, right):
+    quotient = abs(left) // abs(right)
+    return quotient if (left < 0) == (right < 0) else -quotient
+
+
+def _rtl_mod(left, right):
+    return left - right * _rtl_div(left, right)
 
 
 if __name__ == "__main__":

@@ -142,7 +142,7 @@ class ProjectServiceTest {
         when(cache.peek(CacheKeys.ENGINE_VERSION)).thenReturn(Optional.of("3.0.0\n"));
         byte[] archive = archive();
         String filesJson = ProjectFilesJson.write(ProjectArchiveReader.read(archive, "cobol").files());
-        String key = CacheKeys.projectResult("3.0.0", "cobol", "go", "demo", filesJson);
+        String key = CacheKeys.projectResult("3.0.0", "cobol", "go", "demo", filesJson, "logger");
         when(cache.get("project_result", key)).thenReturn(Optional.of("{\"result\":{\"engineVersion\":\"3.0.0\","
                 + "\"files\":[{\"path\":\"go.mod\",\"content\":\"module demo\"}],\"entrypoint\":\"main.go\","
                 + "\"report\":{\"ignored\":[\"README.txt\"]}},\"metrics\":{\"totalMs\":40,\"files\":2,\"linesIn\":3}}"));
@@ -219,6 +219,41 @@ class ProjectServiceTest {
         InvalidRequestException error = assertThrows(InvalidRequestException.class, () -> projects.create(
                 new ProjectUpload("cobol", "java", null, "a.zip", archive(), null, "quizas"), OWNER));
         assertEquals(List.of("retain: debe ser true | false"), error.details());
+    }
+
+    @Test
+    void displayDefaultsToLoggerAcceptsStdoutAndRejectsOtherValues() {
+        when(cache.peek(CacheKeys.ENGINE_VERSION)).thenReturn(Optional.of("3.0.0"));
+        byte[] archive = archive();
+        String filesJson = ProjectFilesJson.write(ProjectArchiveReader.read(archive, "cobol").files());
+        when(cache.get(eq("project_result"), anyString())).thenReturn(Optional.empty());
+
+        ProjectJob logger = projects.create(new ProjectUpload("cobol", "go", "demo", "a.zip", archive), OWNER);
+        ProjectJob stdout = projects.create(new ProjectUpload("cobol", "go", "demo", "a.zip", archive, null, null,
+                " stdout "), OWNER);
+
+        assertEquals("logger", logger.request().display());
+        assertEquals("stdout", stdout.request().display());
+        verify(cache).get("project_result", CacheKeys.projectResult("3.0.0", "cobol", "go", "demo", filesJson,
+                "logger"));
+        verify(cache).get("project_result", CacheKeys.projectResult("3.0.0", "cobol", "go", "demo", filesJson,
+                "stdout"));
+        InvalidRequestException error = assertThrows(InvalidRequestException.class, () -> projects.create(
+                new ProjectUpload("cobol", "go", "demo", "a.zip", archive, null, null, "stderr"), OWNER));
+        assertEquals("invalid_display", error.code());
+        assertEquals(List.of("display: debe ser logger | stdout"), error.details());
+    }
+
+    @Test
+    void remigrateKeepsTheOriginalDisplay() {
+        when(cache.peek(CacheKeys.ENGINE_VERSION)).thenReturn(Optional.empty());
+        String original = "P20261205-1a2b3c4d5e6f7a8b";
+        when(repository.findSource(original, OWNER)).thenReturn(Optional.of(
+                new ProjectSource(original, "cobol", "java", "demo", "a".repeat(64), "[]", true, "stdout")));
+
+        ProjectJob job = projects.remigrate(original, "python", OWNER, false, null).job();
+
+        assertEquals("stdout", job.request().display());
     }
 
     @Test
@@ -424,7 +459,7 @@ class ProjectServiceTest {
         String original = "P20261205-1a2b3c4d5e6f7a8b";
         String filesJson = ProjectFilesJson.write(ProjectArchiveReader.read(archive(), "cobol").files());
         when(repository.findSource(original, OWNER)).thenReturn(Optional.of(
-                new ProjectSource(original, "cobol", "java", "cooperativa-cobol", "a".repeat(64), filesJson, false)));
+                new ProjectSource(original, "cobol", "java", "cooperativa-cobol", "a".repeat(64), filesJson, false, "logger")));
 
         Submission<ProjectJob> submission = projects.remigrate(original, " node ", OWNER, false, null);
         ProjectJob job = submission.job();
@@ -452,7 +487,7 @@ class ProjectServiceTest {
         String original = "P20261205-1a2b3c4d5e6f7a8b";
         String filesJson = "[{\"path\":\"A.cbl\",\"content\":\"       PROGRAM-ID. A.\\n\"}]";
         when(repository.findSourceAnyOwner(original)).thenReturn(Optional.of(
-                new ProjectSource(original, "cobol", "java", "cooperativa-cobol", "b".repeat(64), filesJson, true)));
+                new ProjectSource(original, "cobol", "java", "cooperativa-cobol", "b".repeat(64), filesJson, true, "logger")));
 
         ProjectJob job = projects.remigrate(original, "python", "admin@ejemplo.test", true, null).job();
 
@@ -466,7 +501,7 @@ class ProjectServiceTest {
     void remigrateRejectsTheSameOrAnInvalidTargetAndUnknownProjects() {
         String original = "P20261205-1a2b3c4d5e6f7a8b";
         when(repository.findSource(original, OWNER)).thenReturn(Optional.of(
-                new ProjectSource(original, "cobol", "java", "cooperativa", "a".repeat(64), "[]", true)));
+                new ProjectSource(original, "cobol", "java", "cooperativa", "a".repeat(64), "[]", true, "logger")));
         InvalidRequestException same = assertThrows(InvalidRequestException.class,
                 () -> projects.remigrate(original, "java", OWNER, false, null));
         assertTrue(same.details().get(0).contains("ya esta en java"), same.details().toString());

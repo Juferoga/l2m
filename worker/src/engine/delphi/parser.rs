@@ -1,7 +1,7 @@
 use super::ast::{
-    BinOp, Body, CaseArm, CaseLabel, ClassDef, Decl, Expr, FieldDecl, Member, MethodDecl, Mode,
-    Param, ParamMode, Program, PropDecl, Routine, RoutineKind, SetItem, Stmt, StmtKind, TypeDef,
-    TypeRef, UnOp, Vis,
+    BinOp, Body, CaseArm, CaseLabel, ClassDef, Decl, Except, Expr, FieldDecl, Handler, Member,
+    MethodDecl, Mode, Param, ParamMode, Program, PropDecl, Routine, RoutineKind, SetItem, Stmt,
+    StmtKind, TypeDef, TypeRef, UnOp, Vis,
 };
 use super::generics;
 use super::lexer::{Kind, Token};
@@ -412,6 +412,24 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn at_section_end(&self) -> bool {
+        self.at_visibility()
+            && !self
+                .peek_at(1)
+                .is_some_and(|token| token.is_sym("=") || token.is_sym(":") || token.is_sym("<"))
+    }
+
+    fn at_visibility(&self) -> bool {
+        self.at("private")
+            || self.at("protected")
+            || self.at("public")
+            || self.at("published")
+            || (self.at("strict")
+                && self
+                    .peek_at(1)
+                    .is_some_and(|token| token.is("private") || token.is("protected")))
+    }
+
     fn at_ident(&self) -> bool {
         self.peek()
             .is_some_and(|token| token.kind == Kind::Ident && !is_reserved(&token.key))
@@ -772,6 +790,7 @@ impl<'a> Parser<'a> {
         while (self.at_ident() || self.at_sym("["))
             && !self.at_generic_routine()
             && !self.at_operator()
+            && !self.at_section_end()
         {
             if self.skip_attributes()? {
                 continue;
@@ -836,6 +855,7 @@ impl<'a> Parser<'a> {
         while (self.at_ident() || self.at_sym("["))
             && !self.at_generic_routine()
             && !self.at_operator()
+            && !self.at_section_end()
         {
             if self.skip_attributes()? {
                 continue;
@@ -900,6 +920,7 @@ impl<'a> Parser<'a> {
                 match keyword.as_str() {
                     "class" => self.class_or_structured(params, line)?,
                     "interface" if !generic => self.interface_or_structured()?,
+                    "record" if !generic => self.record_or_structured()?,
                     _ => {
                         self.generics_note(generic, line);
                         self.structured()?;
@@ -996,6 +1017,42 @@ impl<'a> Parser<'a> {
         Ok(TypeDef::Structured("interface".into()))
     }
 
+    fn record_or_structured(&mut self) -> Res<TypeDef> {
+        let saved = (self.pos, self.notes.len(), self.noted.len(), self.depth);
+        let mut variant = false;
+        match self.record_def() {
+            Ok(Some(def)) => return Ok(TypeDef::Class(def)),
+            Ok(None) => variant = true,
+            Err(error @ (EngineError::Timeout | EngineError::TooDeep { .. })) => {
+                return Err(error);
+            }
+            Err(_) => {}
+        }
+        self.pos = saved.0;
+        self.notes.truncate(saved.1);
+        self.noted.truncate(saved.2);
+        self.depth = saved.3;
+        self.structured()?;
+        Ok(TypeDef::Structured(
+            if variant { "record variant" } else { "record" }.into(),
+        ))
+    }
+
+    fn record_def(&mut self) -> Res<Option<ClassDef>> {
+        self.expect("record")?;
+        let Some(members) = self.member_list(true)? else {
+            return Ok(None);
+        };
+        Ok(Some(ClassDef {
+            base: None,
+            interfaces: Vec::new(),
+            members,
+            interface: false,
+            record: true,
+            params: Vec::new(),
+        }))
+    }
+
     fn interface_def(&mut self) -> Res<ClassDef> {
         self.expect("interface")?;
         let mut base = None;
@@ -1036,6 +1093,7 @@ impl<'a> Parser<'a> {
             interfaces: Vec::new(),
             members,
             interface: true,
+            record: false,
             params: Vec::new(),
         })
     }
@@ -1131,21 +1189,41 @@ impl<'a> Parser<'a> {
             }
             self.expect_sym(")")?;
         }
-        let mut members = Vec::new();
+        let members = Vec::new();
         if self.at_sym(";") {
             return Ok(ClassDef {
                 base,
                 interfaces,
                 members,
                 interface: false,
+                record: false,
                 params: Vec::new(),
             });
         }
+        let Some(members) = self.member_list(false)? else {
+            return Err(self.expected("'end'"));
+        };
+        Ok(ClassDef {
+            base,
+            interfaces,
+            members,
+            interface: false,
+            record: false,
+            params: Vec::new(),
+        })
+    }
+
+    fn member_list(&mut self, record: bool) -> Res<Option<Vec<Member>>> {
+        let mut members = Vec::new();
         let mut vis = Vis::Public;
+        let mut class_var = false;
         loop {
             self.budget.tick()?;
             if self.eat("end") {
                 break;
+            }
+            if record && self.at("case") {
+                return Ok(None);
             }
             if self.peek().is_none() {
                 return Err(self.expected("'end'"));
@@ -1161,11 +1239,7 @@ impl<'a> Parser<'a> {
             {
                 self.pos += 1;
             }
-            if self.at("private")
-                || self.at("protected")
-                || self.at("public")
-                || self.at("published")
-            {
+            if self.at_visibility() {
                 vis = if self.at("private") {
                     Vis::Private
                 } else if self.at("protected") {
@@ -1174,6 +1248,7 @@ impl<'a> Parser<'a> {
                     Vis::Public
                 };
                 self.pos += 1;
+                class_var = false;
                 continue;
             }
             if self.at("procedure")
@@ -1181,6 +1256,7 @@ impl<'a> Parser<'a> {
                 || self.at("constructor")
                 || self.at("destructor")
             {
+                class_var = false;
                 members.push(Member::Method(self.method_decl(vis, false)?));
             } else if self.at("class")
                 && self.peek_at(1).is_some_and(|token| {
@@ -1190,25 +1266,46 @@ impl<'a> Parser<'a> {
                         || token.is("destructor")
                 })
             {
+                class_var = false;
                 self.pos += 1;
                 members.push(Member::Method(self.method_decl(vis, true)?));
+            } else if self.at("class") && self.peek_at(1).is_some_and(|token| token.is("var")) {
+                self.pos += 2;
+                class_var = true;
+            } else if self.at("class") && self.peek_at(1).is_some_and(|token| token.is("property"))
+            {
+                class_var = false;
+                self.pos += 1;
+                members.push(Member::ClassProperty(self.prop_decl()?));
             } else if self.at("property") {
+                class_var = false;
                 members.push(Member::Property(self.prop_decl()?));
+            } else if self.at("const") || self.at("type") {
+                class_var = false;
+                let keyword = self.peek().map(|token| token.key.clone());
+                self.pos += 1;
+                let mut decls = Vec::new();
+                if keyword.as_deref() == Some("const") {
+                    self.const_section(&mut decls)?;
+                } else {
+                    self.type_section(&mut decls)?;
+                }
+                members.push(Member::Nested(decls));
             } else if self.at_ident() && !self.at("class") && !self.at("var") {
-                members.push(Member::Field(self.field_decl(vis)?));
+                let field = self.field_decl(vis)?;
+                members.push(if class_var {
+                    Member::ClassVar(field)
+                } else {
+                    Member::Field(field)
+                });
             } else if self.at("var") {
+                class_var = false;
                 self.pos += 1;
             } else {
                 return Err(self.expected("un miembro de la clase"));
             }
         }
-        Ok(ClassDef {
-            base,
-            interfaces,
-            members,
-            interface: false,
-            params: Vec::new(),
-        })
+        Ok(Some(members))
     }
 
     fn field_decl(&mut self, vis: Vis) -> Res<FieldDecl> {
@@ -1221,7 +1318,9 @@ impl<'a> Parser<'a> {
         self.expect_sym(":")?;
         let ty = self.type_ref()?;
         self.skip_hints();
-        self.expect_sym(";")?;
+        if !self.at("end") {
+            self.expect_sym(";")?;
+        }
         Ok(FieldDecl {
             names,
             ty,
@@ -1242,7 +1341,11 @@ impl<'a> Parser<'a> {
         };
         self.pos += 1;
         let name = self.ident()?;
-        if self.at_sym("<") || self.at_sym(".") {
+        let generic = self.at_sym("<");
+        if generic {
+            self.generic_params()?;
+        }
+        if self.at_sym(".") {
             return Err(self.expected("';'"));
         }
         let params = if self.at_sym("(") {
@@ -1267,6 +1370,7 @@ impl<'a> Parser<'a> {
             is_abstract: false,
             is_overload: false,
             class_method,
+            generic,
             vis,
             line,
             text: String::new(),
@@ -1657,6 +1761,7 @@ impl<'a> Parser<'a> {
             } else {
                 ParamMode::Value
             };
+            self.skip_attributes()?;
             let mut names = vec![self.ident()?];
             while self.eat_sym(",") {
                 names.push(self.ident()?);
@@ -2205,14 +2310,15 @@ impl<'a> Parser<'a> {
             }
             "raise" => {
                 self.pos += 1;
+                let mut value = None;
                 if !self.at_sym(";") && !self.at("end") && !self.at("else") && self.peek().is_some()
                 {
-                    self.expr()?;
+                    value = Some(self.expr()?);
                     if self.eat("at") {
                         self.expr()?;
                     }
                 }
-                return Ok(StmtKind::Raise);
+                return Ok(StmtKind::Raise(value));
             }
             "inherited" => {
                 self.pos += 1;
@@ -2221,6 +2327,15 @@ impl<'a> Parser<'a> {
                 } else {
                     None
                 };
+                if let Some(target) = &call
+                    && self.eat_sym(":=")
+                {
+                    let value = self.expr()?;
+                    return Ok(StmtKind::Assign {
+                        target: Expr::Inherited(Some(Box::new(target.clone()))),
+                        value,
+                    });
+                }
                 return Ok(StmtKind::Inherited(call));
             }
             "var" => {
@@ -2273,37 +2388,47 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn handlers(&mut self) -> Res<Vec<Stmt>> {
+    fn handlers(&mut self) -> Res<Except> {
         if !self.at("on") {
-            return self.list(&["end"]);
+            return Ok(Except {
+                handlers: Vec::new(),
+                otherwise: Some(self.list(&["end"])?),
+            });
         }
-        let mut out = Vec::new();
+        let mut handlers = Vec::new();
         while self.at("on") {
-            let start = self.pos;
             let line = self.line();
             self.pos += 1;
-            self.ident()?;
-            if self.eat_sym(":") {
-                self.ident()?;
-                while self.eat_sym(".") {
-                    self.ident()?;
-                }
+            let first = self.ident()?;
+            let (var, mut class) = if self.eat_sym(":") {
+                (Some(first), self.ident()?)
+            } else {
+                (None, first)
+            };
+            while self.eat_sym(".") {
+                class = self.ident()?;
             }
             self.expect("do")?;
-            let inner = self.stmt()?;
-            out.push(Stmt {
-                kind: StmtKind::Compound(vec![inner]),
+            let body = self.body()?;
+            handlers.push(Handler {
+                var,
+                class,
+                body,
                 line,
-                text: self.text(start),
             });
             if !self.eat_sym(";") {
                 break;
             }
         }
-        if self.eat("else") {
-            out.extend(self.list(&["end"])?);
-        }
-        Ok(out)
+        let otherwise = if self.eat("else") {
+            Some(self.list(&["end"])?)
+        } else {
+            None
+        };
+        Ok(Except {
+            handlers,
+            otherwise,
+        })
     }
 
     fn case(&mut self) -> Res<StmtKind> {

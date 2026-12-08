@@ -180,18 +180,21 @@ impl Pass {
         }
         for member in &mut def.members {
             match member {
-                Member::Field(field) => self.ty(&mut field.ty, field.line),
+                Member::Field(field) | Member::ClassVar(field) => {
+                    self.ty(&mut field.ty, field.line)
+                }
                 Member::Method(method) => {
                     self.params(&mut method.params, method.line);
                     if let Some(ty) = &mut method.returns {
                         self.ty(ty, method.line);
                     }
                 }
-                Member::Property(prop) => {
+                Member::Property(prop) | Member::ClassProperty(prop) => {
                     if let Some(ty) = &mut prop.ty {
                         self.ty(ty, prop.line);
                     }
                 }
+                Member::Nested(_) => {}
             }
         }
     }
@@ -250,7 +253,9 @@ impl Pass {
                 self.expr(target, line);
                 self.expr(value, line);
             }
-            StmtKind::Call(expr) | StmtKind::Inherited(Some(expr)) => self.expr(expr, line),
+            StmtKind::Call(expr)
+            | StmtKind::Inherited(Some(expr))
+            | StmtKind::Raise(Some(expr)) => self.expr(expr, line),
             StmtKind::Compound(list) => self.stmts(list),
             StmtKind::If {
                 cond,
@@ -305,8 +310,16 @@ impl Pass {
                 finally,
             } => {
                 self.stmts(body);
-                for list in [except, finally].into_iter().flatten() {
-                    self.stmts(list);
+                if let Some(except) = except {
+                    for handler in &mut except.handlers {
+                        self.stmt(&mut handler.body);
+                    }
+                    if let Some(otherwise) = &mut except.otherwise {
+                        self.stmts(otherwise);
+                    }
+                }
+                if let Some(finally) = finally {
+                    self.stmts(finally);
                 }
             }
             _ => {}
@@ -417,18 +430,19 @@ fn substitute_class(def: &mut ClassDef, map: &HashMap<String, TypeRef>) {
     }
     for member in &mut def.members {
         match member {
-            Member::Field(field) => substitute(&mut field.ty, map),
+            Member::Field(field) | Member::ClassVar(field) => substitute(&mut field.ty, map),
             Member::Method(method) => {
                 substitute_params(&mut method.params, map);
                 if let Some(ty) = &mut method.returns {
                     substitute(ty, map);
                 }
             }
-            Member::Property(prop) => {
+            Member::Property(prop) | Member::ClassProperty(prop) => {
                 if let Some(ty) = &mut prop.ty {
                     substitute(ty, map);
                 }
             }
+            Member::Nested(_) => {}
         }
     }
 }
@@ -485,7 +499,9 @@ fn substitute_stmt(stmt: &mut Stmt, map: &HashMap<String, TypeRef>) {
             substitute_expr(target, map);
             substitute_expr(value, map);
         }
-        StmtKind::Call(expr) | StmtKind::Inherited(Some(expr)) => substitute_expr(expr, map),
+        StmtKind::Call(expr) | StmtKind::Inherited(Some(expr)) | StmtKind::Raise(Some(expr)) => {
+            substitute_expr(expr, map)
+        }
         StmtKind::Compound(list) => substitute_stmts(list, map),
         StmtKind::If {
             cond,
@@ -540,8 +556,16 @@ fn substitute_stmt(stmt: &mut Stmt, map: &HashMap<String, TypeRef>) {
             finally,
         } => {
             substitute_stmts(body, map);
-            for list in [except, finally].into_iter().flatten() {
-                substitute_stmts(list, map);
+            if let Some(except) = except {
+                for handler in &mut except.handlers {
+                    substitute_stmt(&mut handler.body, map);
+                }
+                if let Some(otherwise) = &mut except.otherwise {
+                    substitute_stmts(otherwise, map);
+                }
+            }
+            if let Some(finally) = finally {
+                substitute_stmts(finally, map);
             }
         }
         _ => {}

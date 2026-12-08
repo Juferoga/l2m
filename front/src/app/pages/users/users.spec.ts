@@ -1,9 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import type { TourSummary, User } from '../../core/models';
+import type { SurveySummary, TourSummary, User } from '../../core/models';
 import { signInAs } from '../../core/testing';
-import { SEARCH_DEBOUNCE_MS, Users, activityLabel, failedLabel, tourLabel } from './users';
+import { SEARCH_DEBOUNCE_MS, Users, activityLabel, failedLabel, formatDay, formatScore, tourLabel } from './users';
 
 describe('Users', () => {
   const people: User[] = [
@@ -48,10 +48,20 @@ describe('Users', () => {
       { group: 'skipped', users: 2, withSuccess: 1 },
     ],
   };
+  const ces: SurveySummary = {
+    version: 1,
+    responses: 12,
+    dismissed: 4,
+    score: 5.6,
+    easy: 0.75,
+    distribution: [0, 1, 0, 2, 1, 4, 4],
+    pairs: [{ source: 'cobol', target: 'java', responses: 7, score: 5.9 }],
+    comments: [{ on: '2026-12-08', score: 3, text: 'Los COPY anidados me costaron.' }],
+  };
   const total = (count: number) => ({ headers: { 'X-Total-Count': String(count) } });
   let http: HttpTestingController;
 
-  async function setup(revealEmails = false) {
+  async function setup(revealEmails = false, survey: SurveySummary | null = null) {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     await signInAs('admin', 'ana@ejemplo.test', 'Ana Pérez', { revealEmails });
@@ -59,6 +69,9 @@ describe('Users', () => {
     fixture.detectChanges();
     http.expectOne('/api/users?limit=20&offset=0').flush(people, total(23));
     http.expectOne('/api/journeys/tour/principal/summary').flush(summary);
+    const cesRequest = http.expectOne('/api/surveys/ces/summary');
+    if (survey) cesRequest.flush(survey);
+    else cesRequest.flush(null, { status: 404, statusText: 'Not Found' });
     await fixture.whenStable();
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
@@ -112,6 +125,38 @@ describe('Users', () => {
     expect([...(table?.querySelectorAll('tbody tr')[0]?.children ?? [])].map((cell) => cell.textContent)).toEqual(['Completaron', '6', '5', '83%']);
   });
 
+  it('summarizes the CES survey in its own collapsed detail', async () => {
+    const { element } = await setup(false, ces);
+    const detail = element.querySelector<HTMLDetailsElement>('details.ces');
+    expect(detail?.open).toBe(false);
+    expect(detail?.querySelector('summary')?.textContent).toContain('Encuesta CES · versión 1 · 12 respuestas');
+    const tiles = [...(detail?.querySelectorAll('.tile') ?? [])].map((tile) => `${tile.querySelector('.label')?.textContent} ${tile.querySelector('strong')?.textContent}`);
+    expect(tiles).toEqual([`Puntaje medio ${formatScore(5.6)} / 7`, 'Fácil (5 a 7) 75%', 'Respuestas 12', 'Ahora no 4']);
+    const bars = [...(detail?.querySelectorAll('.bars li') ?? [])].map((bar) => [...bar.children].map((part) => part.textContent?.trim()).filter(Boolean).join(' '));
+    expect(bars.slice(0, 7)).toEqual(['1 · Muy difícil 0', '2 1', '3 0', '4 2', '5 1', '6 4', '7 · Muy fácil 4']);
+    expect(bars[7]).toBe(`COBOL → Java ${formatScore(5.9)} · 7 resp.`);
+    const comment = detail?.querySelector('.ces-comments li');
+    expect(comment?.textContent).toContain('Los COPY anidados me costaron.');
+    expect(comment?.textContent).toContain(`${formatDay('2026-12-08')} · 3 / 7`);
+    expect(detail?.textContent).not.toContain('@');
+  });
+
+  it('holds back CES figures under five answers and says how many there are', async () => {
+    const { element } = await setup(false, { version: 1, responses: 3, dismissed: 2, score: null, easy: null, distribution: null, pairs: [], comments: [] });
+    const detail = element.querySelector('details.ces');
+    expect(detail?.querySelector('summary')?.textContent).toContain('3 respuestas');
+    expect(detail?.querySelector('.ces-note')?.textContent).toContain('Aún no hay suficientes respuestas (3 de 5)');
+    expect(detail?.querySelector('.tile')).toBeNull();
+    expect(detail?.querySelector('.bars')).toBeNull();
+  });
+
+  it('says no pair has enough answers yet and skips the comment list', async () => {
+    const { element } = await setup(false, { ...ces, pairs: null, comments: null });
+    expect(element.querySelector('details.ces .ces-note')?.textContent).toContain('Ningún par llega aún a 5 respuestas');
+    expect(element.querySelector('.ces-comments')).toBeNull();
+    expect(formatDay('no-es-fecha')).toBe('no-es-fecha');
+  });
+
   it('hides the summary when the API does not offer it', async () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
@@ -120,8 +165,10 @@ describe('Users', () => {
     fixture.detectChanges();
     http.expectOne('/api/users?limit=20&offset=0').flush(people, total(3));
     http.expectOne('/api/journeys/tour/principal/summary').flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne('/api/surveys/ces/summary').flush(null, { status: 404, statusText: 'Not Found' });
     await settle(fixture);
     expect(fixture.nativeElement.querySelector('.tour')).toBeNull();
+    expect(fixture.nativeElement.querySelector('details.ces')).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('tr.row').length).toBe(3);
   });
 

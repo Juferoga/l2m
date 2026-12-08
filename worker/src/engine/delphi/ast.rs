@@ -55,6 +55,7 @@ pub struct MethodDecl {
     pub is_abstract: bool,
     pub is_overload: bool,
     pub class_method: bool,
+    pub generic: bool,
     pub vis: Vis,
     pub line: usize,
     pub text: String,
@@ -76,6 +77,9 @@ pub enum Member {
     Field(FieldDecl),
     Method(MethodDecl),
     Property(PropDecl),
+    ClassVar(FieldDecl),
+    ClassProperty(PropDecl),
+    Nested(Vec<Decl>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -84,6 +88,7 @@ pub struct ClassDef {
     pub interfaces: Vec<String>,
     pub members: Vec<Member>,
     pub interface: bool,
+    pub record: bool,
     pub params: Vec<String>,
 }
 
@@ -230,6 +235,20 @@ pub struct CaseArm {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct Handler {
+    pub var: Option<String>,
+    pub class: String,
+    pub body: Box<Stmt>,
+    pub line: usize,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Except {
+    pub handlers: Vec<Handler>,
+    pub otherwise: Option<Vec<Stmt>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum StmtKind {
     Empty,
     Assign {
@@ -270,10 +289,10 @@ pub enum StmtKind {
     Asm,
     Try {
         body: Vec<Stmt>,
-        except: Option<Vec<Stmt>>,
+        except: Option<Except>,
         finally: Option<Vec<Stmt>>,
     },
-    Raise,
+    Raise(Option<Expr>),
     Inherited(Option<Expr>),
 }
 
@@ -314,8 +333,14 @@ impl Stmt {
                 finally,
             } => {
                 let mut out: Vec<&Stmt> = body.iter().collect();
-                for list in [except, finally].into_iter().flatten() {
-                    out.extend(list.iter());
+                if let Some(except) = except {
+                    out.extend(except.handlers.iter().map(|handler| handler.body.as_ref()));
+                    if let Some(otherwise) = &except.otherwise {
+                        out.extend(otherwise.iter());
+                    }
+                }
+                if let Some(finally) = finally {
+                    out.extend(finally.iter());
                 }
                 out
             }

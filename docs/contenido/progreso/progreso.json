@@ -3047,6 +3047,66 @@
         "Abrir siempre el recorrido principal"
       ],
       "razon": "La ayuda por pantalla no se repite sola, así que no hace falta recordar si se vio; guardarla obligaría a cambiar el API, que solo acepta principal. El evento de analítica dice dónde se pide ayuda y ya respeta No medirme, DNT y GPC"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Encuesta CES",
+      "eleccion": "Tras una migración propia terminada en done, una tarjeta no modal abajo a la derecha pregunta «¿Qué tan fácil fue migrar tu código?» del 1 al 7, con comentario opcional. El servidor limita a una oferta cada 30 días (responder o «Ahora no» cuentan) y guarda la respuesta sin correo ni id del trabajo; el estado de oferta va en user_journey con kind survey. No se ofrece con No medirme, DNT o GPC, durante el recorrido, con la pantalla de carga ni a auditores. El admin ve solo agregados y desde 5 respuestas",
+      "alternativas": [
+        "Diálogo modal al terminar la migración",
+        "NPS o PMF desde el primer día",
+        "Guardar la respuesta ligada al usuario o al trabajo"
+      ],
+      "razon": "CES mide el esfuerzo de la tarea recién hecha, que es lo que el producto puede mejorar, y no exige antigüedad como NPS o PMF. Una tarjeta que no toma el foco no interrumpe a quien sigue trabajando. Sin correo ni id y con mínimo de 5 respuestas no se puede saber quién respondió qué; el contexto (par de lenguajes, caché, duración, versión del motor) basta para cruzar el puntaje con el motor"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Telemetría del front sin sesión",
+      "eleccion": "El front no envía telemetría sin sesión: espera a que /api/me confirme la sesión y, si no la hay, descarta lo medido. POST /api/telemetry sigue detrás de forward_auth.",
+      "alternativas": "Abrir POST /api/telemetry sin sesión, con su validación y el cupo de 120 por minuto por IP, para medir también la landing.",
+      "razon": "Abrirlo permitiría ensuciar las métricas de operación desde fuera. Con el filtro desaparecen los 401 (36 de 69 peticiones en 6 horas) y la landing la sigue contando GoatCounter."
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Foco de la 1.4.0",
+      "eleccion": "La 1.4.0 se centra en Delphi y solo en lógica de negocio: tipos no reconocidos como opacos (#223, #231), rutinas de la RTL (#232), herencia entre clases propias (#233), y records, arreglos dinámicos y excepciones (#234). La interfaz VCL/FMX queda fuera",
+      "alternativas": [
+        "Traducir Delphi con un modelo de lenguaje por archivo",
+        "Seguir repartiendo el esfuerzo entre COBOL y Delphi"
+      ],
+      "razon": "COBOL ya está en 84 % de cobertura de sentencias y Delphi en 22 %, y las brechas mayores de Delphi están en tipos, RTL y clases, no en la interfaz. La interfaz no tiene un equivalente honesto en los destinos sin reescribirla. Un motor determinista se puede probar por equivalencia contra Free Pascal; una traducción con un modelo no"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Tier de negocio en el corpus",
+      "eleccion": "Se agregan cuatro repos Delphi de código de negocio (ACBr boletos y PagFor, T2TiERP nómina y contabilidad, ZUGFeRD-for-Delphi, eInvoice4D) marcados con tier negocio, sin quitar los repos difíciles, que quedan como tier dificil. Los criterios (licencia OSI, sobre todo lógica, unos 20 archivos .pas o más, señal de uso real, dominio de negocio en el README, no frameworks de interfaz) se fijaron antes de medir, y run.py reporta la cobertura de cada tier por separado",
+      "alternativas": [
+        "Reemplazar los repos difíciles por repos de negocio",
+        "Mezclar todo en una sola cifra de cobertura Delphi",
+        "Elegir los repos después de ver cuánto cubre el motor"
+      ],
+      "razon": "Los repos Delphi del corpus son frameworks, clientes de escritorio, un juego y un emulador, que no se parecen a lo que una empresa migra. Quitarlos borraría la serie histórica y escondería lo difícil; mezclar todo no deja decir cuánto se cubre del código de negocio. Fijar los criterios antes evita escoger repos que favorezcan al motor"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Ejemplos de proyecto: nivel, cobertura y descarga",
+      "eleccion": "Cada ejemplo muestra lenguaje, nivel (básico, medio o difícil), origen y cobertura, con filtros por lenguaje y nivel. Los de la casa se descargan en .zip desde GET /api/samples/projects/{id}/zip, con sesión, armado en memoria hasta 1 MiB y con un README.txt; los del corpus enlazan a GitHub fijado al commit y a la carpeta, sin redistribuir su código. Nivel, cobertura, archivos y líneas salen de api/src/main/resources/samples/project-meta.json, que regenera tools/corpus/ejemplos.py desde out/corpus.json y out/equivalence.json con una regla fija de puntos por líneas, archivos y cobertura en Java",
+      "alternativas": [
+        "Servir también en .zip los ejemplos del corpus",
+        "Asignar el nivel a mano en el catálogo",
+        "Calcular nivel y cobertura en el worker al publicar el catálogo"
+      ],
+      "razon": "Redistribuir código de terceros obliga a cargar con sus licencias y avisos en cada descarga; el enlace fijado al commit da lo mismo sin ese riesgo. Un nivel a mano envejece con cada versión del motor, mientras que el script lo recalcula con el último reporte y falla si falta un dato. Dejarlo fuera del worker evita tocarlo antes de #248 y el API lo une por id sin cambiar el formato del catálogo"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Salida de DISPLAY elegible en la web",
+      "eleccion": "Las pantallas Migrar y Migrar proyecto y el API (campo display: logger | stdout) dejan elegir la salida de DISPLAY y WriteLn. El logger sigue por defecto (#178); stdout se guarda con el job, entra en la clave de caché y se mantiene al remigrar un proyecto (#254)",
+      "alternativas": [
+        "Dejar stdout solo en el CLI",
+        "Cambiar el valor por defecto a stdout"
+      ],
+      "razon": "En Python (logging) y Go (log) el logger escribe a stderr: en la prueba con usuarios un programa interactivo migrado mostraba sus mensajes por otro canal y quien lo ejecutaba no entendía qué pasaba, y un proceso que lee la salida estándar no recibía nada. Ofrecer la opción en la web resuelve esos casos sin mover los archivos generados ni la caché existente de quien sigue con el logger"
     }
   ]
 }
