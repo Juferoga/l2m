@@ -153,7 +153,7 @@ pub(super) fn edit_mask(picture: &str) -> Option<EditMask> {
     }
     let integer = whole.iter().filter(|ch| matches!(ch, 'Z' | '9')).count() as u32;
     let scale = fraction.len() as u32;
-    if integer == 0 || integer + scale > 30 {
+    if integer + scale == 0 || integer + scale > 30 {
         return None;
     }
     Some(EditMask {
@@ -163,6 +163,39 @@ pub(super) fn edit_mask(picture: &str) -> Option<EditMask> {
         leading_sign,
         trailing_sign,
     })
+}
+
+pub(super) fn edited_blank(mask: &EditMask) -> bool {
+    !mask.symbols.contains(&'9')
+}
+
+pub(super) fn edited_width(mask: &EditMask) -> usize {
+    mask.symbols.len() + usize::from(mask.leading_sign) + usize::from(mask.trailing_sign)
+}
+
+pub(super) fn edited_zero(mask: &EditMask) -> String {
+    if edited_blank(mask) {
+        return " ".repeat(edited_width(mask));
+    }
+    let mut fixed = false;
+    let mut out = String::new();
+    if mask.leading_sign {
+        out.push(' ');
+    }
+    for &symbol in &mask.symbols {
+        fixed |= matches!(symbol, '9' | '.');
+        out.push(match symbol {
+            '9' => '0',
+            '.' => '.',
+            _ if !fixed => ' ',
+            'Z' => '0',
+            _ => ',',
+        });
+    }
+    if mask.trailing_sign {
+        out.push(' ');
+    }
+    out
 }
 
 pub(super) fn picture_info(item: &ast::DataItem) -> Option<Pic> {
