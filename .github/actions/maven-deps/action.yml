@@ -1,0 +1,30 @@
+name: Dependencias de Maven
+description: Restaura ~/.m2, resuelve las dependencias del API con reintentos y guarda la caché en cuanto están completas
+
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper
+        key: maven-${{ runner.os }}-${{ hashFiles('api/pom.xml', 'api/.mvn/**') }} # zizmor: ignore[cache-poisoning] CI no publica artefactos; images.yml no usa esta caché
+        restore-keys: maven-${{ runner.os }}-
+    - name: Resolve Maven dependencies
+      shell: bash
+      working-directory: api
+      run: |
+        for intento in 1 2 3 4 5; do
+          ./mvnw -B -ntp -q dependency:go-offline && exit 0
+          sleep $((intento * 30))
+        done
+        exit 1
+    - if: ${{ steps.cache.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper
+        key: maven-${{ runner.os }}-${{ hashFiles('api/pom.xml', 'api/.mvn/**') }} # zizmor: ignore[cache-poisoning] CI no publica artefactos; images.yml no usa esta caché

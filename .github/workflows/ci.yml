@@ -17,6 +17,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   FORCE_COLOR: "1"
+  MAVEN_ARGS: -s .mvn/settings.xml
+  MVNW_REPOURL: https://maven-central.storage-download.googleapis.com/maven2
 
 jobs:
   cambios:
@@ -125,8 +127,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven # zizmor: ignore[cache-poisoning] CI no publica artefactos; images.yml no usa esta caché
-          cache-dependency-path: api/pom.xml
+      - uses: ./.github/actions/maven-deps
       - name: Esquema de MySQL
         run: |
           for f in $(find src/main/resources/db/migration -name 'V*.sql' | sort -V); do
@@ -496,12 +497,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven # zizmor: ignore[cache-poisoning] CI no publica artefactos; images.yml no usa esta caché
-          cache-dependency-path: api/pom.xml
-      - name: Resolve Maven dependencies
+      - uses: ./.github/actions/maven-deps
         if: ${{ hashFiles('api/pom.xml') != '' }}
-        working-directory: api
-        run: ./mvnw -B -ntp -q dependency:go-offline
       - name: Trivy
         id: trivy
         run: |
