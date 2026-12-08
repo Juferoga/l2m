@@ -2125,7 +2125,7 @@ impl Go<'_> {
         };
         match builtin {
             Builtin::CurrentDate | Builtin::ReadLine => atom("nil"),
-            Builtin::Rtl(op) => self.rtl(op, args),
+            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 if let Type::Decimal(scale) = ty {

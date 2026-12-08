@@ -1,5 +1,9 @@
 use super::{Helper, Java};
-use crate::engine::emit::code::{Code, atom, call, method};
+use crate::engine::emit::code::{Code, atom, call};
+use crate::engine::emit::comun::{
+    C_MATH, RtlLowered, RtlStyle, RtlTarget, c_repeat, flag_lower, rtl_branches, rtl_source,
+    ternary,
+};
 use crate::engine::ir::{Expr, Round, Type};
 use crate::engine::rtl::Rtl;
 
@@ -64,111 +68,51 @@ const TO_FLOAT_DEF: &str = r#"private static double _rtlStrToFloatDef(String tex
     return Double.parseDouble(trimmed);
 }"#;
 
+const SOURCES: &[(Rtl, &str)] = &[
+    (Rtl::Slice, SLICE),
+    (Rtl::Delete, DELETE),
+    (Rtl::Insert, INSERT),
+    (Rtl::ReplaceAll, REPLACE),
+    (Rtl::SetLength, SET_LENGTH),
+    (Rtl::PosEx, POS_EX),
+    (Rtl::StrToIntDef, TO_INT_DEF),
+    (Rtl::StrToFloatDef, TO_FLOAT_DEF),
+];
+
+pub(super) const STYLE: RtlStyle = RtlStyle {
+    snake: false,
+    math: C_MATH,
+    flag: flag_lower,
+};
+
 pub(super) fn source(op: Rtl) -> Option<&'static str> {
-    match op {
-        Rtl::Slice => Some(SLICE),
-        Rtl::Delete => Some(DELETE),
-        Rtl::Insert => Some(INSERT),
-        Rtl::ReplaceAll => Some(REPLACE),
-        Rtl::SetLength => Some(SET_LENGTH),
-        Rtl::PosEx => Some(POS_EX),
-        Rtl::StrToIntDef => Some(TO_INT_DEF),
-        Rtl::StrToFloatDef => Some(TO_FLOAT_DEF),
-        _ => None,
-    }
+    rtl_source(SOURCES, op)
 }
 
-impl Java<'_> {
-    pub(super) fn rtl(&mut self, op: Rtl, args: &[Expr]) -> Code {
-        let key = if op == Rtl::ReplaceFirst {
-            Rtl::ReplaceAll
-        } else {
-            op
-        };
-        if source(key).is_some() {
-            self.helpers.insert(Helper::Rtl(key));
-        }
-        let int = |this: &mut Self, at: usize| this.coerce(&args[at], &Type::Int, Round::Truncate);
-        let float =
-            |this: &mut Self, at: usize| this.coerce(&args[at], &Type::Float, Round::Truncate);
+impl RtlLowered for Java<'_> {
+    fn use_rtl(&mut self, key: Rtl) {
+        self.helpers.insert(Helper::Rtl(key));
+    }
+
+    fn value_type(&self, expr: &Expr) -> Type {
+        self.ty(expr)
+    }
+
+    fn float_value(&mut self, expr: &Expr) -> Code {
+        self.coerce(expr, &Type::Float, Round::Truncate)
+    }
+
+    fn special(&mut self, op: Rtl, args: &[Expr]) -> Code {
         match op {
-            Rtl::Slice => {
-                let text = self.expr(&args[0]);
-                let codes = vec![text, int(self, 1), int(self, 2)];
-                call("_rtlSlice", codes)
-            }
-            Rtl::SetLength => {
-                let text = self.expr(&args[0]);
-                let codes = vec![text, int(self, 1)];
-                call("_rtlSetLength", codes)
-            }
-            Rtl::StringOfChar => {
-                let count = int(self, 1);
-                let text = self.expr(&args[0]);
-                method(
-                    text,
-                    "repeat",
-                    vec![call("Math.max", vec![atom("0"), count])],
-                )
-            }
-            Rtl::Delete => {
-                let text = self.expr(&args[0]);
-                let codes = vec![text, int(self, 1), int(self, 2)];
-                call("_rtlDelete", codes)
-            }
-            Rtl::Insert => {
-                let codes = vec![self.expr(&args[0]), self.expr(&args[1]), int(self, 2)];
-                call("_rtlInsert", codes)
-            }
-            Rtl::ReplaceAll | Rtl::ReplaceFirst => {
-                let codes = vec![
-                    self.expr(&args[0]),
-                    self.expr(&args[1]),
-                    self.expr(&args[2]),
-                    atom((op == Rtl::ReplaceAll).to_string()),
-                ];
-                call("_rtlReplace", codes)
-            }
-            Rtl::PosEx => {
-                let codes = vec![self.expr(&args[0]), self.expr(&args[1]), int(self, 2)];
-                call("_rtlPosEx", codes)
-            }
+            Rtl::StringOfChar => c_repeat(self, args),
             Rtl::IntToHex => {
-                let digits = int(self, 1);
-                let value = int(self, 0);
+                let digits = self.rtl_int(&args[1]);
+                let value = self.rtl_int(&args[0]);
                 let width = call("Math.max", vec![atom("1"), digits]);
                 let pattern = atom(format!("\"%0\" + {} + \"X\"", width.print()));
                 call("String.format", vec![pattern, value])
             }
-            Rtl::StrToIntDef => {
-                let codes = vec![self.expr(&args[0]), int(self, 1)];
-                call("_rtlStrToIntDef", codes)
-            }
-            Rtl::StrToFloatDef => {
-                let codes = vec![self.expr(&args[0]), float(self, 1)];
-                call("_rtlStrToFloatDef", codes)
-            }
-            Rtl::IfThen => {
-                let ty = self.ty(&args[1]);
-                let condition = self.expr(&args[0]);
-                let yes = self.coerce(&args[1], &ty, Round::Truncate);
-                let no = self.coerce(&args[2], &ty, Round::Truncate);
-                atom(format!(
-                    "({} ? {} : {})",
-                    condition.print(),
-                    yes.print(),
-                    no.print()
-                ))
-            }
-            Rtl::Sin => call("Math.sin", vec![float(self, 0)]),
-            Rtl::Cos => call("Math.cos", vec![float(self, 0)]),
-            Rtl::ArcTan => call("Math.atan", vec![float(self, 0)]),
-            Rtl::Ln => call("Math.log", vec![float(self, 0)]),
-            Rtl::Exp => call("Math.exp", vec![float(self, 0)]),
-            Rtl::Power => {
-                let codes = vec![float(self, 0), float(self, 1)];
-                call("Math.pow", codes)
-            }
+            _ => ternary(rtl_branches(self, args)),
         }
     }
 }

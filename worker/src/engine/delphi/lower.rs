@@ -1597,41 +1597,20 @@ impl Lower<'_> {
                 let Some(target) = args.first() else {
                     return skip(Code::DelphiUnknown, format!("{name} sin argumentos"));
                 };
-                if let Some(current) = self.member_read(target)? {
-                    if !self.program.ty(&current).is_integral() {
+                let op = if key == "inc" { BinOp::Add } else { BinOp::Sub };
+                self.update_target(target, line, |this, current, ty| {
+                    if !ty.is_integral() {
                         return skip(
                             Code::DelphiUnknown,
                             format!("{name} sobre un valor no entero"),
                         );
                     }
                     let amount = match args.get(1) {
-                        Some(amount) => self.ordinal(amount)?,
+                        Some(amount) => this.ordinal(amount)?,
                         None => Expr::Int(1),
                     };
-                    let op = if key == "inc" { BinOp::Add } else { BinOp::Sub };
-                    let value = Expr::binary(op, current, amount);
-                    if let Some(out) = self.assign_member(target, Some(&value), None, line)? {
-                        return Ok(out);
-                    }
-                }
-                let place = self.place(target)?;
-                if !place.ty(&self.program).is_integral() {
-                    return skip(
-                        Code::DelphiUnknown,
-                        format!("{name} sobre un valor no entero"),
-                    );
-                }
-                let amount = match args.get(1) {
-                    Some(amount) => self.ordinal(amount)?,
-                    None => Expr::Int(1),
-                };
-                let op = if key == "inc" { BinOp::Add } else { BinOp::Sub };
-                self.done(Rule::DelphiAssign, line);
-                Ok(vec![Stmt::Assign {
-                    value: Expr::binary(op, place.as_expr(), amount),
-                    place,
-                    round: Round::Truncate,
-                }])
+                    Ok(Expr::binary(op, current, amount))
+                })
             }
             "exit" => {
                 let frame = self.frame.as_ref();
@@ -2547,23 +2526,30 @@ impl Lower<'_> {
             }
             Ok(())
         };
+        let out = self.update_target(target, line, |this, current, ty| {
+            check(ty, &current, &others, &this.program)?;
+            build(current, others.clone())
+        })?;
+        self.strings = true;
+        Ok(out)
+    }
+
+    fn update_target(
+        &mut self,
+        target: &ast::Expr,
+        line: usize,
+        mut build: impl FnMut(&mut Self, Expr, Type) -> R<Expr>,
+    ) -> R<Vec<Stmt>> {
         if let Some(current) = self.member_read(target)? {
-            check(self.program.ty(&current), &current, &others, &self.program)?;
-            let value = build(current, others.clone())?;
+            let ty = self.program.ty(&current);
+            let value = build(self, current, ty)?;
             if let Some(out) = self.assign_member(target, Some(&value), None, line)? {
-                self.strings = true;
                 return Ok(out);
             }
         }
         let place = self.place(target)?;
-        check(
-            place.ty(&self.program),
-            &place.as_expr(),
-            &others,
-            &self.program,
-        )?;
-        let value = build(place.as_expr(), others)?;
-        self.strings = true;
+        let ty = place.ty(&self.program);
+        let value = build(self, place.as_expr(), ty)?;
         self.done(Rule::DelphiAssign, line);
         Ok(vec![Stmt::Assign {
             value,

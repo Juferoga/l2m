@@ -1,5 +1,8 @@
 use super::Python;
 use crate::engine::emit::code::{Code, atom, call};
+use crate::engine::emit::comun::{
+    RtlLowered, RtlStyle, RtlTarget, flag_title, rtl_branches, rtl_source,
+};
 use crate::engine::ir::{Expr, Round, Type};
 use crate::engine::rtl::Rtl;
 
@@ -51,78 +54,63 @@ pub(super) const INT_DIV: &str = r#"def _rtl_div(left, right):
 def _rtl_mod(left, right):
     return left - right * _rtl_div(left, right)"#;
 
-pub(super) fn source(op: Rtl) -> Option<(&'static str, &'static [&'static str])> {
-    match op {
-        Rtl::Slice => Some((SLICE, &[])),
-        Rtl::Delete => Some((DELETE, &[])),
-        Rtl::Insert => Some((INSERT, &[])),
-        Rtl::ReplaceAll => Some((REPLACE, &[])),
-        Rtl::SetLength => Some((SET_LENGTH, &[])),
-        Rtl::PosEx => Some((POS_EX, &[])),
-        Rtl::StrToIntDef => Some((TO_INT_DEF, &["re"])),
-        Rtl::StrToFloatDef => Some((TO_FLOAT_DEF, &["re"])),
-        _ => None,
-    }
+type Source = (&'static str, &'static [&'static str]);
+
+const SOURCES: &[(Rtl, Source)] = &[
+    (Rtl::Slice, (SLICE, &[])),
+    (Rtl::Delete, (DELETE, &[])),
+    (Rtl::Insert, (INSERT, &[])),
+    (Rtl::ReplaceAll, (REPLACE, &[])),
+    (Rtl::SetLength, (SET_LENGTH, &[])),
+    (Rtl::PosEx, (POS_EX, &[])),
+    (Rtl::StrToIntDef, (TO_INT_DEF, &["re"])),
+    (Rtl::StrToFloatDef, (TO_FLOAT_DEF, &["re"])),
+];
+
+pub(super) const STYLE: RtlStyle = RtlStyle {
+    snake: true,
+    math: [
+        "math.sin",
+        "math.cos",
+        "math.atan",
+        "math.log",
+        "math.exp",
+        "math.pow",
+    ],
+    flag: flag_title,
+};
+
+pub(super) fn source(op: Rtl) -> Option<Source> {
+    rtl_source(SOURCES, op)
 }
 
-impl Python<'_> {
-    pub(super) fn rtl(&mut self, op: Rtl, args: &[Expr]) -> Code {
-        let key = if op == Rtl::ReplaceFirst {
-            Rtl::ReplaceAll
-        } else {
-            op
-        };
-        if source(key).is_some() {
-            self.rtl.insert(key);
-        }
-        let int = |this: &mut Self, at: usize| this.coerce(&args[at], &Type::Int, Round::Truncate);
-        let float =
-            |this: &mut Self, at: usize| this.coerce(&args[at], &Type::Float, Round::Truncate);
+impl RtlLowered for Python<'_> {
+    fn use_rtl(&mut self, key: Rtl) {
+        self.rtl.insert(key);
+    }
+
+    fn value_type(&self, expr: &Expr) -> Type {
+        self.ty(expr)
+    }
+
+    fn float_value(&mut self, expr: &Expr) -> Code {
+        self.coerce(expr, &Type::Float, Round::Truncate)
+    }
+
+    fn import_math(&mut self) {
+        self.imports.insert("math");
+    }
+
+    fn special(&mut self, op: Rtl, args: &[Expr]) -> Code {
         match op {
-            Rtl::Slice => {
-                let text = self.expr(&args[0]);
-                let codes = vec![text, int(self, 1), int(self, 2)];
-                call("_rtl_slice", codes)
-            }
-            Rtl::SetLength => {
-                let text = self.expr(&args[0]);
-                let codes = vec![text, int(self, 1)];
-                call("_rtl_set_length", codes)
-            }
             Rtl::StringOfChar => {
                 let text = self.expr(&args[0]);
-                let count = call("max", vec![atom("0"), int(self, 1)]);
+                let count = call("max", vec![atom("0"), self.rtl_int(&args[1])]);
                 atom(format!("({} * {})", text.print(), count.print()))
             }
-            Rtl::Delete => {
-                let text = self.expr(&args[0]);
-                let codes = vec![text, int(self, 1), int(self, 2)];
-                call("_rtl_delete", codes)
-            }
-            Rtl::Insert => {
-                let codes = vec![self.expr(&args[0]), self.expr(&args[1]), int(self, 2)];
-                call("_rtl_insert", codes)
-            }
-            Rtl::ReplaceAll | Rtl::ReplaceFirst => {
-                let codes = vec![
-                    self.expr(&args[0]),
-                    self.expr(&args[1]),
-                    self.expr(&args[2]),
-                    atom(if op == Rtl::ReplaceAll {
-                        "True"
-                    } else {
-                        "False"
-                    }),
-                ];
-                call("_rtl_replace", codes)
-            }
-            Rtl::PosEx => {
-                let codes = vec![self.expr(&args[0]), self.expr(&args[1]), int(self, 2)];
-                call("_rtl_pos_ex", codes)
-            }
             Rtl::IntToHex => {
-                let width = call("max", vec![atom("1"), int(self, 1)]);
-                let value = int(self, 0);
+                let width = call("max", vec![atom("1"), self.rtl_int(&args[1])]);
+                let value = self.rtl_int(&args[0]);
                 let mask = if self.ty(&args[0]) == Type::Int {
                     "0xFFFFFFFF"
                 } else {
@@ -134,19 +122,8 @@ impl Python<'_> {
                     value.print()
                 ))
             }
-            Rtl::StrToIntDef => {
-                let codes = vec![self.expr(&args[0]), int(self, 1)];
-                call("_rtl_str_to_int_def", codes)
-            }
-            Rtl::StrToFloatDef => {
-                let codes = vec![self.expr(&args[0]), float(self, 1)];
-                call("_rtl_str_to_float_def", codes)
-            }
-            Rtl::IfThen => {
-                let ty = self.ty(&args[1]);
-                let condition = self.expr(&args[0]);
-                let yes = self.coerce(&args[1], &ty, Round::Truncate);
-                let no = self.coerce(&args[2], &ty, Round::Truncate);
+            _ => {
+                let [condition, yes, no] = rtl_branches(self, args);
                 atom(format!(
                     "({} if {} else {})",
                     yes.print(),
@@ -154,21 +131,6 @@ impl Python<'_> {
                     no.print()
                 ))
             }
-            Rtl::Sin => self.math("sin", args),
-            Rtl::Cos => self.math("cos", args),
-            Rtl::ArcTan => self.math("atan", args),
-            Rtl::Ln => self.math("log", args),
-            Rtl::Exp => self.math("exp", args),
-            Rtl::Power => self.math("pow", args),
         }
-    }
-
-    fn math(&mut self, name: &str, args: &[Expr]) -> Code {
-        self.imports.insert("math");
-        let codes = args
-            .iter()
-            .map(|arg| self.coerce(arg, &Type::Float, Round::Truncate))
-            .collect();
-        call(format!("math.{name}"), codes)
     }
 }

@@ -1594,7 +1594,7 @@ impl Java<'_> {
         match builtin {
             Builtin::CurrentDate | Builtin::ReadLine => atom("null"),
             Builtin::Max | Builtin::Min => self.extreme(builtin, args),
-            Builtin::Rtl(op) => self.rtl(op, args),
+            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
             Builtin::TrimStart => method(self.expr(first), "stripLeading", vec![]),
             Builtin::TrimEnd => method(self.expr(first), "stripTrailing", vec![]),
             Builtin::Reverse => {
