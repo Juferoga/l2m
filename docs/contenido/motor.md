@@ -37,7 +37,7 @@ En `COBOL-DATA`, un `VALUE` dentro de una tabla `OCCURS` de una dimensión (`10 
 | `COBOL-FILE-IO` | warning | Archivo INDEXED, RELATIVE o SEQUENTIAL de registro fijo, acceso RANDOM o DYNAMIC, REWRITE, DELETE, START, SORT o un registro que no es DISPLAY |
 | `COBOL-OCCURS` | warning | OCCURS en grupo, anidado o con DEPENDING ON; nivel 88 de un elemento de OCCURS usado sin subíndice |
 | `COBOL-LEVEL88`, `COBOL-UNDECLARED` | info | Nivel 88 expandido (con subíndice si cuelga de un elemento de OCCURS); variable con tipo inferido |
-| `DELPHI-POINTER`, `DELPHI-WITH`, `DELPHI-CLASS`, `DELPHI-VAR-PARAM` | warning | Sin equivalente seguro (en clases: varias interfaces, genéricos de la RTL, `class of`, eventos, `is`/`as`, sobrecarga) |
+| `DELPHI-POINTER`, `DELPHI-WITH`, `DELPHI-CLASS`, `DELPHI-VAR-PARAM` | warning | Sin equivalente seguro (en clases: lo heredado de una clase que no está en el programa, genéricos de la RTL, `class of`, eventos, `is`/`as`, sobrecarga) |
 | `DELPHI-ASM` | error | Ensamblador en línea |
 | `COBOL-UNKNOWN`, `DELPHI-UNKNOWN` | warning | Sentencia no soportada |
 
@@ -126,6 +126,6 @@ Las cifras externas se midieron con `wc -l` sobre el archivo crudo de cada tag e
 
 ## Límites
 
-`CALL` dinámico se resuelve solo en modo proyecto. `COPY REPLACING` se aplica en modo proyecto; la sentencia `REPLACE` no. `EXEC CICS` y `EXEC DLI` quedan fuera de alcance; la medición y la decisión están en [Corpus](corpus.md#cics-e-imsdli-evaluación). En Delphi se traducen interfaces con una sola por clase y clases genéricas propias del programa ([Corpus](corpus.md#interfaces-y-genéricos)); quedan fuera las clases con varias interfaces, los genéricos de la RTL, los métodos genéricos, los eventos y los métodos de clase. El desbordamiento al guardar y `ON SIZE ERROR` sí se modelan.
+`CALL` dinámico se resuelve solo en modo proyecto. `COPY REPLACING` se aplica en modo proyecto; la sentencia `REPLACE` no. `EXEC CICS` y `EXEC DLI` quedan fuera de alcance; la medición y la decisión están en [Corpus](corpus.md#cics-e-imsdli-evaluación). En Delphi se traducen interfaces con una sola por clase y clases genéricas propias del programa ([Corpus](corpus.md#interfaces-y-genéricos)); una clase que hereda de una clase que no está en el programa (`TComponent`, `TThread`, otra unit) o que implementa varias interfaces se traduce sin esa herencia, y lo que use de ahí queda como `TODO`; quedan fuera los genéricos de la RTL, los métodos genéricos, los eventos y los métodos de clase. El desbordamiento al guardar y `ON SIZE ERROR` sí se modelan.
 
 Cómo se verifica que las reglas funcionan: [Pruebas y calidad](pruebas/index.md).

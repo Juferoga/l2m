@@ -31,6 +31,7 @@ struct Flow<'a> {
     var: VarId,
     needs_init: bool,
     needs_mut: bool,
+    assigned: bool,
 }
 
 impl Flow<'_> {
@@ -41,6 +42,7 @@ impl Flow<'_> {
     }
 
     fn assign(&mut self, state: Init, looped: bool) -> Init {
+        self.assigned = true;
         if looped || matches!(state, Init::Set | Init::Maybe) {
             self.needs_mut = true;
         }
@@ -244,11 +246,12 @@ pub(super) fn analyze_local(program: &Program, body: &[Stmt], var: VarId) -> Loc
         var,
         needs_init: false,
         needs_mut: false,
+        assigned: false,
     };
     flow.block(body, Init::Unset, false);
     Local {
         needs_init: flow.needs_init,
-        needs_mut: flow.needs_mut,
+        needs_mut: flow.needs_mut || (flow.needs_init && flow.assigned),
     }
 }
 
