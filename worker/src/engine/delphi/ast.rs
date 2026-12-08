@@ -55,6 +55,7 @@ pub struct MethodDecl {
     pub is_abstract: bool,
     pub is_overload: bool,
     pub class_method: bool,
+    pub generic: bool,
     pub vis: Vis,
     pub line: usize,
     pub text: String,
@@ -76,6 +77,9 @@ pub enum Member {
     Field(FieldDecl),
     Method(MethodDecl),
     Property(PropDecl),
+    ClassVar(FieldDecl),
+    ClassProperty(PropDecl),
+    Nested(Vec<Decl>),
 }
 
 #[derive(Debug, Clone, PartialEq)]

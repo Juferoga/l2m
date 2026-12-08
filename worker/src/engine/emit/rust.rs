@@ -13,10 +13,12 @@ use crate::engine::ir::{
     RoutineId, Spec, Sql, Stmt, StorageView, Type, UnOp, Var, VarId, VarKind, has_sql, walk_stmts,
 };
 use crate::engine::names::{pascal, snake};
+use crate::engine::rtl::Rtl;
 use crate::model::SourceLanguage;
 
 mod archivos;
 mod flujo;
+mod rtl;
 mod sql;
 mod storage;
 
@@ -115,6 +117,7 @@ enum Helper {
     GroupRaw,
     GroupCompare,
     GroupOverpunch,
+    Rtl(Rtl),
 }
 
 const READ_LINE: &str = "fn accept_line() -> String {
@@ -1431,7 +1434,10 @@ impl Rust<'_> {
     fn field_read(&mut self, object: &Expr, field: VarId, owned: bool) -> Code {
         let recv = self.recv(object);
         let name = self.names.var(field).to_string();
-        let shared = matches!(self.program.var(field).ty, Type::Str | Type::Object(_));
+        let shared = matches!(
+            self.program.var(field).ty,
+            Type::Str | Type::Object(_) | Type::Opaque(_)
+        );
         let read = prop(method(recv, "borrow", Vec::new()), name);
         if self.guard {
             let value = if shared {
@@ -1704,6 +1710,7 @@ impl Rust<'_> {
                 Helper::GroupCompare => GROUP_COMPARE,
                 Helper::GroupOverpunch => GROUP_OVERPUNCH,
                 Helper::Records => RECORD_HELPERS,
+                Helper::Rtl(op) => rtl::source(op).unwrap_or(""),
             };
             self.w.source(source);
         }
@@ -2119,7 +2126,7 @@ impl Rust<'_> {
         }
         let reads_field = Self::has_field(value);
         let value = self.store(value, &ty, round).print();
-        if matches!(ty, Type::Object(_)) && reads_field {
+        if matches!(ty, Type::Object(_) | Type::Opaque(_)) && reads_field {
             let temp = self.names.fresh("value", 0);
             self.w.line(format!("let {temp} = {value};"));
             self.w.line(format!("{target} = {temp};"));
@@ -2645,6 +2652,11 @@ impl Rust<'_> {
                 _ => self.as_float(expr),
             },
             Type::Str => self.as_text(expr),
+            Type::Opaque(_) if matches!(from, Type::Object(_)) => method(
+                self.expr(expr),
+                "map",
+                vec![atom("|value| value as std::rc::Rc<dyn std::any::Any>")],
+            ),
             _ => self.expr(expr),
         }
     }
@@ -2824,6 +2836,7 @@ impl Rust<'_> {
         };
         match builtin {
             Builtin::CurrentDate | Builtin::ReadLine => atom("String::new()"),
+            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 match ty {

@@ -20,7 +20,10 @@ use crate::engine::ir::{
     has_sql, walk_stmts,
 };
 use crate::engine::names::snake;
+use crate::engine::rtl::Rtl;
 use crate::model::DisplayMode;
+
+mod rtl;
 
 emitter_sources!(
     "go",
@@ -121,6 +124,7 @@ enum Helper {
     GroupRaw,
     GroupCompare,
     GroupOverpunch,
+    Rtl(Rtl),
 }
 
 const READ_LINE: &str = r#"func acceptLine() string {
@@ -1125,6 +1129,12 @@ impl Go<'_> {
                 Helper::GroupRaw => self.w.source(GROUP_RAW),
                 Helper::GroupCompare => self.w.source(GROUP_COMPARE),
                 Helper::GroupOverpunch => self.w.source(GROUP_OVERPUNCH),
+                Helper::Rtl(op) => {
+                    if let Some((text, imports)) = rtl::source(op) {
+                        self.imports.extend(imports.iter().copied());
+                        self.w.source(text);
+                    }
+                }
                 Helper::Records => {
                     self.imports.insert("math/big");
                     self.imports.insert("strings");
@@ -1908,6 +1918,12 @@ impl Go<'_> {
         let decimal = matches!(from, Type::Decimal(_));
         match to {
             Type::Object(dest) => self.upcast(expr, &from, *dest),
+            Type::Opaque(_) if matches!(from, Type::Object(_)) => {
+                let value = self.expr(expr).print_go();
+                atom(format!(
+                    "func() any {{ if value := {value}; value != nil {{ return value }}; return nil }}()"
+                ))
+            }
             Type::Decimal(scale) => {
                 let code = self.at_scale(expr, *scale, round);
                 self.narrowed(code)
@@ -2109,6 +2125,7 @@ impl Go<'_> {
         };
         match builtin {
             Builtin::CurrentDate | Builtin::ReadLine => atom("nil"),
+            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 if let Type::Decimal(scale) = ty {

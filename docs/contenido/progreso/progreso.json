@@ -3058,6 +3058,13 @@
         "Guardar la respuesta ligada al usuario o al trabajo"
       ],
       "razon": "CES mide el esfuerzo de la tarea recién hecha, que es lo que el producto puede mejorar, y no exige antigüedad como NPS o PMF. Una tarjeta que no toma el foco no interrumpe a quien sigue trabajando. Sin correo ni id y con mínimo de 5 respuestas no se puede saber quién respondió qué; el contexto (par de lenguajes, caché, duración, versión del motor) basta para cruzar el puntaje con el motor"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Telemetría del front sin sesión",
+      "eleccion": "El front no envía telemetría sin sesión: espera a que /api/me confirme la sesión y, si no la hay, descarta lo medido. POST /api/telemetry sigue detrás de forward_auth.",
+      "alternativas": "Abrir POST /api/telemetry sin sesión, con su validación y el cupo de 120 por minuto por IP, para medir también la landing.",
+      "razon": "Abrirlo permitiría ensuciar las métricas de operación desde fuera. Con el filtro desaparecen los 401 (36 de 69 peticiones en 6 horas) y la landing la sigue contando GoatCounter."
     }
   ]
 }

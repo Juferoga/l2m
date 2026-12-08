@@ -39,6 +39,30 @@ macro_rules! emitter_sources {
 }
 
 pub mod code;
+macro_rules! rtl_sources {
+    ($ext:literal) => {
+        &[
+            (Rtl::Slice, include_str!(concat!("rtl/slice.", $ext))),
+            (Rtl::Delete, include_str!(concat!("rtl/delete.", $ext))),
+            (Rtl::Insert, include_str!(concat!("rtl/insert.", $ext))),
+            (Rtl::ReplaceAll, include_str!(concat!("rtl/replace.", $ext))),
+            (
+                Rtl::SetLength,
+                include_str!(concat!("rtl/set_length.", $ext)),
+            ),
+            (Rtl::PosEx, include_str!(concat!("rtl/pos_ex.", $ext))),
+            (
+                Rtl::StrToIntDef,
+                include_str!(concat!("rtl/to_int_def.", $ext)),
+            ),
+            (
+                Rtl::StrToFloatDef,
+                include_str!(concat!("rtl/to_float_def.", $ext)),
+            ),
+        ]
+    };
+}
+
 mod comun;
 pub mod go;
 pub mod java;
@@ -754,6 +778,7 @@ fn member_names(
     let mut scopes: Vec<Option<HashSet<String>>> = vec![None; program.classes.len()];
     let mut constructors: Vec<std::collections::HashMap<String, String>> =
         vec![std::collections::HashMap::new(); program.classes.len()];
+    let mut seen: HashSet<(usize, String)> = HashSet::new();
     for (position, class) in program.classes.iter().enumerate() {
         let id = super::ir::ClassId(position);
         let root = program.root_class(id);
@@ -774,12 +799,15 @@ fn member_names(
             }
             if method.kind == super::ir::MethodKind::Constructor {
                 let key = display.to_ascii_lowercase();
-                if let Some(name) = constructors[root.0].get(&key) {
+                let repeated = !seen.insert((position, key.clone()));
+                if !repeated && let Some(name) = constructors[root.0].get(&key) {
                     routines[routine.0] = name.clone();
                     continue;
                 }
                 let name = unique(style, convert(style, display), scope, "Ctor");
-                constructors[root.0].insert(key, name.clone());
+                constructors[root.0]
+                    .entry(key)
+                    .or_insert_with(|| name.clone());
                 routines[routine.0] = name;
                 continue;
             }
