@@ -2,9 +2,9 @@ use std::collections::HashSet;
 
 use super::ast::{
     Advance, ArithOp, Assign, Bounds, Call, CallArg, ClassTest, DataItem, Delimiter, DivideMode,
-    ExitKind, Expr, Fig, FileDesc, FileSelect, Handlers, Issue, IssueKind, Literal, Loop, Object,
-    OpenMode, Passing, Program, Read, RecordSize, Ref, RelOp, Section, SetMode, Sign, Stmt,
-    StmtKind, StringInto, Subject, Target, Unit, Unstring, Varying, When, Write,
+    ExitKind, Expr, Fig, FileDesc, FileSelect, GoToTarget, Handlers, Issue, IssueKind, Literal,
+    Loop, Object, OpenMode, Passing, Program, Read, RecordSize, Ref, RelOp, Section, SetMode, Sign,
+    Stmt, StmtKind, StringInto, Subject, Target, Unit, Unstring, Varying, When, Write,
 };
 use super::lexer::{Kind, Token};
 use crate::engine::{Budget, EngineError, MAX_DEPTH, MAX_TERMS};
@@ -1203,19 +1203,45 @@ impl<'a> Parser<'a> {
                 "GO" => {
                     self.pos += 1;
                     self.eat_word("TO");
-                    while self
-                        .peek()
-                        .is_some_and(|t| self.is_identifier(t) || t.kind == Kind::Num)
-                    {
+                    let mut targets = Vec::new();
+                    while self.peek().is_some_and(|t| {
+                        (self.is_identifier(t)
+                            || t.kind == Kind::Num
+                            || (t.kind == Kind::Word
+                                && !is_verb(&t.text)
+                                && !is_terminator(&t.text)
+                                && self.paragraphs.contains(&t.text)))
+                            && !t.is_word("DEPENDING")
+                    }) {
+                        let name = self.toks[self.pos].text.clone();
                         self.pos += 1;
+                        let section = if self.eat_word("OF") || self.eat_word("IN") {
+                            if self.peek().is_some_and(|t| {
+                                self.is_identifier(t)
+                                    || t.kind == Kind::Num
+                                    || (t.kind == Kind::Word && self.paragraphs.contains(&t.text))
+                            }) {
+                                let qualifier = self.toks[self.pos].text.clone();
+                                self.pos += 1;
+                                Some(qualifier)
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        };
+                        targets.push(GoToTarget { name, section });
                     }
-                    if self.eat_word("DEPENDING") {
+                    let depending = if self.eat_word("DEPENDING") {
                         self.eat_word("ON");
                         if self.at_identifier() {
                             self.reference()?;
                         }
-                    }
-                    StmtKind::GoTo
+                        true
+                    } else {
+                        false
+                    };
+                    StmtKind::GoTo { targets, depending }
                 }
                 "SET" => self.set()?,
                 "INITIALIZE" => {
@@ -3071,6 +3097,68 @@ mod tests {
                 .issues
                 .iter()
                 .any(|issue| matches!(issue.kind, IssueKind::FileDescription))
+        );
+    }
+
+    #[test]
+    fn parses_goto_targets_qualifiers_and_depending() {
+        let parsed = program(
+            "PROCEDURE DIVISION.\nSEC-A SECTION.\nP1.\n    GO TO P2\n    GO TO P2 OF SEC-A\n    GO TO 100\n    GO TO P1 P2 DEPENDING ON WS-N\n    GO TO.\nP2.\n    EXIT.\n100.\n    EXIT.",
+        )
+        .expect("parse");
+        let body = &parsed.units[1].body;
+        assert_eq!(
+            body[0].kind,
+            StmtKind::GoTo {
+                targets: vec![GoToTarget {
+                    name: "P2".into(),
+                    section: None,
+                }],
+                depending: false,
+            }
+        );
+        assert_eq!(
+            body[1].kind,
+            StmtKind::GoTo {
+                targets: vec![GoToTarget {
+                    name: "P2".into(),
+                    section: Some("SEC-A".into()),
+                }],
+                depending: false,
+            }
+        );
+        assert_eq!(
+            body[2].kind,
+            StmtKind::GoTo {
+                targets: vec![GoToTarget {
+                    name: "100".into(),
+                    section: None,
+                }],
+                depending: false,
+            }
+        );
+        assert_eq!(
+            body[3].kind,
+            StmtKind::GoTo {
+                targets: vec![
+                    GoToTarget {
+                        name: "P1".into(),
+                        section: None,
+                    },
+                    GoToTarget {
+                        name: "P2".into(),
+                        section: None,
+                    },
+                ],
+                depending: true,
+            }
+        );
+        assert_eq!(
+            body[4].kind,
+            StmtKind::GoTo {
+                targets: Vec::new(),
+                depending: false,
+            }
         );
     }
 }

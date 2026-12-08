@@ -10,7 +10,6 @@ use crate::engine::ir::{
     Routine, RoutineId, Sql, SqlAction, SqlInto, Stmt, StorageFormat, StorageView, Todo, Type,
     UnOp, Var, VarId, VarKind, negate,
 };
-use crate::engine::names;
 use crate::engine::rules::{Code, Rule, Tracker};
 use crate::engine::{Budget, EngineError};
 use crate::model::SourceLanguage;
@@ -18,6 +17,7 @@ use crate::model::SourceLanguage;
 mod blocking;
 pub(crate) mod dynamic;
 mod files;
+mod flow;
 mod groups;
 mod picture;
 mod storage;
@@ -131,6 +131,10 @@ struct Lower<'a> {
     group_fillers: HashMap<usize, VarId>,
     group_raw: HashMap<VarId, VarId>,
     group_decoders: HashMap<groups::DisplayField, RoutineId>,
+    sections: Vec<flow::SectionPlan>,
+    unit_section: Vec<usize>,
+    current_section: Option<usize>,
+    flow: Option<flow::FlowContext>,
 }
 
 pub fn lower(
@@ -184,6 +188,10 @@ pub fn lower_with(
         group_fillers: HashMap::new(),
         group_raw: HashMap::new(),
         group_decoders: HashMap::new(),
+        sections: Vec::new(),
+        unit_section: Vec::new(),
+        current_section: None,
+        flow: None,
     };
     lower.program.name = name
         .map(str::to_string)
@@ -2443,97 +2451,7 @@ impl Lower<'_> {
     }
 
     fn procedure(&mut self, ast: &ast::Program) -> Result<(), EngineError> {
-        for (position, unit) in ast.units.iter().enumerate() {
-            let id = RoutineId(self.program.routines.len());
-            self.program.routines.push(Routine {
-                display: names::strip_sequence(&unit.name),
-                params: Vec::new(),
-                locals: Vec::new(),
-                returns: None,
-                result: None,
-                body: Vec::new(),
-                public: false,
-                ends_program: false,
-                line: unit.line,
-            });
-            self.routines.push(id);
-            self.units.entry(unit.name.clone()).or_insert(position);
-            self.tracker.apply(Rule::CobolParagraph, unit.line);
-        }
-        let mut members: Vec<Vec<usize>> = vec![Vec::new(); ast.units.len()];
-        let mut top_level = Vec::new();
-        let mut current_section = None;
-        for (position, unit) in ast.units.iter().enumerate() {
-            if unit.section {
-                current_section = Some(position);
-                top_level.push(position);
-            } else if let Some(section) = current_section {
-                members[section].push(position);
-            } else {
-                top_level.push(position);
-            }
-        }
-        let mut performed = HashSet::new();
-        let mut visit: Vec<&ast::Stmt> = ast.leading.iter().collect();
-        for unit in &ast.units {
-            visit.extend(unit.body.iter());
-        }
-        while let Some(stmt) = visit.pop() {
-            if let StmtKind::Perform {
-                target: Some((first, last)),
-                ..
-            } = &stmt.kind
-            {
-                let start = self.units.get(first).copied();
-                let end = last
-                    .as_ref()
-                    .and_then(|last| self.units.get(last).copied())
-                    .or(start);
-                if let (Some(start), Some(end)) = (start, end) {
-                    for index in start..=end.max(start) {
-                        performed.insert(index);
-                    }
-                }
-            }
-            for nested in stmt.nested() {
-                visit.extend(nested.iter());
-            }
-        }
-        let mut unit_terminal = vec![false; ast.units.len()];
-        for (position, unit) in ast.units.iter().enumerate() {
-            let mut body = self.block(&unit.body)?;
-            unit_terminal[position] = terminal(&unit.body);
-            if unit.section && !unit_terminal[position] {
-                for member in &members[position] {
-                    body.push(Stmt::Call {
-                        routine: self.routines[*member],
-                        args: Vec::new(),
-                    });
-                    if terminal(&ast.units[*member].body) {
-                        unit_terminal[position] = true;
-                        break;
-                    }
-                }
-            }
-            self.program.routines[self.routines[position].0].body = body;
-        }
-        let mut entry = self.block(&ast.leading)?;
-        if !terminal(&ast.leading) {
-            for position in top_level {
-                entry.push(Stmt::Call {
-                    routine: self.routines[position],
-                    args: Vec::new(),
-                });
-                if unit_terminal[position] {
-                    if !performed.contains(&position) && terminal(&ast.units[position].body) {
-                        self.program.routines[self.routines[position].0].ends_program = true;
-                    }
-                    break;
-                }
-            }
-        }
-        self.program.entry = entry;
-        Ok(())
+        self.lower_procedure(ast)
     }
 
     fn block(&mut self, stmts: &[ast::Stmt]) -> Result<Vec<Stmt>, EngineError> {
@@ -2814,20 +2732,40 @@ impl Lower<'_> {
             } => self.evaluate(line, subjects, whens, other),
             StmtKind::Stop => {
                 self.tracker.translated(Rule::CobolStop, line);
-                Ok(vec![Stmt::Halt])
+                if self.flow.as_ref().is_some_and(|ctx| ctx.halt_exits_section) {
+                    Ok(vec![Stmt::Return(Some(Expr::Int(-2)))])
+                } else {
+                    Ok(vec![Stmt::Halt])
+                }
             }
             StmtKind::Exit(kind) => match kind {
                 ExitKind::Plain => {
                     self.tracker.translated(Rule::CobolParagraph, line);
                     Ok(Vec::new())
                 }
-                ExitKind::Paragraph | ExitKind::Section => {
+                ExitKind::Paragraph => {
                     self.tracker.translated(Rule::CobolParagraph, line);
-                    Ok(vec![Stmt::Return(None)])
+                    if self.flow.is_some() {
+                        Ok(vec![Stmt::Return(Some(Expr::Int(-1)))])
+                    } else {
+                        Ok(vec![Stmt::Return(None)])
+                    }
+                }
+                ExitKind::Section => {
+                    self.tracker.translated(Rule::CobolParagraph, line);
+                    if self.flow.is_some() {
+                        Ok(vec![Stmt::Return(Some(Expr::Int(-2)))])
+                    } else {
+                        Ok(vec![Stmt::Return(None)])
+                    }
                 }
                 ExitKind::Program => {
                     self.tracker.translated(Rule::CobolStop, line);
-                    Ok(vec![Stmt::Halt])
+                    if self.flow.as_ref().is_some_and(|ctx| ctx.halt_exits_section) {
+                        Ok(vec![Stmt::Return(Some(Expr::Int(-2)))])
+                    } else {
+                        Ok(vec![Stmt::Halt])
+                    }
                 }
                 ExitKind::Perform => {
                     self.tracker.translated(Rule::CobolPerform, line);
@@ -2842,10 +2780,7 @@ impl Lower<'_> {
                 self.tracker.translated(Rule::CobolParagraph, line);
                 Ok(Vec::new())
             }
-            StmtKind::GoTo => skip(
-                Code::CobolGoto,
-                "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break",
-            ),
+            StmtKind::GoTo { targets, depending } => self.go_to(line, targets, *depending),
             StmtKind::Set {
                 targets,
                 mode,
@@ -3601,30 +3536,7 @@ impl Lower<'_> {
     }
 
     fn calls(&self, first: &str, last: Option<&String>) -> R<Vec<Stmt>> {
-        let Some(start) = self.units.get(first).copied() else {
-            return skip(
-                Code::CobolUnknown,
-                format!("El párrafo {first} no existe en el código recibido"),
-            );
-        };
-        let end = match last {
-            Some(last) => match self.units.get(last).copied() {
-                Some(end) if end >= start => end,
-                _ => {
-                    return skip(
-                        Code::CobolUnknown,
-                        format!("El rango {first} THRU {last} no es válido"),
-                    );
-                }
-            },
-            None => start,
-        };
-        Ok((start..=end)
-            .map(|index| Stmt::Call {
-                routine: self.routines[index],
-                args: Vec::new(),
-            })
-            .collect())
+        self.calls_flow(first, last)
     }
 
     fn perform(

@@ -101,11 +101,12 @@
         {
           "id": "COBOL-PARAGRAPH",
           "title": "Párrafos y secciones a métodos",
-          "count": 5,
+          "count": 6,
           "lines": [
             20,
             58,
             67,
+            69,
             72,
             73
           ]
@@ -131,25 +132,19 @@
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "WS-NO se expande como comparación sobre WS-FLAG"
-        },
-        {
-          "line": 69,
-          "code": "COBOL-GOTO",
-          "severity": "blocking",
-          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "49 de 49 sentencias traducidas, 9 reglas, 2 advertencias"
     },
     "metrics": {
-      "coverage": 0.9796,
-      "blocking": 1,
+      "coverage": 1.0,
+      "blocking": 0,
       "linesIn": 73,
-      "linesOut": 112,
+      "linesOut": 136,
       "statements": 49,
-      "statementsTranslated": 48,
+      "statementsTranslated": 49,
       "rulesApplied": 9,
-      "warnings": 3
+      "warnings": 2
     }
   },
   "node": {
@@ -254,11 +249,12 @@
         {
           "id": "COBOL-PARAGRAPH",
           "title": "Párrafos y secciones a métodos",
-          "count": 5,
+          "count": 6,
           "lines": [
             20,
             58,
             67,
+            69,
             72,
             73
           ]
@@ -284,25 +280,19 @@
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "WS-NO se expande como comparación sobre WS-FLAG"
-        },
-        {
-          "line": 69,
-          "code": "COBOL-GOTO",
-          "severity": "blocking",
-          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "49 de 49 sentencias traducidas, 9 reglas, 2 advertencias"
     },
     "metrics": {
-      "coverage": 0.9796,
-      "blocking": 1,
+      "coverage": 1.0,
+      "blocking": 0,
       "linesIn": 73,
-      "linesOut": 107,
+      "linesOut": 137,
       "statements": 49,
-      "statementsTranslated": 48,
+      "statementsTranslated": 49,
       "rulesApplied": 9,
-      "warnings": 3
+      "warnings": 2
     }
   },
   "python": {
@@ -407,11 +397,12 @@
         {
           "id": "COBOL-PARAGRAPH",
           "title": "Párrafos y secciones a métodos",
-          "count": 5,
+          "count": 6,
           "lines": [
             20,
             58,
             67,
+            69,
             72,
             73
           ]
@@ -437,25 +428,19 @@
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "WS-NO se expande como comparación sobre WS-FLAG"
-        },
-        {
-          "line": 69,
-          "code": "COBOL-GOTO",
-          "severity": "blocking",
-          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "49 de 49 sentencias traducidas, 9 reglas, 2 advertencias"
     },
     "metrics": {
-      "coverage": 0.9796,
-      "blocking": 1,
+      "coverage": 1.0,
+      "blocking": 0,
       "linesIn": 73,
-      "linesOut": 98,
+      "linesOut": 120,
       "statements": 49,
-      "statementsTranslated": 48,
+      "statementsTranslated": 49,
       "rulesApplied": 9,
-      "warnings": 3
+      "warnings": 2
     }
   },
   "go": {
@@ -560,11 +545,12 @@
         {
           "id": "COBOL-PARAGRAPH",
           "title": "Párrafos y secciones a métodos",
-          "count": 5,
+          "count": 6,
           "lines": [
             20,
             58,
             67,
+            69,
             72,
             73
           ]
@@ -590,25 +576,19 @@
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "WS-NO se expande como comparación sobre WS-FLAG"
-        },
-        {
-          "line": 69,
-          "code": "COBOL-GOTO",
-          "severity": "blocking",
-          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "49 de 49 sentencias traducidas, 9 reglas, 2 advertencias"
     },
     "metrics": {
-      "coverage": 0.9796,
-      "blocking": 1,
+      "coverage": 1.0,
+      "blocking": 0,
       "linesIn": 73,
-      "linesOut": 165,
+      "linesOut": 192,
       "statements": 49,
-      "statementsTranslated": 48,
+      "statementsTranslated": 49,
       "rulesApplied": 9,
-      "warnings": 3
+      "warnings": 2
     }
   },
   "rust": {
@@ -713,11 +693,12 @@
         {
           "id": "COBOL-PARAGRAPH",
           "title": "Párrafos y secciones a métodos",
-          "count": 5,
+          "count": 6,
           "lines": [
             20,
             58,
             67,
+            69,
             72,
             73
           ]
@@ -743,25 +724,19 @@
           "code": "COBOL-LEVEL88",
           "severity": "info",
           "message": "WS-NO se expande como comparación sobre WS-FLAG"
-        },
-        {
-          "line": 69,
-          "code": "COBOL-GOTO",
-          "severity": "blocking",
-          "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
         }
       ],
-      "summary": "48 de 49 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
+      "summary": "49 de 49 sentencias traducidas, 9 reglas, 2 advertencias"
     },
     "metrics": {
-      "coverage": 0.9796,
-      "blocking": 1,
+      "coverage": 1.0,
+      "blocking": 0,
       "linesIn": 73,
-      "linesOut": 149,
+      "linesOut": 180,
       "statements": 49,
-      "statementsTranslated": 48,
+      "statementsTranslated": 49,
       "rulesApplied": 9,
-      "warnings": 3
+      "warnings": 2
     }
   }
 }

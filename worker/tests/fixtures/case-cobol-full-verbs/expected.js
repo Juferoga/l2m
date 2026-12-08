@@ -58,24 +58,54 @@ function mainPara() {
   }
   wsName = "                    ";
   wsCount = 0;
-  subPara();
-  subExit();
+  flujo(1, 2);
   logger.info(`FIN ${fmtPic(wsCount, 3, 0)}`);
+  return -2;
 }
 
 function subPara() {
   if (wsCount > 0) {
-    // TODO(legacy2modern): COBOL-GOTO (linea 69) GO TO SUB-EXIT
-    //   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
+    return 2;
   }
   logger.info("SUB");
+  return -1;
 }
 
 function subExit() {
+  return -1;
+}
+
+function flujo(inicio, fin) {
+  let actual = 0;
+  let siguiente = 0;
+  actual = inicio;
+  while (actual >= 0) {
+    siguiente = -1;
+    switch (actual) {
+      case 0:
+        siguiente = mainPara();
+        break;
+      case 1:
+        siguiente = subPara();
+        break;
+      case 2:
+        siguiente = subExit();
+        break;
+    }
+    if (siguiente === -2) {
+      return;
+    } else if (siguiente >= 0) {
+      actual = siguiente;
+    } else if (actual === fin || actual >= 2) {
+      return;
+    } else {
+      actual++;
+    }
+  }
 }
 
 export function main() {
-  mainPara();
+  flujo(0, 2);
 }
 
 function fitPic(value, width, signed = false) {

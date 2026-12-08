@@ -54,7 +54,7 @@ const PROGRAM: &str = r#"       IDENTIFICATION DIVISION.
                EXIT PARAGRAPH
            END-IF
            IF WS-A > 0
-               GO TO VALIDAR
+               GO TO VALIDAR DEPENDING ON WS-A
            END-IF
            DISPLAY "OK".
 "#;

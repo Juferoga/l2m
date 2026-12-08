@@ -18,7 +18,7 @@ var wsI int
 var wsCount = 0
 var wsCode = "B1"
 
-func mainPara() {
+func mainPara() int {
 	wsQ = fitInt(wsA/wsB, 5, false)
 	wsR = fitInt(wsA-wsQ*wsB, 5, false)
 	wsAvg = fitPic(roundDiv(decQuo(big.NewInt(int64(wsA)), big.NewInt(int64(wsB)), 38), pow10(36)), 7, false)
@@ -61,25 +61,52 @@ func mainPara() {
 	}
 	wsName = "                    "
 	wsCount = 0
-	subPara()
-	subExit()
+	flujo(1, 2)
 	log.Printf("FIN %s", fmtPic(big.NewInt(int64(wsCount)), 3, 0, false))
+	return -2
 }
 
-func subPara() {
+func subPara() int {
 	if wsCount > 0 {
-		// TODO(legacy2modern): COBOL-GOTO (linea 69) GO TO SUB-EXIT
-		//   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
+		return 2
 	}
 	log.Println("SUB")
+	return -1
 }
 
-func subExit() {
+func subExit() int {
+	return -1
+}
+
+func flujo(inicio int, fin int) {
+	var actual int
+	var siguiente int
+	actual = inicio
+	for actual >= 0 {
+		siguiente = -1
+		switch actual {
+		case 0:
+			siguiente = mainPara()
+		case 1:
+			siguiente = subPara()
+		case 2:
+			siguiente = subExit()
+		}
+		if siguiente == -2 {
+			return
+		} else if siguiente >= 0 {
+			actual = siguiente
+		} else if actual == fin || actual >= 2 {
+			return
+		} else {
+			actual++
+		}
+	}
 }
 
 func main() {
 	log.SetFlags(0)
-	mainPara()
+	flujo(0, 2)
 }
 
 func isNumeric(text string) bool {

@@ -18,7 +18,7 @@ pub(super) fn control_flow(stmt: &ast::Stmt) -> Option<&'static str> {
 
 fn find(stmt: &ast::Stmt, in_perform: bool) -> Option<&'static str> {
     let own = match &stmt.kind {
-        StmtKind::GoTo => Some("GO TO"),
+        StmtKind::GoTo { .. } => Some("GO TO"),
         StmtKind::Stop => Some(if first_word(&stmt.text) == "GOBACK" {
             "GOBACK"
         } else {

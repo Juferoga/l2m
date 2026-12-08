@@ -34,10 +34,10 @@ impl CarteraLegado {
     }
 
     fn run(&mut self) {
-        self.main_logic();
+        self.flujo();
     }
 
-    fn main_logic(&mut self) {
+    fn main_logic(&mut self) -> i64 {
         self.clientes_estado = file_open("CLIENTES", "CLIENTES.DAT", "I", false, true, 80);
         let sql_params = [SqlValue::Int(self.ws_account_id)];
         let sql_result = self.sql.query("SELECT SALDO FROM CUENTAS WHERE ID = ?", &sql_params);
@@ -46,18 +46,44 @@ impl CarteraLegado {
             _cobol_write_number(i128::from(sql_scaled(&sql_result.row[0], 2)), &mut self._cobol_area_0[0..11], "trailing-overpunch", 11, true);
         }
         if i128::from(_cobol_number(&self._cobol_area_0[0..11], "trailing-overpunch", true)) < 0 {
-            // TODO(legacy2modern): COBOL-GOTO (linea 28) GO TO ERROR-EXIT
-            //   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
+            return 1;
         }
         self.ws_month_total[(self.ws_index - 1) as usize] = fit_pic(i128::from(_cobol_number(&self._cobol_area_0[0..11], "trailing-overpunch", true)), 9, false);
         _cobol_print(&format!("SALDO CUENTA {}: {}", fmt_pic(i128::from(self.ws_account_id), 8, 0, false), _cobol_display(&self._cobol_area_0[0..11], "trailing-overpunch", 11, 2, true)));
         self.clientes_estado = file_close("CLIENTES", true);
+        -2
     }
 
-    fn error_exit(&mut self) {
+    fn error_exit(&mut self) -> i64 {
         _cobol_print(&format!("SALDO NEGATIVO EN CUENTA {}", fmt_pic(i128::from(self.ws_account_id), 8, 0, false)));
         self.ws_status = String::from("99");
-        std::process::exit(0);
+        -2
+    }
+
+    fn flujo(&mut self) {
+        let mut actual: i64 = 0;
+        let mut siguiente: i64;
+        while actual >= 0 {
+            siguiente = -1;
+            match actual {
+                0 => {
+                    siguiente = self.main_logic();
+                }
+                1 => {
+                    siguiente = self.error_exit();
+                }
+                _ => {}
+            }
+            if siguiente == -2 {
+                return;
+            } else if siguiente >= 0 {
+                actual = siguiente;
+            } else if actual >= 1 {
+                return;
+            } else {
+                actual += 1;
+            }
+        }
     }
 }
 
