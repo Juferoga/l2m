@@ -97,17 +97,70 @@ En los repos de Lazarus y Free Pascal solo se toman `.pas`, `.dpr` e `.inc`, igu
 
 Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, último registro. Archivo suelto, destino `java`; los estados son iguales en los cinco destinos porque lo que falla, falla en el lexer o el parser.
 
-| Repo | Archivos | ok | Cobertura media de los ok |
-| --- | --- | --- | --- |
-| carddemo | 44 | 81,8 % | 0,67 |
-| cobol-programming-course | 32 | 93,8 % | 0,80 |
-| zopeneditor-sample | 5 | 100 % | 0,87 |
-| cobolcraft | 176 | 93,8 % | 0,64 |
-| proleap-tests | 759 | 73,8 % | 0,68 |
-| horse | 193 | 90,7 % | 0,15 |
-| delphimvcframework | 359 | 93,0 % | 0,10 |
+| Repo | Archivos | ok | Cobertura media de los ok | Cobertura migrable | Archivos ok excluidos |
+| --- | --- | --- | --- | --- | --- |
+| carddemo | 44 | 81,8 % | 0,67 | 0,67 | - |
+| cobol-programming-course | 32 | 93,8 % | 0,79 | 0,79 | - |
+| zopeneditor-sample | 5 | 100 % | 0,86 | 0,86 | - |
+| cobolcraft | 176 | 94,9 % | 0,64 | 0,65 | pruebas 12 |
+| proleap-tests | 759 | 78,4 % | 0,66 | 0,66 | generado 2 |
+| horse | 193 | 90,7 % | 0,16 | 0,20 | generado 1, interfaz 7, pruebas 72 |
+| delphimvcframework | 359 | 93,0 % | 0,11 | 0,13 | generado 4, interfaz 55 |
+
+Con el motor 3.1.0, frente al 3.0.8: proleap-tests pasa de 73,8 % a 78,4 % de archivos ok (595 contra 560) y su cobertura media baja de 0,676 a 0,655 porque entran archivos más difíciles; CobolCraft pasa de 93,8 % a 94,9 % y de 0,636 a 0,638. cobol-programming-course baja de 0,804 a 0,794 y zopeneditor de 0,867 a 0,863. carddemo, horse y DMVCFramework no cambian, y los proyectos siguen en 47 de 52. Las sentencias bloqueantes no mueven el porcentaje de ok: el archivo se traduce, sale con código 0 y la sentencia cuenta como no traducida.
 
 En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa genéricos de la RTL, interfaces múltiples, eventos y RTTI, que quedan como `TODO`. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
+
+### Corpus ampliado
+
+Motor 3.1.0, mismo arnés y los cinco destinos. Ningún pánico ni timeout. Lo que más falla: `END-DISPLAY` sin un `DISPLAY` que el parser reconozca como abierto (el único archivo de tictactobol y 7 de los 12 errores de cobol-roguelike, programas de pantalla) y, en fpPS4, sintaxis de Free Pascal en modo `objfpc` que el parser de Delphi no espera (44 archivos con «se esperaba BEGIN»), genéricos y punteros. Los proyectos que no terminan superan el límite de archivos o de bytes por proyecto y se rechazan con `limit_exceeded`.
+
+| Nivel | Repo | Lenguaje | Archivos | ok | Cobertura media | Cobertura migrable | Proyectos ok |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| normal | bank-of-z | COBOL | 45 | 88,9 % | 0,67 | 0,67 | 4/4 |
+| normal | cash-account-cobol | COBOL | 1 | 100 % | 0,84 | 0,84 | 1/1 |
+| normal | core-banking-system | COBOL | 4 | 100 % | 0,97 | 0,97 | 1/1 |
+| normal | cob-simpleinventory | COBOL | 1 | 100 % | 0,72 | 0,72 | 1/1 |
+| normal | heidisql | Delphi / Free Pascal | 240 | 78,8 % | 0,06 | 0,07 | 0/3 |
+| raro | cobol-on-wheelchair | COBOL | 6 | 66,7 % | 0,67 | 0,67 | 1/1 |
+| raro | tictactobol | COBOL | 1 | 0,0 % | - | - | 0/0 |
+| raro | transgui | Delphi / Free Pascal | 67 | 74,6 % | 0,19 | 0,19 | 0/1 |
+| loco | cisp | COBOL | 6 | 100 % | 0,95 | 0,95 | 1/1 |
+| loco | cbi | COBOL | 37 | 78,4 % | 0,48 | 0,48 | 1/1 |
+| loco | cobol-brainfuck | COBOL | 1 | 100 % | 0,69 | 0,69 | 0/0 |
+| loco | cobol-roguelike | COBOL | 18 | 33,3 % | 0,58 | 0,58 | 3/3 |
+| loco | kam-remake | Delphi / Free Pascal | 353 | 77,9 % | 0,17 | 0,18 | 0/2 |
+| loco | fpps4 | Delphi / Free Pascal | 238 | 39,1 % | 0,07 | 0,07 | 2/2 |
+
+### Brechas principales
+
+Los 21 repos, archivo suelto, destino `java`: 99887 sentencias COBOL y 159001 Delphi en los archivos `ok`. Ganancia en puntos de cobertura global si la construcción se tradujera (método en [Brechas](#brechas)).
+
+| COBOL: código | Construcción | Apariciones | Archivos | Repos | Sentencias estimadas | Ganancia (pp) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `COBOL-UNKNOWN` | `<id>` es un grupo; las referencias a grupos completos no se traducen | 9552 | 332 | 11 | 10511 | 10,52 |
+| `COBOL-GOTO` | GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado | 4831 | 274 | 5 | 5353 | 5,36 |
+| `COBOL-REDEFINES` | `<id>` redefine `<id>` y comparte su memoria | 4195 | 286 | 7 | 4627 | 4,63 |
+| `COBOL-FILE-IO` | El archivo `<id>` no se traduce: sin ORGANIZATION IS `<id>` `<id>` es un archivo secuencial de registros fijos (sin saltos de línea), que no se tr | 2591 | 311 | 6 | 2788 | 2,79 |
+| `COBOL-COPY` | COPY incluye un copybook que no está disponible | 857 | 269 | 7 | 1322 | 1,32 |
+| `COBOL-UNKNOWN` | Bloque EXEC no SQL | 495 | 53 | 4 | 1244 | 1,25 |
+| `COBOL-UNKNOWN` | `<id>` tiene subíndice pero no es un arreglo | 469 | 122 | 9 | 854 | 0,86 |
+| `COBOL-UNKNOWN` | Sentencia no reconocida que empieza con N | 385 | 43 | 2 | 583 | 0,58 |
+| `COBOL-UNKNOWN` | `<id>` no está declarado | 421 | 161 | 7 | 574 | 0,57 |
+| `COBOL-CALL-MISSING` | El programa llamado `<id>` no está incluido | 848 | 197 | 8 | 564 | 0,57 |
+
+| Delphi: código | Construcción | Apariciones | Archivos | Repos | Sentencias estimadas | Ganancia (pp) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `DELPHI-CLASS` | `<id>` es un método de una clase que no se traduce | 8895 | 576 | 6 | 54686 | 34,39 |
+| `DELPHI-CLASS` | El tipo `<id>` no se reconoce; probablemente es una clase o un record | 10279 | 555 | 6 | 28120 | 17,69 |
+| `DELPHI-UNKNOWN` | `<id>` no está declarado | 2048 | 435 | 6 | 5993 | 3,77 |
+| `DELPHI-CLASS` | La clase `<id>` hereda de `<id>`, que no es una clase traducible | 697 | 498 | 6 | 3858 | 2,43 |
+| `DELPHI-CLASS` | Create es un método de una clase que no se traduce | 449 | 326 | 6 | 2538 | 1,60 |
+| `DELPHI-POINTER` | Los tipos puntero no tienen equivalente seguro | 546 | 125 | 6 | 2440 | 1,53 |
+| `DELPHI-UNKNOWN` | La rutina `<id>` no está declarada en el código recibido | 884 | 236 | 6 | 2347 | 1,48 |
+| `DELPHI-CLASS` | Destroy es un método de una clase que no se traduce | 240 | 197 | 6 | 1467 | 0,92 |
+| `DELPHI-CLASS` | `<id>` es un record | 474 | 48 | 6 | 1274 | 0,80 |
+| `DELPHI-POINTER` | `<id>` parece un tipo puntero | 229 | 57 | 6 | 1254 | 0,79 |
 
 ## Qué encontró
 
