@@ -1658,13 +1658,15 @@ impl Java<'_> {
             );
             return method(call("ZonedDateTime.now", vec![]), "format", vec![pattern]);
         }
+        if let Builtin::Rtl(op) = builtin {
+            return super::comun::rtl_call(self, &rtl::STYLE, op, args);
+        }
         let Some(first) = args.first() else {
             return atom("null");
         };
         match builtin {
-            Builtin::CurrentDate | Builtin::ReadLine => atom("null"),
+            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Rtl(_) => atom("null"),
             Builtin::Max | Builtin::Min => self.extreme(builtin, args),
-            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
             Builtin::TrimStart => method(self.expr(first), "stripLeading", vec![]),
             Builtin::TrimEnd => method(self.expr(first), "stripTrailing", vec![]),
             Builtin::Reverse => {

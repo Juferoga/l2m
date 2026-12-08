@@ -76,7 +76,7 @@ end;
 procedure Recorrer(Veces: Integer);
 var
   I: Integer;
-  Fecha: TDateTime;
+  Fecha: THandle;
   Actual: TObject;
 begin
   Actual := Global;
@@ -325,7 +325,7 @@ fn opaque_fields_variables_and_properties_keep_their_routines_in_every_target() 
                 .all(|warning| !warning.contains(UNKNOWN_TYPE)),
             "{label}: {warnings:?}"
         );
-        for name in ["TStrings", "TObject", "TMiLista", "TDateTime"] {
+        for name in ["TStrings", "TObject", "TMiLista", "THandle"] {
             assert_eq!(
                 warnings
                     .iter()

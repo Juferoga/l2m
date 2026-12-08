@@ -41,7 +41,7 @@ const RESERVED: &str = "
     range return select struct switch type var bool byte complex64 complex128 error float32
     float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr
     true false iota nil append cap clear close complex copy delete imag len make max min new
-    panic print println real recover any fmt log math os strconv strings main atoi atof
+    panic print println real recover any fmt log math os rand strconv strings time main atoi atof
     isNumeric init bufio errors io cobFile cobFiles filePath fileStatus fileFailure fileOpen
     fileClose fileRead fileRecord fileWrite recNum recDigits groupOverpunch groupRaw groupCompare big
 ";
@@ -2198,12 +2198,14 @@ impl Go<'_> {
         if builtin == Builtin::CurrentDate {
             return self.helper(Helper::CurrentDate, "currentDate", vec![]);
         }
+        if let Builtin::Rtl(op) = builtin {
+            return super::comun::rtl_call(self, &rtl::STYLE, op, args);
+        }
         let Some(first) = args.first() else {
             return atom("nil");
         };
         match builtin {
-            Builtin::CurrentDate | Builtin::ReadLine => atom("nil"),
-            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
+            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Rtl(_) => atom("nil"),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 if let Type::Decimal(scale) = ty {

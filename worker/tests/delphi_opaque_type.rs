@@ -218,7 +218,7 @@ begin
   Exit(V);
 end;
 
-function Dia(D: TDateTime): Double;
+function Dia(D: THandle): Double;
 begin
   Exit(D);
 end;

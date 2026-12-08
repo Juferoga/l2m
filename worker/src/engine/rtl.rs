@@ -18,11 +18,14 @@ pub enum Rtl {
     Ln,
     Exp,
     Power,
+    Now,
+    NewGuid,
 }
 
 impl Rtl {
     pub fn arity(self) -> usize {
         match self {
+            Self::Now | Self::NewGuid => 0,
             Self::Sin | Self::Cos | Self::ArcTan | Self::Ln | Self::Exp => 1,
             Self::SetLength
             | Self::StringOfChar

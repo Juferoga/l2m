@@ -14,6 +14,15 @@ pub fn constant(key: &str) -> Option<Expr> {
     }
 }
 
+pub fn rtl_type(key: &str) -> Option<Type> {
+    Some(match key {
+        "tdatetime" | "tdate" | "ttime" => Type::Float,
+        "tguid" => Type::Str,
+        "tbytes" => Type::Dynamic(Box::new(Type::Int)),
+        _ => return None,
+    })
+}
+
 pub fn is_statement(key: &str) -> bool {
     matches!(key, "assert" | "delete" | "insert" | "setlength")
 }
@@ -39,7 +48,11 @@ pub fn pure(expr: &Expr) -> bool {
     expr.walk(&mut |inner| {
         if matches!(
             inner,
-            Expr::Call(..) | Expr::Method { .. } | Expr::Super { .. } | Expr::New { .. }
+            Expr::Call(..)
+                | Expr::Method { .. }
+                | Expr::Super { .. }
+                | Expr::New { .. }
+                | Expr::Builtin(Builtin::Rtl(Rtl::Now | Rtl::NewGuid), _)
         ) {
             clean = false;
         }
