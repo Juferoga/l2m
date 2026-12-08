@@ -1,8 +1,7 @@
 use super::{Helper, Node};
 use crate::engine::emit::code::{Code, atom, call, method};
 use crate::engine::emit::comun::{
-    C_STYLE, RtlLowered, RtlStyle, RtlTarget, c_repeat, rtl_branches, rtl_source,
-    ternary,
+    C_STYLE, RtlLowered, RtlStyle, RtlTarget, c_repeat, rtl_branches, rtl_source, ternary,
 };
 use crate::engine::ir::{Expr, Type};
 use crate::engine::rtl::Rtl;

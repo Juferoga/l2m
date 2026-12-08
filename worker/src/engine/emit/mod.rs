@@ -46,10 +46,19 @@ macro_rules! rtl_sources {
             (Rtl::Delete, include_str!(concat!("rtl/delete.", $ext))),
             (Rtl::Insert, include_str!(concat!("rtl/insert.", $ext))),
             (Rtl::ReplaceAll, include_str!(concat!("rtl/replace.", $ext))),
-            (Rtl::SetLength, include_str!(concat!("rtl/set_length.", $ext))),
+            (
+                Rtl::SetLength,
+                include_str!(concat!("rtl/set_length.", $ext)),
+            ),
             (Rtl::PosEx, include_str!(concat!("rtl/pos_ex.", $ext))),
-            (Rtl::StrToIntDef, include_str!(concat!("rtl/to_int_def.", $ext))),
-            (Rtl::StrToFloatDef, include_str!(concat!("rtl/to_float_def.", $ext))),
+            (
+                Rtl::StrToIntDef,
+                include_str!(concat!("rtl/to_int_def.", $ext)),
+            ),
+            (
+                Rtl::StrToFloatDef,
+                include_str!(concat!("rtl/to_float_def.", $ext)),
+            ),
         ]
     };
 }

@@ -1,8 +1,7 @@
 use super::{Helper, Java};
 use crate::engine::emit::code::{Code, atom, call};
 use crate::engine::emit::comun::{
-    C_STYLE, RtlLowered, RtlStyle, RtlTarget, c_repeat, rtl_branches, rtl_source,
-    ternary,
+    C_STYLE, RtlLowered, RtlStyle, RtlTarget, c_repeat, rtl_branches, rtl_source, ternary,
 };
 use crate::engine::ir::{Expr, Round, Type};
 use crate::engine::rtl::Rtl;
