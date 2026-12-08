@@ -157,5 +157,6 @@ nav:
   - Pruebas y calidad:
       - pruebas/index.md
       - Corpus real: corpus.md
+      - Validación con usuarios: validacion.md
       - Carga: carga.md
       - Sitio de documentación: sitio-docs.md

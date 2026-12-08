@@ -241,7 +241,7 @@ Evaluado y no implementado. Hoy el usuario solo elige del [catálogo fijo](corpu
 
 | Amenaza | Ejemplo |
 | --- | --- |
-| SSRF a la red interna | `http://mysql:3306`, `http://172.28.10.5`, `http://valkey:6379` con un cuerpo que Valkey interprete como comandos |
+| SSRF a la red interna | `http://mysql:3306`, `http://<IP interna>`, `http://valkey:6379` con un cuerpo que Valkey interprete como comandos |
 | SSRF a metadatos de la nube | `169.254.169.254`, `metadata.google.internal`, `fd00:ec2::254`; con credenciales temporales de la VM o de la tarea |
 | Evasión del filtro de host | `github.com@evil.tld`, `codeload.github.com.evil.tld`, IP en decimal u octal (`2852039166`, `0251.0376.0251.0376`), IPv6 mapeada (`::ffff:169.254.169.254`), mayúsculas, punto final, puntos Unicode |
 | DNS rebinding | El nombre resuelve a una IP pública al validar y a una privada al conectar |

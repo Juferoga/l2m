@@ -19,8 +19,8 @@ No hay base de datos administrada: MySQL corre en el contenedor `mysql` del Comp
 | Recurso | Detalle | Archivo |
 | --- | --- | --- |
 | APIs | `compute`, `iap`, `iam`, `cloudresourcemanager` con `google_project_service` | `services.tf` |
-| VPC y subred | `<name_prefix>-vpc`, subred regional `10.30.1.0/24` | `network.tf` |
-| Firewall | 80/tcp, 443/tcp y 443/udp desde `0.0.0.0/0`; 22/tcp solo desde `35.235.240.0/20`, el rango de IAP | `network.tf` |
+| VPC y subred | `<name_prefix>-vpc`, subred regional | `network.tf` |
+| Firewall | 80/tcp, 443/tcp y 443/udp desde `0.0.0.0/0`; 22/tcp solo desde el rango de IAP de Google | `network.tf` |
 | IP externa estática | Nivel Premium, asociada a la VM | `network.tf` |
 | Cuenta de servicio | `<name_prefix>-vm`, solo `roles/logging.logWriter` y `roles/monitoring.metricWriter`; no usa la cuenta por omisión de Compute | `iam.tf` |
 | VM | Ubuntu 24.04 LTS amd64, `e2-standard-2`, 40 GB `pd-balanced`, Shielded VM (arranque seguro, vTPM, integridad) | `compute.tf` |
@@ -35,7 +35,7 @@ El acceso SSH usa una llave en los metadatos de la VM (`block-project-ssh-keys`,
 | `project_id` | | Proyecto con la facturación de la prueba asociada |
 | `region`, `zone` | `us-central1`, `us-central1-a` | Ubicación |
 | `name_prefix` | `l2m` | Prefijo de nombres |
-| `subnet_cidr` | `10.30.1.0/24` | Subred |
+| `subnet_cidr` | Rango de la subred (valor por defecto en `infra/`) | Subred |
 | `machine_type`, `boot_disk_gb` | `e2-standard-2`, `40` | Tamaño de la VM y del disco |
 | `ssh_user`, `ssh_public_key_path` | `~/.ssh/id_ed25519.pub` en la ruta | Usuario y llave; la privada es la misma ruta sin `.pub` |
 | `repo_url`, `repo_ref` | `main` en `repo_ref` | Repositorio que clona la VM |

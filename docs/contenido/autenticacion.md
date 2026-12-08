@@ -42,7 +42,7 @@ ADMIN_EMAILS=tu.correo@gmail.com
 | `--email-domain=*` | Login abierto a cualquier cuenta de Google |
 | `--redirect-url`, `--whitelist-domain=${MIGRADOR_HOST}` | El callback y el `rd` solo apuntan al propio dominio; evita redirecciones abiertas |
 | `--upstream=static://202` | No reenvía tráfico, solo responde sí o no a Caddy |
-| `--reverse-proxy`, `--trusted-proxy-ip=172.28.20.2` | Acepta `X-Forwarded-*` solo de Caddy |
+| `--reverse-proxy`, `--trusted-proxy-ip=<IP fija de Caddy>` | Acepta `X-Forwarded-*` solo de Caddy |
 | `--set-xauthrequest` | Pone el correo en la respuesta 202 |
 | `--cookie-secure`, `--cookie-httponly`, `--cookie-samesite=lax`, `--cookie-expire=8h` | Solo HTTPS, invisible para JavaScript, no viaja en POST de otros sitios |
 | `--skip-provider-button`, `--approval-prompt=auto` | Va directo a Google y no pide consentimiento en cada login |
@@ -149,7 +149,7 @@ Abrir `http://localhost:4180`. Para bajarlo: `make login-local-down`.
 | --- | --- |
 | HTTP, `--cookie-secure=false` | No hay TLS en `localhost` |
 | `--redirect-url=http://localhost:4180/oauth2/callback`, `--whitelist-domain=localhost:4180` | Es la segunda URI registrada en el cliente de Google |
-| Caddy en `172.29.0.20`, oauth2-proxy en `172.29.0.21` | `--trusted-proxy-ip` apunta al Caddy local; el API sigue confiando solo en el front (`172.29.0.10`) |
+| Caddy y oauth2-proxy con IP fija en la red interna del compose | `--trusted-proxy-ip` apunta al Caddy local; el API sigue confiando solo en el front (IP fija en esa red) |
 
 Si Google responde `redirect_uri_mismatch`, falta `http://localhost:4180/oauth2/callback` en el cliente OAuth. El front sigue publicado en `127.0.0.1:8088` sin login; por ahí el navegador puede mandar `Remote-User` y el front lo reenvía, así que las pruebas de login van por el 4180.
 
