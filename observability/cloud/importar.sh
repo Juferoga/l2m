@@ -8,6 +8,7 @@ CARPETA_UID="l2m"
 DASHBOARDS=(l2m-expo.json l2m-servicio.json l2m-front.json l2m-logs.json l2m-trafico.json)
 ALERTAS="l2m-alertas.json"
 PUBLICO_UID="l2m-publico"
+SITIOS_PUBLICOS='(l2m|grafana|presentacion|www[.]presentacion)[.]juferoga[.]pro'
 COPIAS=(
   "l2m-expo.json|l2m-publico-expo|11 12"
   "l2m-servicio.json|l2m-publico-servicio|30"
@@ -216,7 +217,7 @@ printf 'Tablero público: %s/public-dashboards/%s\n' "$GRAFANA_URL" "$TOKEN_PUBL
 for copia in "${COPIAS[@]}"; do
   IFS='|' read -r archivo uid quitar <<<"$copia"
   jq --arg folder "$FOLDER_UID" --arg uid "$uid" --arg quitar "$quitar" \
-    --arg pu "$PROM_UID" --arg lu "$LOGS_UID" --arg tu "$TRAZAS_UID" '
+    --arg pu "$PROM_UID" --arg lu "$LOGS_UID" --arg tu "$TRAZAS_UID" --arg sitios "$SITIOS_PUBLICOS" '
     def valor($v):
       ($v.current.value // $v.query // "") | (if type == "array" then .[0] else . end) | tostring
       | if . == "$__all" then ($v.allValue // ".*") else . end;
@@ -224,7 +225,7 @@ for copia in "${COPIAS[@]}"; do
       walk(if type == "string" then
         gsub(" \\|~ `\\(\\?i\\)\\$\\{buscar:regex\\}`"; "")
         | gsub(" \\| level=~\"\\$level\""; "")
-        | gsub(" \\| host=~\"\\$sitio\""; "")
+        | gsub(" \\| host=~\"\\$sitio\""; " | host=~\"" + $sitios + "\"")
         | gsub("\\$\\{prom\\}"; $pu) | gsub("\\$\\{logs\\}"; $lu) | gsub("\\$\\{traces\\}"; $tu)
         | gsub("\\$entorno\\b"; "gcp") | gsub("\\$service\\b"; "l2m-.*")
         | reduce $vars[] as $v (.; gsub("\\$\\{" + $v.name + "(:[a-z]+)?\\}|\\$" + $v.name + "\\b"; valor($v)))

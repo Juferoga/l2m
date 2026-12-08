@@ -367,6 +367,8 @@ Además de `l2m-publico`, `importar.sh` arma una copia de solo lectura de cada u
 | `l2m-publico-logs` | `l2m-logs` | Top 10 errores agrupados, Logs, Líneas con traza o trabajo | Mensajes de error y líneas pueden llevar texto del usuario; quedan los conteos por servicio y nivel |
 | `l2m-publico-trafico` | `l2m-trafico` | Redes /24 (únicas, por día y top 10), rutas más pedidas, con 4xx y 5xx y más lentas, User-Agent (top 10 y bots), accesos recientes | Redes y User-Agent identifican a los pocos usuarios reales; `uri` es la ruta cruda, con ids y lo que mande un escáner |
 
+En la copia de tráfico el filtro `sitio` se cambia por `host=~"(l2m|grafana|presentacion|www[.]presentacion)[.]juferoga[.]pro"` (`SITIOS_PUBLICOS` en el script) en todas las consultas, para que ni los totales ni los paneles por sitio muestren IPs de escáneres, nombres inventados u otros subdominios del dueño.
+
 Lo que queda son agregados: conteos, tasas, latencias, clases de estado, rutas con plantilla (`/api/migrations/{id}`), proporción de bots y navegadores y web vitals. La lista de paneles que se quitan está en `COPIAS`, al principio del script, por id de panel; además se quita siempre cualquier panel de logs, de trazas o de Tempo. La API pública de Grafana no devuelve las consultas, solo los datos de cada panel.
 
 El enlace de cada copia sale en la salida del script (`<copia>: https://<stack>.grafana.net/public-dashboards/<token>`) y en Grafana, Dashboards, Shared dashboards. Para apagarlos:
