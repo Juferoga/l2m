@@ -89,7 +89,7 @@ Timeouts de 180 s por compilación y 30 s por ejecución. Como `/work/out` desap
 ```bash
 make equivalence                 # 19 programas por 5 destinos
 make equivalence ONLY=DESAFIO    # un programa
-make equivalence-projects        # cooperativa-cobol, facturacion-delphi, transferencias-cobol y despacho-cobol
+make equivalence-projects        # cooperativa-cobol, facturacion-delphi, transferencias-cobol, despacho-cobol y calculo-cobol
 make -C tools/equivalence shell  # bash dentro del sandbox
 ```
 

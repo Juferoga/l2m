@@ -1,0 +1,22 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. CALCULAR.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY CALCULO.
+       01  WS-I                    PIC 9.
+       01  WS-RES-ED               PIC -Z,ZZZ,ZZ9.
+       PROCEDURE DIVISION.
+       0000-PRINCIPAL.
+           DISPLAY "CALCULO FICTICIO"
+           MOVE 12 TO CAL-PORCENTAJE
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 3
+               COMPUTE CAL-BASE = WS-I * 1500
+               CALL "INTERES" USING CALCULO
+               MOVE CAL-RESULTADO TO WS-RES-ED
+               DISPLAY "INTERES   " WS-I WS-RES-ED
+               CALL "DESCUENTO" USING CALCULO
+               MOVE CAL-RESULTADO TO WS-RES-ED
+               DISPLAY "DESCUENTO " WS-I WS-RES-ED
+           END-PERFORM
+           DISPLAY "FIN DEL CALCULO"
+           STOP RUN.
