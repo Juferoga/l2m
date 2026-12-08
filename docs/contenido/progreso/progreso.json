@@ -79,6 +79,12 @@
       "motor": "3.0.8",
       "equivalentes": 95,
       "total": 95
+    },
+    {
+      "hora": "2026-12-08T00:50:47Z",
+      "motor": "3.1.0",
+      "equivalentes": 115,
+      "total": 115
     }
   ],
   "equivalenciaProyectos": [
@@ -138,6 +144,12 @@
       "motor": "3.0.8",
       "equivalentes": 20,
       "total": 20
+    },
+    {
+      "hora": "2026-12-08T00:50:47Z",
+      "motor": "3.1.0",
+      "equivalentes": 25,
+      "total": 25
     }
   ],
   "pruebas": [
@@ -219,6 +231,13 @@
       "rust": 143,
       "angular": 187,
       "nota": "CI verde en develop (295f3ab), ejecución 47747398119"
+    },
+    {
+      "hora": "2026-12-08T00:50:47Z",
+      "java": 335,
+      "rust": 183,
+      "angular": 228,
+      "nota": "CI verde en develop (876e5ba), base de la release 1.2.0"
     }
   ],
   "seguridad": [
