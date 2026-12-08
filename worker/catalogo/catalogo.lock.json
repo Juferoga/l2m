@@ -10,8 +10,6 @@
     "delphi": [
       "pas",
       "dpr",
-      "pp",
-      "lpr",
       "inc"
     ]
   },
@@ -36,6 +34,34 @@
       "commit": "a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d",
       "licencia": "Apache-2.0",
       "sha256": "52322eaf14b1632bb5e70fe5cdb69abac133f4a50d618e18639d607b2e0d9378"
+    },
+    {
+      "nombre": "cash-account-cobol",
+      "repo": "IBMStockTrader/cash-account-cobol",
+      "commit": "c35db0d1f283367109bcd5dfadd76560cf53b2dc",
+      "licencia": "Apache-2.0",
+      "sha256": "ebcc943b9bc6066c59c1ba80454686df2a498ab365039fb2556dfa274f149590"
+    },
+    {
+      "nombre": "core-banking-system",
+      "repo": "fzn0x/core-banking-system",
+      "commit": "770860d4a11f1d203b0369456d867108097a550f",
+      "licencia": "MIT",
+      "sha256": "2de8a7259a1dfffe2f76353ba258a01d0174ad475a547e4c7a20e3e6e99bc342"
+    },
+    {
+      "nombre": "cob-simpleinventory",
+      "repo": "arctic-stoat/cob-simpleinventory",
+      "commit": "ce44a80cdaf1b7473ea23666a0eeadfc5ccafbf2",
+      "licencia": "MIT",
+      "sha256": "2d1f7243a75a5a7c790b053d6f5c73478b45fe766576d2789024f3c3655a02a5"
+    },
+    {
+      "nombre": "cisp",
+      "repo": "lauryndbrown/Cisp",
+      "commit": "9364c7392ff903bbb3f2f7d72e188e0126afd89b",
+      "licencia": "MIT",
+      "sha256": "d51bdd261ab5d8e11324ea3634b2868016f636dfc17e9f5ab9b07881e7ca6fea"
     }
   ],
   "proyectos": [
@@ -109,6 +135,78 @@
       "proyecto": "samples/articles_crud_server",
       "dir": "delphimvcframework/articles_crud_server",
       "raiz": "samples/articles_crud_server",
+      "incluir": [
+        "."
+      ]
+    },
+    {
+      "id": "ibm-cash-account",
+      "titulo": "IBM Stock Trader: cuenta en efectivo con CICS y DB2 (programa y dos copybooks)",
+      "lenguaje": "cobol",
+      "repo": "cash-account-cobol",
+      "proyecto": "cobol",
+      "dir": "cash-account-cobol/cobol",
+      "raiz": "COBOL",
+      "incluir": [
+        "."
+      ]
+    },
+    {
+      "id": "core-banking-cobol",
+      "titulo": "Core banking en COBOL: menú, alta de cuentas, transacciones y reporte",
+      "lenguaje": "cobol",
+      "repo": "core-banking-system",
+      "proyecto": "all",
+      "dir": "core-banking-system/all",
+      "raiz": ".",
+      "incluir": [
+        "."
+      ]
+    },
+    {
+      "id": "cob-inventario",
+      "titulo": "Inventario simple en COBOL con archivo indexado (un programa)",
+      "lenguaje": "cobol",
+      "repo": "cob-simpleinventory",
+      "proyecto": "all",
+      "dir": "cob-simpleinventory/all",
+      "raiz": ".",
+      "incluir": [
+        "."
+      ]
+    },
+    {
+      "id": "cisp-lisp",
+      "titulo": "Cisp: intérprete de Lisp escrito en COBOL (6 programas)",
+      "lenguaje": "cobol",
+      "repo": "cisp",
+      "proyecto": "all",
+      "dir": "cisp/all",
+      "raiz": ".",
+      "incluir": [
+        "."
+      ]
+    },
+    {
+      "id": "dmvc-activerecord-crud",
+      "titulo": "DelphiMVCFramework: CRUD REST con ActiveRecord (entidades y procesadores)",
+      "lenguaje": "delphi",
+      "repo": "delphimvcframework",
+      "proyecto": "samples/activerecord_restful_crud",
+      "dir": "delphimvcframework/activerecord_restful_crud",
+      "raiz": "samples/activerecord_restful_crud",
+      "incluir": [
+        "."
+      ]
+    },
+    {
+      "id": "dmvc-exception-handling",
+      "titulo": "DelphiMVCFramework: manejo de excepciones a la medida (3 archivos)",
+      "lenguaje": "delphi",
+      "repo": "delphimvcframework",
+      "proyecto": "samples/custom_exception_handling",
+      "dir": "delphimvcframework/custom_exception_handling",
+      "raiz": "samples/custom_exception_handling",
       "incluir": [
         "."
       ]

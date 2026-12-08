@@ -30,6 +30,61 @@
     }
   },
   "ejemplos": {
+    "calculo-cobol": {
+      "nivel": "basico",
+      "origen": "casa",
+      "lenguaje": "cobol",
+      "archivos": 4,
+      "lineas": 45,
+      "cobertura": {
+        "go": 0.7917,
+        "java": 0.7917,
+        "node": 0.7917,
+        "python": 0.7917,
+        "rust": 0.7917
+      },
+      "estado": "ok",
+      "motor": "3.3.1",
+      "fecha": "2026-12-08"
+    },
+    "cisp-lisp": {
+      "nivel": "medio",
+      "origen": "corpus",
+      "lenguaje": "cobol",
+      "archivos": 6,
+      "lineas": 931,
+      "cobertura": {
+        "go": 0.8625,
+        "java": 0.8625,
+        "node": 0.8625,
+        "python": 0.8625,
+        "rust": 0.8625
+      },
+      "estado": "ok",
+      "motor": "3.3.0",
+      "fecha": "2026-12-08",
+      "licencia": "MIT",
+      "github": "https://github.com/lauryndbrown/Cisp/tree/9364c7392ff903bbb3f2f7d72e188e0126afd89b"
+    },
+    "cob-inventario": {
+      "nivel": "basico",
+      "origen": "corpus",
+      "lenguaje": "cobol",
+      "archivos": 1,
+      "lineas": 504,
+      "cobertura": {
+        "go": 0.893,
+        "java": 0.893,
+        "node": 0.893,
+        "python": 0.893,
+        "rust": 0.893
+      },
+      "estado": "ok",
+      "motor": "3.3.0",
+      "fecha": "2026-12-08",
+      "licencia": "MIT",
+      "github": "https://github.com/arctic-stoat/cob-simpleinventory/tree/ce44a80cdaf1b7473ea23666a0eeadfc5ccafbf2"
+    },
     "cooperativa-cobol": {
       "nivel": "medio",
       "origen": "casa",
@@ -40,11 +95,84 @@
         "go": 0.473,
         "java": 0.473,
         "node": 0.473,
-        "python": 0.473
+        "python": 0.473,
+        "rust": 0.473
       },
       "estado": "ok",
-      "motor": "2.1.0",
-      "fecha": "2026-12-04"
+      "motor": "3.3.1",
+      "fecha": "2026-12-08"
+    },
+    "core-banking-cobol": {
+      "nivel": "basico",
+      "origen": "corpus",
+      "lenguaje": "cobol",
+      "archivos": 5,
+      "lineas": 243,
+      "cobertura": {
+        "go": 0.9776,
+        "java": 0.9776,
+        "node": 0.9776,
+        "python": 0.9776,
+        "rust": 0.9776
+      },
+      "estado": "ok",
+      "motor": "3.3.0",
+      "fecha": "2026-12-08",
+      "licencia": "MIT",
+      "github": "https://github.com/fzn0x/core-banking-system/tree/770860d4a11f1d203b0369456d867108097a550f"
+    },
+    "cuentas-delphi": {
+      "nivel": "basico",
+      "origen": "casa",
+      "lenguaje": "delphi",
+      "archivos": 3,
+      "lineas": 239,
+      "cobertura": {
+        "go": 0.9167,
+        "java": 0.9167,
+        "node": 0.9167,
+        "python": 0.9167,
+        "rust": 0.9167
+      },
+      "estado": "ok",
+      "motor": "3.3.1",
+      "fecha": "2026-12-08"
+    },
+    "despacho-cobol": {
+      "nivel": "basico",
+      "origen": "casa",
+      "lenguaje": "cobol",
+      "archivos": 5,
+      "lineas": 66,
+      "cobertura": {
+        "go": 0.8205,
+        "java": 0.8205,
+        "node": 0.8205,
+        "python": 0.8205,
+        "rust": 0.8205
+      },
+      "estado": "ok",
+      "motor": "3.3.1",
+      "fecha": "2026-12-08"
+    },
+    "dmvc-activerecord-crud": {
+      "nivel": "medio",
+      "origen": "corpus",
+      "lenguaje": "delphi",
+      "archivos": 5,
+      "lineas": 800,
+      "cobertura": {
+        "go": 0.5328,
+        "java": 0.5328,
+        "node": 0.5328,
+        "python": 0.5328,
+        "rust": 0.5328
+      },
+      "estado": "ok",
+      "motor": "3.3.0",
+      "fecha": "2026-12-08",
+      "licencia": "Apache-2.0",
+      "github": "https://github.com/danieleteti/delphimvcframework/tree/a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d/samples/activerecord_restful_crud"
     },
     "dmvc-articles-crud": {
       "nivel": "dificil",
@@ -53,15 +181,15 @@
       "archivos": 10,
       "lineas": 890,
       "cobertura": {
-        "go": 0.1377,
-        "java": 0.1377,
-        "node": 0.1377,
-        "python": 0.1377,
-        "rust": 0.1377
+        "go": 0.3739,
+        "java": 0.3739,
+        "node": 0.3739,
+        "python": 0.3739,
+        "rust": 0.3739
       },
       "estado": "ok",
-      "motor": "3.0.0",
-      "fecha": "2026-12-05",
+      "motor": "3.3.0",
+      "fecha": "2026-12-08",
       "licencia": "Apache-2.0",
       "github": "https://github.com/danieleteti/delphimvcframework/tree/a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d/samples/articles_crud_server"
     },
@@ -72,15 +200,15 @@
       "archivos": 1,
       "lineas": 478,
       "cobertura": {
-        "go": 0.4829,
-        "java": 0.4829,
-        "node": 0.4829,
-        "python": 0.4829,
-        "rust": 0.4829
+        "go": 0.5703,
+        "java": 0.5703,
+        "node": 0.5703,
+        "python": 0.5703,
+        "rust": 0.5703
       },
       "estado": "ok",
-      "motor": "3.0.0",
-      "fecha": "2026-12-05",
+      "motor": "3.3.0",
+      "fecha": "2026-12-08",
       "licencia": "Apache-2.0",
       "github": "https://github.com/danieleteti/delphimvcframework/tree/a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d/samples/bloom_filter"
     },
@@ -91,17 +219,36 @@
       "archivos": 1,
       "lineas": 143,
       "cobertura": {
-        "go": 0.3214,
-        "java": 0.3214,
-        "node": 0.3214,
-        "python": 0.3214,
-        "rust": 0.3214
+        "go": 0.3333,
+        "java": 0.3333,
+        "node": 0.3333,
+        "python": 0.3333,
+        "rust": 0.3333
       },
       "estado": "ok",
-      "motor": "3.0.0",
-      "fecha": "2026-12-05",
+      "motor": "3.3.0",
+      "fecha": "2026-12-08",
       "licencia": "Apache-2.0",
       "github": "https://github.com/danieleteti/delphimvcframework/tree/a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d/samples/console_colors"
+    },
+    "dmvc-exception-handling": {
+      "nivel": "basico",
+      "origen": "corpus",
+      "lenguaje": "delphi",
+      "archivos": 3,
+      "lineas": 255,
+      "cobertura": {
+        "go": 0.6182,
+        "java": 0.6182,
+        "node": 0.6182,
+        "python": 0.6182,
+        "rust": 0.6182
+      },
+      "estado": "ok",
+      "motor": "3.3.0",
+      "fecha": "2026-12-08",
+      "licencia": "Apache-2.0",
+      "github": "https://github.com/danieleteti/delphimvcframework/tree/a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d/samples/custom_exception_handling"
     },
     "facturacion-delphi": {
       "nivel": "basico",
@@ -113,11 +260,31 @@
         "go": 0.9167,
         "java": 0.9167,
         "node": 0.9167,
-        "python": 0.9167
+        "python": 0.9167,
+        "rust": 0.9167
       },
       "estado": "ok",
-      "motor": "2.1.0",
-      "fecha": "2026-12-04"
+      "motor": "3.3.1",
+      "fecha": "2026-12-08"
+    },
+    "ibm-cash-account": {
+      "nivel": "basico",
+      "origen": "corpus",
+      "lenguaje": "cobol",
+      "archivos": 3,
+      "lineas": 317,
+      "cobertura": {
+        "go": 0.8509,
+        "java": 0.8509,
+        "node": 0.8509,
+        "python": 0.8509,
+        "rust": 0.8509
+      },
+      "estado": "ok",
+      "motor": "3.3.0",
+      "fecha": "2026-12-08",
+      "licencia": "Apache-2.0",
+      "github": "https://github.com/IBMStockTrader/cash-account-cobol/tree/c35db0d1f283367109bcd5dfadd76560cf53b2dc/COBOL"
     },
     "ibm-zopeneditor-sam": {
       "nivel": "medio",
@@ -126,15 +293,15 @@
       "archivos": 6,
       "lineas": 1256,
       "cobertura": {
-        "go": 0.758,
-        "java": 0.758,
-        "node": 0.758,
-        "python": 0.758,
-        "rust": 0.758
+        "go": 0.8484,
+        "java": 0.8484,
+        "node": 0.8484,
+        "python": 0.8484,
+        "rust": 0.8484
       },
       "estado": "ok",
-      "motor": "3.0.0",
-      "fecha": "2026-12-05",
+      "motor": "3.3.0",
+      "fecha": "2026-12-08",
       "licencia": "Apache-2.0",
       "github": "https://github.com/IBM/zopeneditor-sample/tree/8f9835308de6159eb54f226041d5f81a780cb8eb"
     },
@@ -145,15 +312,15 @@
       "archivos": 5,
       "lineas": 932,
       "cobertura": {
-        "go": 0.7431,
-        "java": 0.7431,
-        "node": 0.7431,
-        "python": 0.7431,
-        "rust": 0.7431
+        "go": 0.8744,
+        "java": 0.8744,
+        "node": 0.8744,
+        "python": 0.8744,
+        "rust": 0.8744
       },
       "estado": "ok",
-      "motor": "3.0.0",
-      "fecha": "2026-12-05",
+      "motor": "3.3.0",
+      "fecha": "2026-12-08",
       "licencia": "CC-BY-4.0",
       "github": "https://github.com/openmainframeproject/cobol-programming-course/tree/780b1c9624e066b9d784a738896e493282c5fbf4/COBOL%20Programming%20Course%20%233%20-%20Advanced%20Topics"
     },
@@ -171,10 +338,27 @@
         "rust": 1.0
       },
       "estado": "ok",
-      "motor": "3.0.0",
-      "fecha": "2026-12-05",
+      "motor": "3.3.0",
+      "fecha": "2026-12-08",
       "licencia": "CC-BY-4.0",
       "github": "https://github.com/openmainframeproject/cobol-programming-course/tree/780b1c9624e066b9d784a738896e493282c5fbf4/COBOL%20Programming%20Course%20%234%20-%20Testing/Labs"
+    },
+    "transferencias-cobol": {
+      "nivel": "basico",
+      "origen": "casa",
+      "lenguaje": "cobol",
+      "archivos": 6,
+      "lineas": 72,
+      "cobertura": {
+        "go": 0.7619,
+        "java": 0.7619,
+        "node": 0.7619,
+        "python": 0.7619,
+        "rust": 0.7619
+      },
+      "estado": "ok",
+      "motor": "3.3.1",
+      "fecha": "2026-12-08"
     }
   }
 }

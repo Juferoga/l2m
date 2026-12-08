@@ -393,18 +393,24 @@ Para agregar un repo: licencia OSI o CC, SHA fijo (`gh api repos/<r>/commits/<ra
 
 ## Catálogo de repos públicos
 
-Además de los dos proyectos propios (`cooperativa-cobol` y `facturacion-delphi`), la app ofrece seis proyectos reales del corpus para migrarlos con un clic. La lista es fija: el usuario elige de ella y nunca escribe una URL.
+Además de los seis proyectos propios (`cooperativa-cobol`, `facturacion-delphi`, `cuentas-delphi`, `transferencias-cobol`, `despacho-cobol` y `calculo-cobol`), la app ofrece doce proyectos reales del corpus para migrarlos con un clic, el máximo que admite el catálogo. La lista es fija: el usuario elige de ella y nunca escribe una URL.
 
 | id | Repositorio, carpeta | Licencia | Archivos | Líneas | Bytes | Cobertura en el corpus |
 | --- | --- | --- | --- | --- | --- | --- |
-| `ibm-zopeneditor-sam` | IBM/zopeneditor-sample, `COBOL/`, `COPYBOOK/`, `COPYLIB/` | Apache-2.0 | 6 | 1262 | 48004 | 0,76 |
-| `ompf-cobol-curso3` | openmainframeproject/cobol-programming-course, curso #3 | CC-BY-4.0 | 5 | 932 | 49053 | 0,74 |
+| `ibm-zopeneditor-sam` | IBM/zopeneditor-sample, `COBOL/`, `COPYBOOK/`, `COPYLIB/` | Apache-2.0 | 6 | 1262 | 48004 | 0,85 |
+| `ompf-cobol-curso3` | openmainframeproject/cobol-programming-course, curso #3 | CC-BY-4.0 | 5 | 932 | 49053 | 0,87 |
 | `ompf-cobol-curso4` | openmainframeproject/cobol-programming-course, curso #4 `Labs/` | CC-BY-4.0 | 2 | 91 | 3420 | 1,00 |
-| `dmvc-bloom-filter` | danieleteti/delphimvcframework, `samples/bloom_filter` | Apache-2.0 | 1 | 478 | 15146 | 0,48 |
-| `dmvc-console-colors` | danieleteti/delphimvcframework, `samples/console_colors` | Apache-2.0 | 1 | 143 | 5737 | 0,32 |
-| `dmvc-articles-crud` | danieleteti/delphimvcframework, `samples/articles_crud_server` | Apache-2.0 | 10 | 890 | 23242 | 0,14 |
+| `dmvc-bloom-filter` | danieleteti/delphimvcframework, `samples/bloom_filter` | Apache-2.0 | 1 | 478 | 15146 | 0,57 |
+| `dmvc-console-colors` | danieleteti/delphimvcframework, `samples/console_colors` | Apache-2.0 | 1 | 143 | 5737 | 0,33 |
+| `dmvc-articles-crud` | danieleteti/delphimvcframework, `samples/articles_crud_server` | Apache-2.0 | 10 | 890 | 23242 | 0,37 |
+| `ibm-cash-account` | IBMStockTrader/cash-account-cobol, `COBOL/` | Apache-2.0 | 3 | 317 | 11582 | 0,85 |
+| `core-banking-cobol` | fzn0x/core-banking-system | MIT | 5 | 244 | 8243 | 0,98 |
+| `cob-inventario` | arctic-stoat/cob-simpleinventory | MIT | 1 | 504 | 17615 | 0,89 |
+| `cisp-lisp` | lauryndbrown/Cisp | MIT | 6 | 931 | 39655 | 0,86 |
+| `dmvc-activerecord-crud` | danieleteti/delphimvcframework, `samples/activerecord_restful_crud` | Apache-2.0 | 5 | 800 | 21510 | 0,53 |
+| `dmvc-exception-handling` | danieleteti/delphimvcframework, `samples/custom_exception_handling` | Apache-2.0 | 3 | 255 | 6669 | 0,62 |
 
-Criterios: `status` `ok` en `out/corpus.json`, a lo sumo 64 KiB y 5000 líneas en total (el límite de una entrada), mezcla de COBOL y Delphi y de tamaños. En Delphi la cobertura es baja en todo el corpus; `dmvc-articles-crud` se incluye a propósito porque es el único servidor real de varias units que cabe, y muestra dónde quedan los `TODO`.
+La cobertura es la de Java en modo proyecto con el motor 3.3.0. Criterios: `status` `ok` en los cinco destinos de `out/corpus.json`, licencia permisiva (Apache-2.0, MIT o CC-BY-4.0; nada de la familia GPL), a lo sumo 64 KiB y 5000 líneas en total (el límite de una entrada), mezcla de COBOL y Delphi, de dominios (banca, inventario, un intérprete) y de tamaños. En Delphi la cobertura es baja en todo el corpus; `dmvc-articles-crud` se incluye a propósito porque es el único servidor real de varias units que cabe, y muestra dónde quedan los `TODO`.
 
 Cómo llega a la imagen:
 
@@ -432,7 +438,7 @@ make -C tools/corpus ejemplos            # usa out/corpus.json y out/equivalence
 make -C tools/corpus ejemplos OUT=/ruta  # con los reportes en otra carpeta
 ```
 
-El script lee la clave `catalogo` y los `repos` del manifiesto, el lock del catálogo y los reportes. Cruza cada entrada con los registros `project` de `corpus.json` resolviendo el nombre de la unidad con el manifiesto (un proyecto con nombre propio, o `perSubdir` con y sin el prefijo de la carpeta). Los de la casa salen de `worker/src/project_samples/<id>/`: archivos y líneas se cuentan ahí, y la cobertura se suma por destino desde `equivalence.json` solo si su lista de archivos coincide; si no, queda `null`. Termina con un error claro si falta el reporte, un registro del corpus, el destino de referencia o el commit del lock no coincide con el del manifiesto.
+El script lee la clave `catalogo` y los `repos` del manifiesto, el lock del catálogo y los reportes. Cruza cada entrada con los registros `project` de `corpus.json` resolviendo el nombre de la unidad con el manifiesto (un proyecto con nombre propio, o `perSubdir` con y sin el prefijo de la carpeta). Los de la casa salen de `worker/src/project_samples/<id>/`: archivos y líneas se cuentan ahí, y la cobertura se suma por destino desde `equivalence.json` solo si su lista de archivos coincide; si no, queda `null`. Un archivo que no se traduce solo (un copybook con marcas `:P:` para `COPY REPLACING`, por ejemplo) no suma en ese destino. Termina con un error claro si falta el reporte, un registro del corpus, el destino de referencia o el commit del lock no coincide con el del manifiesto.
 
 Nivel: se suman puntos y se cuenta 1 cuando no hay cobertura.
 
@@ -442,18 +448,28 @@ Nivel: se suman puntos y se cuenta 1 cuando no hay cobertura.
 | Archivos | hasta 3 | hasta 10 | más de 10 |
 | Cobertura en Java | 0,75 o más | 0,40 o más | menos de 0,40 |
 
-De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes del 4 y el 5 de diciembre (motor 2.1.0 para los de la casa, 3.0.0 para el corpus):
+De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes del 8 de diciembre (motor 3.3.1 para los de la casa, 3.3.0 para el corpus):
 
 | id | Origen | Archivos | Líneas | Cobertura en Java | Nivel |
 | --- | --- | --- | --- | --- | --- |
+| `calculo-cobol` | casa | 4 | 45 | 0,79 | básico |
+| `despacho-cobol` | casa | 5 | 66 | 0,82 | básico |
+| `transferencias-cobol` | casa | 6 | 72 | 0,76 | básico |
 | `facturacion-delphi` | casa | 3 | 113 | 0,92 | básico |
+| `cuentas-delphi` | casa | 3 | 239 | 0,92 | básico |
 | `cooperativa-cobol` | casa | 6 | 115 | 0,47 | medio |
 | `ompf-cobol-curso4` | corpus | 2 | 90 | 1,00 | básico |
-| `ompf-cobol-curso3` | corpus | 5 | 932 | 0,74 | medio |
-| `ibm-zopeneditor-sam` | corpus | 6 | 1256 | 0,76 | medio |
-| `dmvc-bloom-filter` | corpus | 1 | 478 | 0,48 | medio |
-| `dmvc-console-colors` | corpus | 1 | 143 | 0,32 | medio |
-| `dmvc-articles-crud` | corpus | 10 | 890 | 0,14 | difícil |
+| `core-banking-cobol` | corpus | 5 | 243 | 0,98 | básico |
+| `ibm-cash-account` | corpus | 3 | 317 | 0,85 | básico |
+| `cob-inventario` | corpus | 1 | 504 | 0,89 | básico |
+| `dmvc-exception-handling` | corpus | 3 | 255 | 0,62 | básico |
+| `ompf-cobol-curso3` | corpus | 5 | 932 | 0,87 | medio |
+| `ibm-zopeneditor-sam` | corpus | 6 | 1256 | 0,85 | medio |
+| `cisp-lisp` | corpus | 6 | 931 | 0,86 | medio |
+| `dmvc-bloom-filter` | corpus | 1 | 478 | 0,57 | medio |
+| `dmvc-activerecord-crud` | corpus | 5 | 800 | 0,53 | medio |
+| `dmvc-console-colors` | corpus | 1 | 143 | 0,33 | medio |
+| `dmvc-articles-crud` | corpus | 10 | 890 | 0,37 | difícil |
 
 La cobertura de `cooperativa-cobol` viene de la corrida de equivalencia, que traduce archivo por archivo sin resolver los copybooks; en modo proyecto sale más alta.
 

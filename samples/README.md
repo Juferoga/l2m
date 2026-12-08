@@ -6,6 +6,7 @@ Programas de ejemplo con su salida esperada en `expected-output.txt`. Los datos 
 | --- | --- |
 | `cooperativa-cobol/` | Proyecto COBOL con copybooks y programas sueltos en `standalone/` |
 | `facturacion-delphi/` | Proyecto Delphi con unidades y programas sueltos en `standalone/` |
+| `cuentas-delphi/` | Proyecto Delphi con una clase base de cuenta, dos subclases (ahorros y corriente), constructores y métodos virtuales |
 | `despacho-cobol/` | Proyecto COBOL con `CALL` dinámico: nombre resuelto por literales y despacho por tabla |
 | `transferencias-cobol/` | Proyecto COBOL con `COPY REPLACING`: pseudo-texto, etiquetas `:P:` y `LEADING` |
 | `calculo-cobol/` | Proyecto COBOL con un grupo `01` que se llama igual que su copybook (`COPY CALCULO` con `01 CALCULO`) |
@@ -15,5 +16,7 @@ Programas de ejemplo con su salida esperada en `expected-output.txt`. Los datos 
 make -C samples/cooperativa-cobol run
 make equivalence
 ```
+
+`cooperativa-cobol`, `facturacion-delphi`, `cuentas-delphi`, `transferencias-cobol`, `despacho-cobol` y `calculo-cobol` también son ejemplos de proyecto en la app: una copia de sus fuentes (sin `Makefile` ni `expected-output.txt`) vive en `worker/src/project_samples/` y una prueba del worker falla si se desactualiza.
 
 El primer comando necesita GnuCOBOL; el segundo lo corre todo en el contenedor del runner. Documentación: [pruebas y equivalencia](https://docs.l2m.juferoga.pro/pruebas/).
