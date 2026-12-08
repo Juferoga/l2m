@@ -5,14 +5,14 @@
       <h1>Historial</h1>
     </div>
     <div class="head-actions">
-      <mg-mode-switch [links]="modes" label="Tipo de historial" />
+      <mg-mode-switch data-tour="tipo" [links]="modes" label="Tipo de historial" />
       @if (canSeeAll()) {
-        <mat-button-toggle-group class="scope" [value]="scope()" (change)="changeScope($event.value)" aria-label="Alcance" hideSingleSelectionIndicator>
+        <mat-button-toggle-group class="scope" data-tour="alcance" [value]="scope()" (change)="changeScope($event.value)" aria-label="Alcance" hideSingleSelectionIndicator>
           <mat-button-toggle value="mine">Míos</mat-button-toggle>
           <mat-button-toggle value="all">Todos</mat-button-toggle>
         </mat-button-toggle-group>
       }
-      <mat-button-toggle-group class="status-filter" [value]="status()" (change)="filter($event.value)" aria-label="Filtrar por estado" hideSingleSelectionIndicator>
+      <mat-button-toggle-group class="status-filter" data-tour="estado" [value]="status()" (change)="filter($event.value)" aria-label="Filtrar por estado" hideSingleSelectionIndicator>
         <mat-button-toggle [value]="null">Todos</mat-button-toggle>
         @for (option of statuses; track option) {
           <mat-button-toggle [value]="option">{{ statusLabel(option) }}</mat-button-toggle>
@@ -38,11 +38,11 @@
         <caption class="sr-only">{{ server() ? 'Proyectos recientes, de la más reciente a la más antigua' : 'Proyectos recientes, ordenables por columna' }}</caption>
         <ng-container matColumnDef="id">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Id</th>
-          <td mat-cell *matCellDef="let project"><a class="id" [routerLink]="['/historial/proyectos', project.id]" [queryParams]="detailParams()" [title]="project.id" [attr.aria-label]="'Proyecto ' + project.id" (click)="$event.stopPropagation()">{{ shortId(project.id) }}</a></td>
+          <td mat-cell *matCellDef="let project; let first = first"><a class="id" [attr.data-tour]="first ? 'fila' : null" [routerLink]="['/historial/proyectos', project.id]" [queryParams]="detailParams()" [title]="project.id" [attr.aria-label]="'Proyecto ' + project.id" (click)="$event.stopPropagation()">{{ shortId(project.id) }}</a></td>
         </ng-container>
         <ng-container matColumnDef="owner">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Dueño</th>
-          <td mat-cell *matCellDef="let project" class="owner" [title]="project.owner ?? ''">{{ project.owner ?? '—' }}</td>
+          <td mat-cell *matCellDef="let project" class="owner" [title]="ownerLabel(project)">{{ ownerLabel(project) }}</td>
         </ng-container>
         <ng-container matColumnDef="createdAt">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Fecha</th>
@@ -94,7 +94,33 @@
         <tr mat-row *matRowDef="let project; columns: columns()" class="row clickable-row" (click)="open(project)"></tr>
         <tr class="mat-row" *matNoDataRow>
           <td class="mat-cell empty" [attr.colspan]="columns().length">
-            {{ projects.isLoading() ? 'Cargando…' : error() ? 'Sin datos' : 'No hay proyectos con ese filtro.' }}
+            <div class="empty-state" role="status" aria-live="polite">
+              @switch (empty()) {
+                @case ('loading') {
+                  Cargando…
+                }
+                @case ('error') {
+                  Sin datos
+                }
+                @case ('filtered') {
+                  No hay proyectos con ese filtro.
+                }
+                @case ('none') {
+                  <p class="empty-title">Todavía no hay proyectos registrados</p>
+                  <p class="muted">Cuando alguien migre un proyecto, aparecerá aquí.</p>
+                }
+                @case ('start') {
+                  <p class="empty-title">Aún no has migrado ningún proyecto</p>
+                  <p class="muted">Sube un .zip con varios programas y descarga el proyecto migrado.</p>
+                  <a matButton="outlined" routerLink="/migrar/proyecto"><mat-icon>arrow_forward</mat-icon>Migrar un proyecto</a>
+                }
+                @case ('own') {
+                  <p class="empty-title">No hay proyectos a tu nombre</p>
+                  <p class="muted">Tu rol es de consulta: elige «Todos» para revisar los del equipo.</p>
+                  <button matButton="outlined" type="button" (click)="changeScope('all')">Ver todos</button>
+                }
+              }
+            </div>
           </td>
         </tr>
       </table>

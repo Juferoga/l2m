@@ -1,3 +1,4 @@
+import * as nodeFs from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const logger = console;
@@ -15,7 +16,7 @@ let l2mLargo = 0;
 export function main() {
   // TODO(legacy2modern): COBOL-OCCURS (linea 14) MOVE 1 TO WS-CELL ( 1 2 )
   wsValue[1] = 7;
-  // TODO(legacy2modern): COBOL-UNKNOWN (linea 16) ACCEPT WS-TEXT
+  wsText = acceptLine().slice(0, 10).padEnd(10);
   l2mTexto = "";
   l2mPosicion = wsText.indexOf(" ") + 1;
   if (l2mPosicion > 0) {
@@ -30,6 +31,18 @@ export function main() {
   wsOut = l2mTexto.slice(0, l2mLargo) + wsOut.slice(l2mLargo, l2mLargo + (20 - l2mLargo));
   wsOut = wsText.slice(0, 2).slice(0, 20).padEnd(20);
   logger.info(`${wsText.toUpperCase()} ${fmtPic(wsValue[1], 4, 0)}`);
+}
+
+function acceptLine() {
+  const byte = Buffer.alloc(1);
+  const bytes = [];
+  while (nodeFs.readSync(0, byte, 0, 1, null) !== 0 && byte[0] !== 10) {
+    bytes.push(byte[0]);
+  }
+  if (bytes.at(-1) === 13) {
+    bytes.pop();
+  }
+  return Buffer.from(bytes).toString("utf8");
 }
 
 function fmtPic(value, digits, scale, signed = false) {

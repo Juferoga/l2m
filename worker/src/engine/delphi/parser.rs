@@ -1,7 +1,7 @@
 use super::ast::{
-    BinOp, Body, CaseArm, CaseLabel, ClassDef, Decl, Expr, FieldDecl, Member, MethodDecl, Param,
-    ParamMode, Program, PropDecl, Routine, RoutineKind, SetItem, Stmt, StmtKind, TypeDef, TypeRef,
-    UnOp, Vis,
+    BinOp, Body, CaseArm, CaseLabel, ClassDef, Decl, Expr, FieldDecl, Member, MethodDecl, Mode,
+    Param, ParamMode, Program, PropDecl, Routine, RoutineKind, SetItem, Stmt, StmtKind, TypeDef,
+    TypeRef, UnOp, Vis,
 };
 use super::generics;
 use super::lexer::{Kind, Token};
@@ -76,11 +76,23 @@ const RESERVED: &[&str] = &[
 const DIRECTIVES: &[&str] = &[
     "overload",
     "inline",
+    "noinline",
     "stdcall",
     "cdecl",
     "register",
     "pascal",
     "safecall",
+    "winapi",
+    "mwpascal",
+    "cppdecl",
+    "oldfpccall",
+    "softfloat",
+    "hardfloat",
+    "vectorcall",
+    "sysv_abi_default",
+    "sysv_abi_cdecl",
+    "ms_abi_default",
+    "ms_abi_cdecl",
     "virtual",
     "override",
     "abstract",
@@ -90,6 +102,46 @@ const DIRECTIVES: &[&str] = &[
     "assembler",
     "platform",
     "deprecated",
+    "experimental",
+    "unimplemented",
+    "export",
+    "nostackframe",
+    "noreturn",
+    "interrupt",
+    "iocheck",
+    "varargs",
+    "far",
+    "near",
+    "far16",
+    "local",
+    "cvar",
+    "saveregisters",
+    "rtlproc",
+    "compilerproc",
+    "final",
+    "sealed",
+];
+
+const PROC_TYPE_DIRECTIVES: &[&str] = &[
+    "stdcall",
+    "cdecl",
+    "register",
+    "pascal",
+    "safecall",
+    "winapi",
+    "mwpascal",
+    "cppdecl",
+    "oldfpccall",
+    "softfloat",
+    "hardfloat",
+    "vectorcall",
+    "sysv_abi_default",
+    "sysv_abi_cdecl",
+    "ms_abi_default",
+    "ms_abi_cdecl",
+    "varargs",
+    "far",
+    "near",
 ];
 
 pub fn is_reserved(word: &str) -> bool {
@@ -106,6 +158,10 @@ struct Parser<'a> {
 }
 
 pub fn parse(tokens: &[Token], budget: &Budget) -> Res<Program> {
+    parse_mode(tokens, Mode::Delphi, budget)
+}
+
+pub fn parse_mode(tokens: &[Token], mode: Mode, budget: &Budget) -> Res<Program> {
     if let Some(bad) = tokens.iter().find(|token| token.kind == Kind::Bad) {
         return Err(EngineError::syntax(
             bad.line,
@@ -122,6 +178,7 @@ pub fn parse(tokens: &[Token], budget: &Budget) -> Res<Program> {
         noted: Vec::new(),
     };
     let mut program = parser.program()?;
+    program.mode = mode;
     if let Some(line) = generics::expand(&mut program) {
         parser.generics_note(true, line);
     }
@@ -360,6 +417,76 @@ impl<'a> Parser<'a> {
             .is_some_and(|token| token.kind == Kind::Ident && !is_reserved(&token.key))
     }
 
+    fn at_hint(&self) -> bool {
+        self.at("platform")
+            || self.at("deprecated")
+            || self.at("experimental")
+            || self.at("unimplemented")
+            || (self.at("library")
+                && self
+                    .peek_at(1)
+                    .is_some_and(|token| token.is_sym(";") || token.kind == Kind::Str))
+    }
+
+    fn at_generic_routine(&self) -> bool {
+        self.at("generic")
+            && self.peek_at(1).is_some_and(|token| {
+                token.is("procedure")
+                    || token.is("function")
+                    || token.is("constructor")
+                    || token.is("destructor")
+                    || token.is("class")
+            })
+    }
+
+    fn at_generic_type(&self) -> bool {
+        self.at("generic")
+            && self
+                .peek_at(1)
+                .is_some_and(|token| token.kind == Kind::Ident && !is_reserved(&token.key))
+    }
+
+    fn at_operator(&self) -> bool {
+        self.at("operator")
+            && self
+                .peek_at(1)
+                .is_some_and(|token| !token.is_sym(":") && !token.is_sym("=") && !token.is_sym(","))
+    }
+
+    fn at_specialize(&self) -> bool {
+        self.at("specialize")
+            && self.peek_at(1).is_some_and(|token| {
+                token.kind == Kind::Ident && (!is_reserved(&token.key) || token.key == "string")
+            })
+    }
+
+    fn at_routine_directive(&self) -> bool {
+        let Some(token) = self.peek() else {
+            return false;
+        };
+        if token.kind != Kind::Ident {
+            return false;
+        }
+        DIRECTIVES.contains(&token.key.as_str())
+            || matches!(
+                token.key.as_str(),
+                "forward"
+                    | "external"
+                    | "weakexternal"
+                    | "public"
+                    | "alias"
+                    | "section"
+                    | "message"
+                    | "dispid"
+                    | "internproc"
+                    | "internconst"
+            )
+            || (token.key == "library"
+                && self
+                    .peek_at(1)
+                    .is_some_and(|next| next.is_sym(";") || next.kind == Kind::Str))
+    }
+
     fn enter(&mut self) -> Res<()> {
         self.depth += 1;
         self.budget.tick()?;
@@ -382,6 +509,7 @@ impl<'a> Parser<'a> {
     fn program(&mut self) -> Res<Program> {
         let mut program = Program::default();
         if self.at("program") || self.at("library") {
+            let is_library = self.at("library");
             program.header_line = self.line();
             self.pos += 1;
             program.name = Some(self.ident()?);
@@ -394,6 +522,12 @@ impl<'a> Parser<'a> {
             self.expect_sym(";")?;
             program.uses.extend(self.uses()?);
             self.declarations(&mut program.decls, &mut program.routines, false)?;
+            if is_library && self.eat("end") {
+                self.expect_sym(".")?;
+                program.body = Some(Vec::new());
+                self.trailing()?;
+                return Ok(program);
+            }
             self.expect("begin")?;
             let body = self.list(&["end"])?;
             self.expect("end")?;
@@ -411,6 +545,7 @@ impl<'a> Parser<'a> {
                 name = format!("{name}.{}", self.ident()?);
             }
             program.name = Some(name);
+            self.skip_hints();
             self.expect_sym(";")?;
             self.expect("interface")?;
             program.uses.extend(self.uses()?);
@@ -429,6 +564,8 @@ impl<'a> Parser<'a> {
                     let _ = self.list(&["end"])?;
                 }
                 program.initialization = Some(body);
+            } else if self.eat("finalization") {
+                let _ = self.list(&["end"])?;
             }
             self.expect("end")?;
             self.expect_sym(".")?;
@@ -524,16 +661,24 @@ impl<'a> Parser<'a> {
                     }
                 }
                 self.expect_sym(";")?;
+            } else if self.at("property") {
+                let _ = self.prop_decl()?;
+            } else if self.at_operator() {
+                let routine = self.operator_decl(headers_only)?;
+                routines.push(routine);
             } else if self.at("procedure")
                 || self.at("function")
                 || self.at("constructor")
                 || self.at("destructor")
+                || self.at_generic_routine()
                 || (self.at("class")
                     && self.peek_at(1).is_some_and(|token| {
                         token.is("procedure")
                             || token.is("function")
                             || token.is("constructor")
                             || token.is("destructor")
+                            || token.is("generic")
+                            || token.is("operator")
                     }))
             {
                 let routine = self.routine(headers_only)?;
@@ -545,7 +690,10 @@ impl<'a> Parser<'a> {
     }
 
     fn var_section(&mut self, decls: &mut Vec<Decl>) -> Res<()> {
-        while self.at_ident() || self.at_sym("[") {
+        while (self.at_ident() || self.at_sym("["))
+            && !self.at_generic_routine()
+            && !self.at_operator()
+        {
             if self.skip_attributes()? {
                 continue;
             }
@@ -557,13 +705,58 @@ impl<'a> Parser<'a> {
             }
             self.expect_sym(":")?;
             let ty = self.type_ref()?;
-            let init = if self.eat_sym("=") {
-                Some(self.expr()?)
+            let init = if self.eat("absolute") {
+                let _ = self.expr()?;
+                None
+            } else if self.eat_sym("=") {
+                if self.at_sym("(") {
+                    let saved = (self.pos, self.notes.len(), self.noted.len(), self.depth);
+                    match self.expr() {
+                        Ok(expr) if self.at_sym(";") || self.at_hint() => Some(expr),
+                        Err(error @ (EngineError::Timeout | EngineError::TooDeep { .. })) => {
+                            return Err(error);
+                        }
+                        _ => {
+                            self.pos = saved.0;
+                            self.notes.truncate(saved.1);
+                            self.noted.truncate(saved.2);
+                            self.depth = saved.3;
+                            let begin = self.pos;
+                            self.skip_balanced()?;
+                            Some(Expr::Name(format!("({})", self.text(begin))))
+                        }
+                    }
+                } else {
+                    Some(self.expr()?)
+                }
             } else {
                 None
             };
             self.skip_hints();
             self.expect_sym(";")?;
+            loop {
+                if self.at("cvar") || self.at("export") {
+                    self.pos += 1;
+                    self.eat_sym(";");
+                } else if self.at("external") {
+                    self.pos += 1;
+                    while !self.at_sym(";") && self.peek().is_some() {
+                        self.pos += 1;
+                    }
+                    self.eat_sym(";");
+                } else if self.at("public")
+                    && self
+                        .peek_at(1)
+                        .is_some_and(|token| token.is("name") || token.is("alias"))
+                {
+                    self.pos += 2;
+                    self.eat_sym(":");
+                    let _ = self.expr()?;
+                    self.eat_sym(";");
+                } else {
+                    break;
+                }
+            }
             decls.push(Decl::Var {
                 names,
                 ty,
@@ -576,7 +769,10 @@ impl<'a> Parser<'a> {
     }
 
     fn const_section(&mut self, decls: &mut Vec<Decl>) -> Res<()> {
-        while self.at_ident() || self.at_sym("[") {
+        while (self.at_ident() || self.at_sym("["))
+            && !self.at_generic_routine()
+            && !self.at_operator()
+        {
             if self.skip_attributes()? {
                 continue;
             }
@@ -610,7 +806,7 @@ impl<'a> Parser<'a> {
     }
 
     fn skip_hints(&mut self) {
-        while self.at("platform") || self.at("deprecated") || self.at("experimental") {
+        while self.at_hint() {
             self.pos += 1;
             if self.peek().is_some_and(|token| token.kind == Kind::Str) {
                 self.pos += 1;
@@ -637,12 +833,18 @@ impl<'a> Parser<'a> {
     }
 
     fn type_section(&mut self, decls: &mut Vec<Decl>) -> Res<()> {
-        while self.at_ident() || self.at_sym("[") {
+        while (self.at_ident() || self.at_sym("["))
+            && !self.at_generic_routine()
+            && !self.at_operator()
+        {
             if self.skip_attributes()? {
                 continue;
             }
             let start = self.pos;
             let line = self.line();
+            if self.at_generic_type() {
+                self.pos += 1;
+            }
             let name = self.ident()?;
             let params = if self.at_sym("<") {
                 self.generic_params()?
@@ -652,21 +854,45 @@ impl<'a> Parser<'a> {
             let generic = !params.is_empty();
             self.expect_sym("=")?;
             self.eat("type");
+            let packed_structured = (self.at("packed") || self.at("bitpacked"))
+                && self.peek_at(1).is_some_and(|token| {
+                    token.is("record")
+                        || token.is("class")
+                        || token.is("object")
+                        || token.is("interface")
+                        || token.is("dispinterface")
+                });
             let def = if self.at_sym("(") {
                 self.pos += 1;
-                let mut values = vec![self.ident()?];
-                while self.eat_sym(",") {
-                    values.push(self.ident()?);
+                let mut values = Vec::new();
+                loop {
+                    let item = self.ident()?;
+                    let value = if self.eat_sym("=") || self.eat_sym(":=") {
+                        Some(self.expr()?)
+                    } else {
+                        None
+                    };
+                    values.push((item, value));
+                    if !self.eat_sym(",") {
+                        break;
+                    }
                 }
                 self.expect_sym(")")?;
                 TypeDef::Enum(values)
-            } else if self.eat("packed")
+            } else if self.at("helper") {
+                self.generics_note(generic, line);
+                self.structured()?;
+                TypeDef::Structured("helper".into())
+            } else if packed_structured
                 || self.at("record")
                 || self.at("class")
                 || self.at("object")
                 || self.at("interface")
                 || self.at("dispinterface")
             {
+                if packed_structured {
+                    self.pos += 1;
+                }
                 let keyword = self
                     .peek()
                     .map(|token| token.key.clone())
@@ -854,6 +1080,43 @@ impl<'a> Parser<'a> {
         Ok(name)
     }
 
+    fn parent_type(&mut self) -> Res<String> {
+        let start = self.pos;
+        if self.at_specialize() {
+            self.pos += 1;
+        }
+        let mut name = self.ident()?;
+        while self.at_sym(".")
+            && self
+                .peek_at(1)
+                .is_some_and(|token| token.kind == Kind::Ident)
+        {
+            self.pos += 1;
+            if self.at_specialize() {
+                self.pos += 1;
+            }
+            name = format!("{name}.{}", self.ident()?);
+        }
+        if self.at_sym("<") {
+            let saved = self.pos;
+            match self.generic_args() {
+                Ok(args) if !name.contains('.') => {
+                    return Ok(generics::spelled(&TypeRef::Generic(name, args)));
+                }
+                Ok(_) => return Ok(self.text(start)),
+                Err(error @ (EngineError::Timeout | EngineError::TooDeep { .. })) => {
+                    return Err(error);
+                }
+                Err(_) => {
+                    self.pos = saved;
+                    self.skip_angles()?;
+                    return Ok(self.text(start));
+                }
+            }
+        }
+        Ok(name)
+    }
+
     fn class_def(&mut self) -> Res<ClassDef> {
         self.expect("class")?;
         while self.at("abstract") || self.at("sealed") {
@@ -862,9 +1125,9 @@ impl<'a> Parser<'a> {
         let mut base = None;
         let mut interfaces = Vec::new();
         if self.eat_sym("(") {
-            base = Some(self.dotted()?);
+            base = Some(self.parent_type()?);
             while self.eat_sym(",") {
-                interfaces.push(self.dotted()?);
+                interfaces.push(self.parent_type()?);
             }
             self.expect_sym(")")?;
         }
@@ -1012,7 +1275,15 @@ impl<'a> Parser<'a> {
             let key = token.key.as_str();
             let directive = token.kind == Kind::Ident
                 && (DIRECTIVES.contains(&key)
-                    || matches!(key, "final" | "sealed" | "experimental"));
+                    || matches!(
+                        key,
+                        "final" | "sealed" | "experimental" | "message" | "dispid"
+                    )
+                    || (key == "public"
+                        && self
+                            .peek_at(1)
+                            .is_some_and(|next| next.is("name") || next.is("alias")))
+                    || key == "alias");
             if !directive {
                 break;
             }
@@ -1024,10 +1295,28 @@ impl<'a> Parser<'a> {
                 _ => {}
             }
             self.pos += 1;
-            if (key == "deprecated" || key == "platform")
-                && self.peek().is_some_and(|token| token.kind == Kind::Str)
-            {
-                self.pos += 1;
+            match key {
+                "public" => {
+                    if self.eat("name") {
+                        self.expr()?;
+                    } else if self.eat("alias") {
+                        self.eat_sym(":");
+                        self.expr()?;
+                    }
+                }
+                "alias" => {
+                    self.eat_sym(":");
+                    self.expr()?;
+                }
+                "message" | "dispid" => {
+                    self.expr()?;
+                }
+                "deprecated" | "platform" | "experimental" | "unimplemented"
+                    if self.peek().is_some_and(|token| token.kind == Kind::Str) =>
+                {
+                    self.pos += 1;
+                }
+                _ => {}
             }
             self.expect_sym(";")?;
         }
@@ -1097,9 +1386,12 @@ impl<'a> Parser<'a> {
             .unwrap_or_default();
         self.pos += 1;
         if keyword == "class" || keyword == "object" || keyword == "interface" {
+            while self.at("abstract") || self.at("sealed") {
+                self.pos += 1;
+            }
             if self.at("of") {
                 self.pos += 1;
-                self.ident()?;
+                self.type_ref()?;
                 return Ok(());
             }
             if self.at_sym(";") {
@@ -1121,13 +1413,35 @@ impl<'a> Parser<'a> {
         let mut level = 1usize;
         while level > 0 {
             self.budget.tick()?;
+            let prev = self.pos.checked_sub(1).and_then(|idx| self.toks.get(idx));
             let Some(token) = self.peek() else {
                 return Err(self.expected("'end'"));
             };
+            let starts_nested = (token.is("class")
+                || token.is("object")
+                || token.is("interface")
+                || token.is("dispinterface"))
+                && prev.is_some_and(|before| {
+                    before.is_sym("=") || before.is("packed") || before.is("bitpacked")
+                });
             self.pos += 1;
             if token.is("end") {
                 level -= 1;
             } else if token.is("record") {
+                level += 1;
+            } else if starts_nested {
+                while self.at("abstract") || self.at("sealed") {
+                    self.pos += 1;
+                }
+                if self.at("of") || self.at_sym(";") {
+                    continue;
+                }
+                if self.at_sym("(") {
+                    self.skip_balanced()?;
+                    if self.at_sym(";") {
+                        continue;
+                    }
+                }
                 level += 1;
             }
         }
@@ -1146,7 +1460,13 @@ impl<'a> Parser<'a> {
         if self.eat_sym("^") {
             return Ok(TypeRef::Pointer(Box::new(self.type_ref()?)));
         }
-        if self.eat("packed") && !self.at("array") {
+        if (self.eat("packed") || self.eat("bitpacked"))
+            && !(self.at("array")
+                || self.at("set")
+                || self.at("file")
+                || self.at("record")
+                || self.at("object"))
+        {
             return Err(self.expected("'array'"));
         }
         if self.eat("array") {
@@ -1194,6 +1514,9 @@ impl<'a> Parser<'a> {
             if self.eat_sym("[") {
                 self.expr()?;
                 self.expect_sym("]")?;
+            } else if self.eat_sym("(") {
+                self.expr()?;
+                self.expect_sym(")")?;
             }
             return Ok(TypeRef::Text);
         }
@@ -1225,6 +1548,27 @@ impl<'a> Parser<'a> {
             }
             if self.eat("of") {
                 self.expect("object")?;
+            } else if self.at("is") && self.peek_at(1).is_some_and(|token| token.is("nested")) {
+                self.pos += 2;
+            }
+            loop {
+                if self
+                    .peek()
+                    .is_some_and(|token| PROC_TYPE_DIRECTIVES.contains(&token.key.as_str()))
+                {
+                    self.pos += 1;
+                } else if self.at_sym(";")
+                    && self
+                        .peek_at(1)
+                        .is_some_and(|token| PROC_TYPE_DIRECTIVES.contains(&token.key.as_str()))
+                    && !self.peek_at(2).is_some_and(|token| {
+                        token.is_sym(":") || token.is_sym(",") || token.is_sym("=")
+                    })
+                {
+                    self.pos += 2;
+                } else {
+                    break;
+                }
             }
             return Ok(TypeRef::Unsupported(self.text(start)));
         }
@@ -1236,11 +1580,19 @@ impl<'a> Parser<'a> {
             self.skip_balanced()?;
             return Ok(TypeRef::Unsupported(self.text(start)));
         }
-        if matches!(self.peek().map(|token| token.kind), Some(Kind::Int)) || self.at_sym("-") {
+        if matches!(
+            self.peek().map(|token| token.kind),
+            Some(Kind::Int | Kind::Str)
+        ) || self.at_sym("-")
+            || self.at_sym("+")
+        {
             self.expr()?;
             self.expect_sym("..")?;
             self.expr()?;
             return Ok(TypeRef::Named("Integer".into()));
+        }
+        if self.at_specialize() {
+            self.pos += 1;
         }
         let mut name = self.ident()?;
         let mut generic = false;
@@ -1267,6 +1619,9 @@ impl<'a> Parser<'a> {
                     .is_some_and(|token| token.kind == Kind::Ident)
             {
                 self.pos += 1;
+                if self.at_specialize() {
+                    self.pos += 1;
+                }
                 name = format!("{name}.{}", self.ident()?);
             } else {
                 break;
@@ -1295,7 +1650,7 @@ impl<'a> Parser<'a> {
             self.skip_attributes()?;
             let mode = if self.eat("var") {
                 ParamMode::Var
-            } else if self.eat("const") {
+            } else if self.eat("const") || self.eat("constref") {
                 ParamMode::Const
             } else if self.eat("out") {
                 ParamMode::Out
@@ -1330,32 +1685,224 @@ impl<'a> Parser<'a> {
         result
     }
 
+    fn routine_directives(&mut self) -> Res<Option<Body>> {
+        let mut body = None;
+        loop {
+            if self.at("forward") {
+                self.pos += 1;
+                body = Some(Body::Forward);
+            } else if self.at("external") || self.at("weakexternal") {
+                self.pos += 1;
+                while !self.at_sym(";") && self.peek().is_some() {
+                    self.pos += 1;
+                }
+                body = Some(Body::External);
+            } else if self.at("public") {
+                self.pos += 1;
+                if self.eat("name") {
+                    self.expr()?;
+                } else if self.eat("alias") {
+                    self.eat_sym(":");
+                    self.expr()?;
+                }
+            } else if self.at("alias") {
+                self.pos += 1;
+                self.eat_sym(":");
+                self.expr()?;
+            } else if self.at("section") || self.at("message") || self.at("dispid") {
+                self.pos += 1;
+                self.expr()?;
+            } else if self.at("internproc") || self.at("internconst") {
+                self.pos += 1;
+                self.eat_sym(":");
+                self.expr()?;
+                body = Some(Body::External);
+            } else if self.at("library")
+                && self
+                    .peek_at(1)
+                    .is_some_and(|token| token.is_sym(";") || token.kind == Kind::Str)
+            {
+                self.pos += 1;
+                if self.peek().is_some_and(|token| token.kind == Kind::Str) {
+                    self.pos += 1;
+                }
+            } else if self
+                .peek()
+                .is_some_and(|token| DIRECTIVES.contains(&token.key.as_str()))
+            {
+                let hint = self.at("deprecated")
+                    || self.at("platform")
+                    || self.at("experimental")
+                    || self.at("unimplemented");
+                self.pos += 1;
+                if hint && self.peek().is_some_and(|token| token.kind == Kind::Str) {
+                    self.pos += 1;
+                }
+            } else {
+                break;
+            }
+            self.eat_sym(";");
+        }
+        Ok(body)
+    }
+
+    fn skip_asm_clobbers(&mut self) -> Res<()> {
+        if self.at_sym("[") {
+            while !self.at_sym("]") && self.peek().is_some() {
+                self.pos += 1;
+            }
+            self.expect_sym("]")?;
+        }
+        Ok(())
+    }
+
+    fn operator_decl(&mut self, headers_only: bool) -> Res<Routine> {
+        self.enter()?;
+        let result = self.operator_decl_inner(headers_only);
+        self.leave();
+        result
+    }
+
+    fn operator_decl_inner(&mut self, headers_only: bool) -> Res<Routine> {
+        let start = self.pos;
+        let line = self.line();
+        self.expect("operator")?;
+        let op = match self.peek() {
+            Some(token) => {
+                let raw = token.raw.clone();
+                self.pos += 1;
+                raw
+            }
+            None => return Err(self.expected("un operador")),
+        };
+        let params = if self.at_sym("(") {
+            self.params()?
+        } else {
+            Vec::new()
+        };
+        if self.at_ident() && self.peek_at(1).is_some_and(|token| token.is_sym(":")) {
+            self.pos += 1;
+        }
+        let returns = if self.eat_sym(":") {
+            Some(self.type_ref()?)
+        } else {
+            None
+        };
+        if !self.eat_sym(";") && !self.at_routine_directive() {
+            return Err(self.expected("';'"));
+        }
+        let body = self.routine_directives()?;
+        let header_text = self.text(start);
+        if headers_only {
+            return Ok(Routine {
+                name: format!("operator {op}"),
+                owner: Some("operator".into()),
+                kind: RoutineKind::Function,
+                class_method: false,
+                qualified: true,
+                generic: Vec::new(),
+                function: true,
+                params,
+                returns,
+                decls: Vec::new(),
+                nested: Vec::new(),
+                body: Body::Forward,
+                line,
+                text: header_text,
+            });
+        }
+        if let Some(body) = body {
+            return Ok(Routine {
+                name: format!("operator {op}"),
+                owner: Some("operator".into()),
+                kind: RoutineKind::Function,
+                class_method: false,
+                qualified: true,
+                generic: Vec::new(),
+                function: true,
+                params,
+                returns,
+                decls: Vec::new(),
+                nested: Vec::new(),
+                body,
+                line,
+                text: header_text,
+            });
+        }
+        let mut decls = Vec::new();
+        let mut nested = Vec::new();
+        self.declarations(&mut decls, &mut nested, false)?;
+        let body = if self.at("asm") {
+            let begin = self.pos;
+            self.pos += 1;
+            while !self.at("end") && self.peek().is_some() {
+                self.pos += 1;
+            }
+            self.expect("end")?;
+            self.skip_asm_clobbers()?;
+            Body::Asm(self.text(begin))
+        } else {
+            self.expect("begin")?;
+            let stmts = self.list(&["end"])?;
+            self.expect("end")?;
+            Body::Block(stmts)
+        };
+        self.expect_sym(";")?;
+        Ok(Routine {
+            name: format!("operator {op}"),
+            owner: Some("operator".into()),
+            kind: RoutineKind::Function,
+            class_method: false,
+            qualified: true,
+            generic: Vec::new(),
+            function: true,
+            params,
+            returns,
+            decls,
+            nested,
+            body,
+            line,
+            text: header_text,
+        })
+    }
+
     fn routine_inner(&mut self, headers_only: bool) -> Res<Routine> {
         let start = self.pos;
         let line = self.line();
-        let class_method = self.eat("class");
+        let mut class_method = self.eat("class");
+        if self.at_generic_routine() {
+            self.pos += 1;
+        }
+        if !class_method && self.eat("class") {
+            class_method = true;
+        }
+        if self.at_generic_routine() {
+            self.pos += 1;
+        }
         let kind = self
             .peek()
             .map(|token| token.key.clone())
             .unwrap_or_default();
         self.pos += 1;
         let mut name = self.ident()?;
-        let mut qualified = kind == "constructor" || kind == "destructor";
+        let mut qualified = kind == "constructor" || kind == "destructor" || kind == "operator";
         let mut owners: Vec<String> = Vec::new();
         let mut generic = Vec::new();
         loop {
             let mut params = Vec::new();
             if self.at_sym("<") {
                 params = self.generic_params()?;
-                if !self.at_sym(".") {
+            }
+            if !self.eat_sym(".") {
+                if !params.is_empty() && owners.is_empty() {
+                    generic = params;
+                } else if !params.is_empty() {
                     self.note(
                         "generics",
                         line,
                         "Tipos genéricos reconocidos pero no traducidos",
                     );
                 }
-            }
-            if !self.eat_sym(".") {
                 break;
             }
             qualified = true;
@@ -1369,7 +1916,7 @@ impl<'a> Parser<'a> {
             Some(owners.join("."))
         };
         let routine_kind = match kind.as_str() {
-            "function" => RoutineKind::Function,
+            "function" | "operator" => RoutineKind::Function,
             "constructor" => RoutineKind::Constructor,
             "destructor" => RoutineKind::Destructor,
             _ => RoutineKind::Procedure,
@@ -1379,39 +1926,23 @@ impl<'a> Parser<'a> {
         } else {
             Vec::new()
         };
-        let function = kind == "function";
+        let function = kind == "function" || kind == "operator";
         let returns = if function {
+            if kind == "operator"
+                && self.at_ident()
+                && self.peek_at(1).is_some_and(|t| t.is_sym(":"))
+            {
+                self.pos += 1;
+            }
             self.expect_sym(":")?;
             Some(self.type_ref()?)
         } else {
             None
         };
-        self.expect_sym(";")?;
-        let mut body = None;
-        loop {
-            if self.at("forward") {
-                self.pos += 1;
-                body = Some(Body::Forward);
-            } else if self.at("external") {
-                self.pos += 1;
-                while !self.at_sym(";") && self.peek().is_some() {
-                    self.pos += 1;
-                }
-                body = Some(Body::External);
-            } else if self
-                .peek()
-                .is_some_and(|token| DIRECTIVES.contains(&token.key.as_str()))
-            {
-                let hint = self.at("deprecated") || self.at("platform");
-                self.pos += 1;
-                if hint && self.peek().is_some_and(|token| token.kind == Kind::Str) {
-                    self.pos += 1;
-                }
-            } else {
-                break;
-            }
-            self.eat_sym(";");
+        if !self.eat_sym(";") && !self.at_routine_directive() {
+            return Err(self.expected("';'"));
         }
+        let body = self.routine_directives()?;
         let header_text = self.text(start);
         if headers_only {
             return Ok(Routine {
@@ -1459,6 +1990,7 @@ impl<'a> Parser<'a> {
                 self.pos += 1;
             }
             self.expect("end")?;
+            self.skip_asm_clobbers()?;
             Body::Asm(self.text(begin))
         } else {
             self.expect("begin")?;
@@ -1650,6 +2182,7 @@ impl<'a> Parser<'a> {
                     self.pos += 1;
                 }
                 self.expect("end")?;
+                self.skip_asm_clobbers()?;
                 return Ok(StmtKind::Asm);
             }
             "try" => {
@@ -1716,6 +2249,22 @@ impl<'a> Parser<'a> {
         let target = self.postfix_expr()?;
         if self.eat_sym(":=") {
             let value = self.expr()?;
+            return Ok(StmtKind::Assign { target, value });
+        }
+        let compound = if self.eat_sym("+=") {
+            Some(BinOp::Add)
+        } else if self.eat_sym("-=") {
+            Some(BinOp::Sub)
+        } else if self.eat_sym("*=") {
+            Some(BinOp::Mul)
+        } else if self.eat_sym("/=") {
+            Some(BinOp::Div)
+        } else {
+            None
+        };
+        if let Some(op) = compound {
+            let rhs = self.expr()?;
+            let value = Expr::Binary(op, Box::new(target.clone()), Box::new(rhs));
             return Ok(StmtKind::Assign { target, value });
         }
         match &target {
@@ -1849,7 +2398,7 @@ impl<'a> Parser<'a> {
                 Some(token) if token.is_sym("+") => BinOp::Add,
                 Some(token) if token.is_sym("-") => BinOp::Sub,
                 Some(token) if token.is("or") => BinOp::Or,
-                Some(token) if token.is("xor") => BinOp::Xor,
+                Some(token) if token.is("xor") || token.is_sym("><") => BinOp::Xor,
                 _ => return Ok(left),
             };
             terms += 1;
@@ -1864,20 +2413,33 @@ impl<'a> Parser<'a> {
         let mut left = self.unary()?;
         let mut terms = 0;
         loop {
-            let op = match self.peek() {
-                Some(token) if token.is_sym("*") => BinOp::Mul,
-                Some(token) if token.is_sym("/") => BinOp::Div,
-                Some(token) if token.is("div") => BinOp::IntDiv,
-                Some(token) if token.is("mod") => BinOp::Mod,
-                Some(token) if token.is("and") => BinOp::And,
-                Some(token) if token.is("shl") => BinOp::Shl,
-                Some(token) if token.is("shr") => BinOp::Shr,
-                Some(token) if token.is("as") => BinOp::As,
+            let (op, advance) = match self.peek() {
+                Some(token) if token.is_sym("*") => (BinOp::Mul, 1),
+                Some(token) if token.is_sym("/") => (BinOp::Div, 1),
+                Some(token) if token.is_sym("**") => (BinOp::Pow, 1),
+                Some(token) if token.is("div") => (BinOp::IntDiv, 1),
+                Some(token) if token.is("mod") => (BinOp::Mod, 1),
+                Some(token) if token.is("and") => (BinOp::And, 1),
+                Some(token) if token.is("shl") => (BinOp::Shl, 1),
+                Some(token) if token.is("shr") => (BinOp::Shr, 1),
+                Some(token) if token.is("as") => (BinOp::As, 1),
+                Some(token)
+                    if token.is_sym("<")
+                        && self.peek_at(1).is_some_and(|next| next.is_sym("<")) =>
+                {
+                    (BinOp::Shl, 2)
+                }
+                Some(token)
+                    if token.is_sym(">")
+                        && self.peek_at(1).is_some_and(|next| next.is_sym(">")) =>
+                {
+                    (BinOp::Shr, 2)
+                }
                 _ => return Ok(left),
             };
             terms += 1;
             self.check_terms(terms)?;
-            self.pos += 1;
+            self.pos += advance;
             let right = self.unary()?;
             left = Expr::Binary(op, Box::new(left), Box::new(right));
         }
@@ -1932,6 +2494,10 @@ impl<'a> Parser<'a> {
 
     fn postfix_expr(&mut self) -> Res<Expr> {
         let start = self.pos;
+        let mut forced_generic = self.at_specialize();
+        if forced_generic {
+            self.pos += 1;
+        }
         let mut expr = self.primary()?;
         let mut terms = 0;
         loop {
@@ -1939,8 +2505,9 @@ impl<'a> Parser<'a> {
             self.check_terms(terms)?;
             if self.at_sym("<")
                 && matches!(expr, Expr::Name(_) | Expr::Field(..))
-                && self.generic_ahead()
+                && (forced_generic || self.generic_ahead())
             {
+                forced_generic = false;
                 let line = self.line();
                 let saved = self.pos;
                 let parsed = match &expr {
@@ -1967,9 +2534,11 @@ impl<'a> Parser<'a> {
                     }
                 }
             } else if self.eat_sym("(") {
+                forced_generic = false;
                 let args = self.args(")")?;
                 expr = Expr::Call(Box::new(expr), args);
             } else if self.eat_sym("[") {
+                forced_generic = false;
                 let args = self.args("]")?;
                 expr = Expr::Index(Box::new(expr), args);
             } else if self.at_sym(".")
@@ -1978,6 +2547,12 @@ impl<'a> Parser<'a> {
                     .is_some_and(|token| token.kind == Kind::Ident)
             {
                 self.pos += 1;
+                if self.at_specialize() {
+                    self.pos += 1;
+                    forced_generic = true;
+                } else {
+                    forced_generic = false;
+                }
                 let field = self
                     .peek()
                     .map(|token| token.text.clone())
@@ -1985,6 +2560,7 @@ impl<'a> Parser<'a> {
                 self.pos += 1;
                 expr = Expr::Field(Box::new(expr), field);
             } else if self.eat_sym("^") {
+                forced_generic = false;
                 expr = Expr::Deref(Box::new(expr));
             } else {
                 return Ok(expr);

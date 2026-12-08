@@ -45,7 +45,7 @@ class AuthRequiredHttpTest {
     @Test
     void withoutATrustedIdentityEveryApiRouteIs401() throws Exception {
         for (String path : List.of("/api/me", "/api/migrations", "/api/projects", "/api/rules", "/api/samples",
-                "/api/users", "/api/metrics/summary")) {
+                "/api/users", "/api/metrics/summary", "/api/journeys/tour/principal/summary")) {
             HttpResponse<String> response = get(path, null);
             assertEquals(401, response.statusCode(), path);
             assertTrue(response.body().contains("\"error\":\"unauthenticated\""), response.body());
@@ -60,7 +60,7 @@ class AuthRequiredHttpTest {
     void aForgedRemoteUserFromAnUntrustedPeerIsIgnored() throws Exception {
         HttpResponse<String> forged = get("/api/me", "raiz@ejemplo.test");
         assertEquals(401, forged.statusCode());
-        assertEquals(0, users.count(null));
+        assertEquals(0, users.count(null, true));
         assertEquals(401, get("/api/users", "raiz@ejemplo.test").statusCode());
     }
 

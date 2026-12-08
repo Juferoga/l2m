@@ -15,9 +15,9 @@ use super::ir::{Expr, Program, RoutineId, Stmt, VarKind, count_var_uses, walk_st
 use super::rules::Tracker;
 use super::{Budget, EngineError, Phase, PhaseRecord, STACK_SIZE, report};
 use crate::model::{
-    ENGINE_VERSION, FileReport, Graph, GraphEdge, GraphNode, ProjectFile, ProjectMetrics,
-    ProjectReport, ProjectResult, ProjectWarning, RuleUsage, SourceLanguage, TargetLanguage,
-    Warning,
+    DisplayMode, ENGINE_VERSION, FileReport, Graph, GraphEdge, GraphNode, ProjectFile,
+    ProjectMetrics, ProjectReport, ProjectResult, ProjectWarning, RuleUsage, SourceLanguage,
+    TargetLanguage, Warning,
 };
 
 pub const MAX_FILES: usize = 200;
@@ -27,7 +27,7 @@ pub const MAX_PATH_DEPTH: usize = 8;
 pub const TIMEOUT: Duration = Duration::from_secs(30);
 
 pub const COBOL_EXTENSIONS: &[&str] = &["cbl", "cob", "cpy", "cobol"];
-pub const DELPHI_EXTENSIONS: &[&str] = &["pas", "dpr", "inc"];
+pub const DELPHI_EXTENSIONS: &[&str] = &["pas", "dpr", "pp", "lpr", "inc"];
 
 #[derive(Debug, Clone)]
 pub struct ProjectRequest {
@@ -36,6 +36,11 @@ pub struct ProjectRequest {
     pub name: String,
     pub files: Vec<ProjectFile>,
     pub ignored: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ProjectOptions {
+    pub display: DisplayMode,
 }
 
 #[derive(Debug, Clone)]
@@ -383,6 +388,15 @@ pub fn translate_project_with(
     deadline: Option<Instant>,
     workers: usize,
 ) -> Result<ProjectTranslation, EngineError> {
+    translate_project_configured(request, deadline, workers, ProjectOptions::default())
+}
+
+pub fn translate_project_configured(
+    request: &ProjectRequest,
+    deadline: Option<Instant>,
+    workers: usize,
+    options: ProjectOptions,
+) -> Result<ProjectTranslation, EngineError> {
     let total = Instant::now();
     check_limits(request)?;
     let budget = Budget::new(deadline);
@@ -403,8 +417,12 @@ pub fn translate_project_with(
         return Err(EngineError::Empty);
     }
     let mut built = match request.source {
-        SourceLanguage::Cobol => cobol::build(&files, &budget, &mut clock, workers)?,
-        SourceLanguage::Delphi => delphi::build(&files, &budget, &mut clock, workers)?,
+        SourceLanguage::Cobol => {
+            cobol::build(&files, &budget, &mut clock, workers, options.display)?
+        }
+        SourceLanguage::Delphi => {
+            delphi::build(&files, &budget, &mut clock, workers, options.display)?
+        }
     };
     budget.check()?;
     let layout = layout::Layout::new(request.target, &request.name, request.source);
@@ -465,11 +483,14 @@ pub fn translate_project_with(
 pub fn translate_project_isolated(
     request: ProjectRequest,
     deadline: Option<Instant>,
+    options: ProjectOptions,
 ) -> Result<ProjectTranslation, EngineError> {
     let handle = std::thread::Builder::new()
         .name("migrador-project".into())
         .stack_size(STACK_SIZE)
-        .spawn(move || translate_project(&request, deadline));
+        .spawn(move || {
+            translate_project_configured(&request, deadline, file_concurrency(), options)
+        });
     match handle {
         Ok(handle) => handle.join().unwrap_or_else(|_| {
             Err(EngineError::syntax(

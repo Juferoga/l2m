@@ -14,6 +14,34 @@
 	}
 }
 
+(registro_acceso) {
+	log {
+		output stdout
+		format filter {
+			wrap json
+			request>remote_ip ip_mask {
+				ipv4 24
+				ipv6 48
+			}
+			request>client_ip ip_mask {
+				ipv4 24
+				ipv6 48
+			}
+			request>remote_port delete
+			request>uri regexp \?.* ""
+			request>headers>Referer regexp \?.* ""
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			request>headers>Proxy-Authorization delete
+			request>headers>X-Forwarded-For delete
+			request>headers>X-Real-Ip delete
+			resp_headers>Set-Cookie delete
+			resp_headers>Location regexp \?.* ""
+			resp_headers>Content-Security-Policy delete
+		}
+	}
+}
+
 (csp_front) {
 	header ?Content-Security-Policy "default-src 'self'; script-src 'self' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://legacy2modern.goatcounter.com; font-src 'self'; connect-src 'self' https://legacy2modern.goatcounter.com; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 }
@@ -99,6 +127,7 @@
 }
 
 {$MIGRADOR_HOST} {
+	import registro_acceso
 	import tls_{$TLS_PROFILE:acme}
 
 	header {
@@ -132,6 +161,7 @@
 }
 
 {$GRAFANA_REDIRECT_HOST:grafana.localhost} {
+	import registro_acceso
 	import tls_{$TLS_PROFILE:acme}
 	header {
 		Strict-Transport-Security "max-age=31536000"
@@ -142,6 +172,7 @@
 }
 
 {$VIDEO_REDIRECT_HOST:video.localhost} {
+	import registro_acceso
 	import tls_{$TLS_PROFILE:acme}
 	header {
 		Strict-Transport-Security "max-age=31536000"
@@ -149,4 +180,38 @@
 		-Server
 	}
 	redir {$VIDEO_REDIRECT_URL:https://github.com/Juferoga/l2m} 302
+}
+
+{$PRESENTACION_HOST:presentacion.localhost} {
+	import registro_acceso
+	import tls_{$TLS_PROFILE:acme}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	# Los bundles de Vite llevan hash en el nombre. El guion del expositor no se
+	# publica aunque llegue al directorio.
+	@assets {
+		path /assets/*
+		file
+	}
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@no_assets not {
+		path /assets/*
+		file
+	}
+	header @no_assets Cache-Control no-cache
+	encode zstd gzip
+
+	@guion path /guion.html /guion
+	respond @guion 404
+
+	root * /srv/presentacion
+	file_server
 }

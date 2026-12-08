@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import type { MetricsSummary } from '../../core/models';
+import { provideRouter } from '@angular/router';
+import type { MetricsSummary, Role } from '../../core/models';
+import { signInAs } from '../../core/testing';
 import { PLOTLY_LOADER, type PlotlyApi } from '../../shared/plot';
 import { Metrics } from './metrics';
 import { type ChartPalette, categoryChart, durationChart, perDayChart, rankingChart, topEntries } from './metrics-charts';
@@ -72,5 +74,53 @@ describe('Metrics', () => {
     expect(element.querySelectorAll('app-plot').length).toBe(6);
     await fixture.whenStable();
     expect(fake.react).toHaveBeenCalledTimes(6);
+  });
+
+  describe('without data', () => {
+    const empty: MetricsSummary = {
+      totals: { jobs: 0, done: 0, failed: 0, cacheHits: 0, linesIn: 0, linesOut: 0, warnings: 0, projects: 0, projectsDone: 0, projectsFailed: 0 },
+      durationMs: { p50: 0, p95: 0, max: 0 },
+      bySource: {},
+      byTarget: {},
+      byRule: {},
+      byWarning: {},
+      perDay: [],
+    };
+
+    async function render(role: Role, data: MetricsSummary) {
+      const fake: PlotlyApi = { react: vi.fn(), purge: vi.fn(), Plots: { resize: vi.fn() } };
+      TestBed.configureTestingModule({
+        providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: PLOTLY_LOADER, useValue: () => Promise.resolve(fake) }],
+      });
+      await signInAs(role);
+      const fixture = TestBed.createComponent(Metrics);
+      fixture.detectChanges();
+      TestBed.inject(HttpTestingController).expectOne('/api/metrics/summary').flush(data);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('shows an empty state instead of charts in zero', async () => {
+      const element = await render('migrador', empty);
+      const state = element.querySelector('.empty');
+      expect(state?.getAttribute('role')).toBe('status');
+      expect(state?.querySelector('h2')?.textContent).toContain('Todavía no hay migraciones registradas');
+      expect(state?.querySelector('a')?.getAttribute('href')).toBe('/migrar');
+      expect(element.querySelector('.tile')).toBeNull();
+      expect(element.querySelector('app-plot')).toBeNull();
+    });
+
+    it('keeps the auditor text neutral', async () => {
+      const element = await render('auditor', empty);
+      expect(element.querySelector('.empty h2')).not.toBeNull();
+      expect(element.querySelector('.empty a')).toBeNull();
+    });
+
+    it('keeps the charts when only projects were migrated', async () => {
+      const element = await render('auditor', { ...empty, totals: { ...empty.totals, projects: 1, projectsDone: 1 } });
+      expect(element.querySelector('.empty')).toBeNull();
+      expect(element.querySelectorAll('app-plot').length).toBe(6);
+    });
   });
 });

@@ -2,6 +2,44 @@
 
 Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/). La versión del motor (`worker/Cargo.toml`) es aparte y va en cada entrada.
 
+## [1.3.0] - 2026-12-08
+
+Motor 3.2.0. Versión que ataca las brechas que midió el corpus en la 1.2.0 y la primera experiencia de quien llega nuevo. Pruebas: API 374, worker 245, front 358. Equivalencia 120/120 por archivo y 25/25 por proyecto. Corpus con el motor 3.2.0: 0 pánicos y 0 timeouts en 21 repos; 86,0 % de archivos ok en los 7 repos de siempre (antes 85,6 %) y 85,7 % en los 14 del corpus ampliado (antes 68,7 %). Cobertura global de sentencias: COBOL 0,839 y Delphi 0,177.
+
+### Añadido
+
+- Motor COBOL:
+  - Referencias a grupos completos ([#191](https://github.com/Juferoga/l2m/pull/191)).
+  - `REDEFINES` con almacenamiento compartido ([#190](https://github.com/Juferoga/l2m/pull/190)).
+  - `GO TO` dentro de una sección como máquina de estados ([#192](https://github.com/Juferoga/l2m/pull/192)).
+  - `ACCEPT` desde la entrada estándar ([#186](https://github.com/Juferoga/l2m/pull/186)).
+  - Archivos secuenciales de registro fijo ([#188](https://github.com/Juferoga/l2m/pull/188)).
+  - `SCREEN SECTION` y `DISPLAY` de pantalla como pendiente bloqueante ([#187](https://github.com/Juferoga/l2m/pull/187)).
+- Motor Delphi y Free Pascal:
+  - Free Pascal en modo `objfpc`: genéricos con `specialize`, operadores, directivas y archivos `.pp` y `.lpr` ([#189](https://github.com/Juferoga/l2m/pull/189)).
+  - Métodos de clases que heredan de algo que el motor no traduce (`TForm`, `TThread`): la clase se traduce sin esa herencia y solo queda como `TODO` la sentencia que usa lo heredado ([#202](https://github.com/Juferoga/l2m/pull/202)).
+- `--display stdout`: `DISPLAY` y `WriteLn` a la salida estándar como opción; el logger sigue por defecto ([#195](https://github.com/Juferoga/l2m/pull/195)).
+- Recorrido guiado para quien llega nuevo, que respeta «No medirme» ([#211](https://github.com/Juferoga/l2m/pull/211), [#220](https://github.com/Juferoga/l2m/pull/220)).
+- Administración de usuarios con el correo ofuscado; revelarlo queda auditado y limitado al admin fijado ([#211](https://github.com/Juferoga/l2m/pull/211)).
+- Estados vacíos útiles ([#212](https://github.com/Juferoga/l2m/pull/212)), borrador de la migración y atajo ⌘/Ctrl + Enter ([#213](https://github.com/Juferoga/l2m/pull/213)) y un cargador con el símbolo de la marca ([#220](https://github.com/Juferoga/l2m/pull/220)), a pantalla completa con «Seguir en segundo plano» en las esperas largas ([#225](https://github.com/Juferoga/l2m/pull/225)).
+- Ayuda por pantalla desde el botón de ayuda ([#225](https://github.com/Juferoga/l2m/pull/225)).
+- Registro de accesos de Caddy con la IP recortada y sin cookies ni query ([#200](https://github.com/Juferoga/l2m/pull/200)).
+- Página de validación con usuarios reales ([#201](https://github.com/Juferoga/l2m/pull/201)) y sitio estático para la presentación ([#171](https://github.com/Juferoga/l2m/pull/171)).
+
+### Cambiado
+
+- La lógica común de los cinco emisores vive en un módulo: la duplicación del código nuevo baja de 9,3 % a 0,3 % sin cambiar un golden ([#196](https://github.com/Juferoga/l2m/pull/196)).
+- El historial abre con 10 por página y la página de privacidad se centra ([#220](https://github.com/Juferoga/l2m/pull/220)); el negro de la marca es un token, `--mg-ink` ([#214](https://github.com/Juferoga/l2m/pull/214)).
+- CI: las pruebas ignoradas corren contra GnuCOBOL y Free Pascal reales ([#193](https://github.com/Juferoga/l2m/pull/193)) y Maven resiste los 429 de Maven Central con un mirror, reintentos y caché ([#199](https://github.com/Juferoga/l2m/pull/199)).
+
+### Corregido
+
+- El recorrido guiado se cierra al navegar a otra página en vez de seguir abierto ([#225](https://github.com/Juferoga/l2m/pull/225)).
+
+### Seguridad
+
+- Los diagramas y la documentación de despliegue ya no muestran subredes ni IP internas ([#201](https://github.com/Juferoga/l2m/pull/201)).
+
 ## [1.2.0] - 2026-12-07
 
 Motor 3.1.0. Versión de la ronda de validación con usuarios reales: un programador auditó migraciones COBOL → Java y COBOL → Node y un diseñador UI/UX revisó la interfaz. Cada hallazgo se verificó contra el código antes de corregirlo. Pruebas: API 335, worker 183, front 228. Equivalencia 115/115 por archivo y 25/25 por proyecto. Corpus con el motor 3.1.0: 0 pánicos y 0 timeouts en 21 repos; 85,6 % de archivos ok en los 7 repos de siempre (antes 83,2 %). CI completo en unos 3 minutos y medio.
@@ -101,6 +139,7 @@ Primera versión pública. Motor 3.0.5. Pruebas: API 294, worker 126, front 183.
 - Observabilidad con Alloy hacia Grafana Cloud, dashboards y alertas como código.
 - Imágenes `ghcr.io/juferoga/l2m-api`, `l2m-worker` y `l2m-front` para `linux/amd64` y `linux/arm64`.
 
+[1.3.0]: https://github.com/Juferoga/l2m/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Juferoga/l2m/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/Juferoga/l2m/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/Juferoga/l2m/compare/v1.0.0...v1.1.0

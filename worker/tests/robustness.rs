@@ -168,6 +168,7 @@ fn run(source: SourceLanguage, target: TargetLanguage, code: &str) -> Result<(),
         &Options {
             fragment: false,
             deadline: Some(Instant::now() + Duration::from_secs(5)),
+            ..Options::default()
         },
     )
     .map(|_| ())
@@ -350,6 +351,7 @@ fn expired_deadline_reports_timeout() {
         &Options {
             fragment: false,
             deadline: Some(Instant::now() - Duration::from_secs(1)),
+            ..Options::default()
         },
     );
     let error = outcome.expect_err("debe expirar");

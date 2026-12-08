@@ -62,7 +62,7 @@ describe('History', () => {
       http.expectOne('/api/migrations?limit=200').flush([older, newer], total);
       await new Promise((resolve) => setTimeout(resolve));
       fixture.detectChanges();
-      http.expectOne('/api/migrations?limit=20&offset=0').flush([newer, older], total);
+      http.expectOne('/api/migrations?limit=10&offset=0').flush([newer, older], total);
       await fixture.whenStable();
       fixture.detectChanges();
       return { http, fixture, element: fixture.nativeElement as HTMLElement };
@@ -77,7 +77,7 @@ describe('History', () => {
 
       paginator.nextPage();
       fixture.detectChanges();
-      http.expectOne('/api/migrations?limit=20&offset=20').flush([older], total);
+      http.expectOne('/api/migrations?limit=10&offset=10').flush([older], total);
       await fixture.whenStable();
       fixture.detectChanges();
       expect(element.querySelectorAll('tr.row').length).toBe(1);
@@ -88,13 +88,13 @@ describe('History', () => {
       const { http, fixture, element } = await setup();
       fixture.componentInstance.pageIndex.set(2);
       fixture.detectChanges();
-      http.expectOne('/api/migrations?limit=20&offset=40').flush([older], total);
+      http.expectOne('/api/migrations?limit=10&offset=20').flush([older], total);
       await fixture.whenStable();
 
       fixture.debugElement.query(By.css('mat-button-toggle-group')).triggerEventHandler('change', { value: 'failed' });
       fixture.detectChanges();
       expect(fixture.componentInstance.pageIndex()).toBe(0);
-      http.expectOne('/api/migrations?limit=20&offset=0&status=failed').flush([newer], { headers: { 'X-Total-Count': '1' } });
+      http.expectOne('/api/migrations?limit=10&offset=0&status=failed').flush([newer], { headers: { 'X-Total-Count': '1' } });
       await fixture.whenStable();
       fixture.detectChanges();
       expect(element.querySelector('.board-head')?.textContent).toContain('1 migraciones');
@@ -134,7 +134,7 @@ describe('History', () => {
       http.expectOne('/api/migrations?limit=200').flush([newer], { headers: { 'X-Total-Count': '1' } });
       await new Promise((resolve) => setTimeout(resolve));
       fixture.detectChanges();
-      http.expectOne('/api/migrations?limit=20&offset=0').flush([newer], { headers: { 'X-Total-Count': '1' } });
+      http.expectOne('/api/migrations?limit=10&offset=0').flush([newer], { headers: { 'X-Total-Count': '1' } });
       await fixture.whenStable();
       fixture.detectChanges();
       const element: HTMLElement = fixture.nativeElement;
@@ -145,15 +145,15 @@ describe('History', () => {
       fixture.debugElement.query(By.css('.scope')).triggerEventHandler('change', { value: 'all' });
       fixture.detectChanges();
       expect(fixture.componentInstance.pageIndex()).toBe(0);
-      http.expectOne('/api/migrations?limit=20&offset=0&scope=all').flush([{ ...newer, owner: 'ana@ejemplo.test' }, { ...older, owner: 'luis@ejemplo.test' }], { headers: { 'X-Total-Count': '2' } });
+      http.expectOne('/api/migrations?limit=10&offset=0&scope=all').flush([{ ...newer, owner: 'an•••@ej•••.test', ownerName: 'Ana Pérez', ownerSelf: false }, { ...older, owner: 'lu•••@ej•••.test', ownerSelf: false }], { headers: { 'X-Total-Count': '2' } });
       await fixture.whenStable();
       fixture.detectChanges();
       expect(element.querySelector('th.mat-column-owner')?.textContent).toContain('Dueño');
-      expect([...element.querySelectorAll('td.mat-column-owner')].map((cell) => cell.textContent?.trim())).toEqual(['ana@ejemplo.test', 'luis@ejemplo.test']);
+      expect([...element.querySelectorAll('td.mat-column-owner')].map((cell) => cell.textContent?.trim())).toEqual(['Ana Pérez', 'lu•••@ej•••.test']);
 
       fixture.debugElement.query(By.css('.status-filter')).triggerEventHandler('change', { value: 'failed' });
       fixture.detectChanges();
-      http.expectOne('/api/migrations?limit=20&offset=0&status=failed&scope=all').flush([], { headers: { 'X-Total-Count': '0' } });
+      http.expectOne('/api/migrations?limit=10&offset=0&status=failed&scope=all').flush([], { headers: { 'X-Total-Count': '0' } });
     });
 
     it('hides the toggle from migradores', async () => {
@@ -163,6 +163,77 @@ describe('History', () => {
       TestBed.inject(HttpTestingController).expectOne('/api/migrations?limit=200').flush([older]);
       await fixture.whenStable();
       expect(fixture.nativeElement.querySelector('.scope')).toBeNull();
+    });
+  });
+
+  describe('empty states', () => {
+    beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] }));
+
+    async function render(rows: unknown[] = []) {
+      const http = TestBed.inject(HttpTestingController);
+      const fixture = TestBed.createComponent(History);
+      fixture.detectChanges();
+      http.expectOne('/api/migrations?limit=200').flush(rows);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const element: HTMLElement = fixture.nativeElement;
+      return { http, fixture, element, state: () => element.querySelector('.empty-state') };
+    }
+
+    it('invites a migrador without history to migrate', async () => {
+      await signInAs('migrador');
+      const { state } = await render();
+      expect(state()?.getAttribute('aria-live')).toBe('polite');
+      expect(state()?.querySelector('.empty-title')?.textContent).toContain('Aún no has migrado nada');
+      expect(state()?.querySelector('a')?.getAttribute('href')).toBe('/migrar');
+    });
+
+    it('keeps the filter message when a status is selected', async () => {
+      await signInAs('migrador');
+      const { http, fixture, state } = await render();
+      fixture.debugElement.query(By.css('.status-filter')).triggerEventHandler('change', { value: 'failed' });
+      fixture.detectChanges();
+      http.expectOne('/api/migrations?limit=200&status=failed').flush([]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(state()?.textContent?.trim()).toBe('No hay migraciones con ese filtro.');
+      expect(state()?.querySelector('a')).toBeNull();
+    });
+
+    it('gives auditors a neutral text and a way to see everyone', async () => {
+      await signInAs('auditor');
+      const { http, fixture, state } = await render();
+      expect(state()?.querySelector('.empty-title')?.textContent).toContain('No hay migraciones a tu nombre');
+      expect(state()?.querySelector('a')).toBeNull();
+
+      (state()?.querySelector('button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.scope()).toBe('all');
+      http.expectOne('/api/migrations?limit=200&scope=all').flush([]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(state()?.querySelector('.empty-title')?.textContent).toContain('Todavía no hay migraciones registradas');
+      expect(state()?.querySelector('a, button')).toBeNull();
+    });
+
+    it('does not tell an admin looking at Todas that they never migrated', async () => {
+      await signInAs('admin');
+      const { http, fixture, state } = await render();
+      expect(state()?.querySelector('a')?.getAttribute('href')).toBe('/migrar');
+
+      fixture.debugElement.query(By.css('.scope')).triggerEventHandler('change', { value: 'all' });
+      fixture.detectChanges();
+      http.expectOne('/api/migrations?limit=200&scope=all').flush([]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(state()?.querySelector('.empty-title')?.textContent).toContain('Todavía no hay migraciones registradas');
+      expect(state()?.querySelector('a')).toBeNull();
+    });
+
+    it('shows the empty state only without rows', async () => {
+      await signInAs('migrador');
+      const { element } = await render([older]);
+      expect(element.querySelector('.empty-state')).toBeNull();
     });
   });
 });

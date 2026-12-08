@@ -1,3 +1,10 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Mode {
+    #[default]
+    Delphi,
+    ObjFpc,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum TypeRef {
     Named(String),
@@ -83,7 +90,7 @@ pub struct ClassDef {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TypeDef {
     Alias(TypeRef),
-    Enum(Vec<String>),
+    Enum(Vec<(String, Option<Expr>)>),
     Structured(String),
     Class(ClassDef),
 }
@@ -159,6 +166,7 @@ pub enum BinOp {
     Sub,
     Mul,
     Div,
+    Pow,
     IntDiv,
     Mod,
     And,
@@ -326,6 +334,7 @@ impl Stmt {
 
 #[derive(Debug, Clone, Default)]
 pub struct Program {
+    pub mode: Mode,
     pub name: Option<String>,
     pub uses: Vec<(String, usize)>,
     pub header_line: usize,

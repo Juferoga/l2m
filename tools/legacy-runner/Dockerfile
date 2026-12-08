@@ -19,6 +19,8 @@ RUN touch src/main.rs src/lib.rs \
 FROM rust:1.100.1-trixie@sha256:81a87d0b3d296888fc77f27fa8cd09a17b211a77f029254cbd6e67d148ec4539 AS herramientas
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
+      gnucobol3 \
+      fp-compiler \
       openjdk-21-jdk-headless \
       nodejs \
       python3 \

@@ -99,68 +99,72 @@ Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, último registr
 
 | Repo | Archivos | ok | Cobertura media de los ok | Cobertura migrable | Archivos ok excluidos |
 | --- | --- | --- | --- | --- | --- |
-| carddemo | 44 | 81,8 % | 0,67 | 0,67 | - |
-| cobol-programming-course | 32 | 93,8 % | 0,79 | 0,79 | - |
-| zopeneditor-sample | 5 | 100 % | 0,86 | 0,86 | - |
+| carddemo | 44 | 81,8 % | 0,75 | 0,75 | - |
+| cobol-programming-course | 32 | 93,8 % | 0,91 | 0,91 | - |
+| zopeneditor-sample | 5 | 100 % | 0,89 | 0,89 | - |
 | cobolcraft | 176 | 94,9 % | 0,64 | 0,65 | pruebas 12 |
-| proleap-tests | 759 | 78,4 % | 0,66 | 0,66 | generado 2 |
-| horse | 193 | 90,7 % | 0,16 | 0,20 | generado 1, interfaz 7, pruebas 72 |
-| delphimvcframework | 359 | 93,0 % | 0,11 | 0,13 | generado 4, interfaz 55 |
+| proleap-tests | 759 | 78,4 % | 0,76 | 0,76 | generado 2 |
+| horse | 193 | 91,7 % | 0,19 | 0,22 | generado 1, interfaz 7, pruebas 72 |
+| delphimvcframework | 359 | 94,4 % | 0,19 | 0,20 | generado 4, interfaz 55 |
 
-Con el motor 3.1.0, frente al 3.0.8: proleap-tests pasa de 73,8 % a 78,4 % de archivos ok (595 contra 560) y su cobertura media baja de 0,676 a 0,655 porque entran archivos más difíciles; CobolCraft pasa de 93,8 % a 94,9 % y de 0,636 a 0,638. cobol-programming-course baja de 0,804 a 0,794 y zopeneditor de 0,867 a 0,863. carddemo, horse y DMVCFramework no cambian, y los proyectos siguen en 47 de 52. Las sentencias bloqueantes no mueven el porcentaje de ok: el archivo se traduce, sale con código 0 y la sentencia cuenta como no traducida.
+Con el motor 3.2.0, frente al 3.1.0: los siete repos pasan de 85,6 % a 86,0 % de archivos ok. En COBOL la cobertura media de carddemo sube de 0,666 a 0,75, la de cobol-programming-course de 0,794 a 0,913, la de zopeneditor de 0,863 a 0,891 y la de proleap-tests de 0,655 a 0,756, por las referencias a grupos completos y los `REDEFINES` (PR #190 y #191); CobolCraft se queda en 0,638. En Delphi, DMVCFramework pasa de 0,110 a 0,191 (93,0 % a 94,4 % de archivos ok) y horse de 0,161 a 0,191 (90,7 % a 91,7 %), por los métodos de clases con herencia no traducible (PR #202). Los proyectos siguen en 47 de 52 y no hay pánicos ni timeouts. Las sentencias bloqueantes no mueven el porcentaje de ok: el archivo se traduce, sale con código 0 y la sentencia cuenta como no traducida.
 
 En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa genéricos de la RTL, interfaces múltiples, eventos y RTTI, que quedan como `TODO`. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
 
 ### Corpus ampliado
 
-Motor 3.1.0, mismo arnés y los cinco destinos. Ningún pánico ni timeout. Lo que más falla: `END-DISPLAY` sin un `DISPLAY` que el parser reconozca como abierto (el único archivo de tictactobol y 7 de los 12 errores de cobol-roguelike, programas de pantalla) y, en fpPS4, sintaxis de Free Pascal en modo `objfpc` que el parser de Delphi no espera (44 archivos con «se esperaba BEGIN»), genéricos y punteros. Los proyectos que no terminan superan el límite de archivos o de bytes por proyecto y se rechazan con `limit_exceeded`.
+Motor 3.2.0, mismo arnés y los cinco destinos. Ningún pánico ni timeout. Frente al 3.1.0, los archivos ok de los 14 repos pasan de 68,7 % a 85,7 % (872 de 1018). fpPS4 sube de 39,1 % a 88,2 % por la sintaxis `objfpc` (issue #180, PR #189); TicTacTOBOL pasa de 0 % a 100 % y COBOL-Roguelike de 33,3 % a 72,2 % por `SCREEN SECTION` y `ACCEPT` (PR #186 y #187). En Delphi, HeidiSQL sube de 0,058 a 0,147 de cobertura media y transgui de 0,193 a 0,342 (PR #202); fpPS4, de 0,069 a 0,143.
+
+De los 146 archivos que no terminan, 95 superan el límite de tamaño (`limit_exceeded`: kam-remake 37, HeidiSQL 33, fpPS4 14, transgui 7, bank-of-z 4) y 51 dan `parse_error`. Entre estos, lo más repetido es una cadena `"COB_SCREEN_EXCEPTIONS"` donde el parser espera `TO`, `UP` o `DOWN` en un `SET` (6 archivos de cbi y cobol-roguelike), `asm` en fpPS4 (8), directivas `{$IFDEF}` que dejan el código incompleto (9 en kam-remake, transgui y fpPS4), `inherited` con asignación (6), «se esperaba BEGIN» en kam-remake (4) y `record` o genéricos con «se esperaba '>'» en fpPS4 (4). Los 44 archivos con «se esperaba BEGIN» de fpPS4 ya no fallan. La atribución es heurística. Los proyectos que no terminan superan el límite de archivos o de bytes por proyecto y se rechazan con `limit_exceeded`.
 
 | Nivel | Repo | Lenguaje | Archivos | ok | Cobertura media | Cobertura migrable | Proyectos ok |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| normal | bank-of-z | COBOL | 45 | 88,9 % | 0,67 | 0,67 | 4/4 |
-| normal | cash-account-cobol | COBOL | 1 | 100 % | 0,84 | 0,84 | 1/1 |
-| normal | core-banking-system | COBOL | 4 | 100 % | 0,97 | 0,97 | 1/1 |
-| normal | cob-simpleinventory | COBOL | 1 | 100 % | 0,72 | 0,72 | 1/1 |
-| normal | heidisql | Delphi / Free Pascal | 240 | 78,8 % | 0,06 | 0,07 | 0/3 |
-| raro | cobol-on-wheelchair | COBOL | 6 | 66,7 % | 0,67 | 0,67 | 1/1 |
-| raro | tictactobol | COBOL | 1 | 0,0 % | - | - | 0/0 |
-| raro | transgui | Delphi / Free Pascal | 67 | 74,6 % | 0,19 | 0,19 | 0/1 |
+| normal | bank-of-z | COBOL | 45 | 91,1 % | 0,72 | 0,72 | 4/4 |
+| normal | cash-account-cobol | COBOL | 1 | 100 % | 0,85 | 0,85 | 1/1 |
+| normal | core-banking-system | COBOL | 4 | 100 % | 1,00 | 1,00 | 1/1 |
+| normal | cob-simpleinventory | COBOL | 1 | 100 % | 0,89 | 0,89 | 1/1 |
+| normal | heidisql | Delphi / Free Pascal | 240 | 83,8 % | 0,15 | 0,17 | 0/3 |
+| raro | cobol-on-wheelchair | COBOL | 6 | 83,3 % | 0,60 | 0,60 | 1/1 |
+| raro | tictactobol | COBOL | 1 | 100 % | 0,87 | 0,87 | 0/0 |
+| raro | transgui | Delphi / Free Pascal | 67 | 82,1 % | 0,34 | 0,34 | 0/1 |
 | loco | cisp | COBOL | 6 | 100 % | 0,95 | 0,95 | 1/1 |
-| loco | cbi | COBOL | 37 | 78,4 % | 0,48 | 0,48 | 1/1 |
-| loco | cobol-brainfuck | COBOL | 1 | 100 % | 0,69 | 0,69 | 0/0 |
-| loco | cobol-roguelike | COBOL | 18 | 33,3 % | 0,58 | 0,58 | 3/3 |
-| loco | kam-remake | Delphi / Free Pascal | 353 | 77,9 % | 0,17 | 0,18 | 0/2 |
-| loco | fpps4 | Delphi / Free Pascal | 238 | 39,1 % | 0,07 | 0,07 | 2/2 |
+| loco | cbi | COBOL | 37 | 86,5 % | 0,50 | 0,50 | 1/1 |
+| loco | cobol-brainfuck | COBOL | 1 | 100 % | 0,76 | 0,76 | 0/0 |
+| loco | cobol-roguelike | COBOL | 18 | 72,2 % | 0,54 | 0,54 | 3/3 |
+| loco | kam-remake | Delphi / Free Pascal | 353 | 85,3 % | 0,21 | 0,21 | 0/2 |
+| loco | fpps4 | Delphi / Free Pascal | 238 | 88,2 % | 0,14 | 0,15 | 2/2 |
 
 ### Brechas principales
 
-Los 21 repos, archivo suelto, destino `java`: 99887 sentencias COBOL y 159001 Delphi en los archivos `ok`. Ganancia en puntos de cobertura global si la construcción se tradujera (método en [Brechas](#brechas)).
+Los 21 repos, archivo suelto, destino `java`: 101967 sentencias COBOL y 199162 Delphi en los archivos `ok`. Ganancia en puntos de cobertura global si la construcción se tradujera (método en [Brechas](#brechas)).
 
 | COBOL: código | Construcción | Apariciones | Archivos | Repos | Sentencias estimadas | Ganancia (pp) |
 | --- | --- | --- | --- | --- | --- | --- |
-| `COBOL-UNKNOWN` | `<id>` es un grupo; las referencias a grupos completos no se traducen | 9552 | 332 | 11 | 10511 | 10,52 |
-| `COBOL-GOTO` | GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado | 4831 | 274 | 5 | 5353 | 5,36 |
-| `COBOL-REDEFINES` | `<id>` redefine `<id>` y comparte su memoria | 4195 | 286 | 7 | 4627 | 4,63 |
-| `COBOL-FILE-IO` | El archivo `<id>` no se traduce: sin ORGANIZATION IS `<id>` `<id>` es un archivo secuencial de registros fijos (sin saltos de línea), que no se tr | 2591 | 311 | 6 | 2788 | 2,79 |
-| `COBOL-COPY` | COPY incluye un copybook que no está disponible | 857 | 269 | 7 | 1322 | 1,32 |
-| `COBOL-UNKNOWN` | Bloque EXEC no SQL | 495 | 53 | 4 | 1244 | 1,25 |
-| `COBOL-UNKNOWN` | `<id>` tiene subíndice pero no es un arreglo | 469 | 122 | 9 | 854 | 0,86 |
-| `COBOL-UNKNOWN` | Sentencia no reconocida que empieza con N | 385 | 43 | 2 | 583 | 0,58 |
-| `COBOL-UNKNOWN` | `<id>` no está declarado | 421 | 161 | 7 | 574 | 0,57 |
-| `COBOL-CALL-MISSING` | El programa llamado `<id>` no está incluido | 848 | 197 | 8 | 564 | 0,57 |
+| `COBOL-REDEFINES` | No se pudo determinar el almacenamiento compartido de `<id>` con `<id>` | 4000 | 252 | 5 | 4215 | 4,13 |
+| `COBOL-UNKNOWN` | Bloque EXEC no SQL | 509 | 54 | 4 | 1454 | 1,43 |
+| `COBOL-COPY` | COPY incluye un copybook que no está disponible | 892 | 278 | 8 | 1405 | 1,38 |
+| `COBOL-UNKNOWN` | `<id>` tiene subíndice pero no es un arreglo | 526 | 132 | 9 | 1068 | 1,05 |
+| `COBOL-UNKNOWN` | `<id>` no está declarado | 449 | 169 | 7 | 619 | 0,61 |
+| `COBOL-UNKNOWN` | Sentencia no reconocida que empieza con N | 433 | 44 | 3 | 598 | 0,59 |
+| `COBOL-CALL-MISSING` | El programa llamado `<id>` no está incluido | 855 | 199 | 10 | 554 | 0,54 |
+| `COBOL-OCCURS` | `<id>` es un arreglo de varias dimensiones | 290 | 19 | 4 | 379 | 0,37 |
+| `COBOL-FILE-IO` | WRITE ADVANCING no se traduce en archivos secuenciales de registros fijos | 340 | 250 | 3 | 352 | 0,35 |
+| `COBOL-GOTO` | GO TO no se tradujo porque salta fuera de la sección actual o a un párrafo inexistente | 324 | 231 | 1 | 335 | 0,33 |
 
 | Delphi: código | Construcción | Apariciones | Archivos | Repos | Sentencias estimadas | Ganancia (pp) |
 | --- | --- | --- | --- | --- | --- | --- |
-| `DELPHI-CLASS` | `<id>` es un método de una clase que no se traduce | 8895 | 576 | 6 | 54686 | 34,39 |
-| `DELPHI-CLASS` | El tipo `<id>` no se reconoce; probablemente es una clase o un record | 10279 | 555 | 6 | 28120 | 17,69 |
-| `DELPHI-UNKNOWN` | `<id>` no está declarado | 2048 | 435 | 6 | 5993 | 3,77 |
-| `DELPHI-CLASS` | La clase `<id>` hereda de `<id>`, que no es una clase traducible | 697 | 498 | 6 | 3858 | 2,43 |
-| `DELPHI-CLASS` | Create es un método de una clase que no se traduce | 449 | 326 | 6 | 2538 | 1,60 |
-| `DELPHI-POINTER` | Los tipos puntero no tienen equivalente seguro | 546 | 125 | 6 | 2440 | 1,53 |
-| `DELPHI-UNKNOWN` | La rutina `<id>` no está declarada en el código recibido | 884 | 236 | 6 | 2347 | 1,48 |
-| `DELPHI-CLASS` | Destroy es un método de una clase que no se traduce | 240 | 197 | 6 | 1467 | 0,92 |
-| `DELPHI-CLASS` | `<id>` es un record | 474 | 48 | 6 | 1274 | 0,80 |
-| `DELPHI-POINTER` | `<id>` parece un tipo puntero | 229 | 57 | 6 | 1254 | 0,79 |
+| `DELPHI-CLASS` | El tipo `<id>` no se reconoce; probablemente es una clase o un record | 25336 | 1000 | 6 | 64835 | 32,55 |
+| `DELPHI-UNKNOWN` | `<id>` no está declarado | 3582 | 535 | 6 | 9624 | 4,83 |
+| `DELPHI-CLASS` | `<id>` es un método de una clase que no se traduce | 1642 | 154 | 6 | 8427 | 4,23 |
+| `DELPHI-POINTER` | `<id>` parece un tipo puntero | 2191 | 190 | 6 | 7531 | 3,78 |
+| `DELPHI-POINTER` | Los tipos puntero no tienen equivalente seguro | 1709 | 223 | 6 | 6604 | 3,32 |
+| `DELPHI-CLASS` | `<id>` no está declarado; puede ser un miembro heredado de `<id>`, que no se traduce | 2311 | 253 | 6 | 5540 | 2,78 |
+| `DELPHI-UNKNOWN` | la sobrecarga de métodos no se traduce | 1317 | 117 | 6 | 3368 | 1,69 |
+| `DELPHI-POINTER` | Pointer parece un tipo puntero | 936 | 179 | 6 | 3141 | 1,58 |
+| `DELPHI-CLASS` | los métodos de clase no se traducen | 812 | 132 | 6 | 2835 | 1,42 |
+| `DELPHI-CLASS` | La declaración record `<id>` no se traduce | 754 | 233 | 6 | 2374 | 1,19 |
+
+Frente al 3.1.0, en COBOL las referencias a grupos completos pasan de 10,52 pp a 0,01 pp, `GO TO` de 5,36 a 0,33 y `REDEFINES` queda como la mayor, con 4,13 pp. En Delphi, «`<id>` es un método de una clase que no se traduce» baja de 34,39 a 4,23 pp y la brecha mayor pasa a ser «El tipo `<id>` no se reconoce» (+32,6 pp, 1000 archivos en los 6 repos). Está en el issue [#223](https://github.com/Juferoga/l2m/issues/223).
 
 ## Qué encontró
 
@@ -219,7 +223,24 @@ Una clase genérica (`TCaja<T> = class`) se instancia por cada uso concreto del 
 
 Con el motor 3.0.8 la cobertura de horse pasó de 0,145 a 0,161 y la de DMVCFramework de 0,096 a 0,110; en los proyectos de horse se traducen entre 26 y 38 sentencias más. Los avisos `DELPHI-CLASS` por interfaces bajaron de 285 a 127 (en Java); los que quedan son clases con varias interfaces, que es lo común en esos repos. Ningún estado cambió y no hay pánicos.
 
-Quedan como `TODO` con `DELPHI-CLASS`: una clase que implementa varias interfaces o que hereda de una clase e implementa interfaces, `class of`, métodos de clase, eventos, `is`/`as`, propiedades indexadas, sobrecarga, records con métodos y métodos que escriben variables globales. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
+Quedan como `TODO` con `DELPHI-CLASS`: `class of`, métodos de clase, eventos, `is`/`as`, propiedades indexadas, sobrecarga, records con métodos y métodos que escriben variables globales. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
+
+### Clases que heredan de algo que no se traduce
+
+Una clase que hereda de una clase que no está en el programa (`TComponent`, `TThread`, `TForm`, una clase de otra unit) o que implementa varias interfaces ya no se descarta: se traduce sin esa herencia, con un aviso `DELPHI-CLASS` ("La clase `TFoo` se tradujo sin heredar de `TThread`"). Si la base sí es una clase del programa, se conserva y solo se quitan las interfaces. Sus campos, propiedades y métodos se traducen como en cualquier clase, y dentro de los métodos solo queda como `TODO` la sentencia que usa algo heredado de la base que falta (`Terminate`, `Caption`, `inherited Create`), con un mensaje que nombra esa base. Un `override` de un método de esa base queda como virtual. Una clase que se declara después de su descendiente (con declaración adelantada) ahora también se traduce con su jerarquía.
+
+Medido sobre los 6 repos Delphi, archivo suelto, destino `java` (motor 3.1.0, antes y después del cambio). El estado de los archivos no cambió y no hay pánicos ni timeouts en ninguno de los 5 destinos.
+
+| repo | archivos ok | cobertura media antes | después | cobertura global antes | después |
+| --- | --- | --- | --- | --- | --- |
+| horse | 91,7 % | 0,165 | 0,191 | 0,128 | 0,149 |
+| delphimvcframework | 94,4 % | 0,112 | 0,191 | 0,119 | 0,180 |
+| heidisql | 83,8 % | 0,059 | 0,147 | 0,059 | 0,150 |
+| transgui | 82,1 % | 0,202 | 0,342 | 0,235 | 0,392 |
+| kam-remake | 85,3 % | 0,182 | 0,214 | 0,162 | 0,193 |
+| fpps4 | 88,2 % | 0,131 | 0,143 | 0,111 | 0,120 |
+
+Los avisos "`<id>` es un método de una clase que no se traduce" bajaron de 9283 a 1642. Los que quedan son de clases que el parser no reconoce (secciones `const` dentro de la clase, atributos en parámetros) o de records con métodos. La brecha mayor pasa a ser "El tipo `<id>` no se reconoce" en las firmas de esos métodos (por ejemplo `Sender: TObject`), que deja el método entero como `TODO`.
 
 ## SQL embebido
 

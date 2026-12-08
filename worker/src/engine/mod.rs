@@ -15,7 +15,7 @@ use std::time::{Duration, Instant, SystemTime};
 pub use error::EngineError;
 
 use crate::model::{
-    ENGINE_VERSION, JobMetrics, JobResult, PhasesMs, SourceLanguage, TargetLanguage,
+    DisplayMode, ENGINE_VERSION, JobMetrics, JobResult, PhasesMs, SourceLanguage, TargetLanguage,
 };
 
 pub const MAX_BYTES: usize = 64 * 1024;
@@ -66,6 +66,7 @@ pub struct Request<'a> {
 pub struct Options {
     pub fragment: bool,
     pub deadline: Option<Instant>,
+    pub display: DisplayMode,
 }
 
 #[derive(Debug, Clone)]
@@ -222,23 +223,28 @@ pub fn translate(request: &Request<'_>, options: &Options) -> Result<Translation
                 Ok((ast, detail))
             })?;
             clock.run(Phase::Transform, || {
-                let lowered = cobol::lower::lower(&ast, name.as_deref(), &budget)?;
+                let env = cobol::lower::Env {
+                    display: options.display,
+                    ..Default::default()
+                };
+                let lowered = cobol::lower::lower_with(&ast, name.as_deref(), &budget, &env)?;
                 Ok((lowered, String::new()))
             })?
         }
         SourceLanguage::Delphi => {
-            let (tokens, lexed) = clock.run(Phase::Lex, || {
-                let lexed = delphi::lexer::lex_notes(request.code, &budget)?;
-                let detail = format!("{} tokens Delphi", lexed.0.len());
+            let lexed = clock.run(Phase::Lex, || {
+                let lexed = delphi::lexer::lex_full(request.code, &budget)?;
+                let detail = format!("{} tokens Delphi", lexed.tokens.len());
                 Ok((lexed, detail))
             })?;
             notes.extend(
                 lexed
+                    .notes
                     .into_iter()
                     .map(|(line, message)| (rules::Code::DelphiUnknown, line, message)),
             );
             let ast = clock.run(Phase::Parse, || {
-                let ast = delphi::parser::parse(&tokens, &budget)?;
+                let ast = delphi::parser::parse_mode(&lexed.tokens, lexed.mode, &budget)?;
                 let detail = format!(
                     "{} declaraciones, {} rutinas",
                     ast.decls.len(),
@@ -252,7 +258,11 @@ pub fn translate(request: &Request<'_>, options: &Options) -> Result<Translation
                     .map(|(line, message)| (rules::Code::DelphiUnknown, *line, message.clone())),
             );
             clock.run(Phase::Transform, || {
-                let lowered = delphi::lower::lower(&ast, name.as_deref(), &budget)?;
+                let env = delphi::lower::Env {
+                    display: options.display,
+                    ..Default::default()
+                };
+                let lowered = delphi::lower::lower_with(&ast, name.as_deref(), &budget, &env)?;
                 Ok((lowered, String::new()))
             })?
         }

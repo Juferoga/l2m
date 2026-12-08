@@ -37,6 +37,14 @@ public interface MigradorConfig {
     @WithDefault("120")
     int telemetryRateLimitPerMinute();
 
+    @WithName("rate-limit.journey-per-minute")
+    @WithDefault("30")
+    int journeyRateLimitPerMinute();
+
+    @WithName("rate-limit.reveal-per-hour")
+    @WithDefault("20")
+    int revealRateLimitPerHour();
+
     @WithName("projects.max-concurrent-uploads")
     @WithDefault("4")
     int projectUploadConcurrency();

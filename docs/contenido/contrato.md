@@ -1,16 +1,16 @@
 # Contrato entre componentes
 
-El front solo habla con `/api/*` y `/health`. El API es dueño del esquema (Flyway V1 a V9) y nunca ejecuta el motor. El worker consume la cola, ejecuta el motor y guarda el resultado. MySQL es la fuente de verdad; Valkey es cola y caché.
+El front solo habla con `/api/*` y `/health`. El API es dueño del esquema (Flyway V1 a V11) y nunca ejecuta el motor. El worker consume la cola, ejecuta el motor y guarda el resultado. MySQL es la fuente de verdad; Valkey es cola y caché.
 
 ## Convenciones
 
-- JSON en camelCase. Fechas en UTC, ISO 8601 con milisegundos. Los campos `null` se omiten en todas las respuestas.
+- JSON en camelCase. Fechas en UTC, ISO 8601 con milisegundos. Los campos `null` se omiten, salvo `journeys.tour` en `/api/me` y `tour` y `activity.lastActivityAt` en `/api/users`, que siempre vienen y pueden ser `null`.
 - `sourceLanguage`: `cobol` | `delphi`. `targetLanguage`: `java` | `node` | `python` | `go` | `rust`.
 - `status`: `queued` | `running` | `done` | `failed`. `severity`: `info` | `warning` | `error` | `blocking`.
 - `blocking` (desde el motor 3.0.9) marca un pendiente que cambia el flujo de control: un `GO TO` sin traducir; un IF, EVALUATE o bloque sin traducir que contiene `GO TO`, `EXIT PARAGRAPH`/`SECTION`/`PERFORM`/`PROGRAM`, `STOP RUN` o `GOBACK`; el TODO que era el único avance de un `PERFORM UNTIL`, y una división, declaración o `DECLARATIVES` que no se reconoció. El mensaje termina con "Bloqueante: …" y el motivo. `metrics.blocking` los cuenta y `report.summary` termina en "(N bloqueantes)". Los reportes anteriores no traen `metrics.blocking`; se lee como 0.
 - Ids de migración: `YYYYMMDD-<16 hex>` (64 bits de `SecureRandom`). Proyectos: `P` + el mismo formato. Al leer se acepta también el formato viejo de 8 hex. Un id que no cumple `^P?\d{8}-(?:[0-9a-f]{8}|[0-9a-f]{16})$` es 404 sin consultar la base.
 - Cuerpo HTTP máximo: 6 MiB (`HTTP_MAX_BODY_SIZE`; nginx del front con `client_max_body_size 6m` en `/api/`).
-- Rate limit: 30 creaciones por minuto por IP (IPv6 agrupado por /64) y otras 30 por dueño, de modo que rotar IPs no sirve para una misma cuenta. Se aplica por anotación al método, así que cubre variantes de ruta como `/api/projects/` o `//api/projects`. Telemetría: 120 por minuto por IP.
+- Rate limit: 30 creaciones por minuto por IP (IPv6 agrupado por /64) y otras 30 por dueño, de modo que rotar IPs no sirve para una misma cuenta. Se aplica por anotación al método, así que cubre variantes de ruta como `/api/projects/` o `//api/projects`. Telemetría: 120 por minuto por IP. Eventos del recorrido guiado: 30 por minuto por usuario (`JOURNEY_RATE_LIMIT_PER_MINUTE`). Revelado de correos: 20 por hora por admin (`REVEAL_RATE_LIMIT_PER_HOUR`).
 
 ### Cabeceras
 
@@ -31,7 +31,7 @@ CORS permite `GET`, `POST`, `PUT` y `OPTIONS`, acepta `Idempotency-Key` y expone
 | Detalle terminado, propio | `private, max-age=86400, immutable` |
 | Detalle terminado con `scope=all` | `private, no-cache` (revalida con `ETag`, así una bajada de rol corta el acceso en la siguiente petición) |
 | Detalle en curso, listas, creación | `no-store` |
-| `GET /api/me`, `GET /api/users` | `private, no-store` |
+| `GET /api/me`, `GET /api/users`, `POST /api/users/{id}/reveal`, `GET /api/journeys/tour/{key}/summary` | `private, no-store` |
 | `GET /api/metrics/summary` | `private, no-cache` |
 | `GET /api/rules`, `GET /api/samples*` | `public, max-age=60` |
 
@@ -46,13 +46,14 @@ Siempre `ErrorResponse { error, message, details[] }`, sin eco del código recib
 | 400 | `zip_*`, `sample_not_found` | Proyecto rechazado (ver [Proyectos](#proyectos)) |
 | 401 | `unauthenticated` | `MIGRADOR_AUTH_REQUIRED=true` y no hay identidad de confianza |
 | 403 | `forbidden` | El rol no permite la acción |
+| 403 | `reveal_forbidden` | Un admin que no está en `ADMIN_EMAILS` pide ver un correo completo |
 | 404 | `not_found` | No existe o es de otro dueño; ambos casos son indistinguibles |
 | 409 | `idempotency_in_progress` | Otra solicitud con la misma llave no se pudo resolver; reintentar con la misma llave |
 | 409 | `last_admin`, `admin_pinned` | Cambio de rol no permitido (ver [Usuarios](#usuarios-identidad-y-roles)) |
 | 409 | (descarga) | Proyecto que aún no está `done` |
 | 413 | `payload_too_large`, `zip_too_large` | Código de más de 64 KiB o zip de más de 5 MiB |
 | 422 | `idempotency_key_reused` | Misma llave con otra solicitud |
-| 429 | `rate_limited` | Cupo agotado; trae `Retry-After` |
+| 429 | `rate_limited` | Cupo agotado (creaciones, telemetría, eventos del recorrido o revelado de correos); trae `Retry-After` |
 | 503 | `busy` | Más de 4 subidas de proyecto simultáneas (`PROJECT_UPLOAD_CONCURRENCY`); `Retry-After` de 5 s |
 | 503 | `unavailable` | MySQL caído. Con Valkey caído la creación sigue respondiendo 202: el outbox publica cuando vuelve |
 
@@ -80,7 +81,7 @@ Entrada `MigrationRequest { sourceLanguage, targetLanguage, code, fileName?, ret
   "metrics": { "totalMs": 3, "phasesMs": { "lex": 0, "parse": 1, "transform": 1, "generate": 1, "report": 0 },
                "linesIn": 6, "linesOut": 5, "statements": 3, "statementsTranslated": 3, "rulesApplied": 2, "warnings": 0, "blocking": 0, "coverage": 1.0 },
   "result": {
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "fileName": "Valida.java",
     "code": "...",
     "report": {
@@ -103,7 +104,17 @@ Entrada `MigrationRequest { sourceLanguage, targetLanguage, code, fileName?, ret
 
 `limit` de 1 a 200 (50 por defecto), `offset` de 0 a 100000, `status` opcional. Orden `created_at DESC, id DESC`, así ninguna página repite ni salta filas. El total con el mismo filtro va en `X-Total-Count`; un `offset` más allá del total devuelve `[]`.
 
-`scope=mine` (por defecto) o `scope=all`. `all` solo para `auditor` y `admin`; cada elemento trae entonces `owner`. Aplica a listas, detalle y descarga de migraciones y proyectos.
+`scope=mine` (por defecto) o `scope=all`. `all` solo para `auditor` y `admin`. Aplica a listas, detalle y descarga de migraciones y proyectos.
+
+Con `scope=all`, cada elemento de la lista y el detalle traen el dueño sin exponer su correo:
+
+| Campo | Contenido |
+| --- | --- |
+| `owner` | Correo ofuscado, también el propio ([regla](#get-apiusers)); `anonymous` tal cual |
+| `ownerName` | Nombre visible de `app_user`; se omite si no hay |
+| `ownerSelf` | `true` si el job es de quien mira |
+
+Con `scope=mine` no aparece ninguno de los tres.
 
 ### Idempotency-Key
 
@@ -153,7 +164,7 @@ Razones de rechazo (`error` y etiqueta `reason` de `migrador_request_rejected_to
   "metrics": { "totalMs": 40, "files": 6, "linesIn": 420, "linesOut": 610, "statements": 180, "statementsTranslated": 178,
                "rulesApplied": 14, "warnings": 2, "blocking": 0, "coverage": 0.99 },
   "result": {
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "files": [ { "path": "pom.xml", "content": "..." }, { "path": "src/main/java/app/migrated/Coopmain.java", "content": "..." } ],
     "entrypoint": "src/main/java/app/migrated/Coopmain.java",
     "report": {
@@ -211,7 +222,10 @@ Sin identidad de confianza el usuario es `anonymous`, con el rol de `MIGRADOR_AN
 | Listas, detalle y descarga (`scope=mine`) | lo suyo | lo suyo | lo suyo |
 | Listas, detalle y descarga con `scope=all` | 403 | todos | todos |
 | `GET /api/metrics/summary` | lo suyo | lo suyo | lo suyo |
-| `GET /api/users`, `PUT /api/users/{email}/role` | 403 | 403 | 200 |
+| `GET /api/users`, `PUT /api/users/{id}/role` | 403 | 403 | 200 |
+| `POST /api/users/{id}/reveal` | 403 | 403 | 200 si está en `ADMIN_EMAILS`; si no, 403 `reveal_forbidden` |
+| `POST /api/journeys/tour/{key}/events` | 204 | 204 | 204 |
+| `GET /api/journeys/tour/{key}/summary` | 403 | 403 | 200 |
 | `GET /api/rules`, `GET /api/samples*`, `POST /api/telemetry` | 200 / 204 | 200 / 204 | 200 / 204 |
 
 `anonymous` se comporta según su rol efectivo, o recibe 401 en todo con `MIGRADOR_AUTH_REQUIRED=true`.
@@ -221,32 +235,123 @@ Registro automático: la primera petición con identidad inserta el usuario con 
 ### `GET /api/me`
 
 ```json
-{"user":"ana@ejemplo.test","role":"migrador","authenticated":true,"displayName":"Ana"}
+{
+  "user": "ana@ejemplo.test", "role": "migrador", "authenticated": true, "displayName": "Ana",
+  "revealEmails": false,
+  "journeys": { "tour": { "key": "principal", "version": 1, "status": "completed", "step": 4 } }
+}
 ```
 
-En local: `{"user":"anonymous","role":"migrador","authenticated":false}`.
+En local: `{"user":"anonymous","role":"migrador","authenticated":false,"revealEmails":false}`.
+
+- `revealEmails` es `true` solo para un `admin` que además está en `ADMIN_EMAILS`. El front lo usa para mostrar el botón de revelar correo.
+- `journeys.tour` es el estado del [recorrido guiado](#recorrido-guiado) `principal`: `status` `started` \| `completed` \| `skipped` y `step`, el paso más alto alcanzado. Siempre viene; es `null` si el usuario nunca lo empezó.
+- Sin sesión, o si falla la lectura del estado, `journeys.tour` es `null` y `revealEmails` es `false`. `/api/me` no falla por eso.
+- Los campos nuevos son aditivos: un cliente que no los conoce sigue funcionando.
 
 ### `GET /api/users`
 
-`limit`, `offset` y `q` (hasta 100 caracteres; busca en correo o nombre sin distinguir mayúsculas). Orden `created_at, email`, total en `X-Total-Count`.
+`limit`, `offset` y `q` (hasta 100 caracteres, sin distinguir mayúsculas). Orden `created_at, email`, total en `X-Total-Count`.
 
 ```json
-[ { "email": "ana@ejemplo.test", "role": "migrador", "displayName": "Ana",
-    "createdAt": "...", "lastSeenAt": "...", "pinned": false } ]
+[ { "id": "0b8f2c1e-...", "email": "an•••@ej•••.test", "role": "migrador", "displayName": "Ana",
+    "createdAt": "...", "lastSeenAt": "...", "pinned": false, "self": false,
+    "activity": { "migrations": 14, "projects": 2, "failed": 1, "lastActivityAt": "..." },
+    "tour": { "status": "completed", "step": 4, "version": 1 } } ]
 ```
 
-`pinned` indica que el correo está en `ADMIN_EMAILS`.
+- `id` es el `public_id` de `app_user`, un UUID. Es el que usan `PUT /api/users/{id}/role` y `POST /api/users/{id}/reveal`; el correo ya no viaja en la URL.
+- `email` sale siempre ofuscado. La parte local y el dominio sin el TLD (lo anterior al último punto) muestran `min(2, largo - 1)` caracteres seguidos de `•••`; con largo 1 queda solo `•••`. El TLD se conserva. El correo completo solo sale por [`reveal`](#post-apiusersidreveal).
 
-### `PUT /api/users/{email}/role`
+    | Correo | Ofuscado |
+    | --- | --- |
+    | `ana@example.com` | `an•••@ex•••.com` |
+    | `jo@gmail.com` | `j•••@gm•••.com` |
+    | `a@x.io` | `•••@•••.io` |
+    | `rosa@mail.example.co` | `ro•••@ma•••.co` |
 
-Cuerpo `{"role":"admin"|"migrador"|"auditor"}`. Responde 200 con el usuario; el mismo rol que ya tiene también es 200. Deja el log `audit role_changed actor=... user=... from=... to=...`.
+- `pinned` indica que el correo está en `ADMIN_EMAILS`. `self` es `true` en la fila de quien llama.
+- `activity` cuenta las migraciones y proyectos del usuario (`owner` = correo), los `failed` de ambos y la fecha del último. Sale de una sola consulta agregada por página.
+- `tour` es el estado del recorrido `principal`, `null` si nunca lo empezó. `activity.lastActivityAt` es `null` si no tiene jobs.
+- `q`: un admin con `revealEmails` busca en correo o nombre; uno sin `revealEmails`, solo en el nombre, para que la búsqueda no sirva para adivinar correos letra por letra.
+
+### `PUT /api/users/{id}/role`
+
+`{id}` es el `id` de la lista. Hasta la 1.2.x la ruta llevaba el correo; durante esta versión se sigue aceptando si el parámetro contiene `@`, para pestañas abiertas con el front anterior, con los mismos permisos. Sin `@` se lee como UUID. Cuerpo `{"role":"admin"|"migrador"|"auditor"}`. Responde 200 con el usuario en la forma de la lista; el mismo rol que ya tiene también es 200. Deja el log `audit role_changed actor=... user=... from=... to=...`.
 
 | Caso | Respuesta |
 | --- | --- |
-| El usuario nunca entró | 404 `not_found` |
+| El usuario nunca entró, o el `id` es inválido o no existe | 404 `not_found` |
 | `role` ausente, desconocido o campos extra | 400 `validation_error` / `invalid_json` |
 | Quitar `admin` al último admin | 409 `last_admin` (se decide con `SELECT ... FOR UPDATE` sobre los admins) |
 | Bajar a un correo de `ADMIN_EMAILS` | 409 `admin_pinned` |
+
+### `POST /api/users/{id}/reveal`
+
+Sin cuerpo. Responde 200 `{"id":"0b8f2c1e-...","email":"ana@ejemplo.test"}` con `Cache-Control: private, no-store`.
+
+| Caso | Respuesta |
+| --- | --- |
+| Admin en `ADMIN_EMAILS` | 200 |
+| Admin fuera de `ADMIN_EMAILS` | 403 `reveal_forbidden` |
+| Otro rol | 403 `forbidden` |
+| `id` inexistente | 404 `not_found` |
+| Más de 20 revelados en una hora por el mismo admin | 429 `rate_limited` con `Retry-After` |
+
+Cada revelado inserta una fila en `email_reveal` (quién, a quién y cuándo), deja el log `audit email_revealed actor=email:<hash> user=email:<hash>` y suma a `migrador_users_revealed_total`. El front muestra el correo en esa fila hasta salir de la página y nunca lo guarda en storage. Riesgo y mitigaciones en [Seguridad](seguridad.md#r15-correos-a-la-vista-de-los-administradores).
+
+## Recorrido guiado
+
+Rutas del [recorrido guiado](recorrido.md). Por ahora solo existe la llave `principal`; otra da 404 `not_found`.
+
+| Ruta | Quién | Respuesta |
+| --- | --- | --- |
+| `POST /api/journeys/tour/{key}/events` | Cualquier usuario con sesión | 204 |
+| `GET /api/journeys/tour/{key}/summary` | `admin` | 200 con cifras agregadas |
+
+### `POST /api/journeys/tour/{key}/events`
+
+```json
+{ "version": 1, "events": [ { "step": 0, "action": "started" }, { "step": 1, "action": "step" }, { "step": 4, "action": "completed" } ] }
+```
+
+- `version` de 1 a 999, `step` de 0 a 50, de 1 a 20 eventos. `action`: `started` \| `step` \| `completed` \| `skipped` \| `replayed`. Fuera de eso, 400 `validation_error` con el campo en `details` (por ejemplo `events[0].step: debe ser menor que o igual a 50`); un campo desconocido, 400 `invalid_json`; sin sesión, 401.
+- `measure` es opcional. Con `false` (el usuario activó "No medirme", Do Not Track o Global Privacy Control) se actualiza el estado pero no se guarda ningún evento ni se cuenta en la métrica; el front tampoco manda `step` ni `replayed` en ese caso.
+- Cada evento es una fila de `journey_event` con el rol de quien lo manda, sin correo y con `created_at` truncado a la hora, para que no se pueda cruzar por tiempo con `user_journey`.
+- Además actualiza el estado del usuario en `user_journey`:
+
+| `action` | Efecto en el estado |
+| --- | --- |
+| `started` | Crea el estado en `started`. Si había uno de una versión menor, lo reinicia con la nueva |
+| `step` | Sube el paso alcanzado mientras siga en `started`. Sin estado previo no crea nada |
+| `completed`, `skipped` | Estado final con fecha de cierre. Sin estado previo, o con uno de versión menor, lo crea ya terminado |
+| `replayed` | Solo cuenta el evento: el usuario lo repitió desde el botón de ayuda |
+
+Un estado terminado no cambia en la misma versión, tampoco de `skipped` a `completed`. Un lote con una versión menor que la del estado guardado no lo toca, pero sus eventos sí se guardan.
+
+Cupo de 30 peticiones por minuto por usuario (`JOURNEY_RATE_LIMIT_PER_MINUTE`); al pasarlo, 429 `rate_limited` con `Retry-After`. Cada evento suma a `migrador_journey_events_total{kind,key,action}`.
+
+### `GET /api/journeys/tour/{key}/summary`
+
+```json
+{
+  "key": "principal", "version": 1, "users": 12, "started": 1, "completed": 6, "skipped": 2,
+  "steps": [ { "step": 0, "reached": 9 }, { "step": 1, "reached": 8 } ],
+  "activation": [
+    { "group": "completed", "users": 6, "withSuccess": 5 },
+    { "group": "skipped", "users": 2, "withSuccess": 1 },
+    { "group": "started", "users": 1, "withSuccess": 0 },
+    { "group": "none", "users": 3, "withSuccess": 0 }
+  ]
+}
+```
+
+- `version` es la más alta con estados guardados; sin ninguno, 1 y todo en 0.
+- `started`, `completed` y `skipped` cuentan usuarios por estado actual en esa versión: `started` son los que lo dejaron a medias.
+- `steps` va del paso 0 al más alto alcanzado; `reached` es cuántos llegaron al menos hasta ahí. Sin estados, `[]`.
+- `activation` trae siempre los cuatro grupos, en este orden y con ceros si hace falta: `completed`, `skipped`, `started` y `none`. `none` son los que nunca lo empezaron y los que solo tienen estado de una versión anterior. `withSuccess` cuenta cuántos tienen al menos una migración o proyecto en `done`.
+- `users` es la suma de los cuatro grupos.
+- Solo cifras: ni correos ni ids. Un rol distinto de `admin` recibe 403. `Cache-Control: private, no-store`.
 
 ## Telemetría
 
@@ -254,7 +359,7 @@ Cuerpo `{"role":"admin"|"migrador"|"auditor"}`. Responde 200 con el usuario; el 
 
 - `type`: `event` | `api` | `vital`.
 - `name` y `page` solo se aceptan si están en la lista blanca de `TelemetryService` (eventos de uso, `idempotency_retry`, `idempotency_replay`, `js_error_*`; vitals web más `page_ready`, `migrate_duration_{done,failed}` y `project_duration_{done,failed}`).
-- `route` es una plantilla con método, como `GET /api/migrations` o `PUT /api/users/:email/role`; los ids se reemplazan y nunca viaja un correo.
+- `route` es una plantilla con método, como `GET /api/migrations` o `PUT /api/users/:id/role`; los ids se reemplazan y nunca viaja un correo.
 
 Termina en `migrador_front_events_total{event,page}`, `migrador_front_api_latency_seconds{route}` y `migrador_front_web_vital{metric,page}` (histograma de 0,001 a 600 000, tope de 512 series).
 
@@ -296,7 +401,7 @@ Por qué cada pieza: [Robustez](robustez.md).
 | `migrador:catalog`, `migrador:samples`, `migrador:samples:projects` | worker al iniciar | sin TTL | Catálogo y ejemplos |
 | `migrador:workers:<id>` y ZSET `migrador:workers:index` | worker cada 10 s | 30 s | Latido `{ id, version, concurrency, startedAt }` |
 | `migrador:api:summary:<tag>` | API | 15 s | Resumen del dueño |
-| `migrador:api:job:<id>:<tag>`, `migrador:api:project:<id>:<tag>` | API | 24 h | Detalle terminado con eventos. Con `scope=all`, `<tag>` es `all` y el cuerpo trae `owner` |
+| `migrador:api:job:<id>:<tag>`, `migrador:api:project:<id>:<tag>` | API | 24 h | Detalle terminado con eventos, solo con `scope=mine`. Con `scope=all` no se cachea, porque `ownerSelf` depende de quien mira; sigue con `ETag` y `private, no-cache` |
 
 `<tag>` son los primeros 16 hex de `sha256(owner)`. La caché de resultados se comparte entre dueños: el mismo código da el mismo resultado. Si hay acierto al recibir el POST, el API crea el job en `done` sin encolar; si no, el worker vuelve a mirar antes de traducir.
 
@@ -310,7 +415,7 @@ Detalle y plantillas en [Correos](correos.md).
 
 ## Modelo de datos
 
-[![Modelo de datos en MySQL: tablas de trabajos, outbox, idempotencia, usuarios y correo con sus llaves y relaciones](diagramas/modelo-datos.svg)](diagramas/modelo-datos.svg)
+[![Modelo de datos en MySQL: tablas de trabajos, outbox, idempotencia, usuarios, correo, recorrido guiado y revelado de correos con sus llaves y relaciones](diagramas/modelo-datos.svg)](diagramas/modelo-datos.svg)
 
 Fuente editable: [`modelo-datos.drawio`](diagramas/modelo-datos.drawio).
 
@@ -321,11 +426,14 @@ Fuente editable: [`modelo-datos.drawio`](diagramas/modelo-datos.drawio).
 | `migration_event` | `job_id`, `ts`, `phase`, `level`, `message` (2000), `duration_ms`. Índice `(job_id, id)` |
 | `job_outbox` | `job_id` único, `kind` (`file` \| `project`), `traceparent`, `available_at`, `attempts`, `publications`, `sent_at`, `stream_id`, `last_error` |
 | `idempotency_key` | PK `(owner, idem_key)`, `request_sha256`, `job_id`, `kind`, `expires_at`. Índice `(job_id)` |
-| `app_user` | PK `email` (minúsculas, collation binaria), `display_name`, `role`, `last_seen_at`, `updated_by` (`registro`, `ADMIN_EMAILS` o el admin) |
+| `app_user` | PK `email` (minúsculas, collation binaria), `public_id` UUID único (V11; NULL en filas que escribió la 1.2.x hasta que el API lo rellena), `display_name`, `role`, `last_seen_at`, `updated_by` (`registro`, `ADMIN_EMAILS` o el admin) |
+| `user_journey` | PK `(email, kind, journey_key)`, `version`, `status` (`started`, `completed`, `skipped`), `step_reached`, `started_at`, `updated_at`, `finished_at`. `kind`: `tour` \| `survey` |
+| `journey_event` | `kind`, `journey_key`, `version`, `step`, `action`, `role`, `created_at`. Sin correo. Índices `(kind, journey_key, version, action, step)` y `(created_at)` |
+| `email_reveal` | `actor` (correo del admin), `target_public_id`, `revealed_at`. Índices `(target_public_id, revealed_at)` y `(revealed_at)` |
 | `mail_outbox` | `event_key` único, `kind` (`user_registered` \| `project_result`), `ref_id`, `recipient`, `status` (`pending`, `sent`, `skipped`, `dropped`, `failed`), `attempts`, `message_id`, `last_error` |
 | `mail_state` | `projects_since`: desde cuándo se notifican proyectos |
 
-`owner`, `lease_*`, `runs` y `retain` no salen en el JSON, salvo `owner` con `scope=all`. `result_json` se guarda entero porque siempre se lee y escribe entero.
+`owner`, `lease_*`, `runs` y `retain` no salen en el JSON, salvo `owner` ofuscado con `scope=all`. `result_json` se guarda entero porque siempre se lee y escribe entero.
 
 ## Métricas Prometheus
 
@@ -333,7 +441,7 @@ Prefijo `migrador_`.
 
 | Origen | Métricas |
 | --- | --- |
-| API (`/q/metrics`) | `jobs_submitted_total{source,target}`, `cache_requests_total{cache,result}`, `request_rejected_total{reason}`, `outbox_pending`, `outbox_oldest_seconds`, `outbox_published_total`, `outbox_errors_total{cause}`, `outbox_cleaned_total`, `outbox_redriven_total`, `idempotency_expired_total`, `role_changes_total{from,to}`, `users_registered_total{role}`, `mail_sent_total{kind}`, `mail_failed_total{kind,outcome}`, `mail_dropped_total{reason}`, `mail_enqueued_total{kind}`, `mail_pending`, `retention_purged_total{kind}`, `retention_errors_total`, las de telemetría del front y las HTTP de Quarkus |
+| API (`/q/metrics`) | `jobs_submitted_total{source,target}`, `cache_requests_total{cache,result}`, `request_rejected_total{reason}`, `outbox_pending`, `outbox_oldest_seconds`, `outbox_published_total`, `outbox_errors_total{cause}`, `outbox_cleaned_total`, `outbox_redriven_total`, `idempotency_expired_total`, `role_changes_total{from,to}`, `users_registered_total{role}`, `users_revealed_total`, `journey_events_total{kind,key,action}`, `mail_sent_total{kind}`, `mail_failed_total{kind,outcome}`, `mail_dropped_total{reason}`, `mail_enqueued_total{kind}`, `mail_pending`, `retention_purged_total{kind}`, `retention_errors_total`, las de telemetría del front y las HTTP de Quarkus |
 | Worker (`:9091/metrics`) | `jobs_total{status,source,target}`, `jobs_in_flight`, `queue_depth`, `dlq_depth`, `job_duration_seconds{status}`, `phase_duration_seconds{phase}`, `rules_applied_total{rule}`, `warnings_total{code}`, `lines_processed_total{direction}`, `coverage_ratio`, `cache_requests_total{cache="result",result}`, `db_operation_duration_seconds{operation}`, `jobs_skipped_total{reason}` |
 
 ## Variables del API
@@ -349,6 +457,7 @@ Prefijo `migrador_`.
 | `AUDIT_HASH_KEY` | aleatoria en `prod`, fija en `dev` y `test` | Clave del HMAC de correos en la auditoría, mínimo 32 caracteres. Ver [Seguridad](seguridad.md#r13-telemetría-hacia-grafana-cloud) |
 | `HTTP_TRUSTED_PROXIES` | | Origen aceptado para `Remote-User` |
 | `RATE_LIMIT_PER_MINUTE`, `TELEMETRY_RATE_LIMIT_PER_MINUTE` | `30`, `120` | Cupos |
+| `JOURNEY_RATE_LIMIT_PER_MINUTE`, `REVEAL_RATE_LIMIT_PER_HOUR` | `30`, `20` | Eventos del recorrido por usuario y revelados de correo por admin |
 | `PROJECT_UPLOAD_CONCURRENCY`, `PROJECT_UPLOAD_RETRY_AFTER` | `4`, `5` | Subidas simultáneas |
 | `OUTBOX_REDRIVE_AFTER_MS`, `OUTBOX_RETENTION_HOURS` | `120000`, `24` | Reconciliador y limpieza |
 | `MIGRADOR_RETENCION_ACTIVA`, `MIGRADOR_RETENCION_DIAS` | `true`, `30` | Purga de jobs terminados; `false` o `0` la apagan. Ver [retención](seguridad.md#retención-de-jobs) |

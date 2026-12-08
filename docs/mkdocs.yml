@@ -136,6 +136,7 @@ nav:
   - Diseño:
       - Arquitectura: arquitectura.md
       - Motor y reglas: motor.md
+      - Recorrido guiado: recorrido.md
       - Diagramas: diagramas/index.md
   - API:
       - Contrato: contrato.md
@@ -157,5 +158,6 @@ nav:
   - Pruebas y calidad:
       - pruebas/index.md
       - Corpus real: corpus.md
+      - Validación con usuarios: validacion.md
       - Carga: carga.md
       - Sitio de documentación: sitio-docs.md

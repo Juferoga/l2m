@@ -1,22 +1,58 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal, type Signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, type PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { debounceTime, filter, finalize, map, tap } from 'rxjs';
 import { Api } from '../../core/api';
 import { Auth, ROLES, ROLE_LABELS } from '../../core/auth';
 import { USER_NOT_FOUND_MESSAGE, type UiError, describeError } from '../../core/errors';
-import type { Role, User } from '../../core/models';
-import { formatShortDate } from '../../shared/format';
+import type { ActivationGroup, Role, User, UserActivity, UserTour } from '../../core/models';
+import { TOUR_KEY } from '../../core/tour';
+import { formatCount, formatPercent, formatShortDate } from '../../shared/format';
 
 export const SEARCH_DEBOUNCE_MS = 300;
 
+const GROUPS: readonly { group: ActivationGroup; label: string }[] = [
+  { group: 'completed', label: 'Completaron' },
+  { group: 'skipped', label: 'Saltaron' },
+  { group: 'started', label: 'En curso' },
+  { group: 'none', label: 'Sin empezar' },
+];
+
+export const UNNAMED_USER = 'usuario sin nombre';
+
+export function activityLabel(activity: UserActivity | undefined): string {
+  if (!activity) return '—';
+  const migrations = formatCount(activity.migrations);
+  return activity.projects ? `${migrations} · ${formatCount(activity.projects)} proy.` : migrations;
+}
+
+export function failedLabel(failed: number): string {
+  return failed === 1 ? '1 fallo' : `${formatCount(failed)} fallos`;
+}
+
+export function tourLabel(tour: UserTour | null | undefined): string {
+  switch (tour?.status) {
+    case 'completed':
+      return 'Completado';
+    case 'skipped':
+      return 'Saltado';
+    case 'started':
+      return `En curso · paso ${tour.step + 1}`;
+    default:
+      return '—';
+  }
+}
+
 @Component({
   selector: 'mg-users',
-  imports: [MatIconModule, MatTableModule, MatButtonModule, MatPaginatorModule, MatProgressBarModule],
+  imports: [NgTemplateOutlet, MatIconModule, MatTableModule, MatButtonModule, MatPaginatorModule, MatProgressBarModule, MatTooltipModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users.html',
   styleUrls: ['../history/history.scss', './users.scss'],
@@ -24,14 +60,18 @@ export const SEARCH_DEBOUNCE_MS = 300;
 export class Users {
   private readonly api = inject(Api);
   private readonly auth = inject(Auth);
+  private readonly snackBar = inject(MatSnackBar);
 
-  protected readonly columns = ['user', 'role', 'createdAt', 'lastSeenAt'];
+  protected readonly columns = ['user', 'role', 'activity', 'tour', 'createdAt', 'lastSeenAt'];
   protected readonly roles = ROLES;
   protected readonly roleLabels = ROLE_LABELS;
   protected readonly pageSizes = [10, 20, 50];
   protected readonly formatDate = formatShortDate;
-  protected readonly me = computed(() => this.auth.profile()?.user.toLowerCase() ?? '');
-  protected readonly byEmail = (_index: number, user: User) => user.email;
+  protected readonly activityLabel = activityLabel;
+  protected readonly failedLabel = failedLabel;
+  protected readonly tourLabel = tourLabel;
+  protected readonly byId = (_index: number, user: User) => user.id;
+  protected readonly canReveal = computed(() => this.auth.profile()?.revealEmails === true);
 
   readonly query = signal('');
   readonly pageIndex = signal(0);
@@ -55,11 +95,65 @@ export class Users {
   readonly rows = computed(() => (this.users.hasValue() ? this.users.value() : []));
   readonly total = computed(() => Math.max(this.list.total(), this.rows().length));
   readonly saving = signal<ReadonlySet<string>>(new Set());
+  readonly revealed = signal<ReadonlyMap<string, string>>(new Map());
+  readonly revealing = signal<ReadonlySet<string>>(new Set());
   readonly failure = signal<UiError | null>(null);
   protected readonly error = computed(() => {
     const error = this.users.error();
     return error ? describeError(error) : null;
   });
+
+  protected readonly summary = this.api.tourSummary(TOUR_KEY);
+  readonly tourFigures = computed(() => {
+    const summary = this.summary.hasValue() ? this.summary.value() : null;
+    if (!summary) return null;
+    const pending = Math.max(0, summary.started - summary.completed - summary.skipped);
+    return {
+      version: summary.version,
+      users: summary.users,
+      started: summary.started,
+      figures: [
+        { label: 'Completaron', value: summary.completed },
+        { label: 'Saltaron', value: summary.skipped },
+        { label: 'En curso', value: pending },
+        { label: 'Sin empezar', value: Math.max(0, summary.users - summary.started) },
+      ],
+      activation: GROUPS.map(({ group, label }) => {
+        const found = summary.activation.find((item) => item.group === group);
+        const users = found?.users ?? 0;
+        const success = found?.withSuccess ?? 0;
+        return { group, label, users, success, share: users ? success / users : 0, percent: users ? formatPercent(success / users) : '—' };
+      }),
+      funnel: summary.steps.map(({ step, reached }) => ({ step: step + 1, reached, share: summary.started ? Math.min(1, reached / summary.started) : 0 })),
+    };
+  });
+
+  protected shownEmail(user: User): string {
+    return this.revealed().get(user.id) ?? user.email;
+  }
+
+  protected nameOf(user: User): string {
+    return user.displayName || UNNAMED_USER;
+  }
+
+  hide(user: User): void {
+    this.revealed.update((emails) => {
+      const next = new Map(emails);
+      next.delete(user.id);
+      return next;
+    });
+  }
+
+  async copyEmail(user: User): Promise<void> {
+    const email = this.revealed().get(user.id);
+    if (!email) return;
+    try {
+      await navigator.clipboard.writeText(email);
+      this.snackBar.open('Correo copiado al portapapeles', 'OK', { duration: 2500 });
+    } catch {
+      this.snackBar.open('No se pudo copiar: el navegador bloqueó el portapapeles', 'OK', { duration: 4000 });
+    }
+  }
 
   protected paginate(event: PageEvent): void {
     this.pageIndex.set(event.pageIndex);
@@ -70,32 +164,43 @@ export class Users {
     if (role === user.role || user.pinned) return;
     const previous = user.role;
     this.failure.set(null);
-    this.patch(user.email, { role });
-    this.saving.update((emails) => new Set(emails).add(user.email));
+    this.patch(user.id, { role });
+    this.saving.update((ids) => new Set(ids).add(user.id));
     this.api
-      .setRole(user.email, role)
-      .pipe(
-        finalize(() =>
-          this.saving.update((emails) => {
-            const next = new Set(emails);
-            next.delete(user.email);
-            return next;
-          }),
-        ),
-      )
+      .setRole(user.id, role)
+      .pipe(finalize(() => this.saving.update((ids) => without(ids, user.id))))
       .subscribe({
         next: (updated) => {
-          if (updated?.email === user.email) this.patch(user.email, updated);
-          if (user.email.toLowerCase() === this.me()) void this.auth.refresh();
+          if (updated?.id === user.id) this.patch(user.id, updated);
+          if (user.self) void this.auth.refresh();
         },
         error: (error: unknown) => {
-          this.patch(user.email, { role: previous });
+          this.patch(user.id, { role: previous });
           this.failure.set(describeError(error, USER_NOT_FOUND_MESSAGE));
         },
       });
   }
 
-  private patch(email: string, changes: Partial<User>): void {
-    this.users.value.update((users) => users.map((user) => (user.email === email ? { ...user, ...changes } : user)));
+  reveal(user: User): void {
+    if (!this.canReveal() || this.revealed().has(user.id) || this.revealing().has(user.id)) return;
+    this.failure.set(null);
+    this.revealing.update((ids) => new Set(ids).add(user.id));
+    this.api
+      .revealEmail(user.id)
+      .pipe(finalize(() => this.revealing.update((ids) => without(ids, user.id))))
+      .subscribe({
+        next: ({ email }) => this.revealed.update((emails) => new Map(emails).set(user.id, email)),
+        error: (error: unknown) => this.failure.set(describeError(error, USER_NOT_FOUND_MESSAGE)),
+      });
   }
+
+  private patch(id: string, changes: Partial<User>): void {
+    this.users.value.update((users) => users.map((user) => (user.id === id ? { ...user, ...changes } : user)));
+  }
+}
+
+function without(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(ids);
+  next.delete(id);
+  return next;
 }

@@ -123,6 +123,35 @@ El enlace del panel *Logs* a Tempo se configura en el datasource; un dashboard n
 
 Save & test. Si el datasource provisionado no deja editarlo, crea uno de tipo Loki con la misma URL y usuario (Details del stack en grafana.com) y un token con `logs:read`. Sin derived field, el dashboard igual enlaza: la tabla *Líneas con traza o trabajo* abre `trace_id` en Tempo y `job_id` con TraceQL.
 
+## Registro de accesos de Caddy
+
+Caddy escribe un registro de accesos por petición en JSON, en stdout, para saber si las visitas raras (otros países, vistas previas de enlaces) son personas, bots o crawlers. Va por el mismo camino que el resto de los logs: `json-file` de Docker (3 archivos de 10 MB, rotados), Alloy y Loki de Grafana Cloud. No hay servicio ni volumen nuevos; los avisos y errores propios de Caddy siguen en stderr y no llevan etiqueta `tipo`.
+
+La directiva `log` está en el snippet `registro_acceso` de `deploy/vm/Caddyfile`, importado en los cuatro sitios, con `format filter` sobre `json`. Los filtros se aplican antes de escribir, así que la IP completa nunca llega al disco:
+
+| Campo | Qué se guarda |
+| --- | --- |
+| `request>remote_ip`, `request>client_ip` | IP a /24 (IPv4) o /48 (IPv6): `203.0.113.77` queda `203.0.113.0` |
+| `request>remote_port` | Se borra |
+| `request>uri`, `request>headers>Referer`, `resp_headers>Location` | Solo la ruta: se corta desde el primer `?` (el `code` y el `state` de `/oauth2/callback` no se guardan) |
+| `Cookie`, `Authorization`, `Proxy-Authorization`, `Set-Cookie` | Se borran |
+| `X-Forwarded-For`, `X-Real-Ip` de la petición | Se borran (los manda el cliente y pueden traer su IP) |
+| `resp_headers>Content-Security-Policy` | Se borra, por tamaño |
+| `User-Agent`, método, host, ruta, estado, tamaño, duración, TLS | Se conservan: sirven para distinguir bots |
+
+En Alloy, `loki.process "contenedores"` pone `tipo="acceso"` (structured metadata, no etiqueta indexada) a las líneas de `l2m-caddy` cuyo `logger` empieza con `http.log.access`. Además les aplica el enmascarado de siempre, por si una ruta lleva un correo.
+
+Consultas en Explore, sobre el datasource de Loki:
+
+```
+{service_name="l2m-caddy"} | tipo="acceso" | json | request_headers_User_Agent=~"(?i).*(bot|crawler|spider|preview).*"
+{service_name="l2m-caddy"} | tipo="acceso" | json | status>=400
+```
+
+Retención: la del plan gratuito de Grafana Cloud, 14 días; después se borran solas. En el servidor, Docker conserva como máximo 30 MB por contenedor. No hay copia ni exportación aparte. El texto para el público está en `/privacidad`.
+
+Para probarlo sin tocar producción, un Caddy desechable con el snippet y `respond "ok"` en `:8080`, y una petición con `Cookie`, `Authorization`, `X-Forwarded-For` y `?code=ABC&state=DEF`: la línea sale con `remote_ip` en `.0`, `uri` sin query y sin esas cabeceras. Un Alloy desechable con el bloque `loki.process` y `loki.echo` confirmó `tipo="acceso"` solo en la línea de acceso.
+
 ## Consumo frente al plan gratuito
 
 Cupo a diciembre de 2026, que conviene confirmar: 10 000 series activas, 50 GB de logs, 50 GB de trazas, 14 días de retención y 3 usuarios.
@@ -147,11 +176,12 @@ El consumo se ve en Administration, Cost management, Usage, o con la fuente `gra
 
 | Dónde | Qué había | Qué hace Alloy |
 | --- | --- | --- |
-| Logs del API, `UserDirectory` | `audit user_registered user=email:<hash>` y `role_changed actor=email:<hash> user=email:<hash>`; el API ya no escribe el correo (ver [Seguridad](seguridad.md#r13-telemetría-hacia-grafana-cloud)) | Cualquier correo que se cuele, también con `%40`, pasa a `[email]` |
+| Logs del API, `UserDirectory` | `audit user_registered user=email:<hash>`, `role_changed actor=email:<hash> user=email:<hash>` y `email_revealed actor=email:<hash> user=email:<hash>`; el API ya no escribe el correo (ver [Seguridad](seguridad.md#r13-telemetría-hacia-grafana-cloud)) | Cualquier correo que se cuele, también con `%40`, pasa a `[email]` |
 | Logs del API, errores de Redis o MySQL | URLs con `://:clave@host` | `://[credenciales]@` |
 | Cualquier log | `Bearer …`, `token=`, `password=`, `secret=`, `api_key=`, tokens `glc_` | `[token]` o `[secreto]` |
 | Logs del worker, "traducción fallida" y "proyecto fallido" | `error` puede citar identificadores del código migrado | `"error":"[redactado]"` |
-| Trazas del API | `url.path` de `PUT /api/users/{email}/role` con el correo; `client.address`, `user_agent.original`, `url.query` | Enmascara correos; borra IP, agente, query, `enduser.id`, `host.name` y `process.command_args` |
+| Logs de acceso de Caddy | IP del cliente, query de la URL, cookies y `Authorization` | Caddy los filtra antes de escribir: IP a /24 o /48, ruta sin query, sin cabeceras de sesión ([detalle](#registro-de-accesos-de-caddy)) |
+| Trazas del API | `url.path` de `PUT /api/users/{email}/role` con el correo, hasta la 1.2.x (desde V11 la ruta lleva el `public_id`, aunque un front 1.2.x todavía puede mandar el correo durante esta versión); `client.address`, `user_agent.original`, `url.query` | Enmascara correos; borra IP, agente, query, `enduser.id`, `host.name` y `process.command_args` |
 | Trazas del worker | `status.message` repite el mensaje del motor | `[redactado]` |
 | Métricas | Rutas con plantilla, listas cerradas | Nada que limpiar |
 
@@ -256,6 +286,15 @@ Las expresiones se validaron contra un Prometheus con las métricas reales. Usan
 Acceso corto: Caddy responde en `GRAFANA_REDIRECT_HOST` con un 302 a `GRAFANA_REDIRECT_URL`. En producción `https://grafana.juferoga.pro` abre `l2m-publico`, una copia de solo lectura compartida sin login: los 10 paneles de métricas fijados en el entorno `gcp`, sin variables ni paneles de logs y trazas, para no exponer identidades ni atributos de las peticiones. `importar.sh` la crea y activa el enlace público. Sin esas variables el bloque queda en `grafana.localhost` y no publica nada.
 
 El video de presentación usa el mismo mecanismo: `VIDEO_REDIRECT_HOST` responde con un 302 (sin caché) a `VIDEO_REDIRECT_URL`. En producción `https://video.juferoga.pro` apunta a la página de videos de estos docs (`/video/`), con la versión corta y la completa; publicar una versión nueva es cambiar esa variable y recrear Caddy, sin tocar los enlaces ya compartidos.
+
+Las diapositivas de la sustentación son un build estático de Vite que vive fuera de este repo. Caddy las sirve en `PRESENTACION_HOST` (en producción `presentacion.juferoga.pro`) desde `~/migrador/presentacion`, montado en solo lectura en `/srv/presentacion`, sin listar directorios (vacío responde 404), con `noindex`, caché larga e inmutable para `/assets/*`, `no-cache` para el resto y 404 en `/guion.html`. Para publicar una versión, desde el proyecto de las diapositivas:
+
+```bash
+npm run build
+rsync -a --delete --exclude guion.html dist/ l2m-gcp:~/migrador/presentacion/
+```
+
+No hace falta reiniciar Caddy para cambiar el contenido. La primera vez hay que crear el directorio como el usuario de la VM (`mkdir -p ~/migrador/presentacion`, `desplegar.sh` ya lo hace) antes de levantar Caddy, porque si falta Docker lo crea como root y `rsync` no puede escribir; luego se agrega `PRESENTACION_HOST=presentacion.juferoga.pro` al `.env` y se recrea Caddy.
 
 | Panel | Tipo | Fuente | Qué muestra |
 | --- | --- | --- | --- |

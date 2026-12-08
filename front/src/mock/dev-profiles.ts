@@ -61,12 +61,12 @@ import { DEV_PROFILES, chooseDevProfile } from './dev-identity';
     }
 
     .profile:hover {
-      border-color: #0e0e0e;
+      border-color: var(--mg-ink);
       background: var(--mat-sys-surface-container-low);
     }
 
     .profile:focus-visible {
-      outline: 2px solid #0e0e0e;
+      outline: 2px solid var(--mg-ink);
       outline-offset: 2px;
     }
 
@@ -76,7 +76,7 @@ import { DEV_PROFILES, chooseDevProfile } from './dev-identity';
       justify-content: center;
       width: 40px;
       height: 40px;
-      border: 2px solid #0e0e0e;
+      border: 2px solid var(--mg-ink);
       font-weight: 600;
     }
 

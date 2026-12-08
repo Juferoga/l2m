@@ -7,7 +7,7 @@ export function routeKey(method: string, url: string): string {
   const path = url
     .split('?')[0]
     .replace(/\/P?\d{8}-(?:[0-9a-f]{16}|[0-9a-f]{8})(?=\/|$)/, '/:id')
-    .replace(/^\/api\/users\/[^/]+/, '/api/users/:email');
+    .replace(/^\/api\/users\/[^/]+/, '/api/users/:id');
   return `${method} ${path}`;
 }
 

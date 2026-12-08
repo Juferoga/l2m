@@ -68,7 +68,7 @@ public class ExceptionMappers {
     @ServerExceptionMapper
     public Response forbidden(ForbiddenException exception) {
         reject("forbidden");
-        return respond(403, ErrorResponse.of("forbidden", exception.getMessage()));
+        return respond(403, ErrorResponse.of(exception.code(), exception.getMessage()));
     }
 
     @ServerExceptionMapper

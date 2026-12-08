@@ -6,12 +6,15 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { type Subscription, of, switchMap } from 'rxjs';
 import { Analytics } from '../../core/analytics';
 import { Api, newIdempotencyKey } from '../../core/api';
 import { type UiError, describeError } from '../../core/errors';
 import { Favicon } from '../../core/favicon';
+import { Loading } from '../../core/loading';
+import { MigrationDraft } from '../../core/migration-draft';
 import { PendingZip } from '../../core/pending-zip';
 import {
   type ProjectJob,
@@ -22,9 +25,12 @@ import {
   type TargetLanguage,
   isTerminal,
   languageLabel,
+  phaseLabel,
   statusLabel,
 } from '../../core/models';
 import { pollJob } from '../../core/polling';
+import { RunState } from '../../core/run-state';
+import { isSubmitShortcut, submitShortcut } from '../../core/shortcut';
 import { Telemetry } from '../../core/telemetry';
 import { acceptedExtensions, defaultProjectName, validateProject, validateZip } from '../../core/validation';
 import { DropZone } from '../../shared/drop-zone';
@@ -42,10 +48,11 @@ function counted(value: number, one: string, many: string): string {
 
 @Component({
   selector: 'mg-migrate-project',
-  imports: [FormsModule, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatProgressBarModule, DropZone, FileBrowser, ModeSwitch, ProjectStats],
+  imports: [FormsModule, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatProgressBarModule, MatTooltipModule, DropZone, FileBrowser, ModeSwitch, ProjectStats],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './migrate-project.html',
   styleUrls: ['../migrate/migrate.scss', './migrate-project.scss'],
+  host: { '(keydown)': 'onKeydown($event)' },
 })
 export class MigrateProject {
   private readonly api = inject(Api);
@@ -53,6 +60,8 @@ export class MigrateProject {
   private readonly analytics = inject(Analytics);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
+  private readonly loading = inject(Loading);
+  private readonly draft = inject(MigrationDraft).project;
   private run?: Subscription;
 
   protected readonly modes = MIGRATE_MODES;
@@ -60,12 +69,13 @@ export class MigrateProject {
   protected readonly targets = TARGET_LANGUAGES;
   protected readonly label = languageLabel;
   protected readonly statusLabel = statusLabel;
+  protected readonly shortcut = submitShortcut();
 
-  readonly source = signal<SourceLanguage>('cobol');
-  readonly target = signal<TargetLanguage>('java');
-  readonly projectName = signal('');
-  readonly file = signal<File | null>(null);
-  readonly sample = signal<ProjectSample | null>(null);
+  readonly source = this.draft.source;
+  readonly target = this.draft.target;
+  readonly projectName = this.draft.projectName;
+  readonly file = this.draft.file;
+  readonly sample = this.draft.sample;
   readonly attempted = signal(false);
   readonly project = signal<ProjectJob | null>(null);
   readonly phase = signal<RunPhase>('idle');
@@ -109,6 +119,20 @@ export class MigrateProject {
     return parts.join(' · ');
   });
 
+  readonly coverLabel = computed(() => {
+    const project = this.project();
+    if (!project) {
+      const file = this.file();
+      const sample = this.sample();
+      if (file) return `Subiendo ${file.name}…`;
+      return sample ? `Enviando el ejemplo ${sample.id}…` : 'Enviando…';
+    }
+    const phase = project.events?.at(-1)?.phase;
+    const parts = [`Migrando ${project.request.projectName}…`, statusLabel(project.status), `${formatCount(project.metrics?.files ?? project.request.files)} archivos`];
+    if (phase) parts.push(phaseLabel(phase));
+    return parts.join(' · ');
+  });
+
   constructor() {
     const favicon = inject(Favicon);
     effect(() => {
@@ -119,6 +143,7 @@ export class MigrateProject {
       this.run?.unsubscribe();
       favicon.set('idle');
     });
+    this.destroyRef.onDestroy(inject(RunState).attach(this.busy));
     const pending = inject(PendingZip).take();
     if (pending) {
       this.source.set(pending.sourceLanguage);
@@ -173,25 +198,29 @@ export class MigrateProject {
     this.telemetry.track('project_submit');
     this.analytics.event(`proyecto/enviar/${this.source()}-${this.target()}`);
     const finish = this.telemetry.stopwatch('project');
-    this.run = this.api
-      .createProject(
-        {
-          sourceLanguage: this.source(),
-          targetLanguage: this.target(),
-          projectName: this.projectName(),
-          ...(sample ? { sampleId: sample.id } : { file: file ?? undefined }),
-        },
-        newIdempotencyKey(),
+    this.run = this.loading
+      .track(
+        this.api
+          .createProject(
+            {
+              sourceLanguage: this.source(),
+              targetLanguage: this.target(),
+              projectName: this.projectName(),
+              ...(sample ? { sampleId: sample.id } : { file: file ?? undefined }),
+            },
+            newIdempotencyKey(),
+          )
+          .pipe(
+            switchMap((created) => {
+              this.project.set(created);
+              if (isTerminal(created.status)) return of(created);
+              this.phase.set('polling');
+              return pollJob(() => this.api.getProject(created.id));
+            }),
+          ),
+        { label: this.coverLabel, detachable: true },
       )
-      .pipe(
-        switchMap((created) => {
-          this.project.set(created);
-          if (isTerminal(created.status)) return of(created);
-          this.phase.set('polling');
-          return pollJob(() => this.api.getProject(created.id));
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (project) => {
           this.project.set(project);
@@ -206,5 +235,11 @@ export class MigrateProject {
           this.phase.set('failed');
         },
       });
+  }
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if (!isSubmitShortcut(event)) return;
+    event.preventDefault();
+    this.submit();
   }
 }

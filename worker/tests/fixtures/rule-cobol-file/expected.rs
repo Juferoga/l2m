@@ -26,8 +26,8 @@ impl Copia {
     }
 
     fn run(&mut self) {
-        self.ws_estado = file_open("ENTRADA", "entrada.txt", "I", false, false);
-        self.salida_estado = file_open("SALIDA", "salida.txt", "O", false, true);
+        self.ws_estado = file_open("ENTRADA", "entrada.txt", "I", false, false, 0);
+        self.salida_estado = file_open("SALIDA", "salida.txt", "O", false, true, 0);
         if self.ws_estado != "00" {
             println!("NO SE PUDO ABRIR: {}", self.ws_estado);
             return;
@@ -36,8 +36,8 @@ impl Copia {
             self.ws_estado = file_read("ENTRADA", 11, false, true);
             if self.ws_estado.as_str() < "10" {
                 self.registro_leido = file_record("ENTRADA");
-                self.codigo = self.registro_leido[0..4].to_string();
-                self.monto = fit_pic(i128::from(rec_num(&self.registro_leido[4..11].to_string())), 7, false);
+                self.codigo = self.registro_leido.chars().skip(0).take(4).collect::<String>();
+                self.monto = fit_pic(i128::from(rec_num(&self.registro_leido.chars().skip(4).take(7).collect::<String>())), 7, false);
                 self.ws_total = fit_pic(dec_add(i128::from(self.ws_total), i128::from(self.monto)), 9, false);
                 self.reg_salida = format!("{:<40.40}", self.codigo);
                 self.salida_estado = file_write("SALIDA", &self.reg_salida, 0, 0, true);
@@ -86,6 +86,7 @@ fn fmt_pic(value: i128, digits: usize, scale: usize, signed: bool) -> String {
 
 struct CobFile {
     mode: String,
+    width: usize,
     reader: Option<std::io::BufReader<std::fs::File>>,
     writer: Option<std::fs::File>,
     rest: Option<String>,
@@ -143,7 +144,7 @@ fn file_failure(name: &str, error: &std::io::Error, strict: bool) -> String {
     file_status(name, status, strict)
 }
 
-fn file_open(name: &str, assigned: &str, mode: &str, optional: bool, strict: bool) -> String {
+fn file_open(name: &str, assigned: &str, mode: &str, optional: bool, strict: bool, fixed_width: usize) -> String {
     if COB_FILES.with(|files| files.borrow().contains_key(name)) {
         return file_status(name, "41", strict);
     }
@@ -153,6 +154,7 @@ fn file_open(name: &str, assigned: &str, mode: &str, optional: bool, strict: boo
     let mut status = "00";
     let mut file = CobFile {
         mode: mode.to_string(),
+        width: fixed_width,
         reader: None,
         writer: None,
         rest: None,
@@ -224,6 +226,26 @@ fn file_read(name: &str, width: i64, strict: bool, at_end: bool) -> String {
         if file.ended {
             return Err("46");
         }
+        if file.width > 0 {
+            let mut bytes = Vec::with_capacity(width);
+            if let Some(reader) = file.reader.as_mut() {
+                let mut input = std::io::Read::take(reader, width as u64);
+                std::io::Read::read_to_end(&mut input, &mut bytes).map_err(|_| "30")?;
+            }
+            if bytes.is_empty() {
+                file.ended = true;
+                return Ok("10");
+            }
+            let count = bytes.len();
+            file.record = bytes
+                .into_iter()
+                .map(char::from)
+                .chain(file.record.chars().skip(count))
+                .chain(std::iter::repeat('\0'))
+                .take(width)
+                .collect();
+            return Ok("00");
+        }
         let mut line = match file.rest.take() {
             Some(rest) => rest,
             None => {
@@ -275,29 +297,35 @@ fn file_record(name: &str) -> String {
 }
 
 fn file_write(name: &str, text: &str, when: i64, lines: i64, strict: bool) -> String {
-    let advance = match lines {
-        ..0 => "\x0c".to_string(),
-        0 => "\r".to_string(),
-        count => "\n".repeat(count as usize),
-    };
-    let data = text.trim_end_matches(' ');
-    let out = match when {
-        1 => format!("{advance}{data}"),
-        2 => format!("{data}{advance}"),
-        _ => format!("{data}\n"),
-    };
     let outcome = COB_FILES.with(|files| {
         let mut files = files.borrow_mut();
-        let Some(file) = files.get_mut(name) else {
+        let Some(file) = files.get_mut(name).filter(|file| file.writer.is_some()) else {
             return "48";
         };
-        file.pending = when == 1;
-        match file.writer.as_mut() {
-            Some(writer) => match std::io::Write::write_all(writer, out.as_bytes()) {
-                Ok(()) => "00",
-                Err(_) => "30",
-            },
-            None => "48",
+        let writer = file.writer.as_mut().unwrap();
+        let data = if file.width > 0 {
+            let mut bytes: Vec<_> = text.chars().take(file.width)
+                .map(|ch| u8::try_from(ch).unwrap_or(b'?'))
+                .collect();
+            bytes.resize(file.width, b' ');
+            bytes
+        } else {
+            let advance = match lines {
+                ..0 => "\x0c".to_string(),
+                0 => "\r".to_string(),
+                count => "\n".repeat(count as usize),
+            };
+            let text = text.trim_end_matches(' ');
+            file.pending = when == 1;
+            match when {
+                1 => format!("{advance}{text}"),
+                2 => format!("{text}{advance}"),
+                _ => format!("{text}\n"),
+            }.into_bytes()
+        };
+        match std::io::Write::write_all(writer, &data) {
+            Ok(()) => "00",
+            Err(_) => "30",
         }
     });
     file_status(name, outcome, strict)

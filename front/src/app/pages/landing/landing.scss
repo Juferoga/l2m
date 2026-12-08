@@ -1,7 +1,7 @@
 :host {
   display: block;
   background: #ffffff;
-  color: #0e0e0e;
+  color: var(--mg-ink);
 }
 
 a:focus-visible {
@@ -21,7 +21,7 @@ a:focus-visible {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #0e0e0e;
+  background: var(--mg-ink);
   color: #ffffff;
 }
 
@@ -45,7 +45,7 @@ a:focus-visible {
 }
 
 .bar.solid-bar {
-  background: #0e0e0e;
+  background: var(--mg-ink);
   border-bottom-color: rgb(255 255 255 / 12%);
 }
 
@@ -115,7 +115,7 @@ h1 {
 
 .solid {
   background: #ffffff;
-  color: #0e0e0e;
+  color: var(--mg-ink);
   font-weight: 600;
 }
 
@@ -131,7 +131,7 @@ h1 {
 
 .ghost:hover {
   background: #ffffff;
-  color: #0e0e0e;
+  color: var(--mg-ink);
 }
 
 .ghost.small {
@@ -153,7 +153,7 @@ h1 {
 }
 
 .block.dark {
-  background: #0e0e0e;
+  background: var(--mg-ink);
   color: #ffffff;
 }
 
@@ -191,15 +191,15 @@ h2 {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 2px solid #0e0e0e;
-  border-left: 2px solid #0e0e0e;
+  border-top: 2px solid var(--mg-ink);
+  border-left: 2px solid var(--mg-ink);
 }
 
 .grid li {
   min-height: 200px;
   padding: 24px;
-  border-right: 2px solid #0e0e0e;
-  border-bottom: 2px solid #0e0e0e;
+  border-right: 2px solid var(--mg-ink);
+  border-bottom: 2px solid var(--mg-ink);
 }
 
 .grid h3 {
@@ -222,7 +222,7 @@ h2 {
 
 .langs > div {
   padding: 24px;
-  background: #0e0e0e;
+  background: var(--mg-ink);
 }
 
 .langs ul {
@@ -306,7 +306,7 @@ h2 {
   justify-content: space-between;
   gap: 16px;
   padding: 28px var(--mg-gutter);
-  border-top: 2px solid #0e0e0e;
+  border-top: 2px solid var(--mg-ink);
   font-size: 14px;
 }
 

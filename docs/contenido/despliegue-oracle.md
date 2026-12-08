@@ -11,8 +11,8 @@ Fuente editable en [`diagramas/despliegue-oracle.drawio`](diagramas/despliegue-o
 | Puerta | Quién llega | Regla |
 | --- | --- | --- |
 | 80/tcp y 443/tcp y udp | Cualquiera | Lista de seguridad de la subred pública. Caddy responde el desafío ACME y sirve HTTPS y HTTP/3 |
-| 22/tcp | Solo el Bastion | NSG de la VM, origen `10.20.2.0/24`. Ninguna regla con `0.0.0.0/0` |
-| 3306/tcp y 33060/tcp | Solo la VM | Lista de seguridad de la subred privada, origen `10.20.1.0/24` |
+| 22/tcp | Solo el Bastion | NSG de la VM, origen la subred privada (la del Bastion). Ninguna regla con `0.0.0.0/0` |
+| 3306/tcp y 33060/tcp | Solo la VM | Lista de seguridad de la subred privada, origen la subred pública |
 
 ## Cupo Always Free
 
@@ -40,7 +40,7 @@ Las obligatorias no tienen valor por omisión. `terraform.tfvars.example` trae u
 | `name_prefix` | `migrador` | Prefijo de nombres y etiquetas DNS |
 | `availability_domain_index` | `0` | Dominio de disponibilidad de la VM |
 | `mysql_availability_domain_index` | `null` | Dominio de HeatWave; `null` usa el de la VM |
-| `vcn_cidr`, `public_subnet_cidr`, `private_subnet_cidr` | `10.20.0.0/16`, `10.20.1.0/24`, `10.20.2.0/24` | Red |
+| `vcn_cidr`, `public_subnet_cidr`, `private_subnet_cidr` | Un rango por red y por subred (valores por defecto en `infra/`) | Red |
 | `ocpus`, `memory_in_gbs` | `2`, `12` | Forma A1; validadas entre 1 y 2 OCPU y entre 6 y 12 GB |
 | `boot_volume_size_in_gbs` | `100` | Disco de arranque, entre 50 y 200 GB |
 | `ssh_public_key` | | Llave de `opc` y de las sesiones del Bastion |
@@ -116,7 +116,7 @@ HEATWAVE=1 deploy/vm/desplegar.sh
 
 ## Bastion
 
-Ninguna regla abre el 22 a internet. El Bastion se crea con `target_subnet_id` en la subred privada y su punto de enlace llega a la VM por el NSG con origen `10.20.2.0/24`, regla que OCI exige. `bastion_client_cidr_allow_list` debe ser tu IP pública con `/32`. Las sesiones caducan (máximo 3 h), así que se crean bajo demanda y no en Terraform. El comando sale en `bastion_port_forward_command`:
+Ninguna regla abre el 22 a internet. El Bastion se crea con `target_subnet_id` en la subred privada y su punto de enlace llega a la VM por el NSG con origen la subred privada, regla que OCI exige. `bastion_client_cidr_allow_list` debe ser tu IP pública con `/32`. Las sesiones caducan (máximo 3 h), así que se crean bajo demanda y no en Terraform. El comando sale en `bastion_port_forward_command`:
 
 ```
 oci bastion session create-port-forwarding \

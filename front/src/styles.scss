@@ -20,10 +20,10 @@ html {
 
   @include mat.theme-overrides(
     (
-      primary: #0e0e0e,
+      primary: var(--mg-ink),
       on-primary: #ffffff,
       primary-container: #e8e8e4,
-      on-primary-container: #0e0e0e,
+      on-primary-container: var(--mg-ink),
       tertiary: #8a5a12,
       tertiary-container: #f5e8d3,
       on-tertiary-container: #4a3008,
@@ -76,12 +76,14 @@ html {
   @include mat.button-toggle-overrides(
     (
       shape: 2px,
-      selected-state-background-color: #0e0e0e,
+      selected-state-background-color: var(--mg-ink),
       selected-state-text-color: #ffffff,
-      divider-color: #0e0e0e,
+      divider-color: var(--mg-ink),
     )
   );
 
+  --mg-ink: #0e0e0e;
+  --mg-paper: #ffffff;
   --mg-mono: 'JetBrains Mono', ui-monospace, monospace;
   --mg-gutter: clamp(20px, 4vw, 56px);
   --mg-bar: 64px;
@@ -155,6 +157,74 @@ h1 {
 
 .muted {
   color: var(--mat-sys-on-surface-variant);
+}
+
+.mg-tour-target {
+  outline: 2px solid var(--mat-sys-tertiary);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 8px rgb(138 90 18 / 12%);
+}
+
+.side .mg-tour-target {
+  outline-color: var(--mg-paper);
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+.cdk-overlay-backdrop.mg-tour-veil {
+  --mg-tour-top: 0;
+  --mg-tour-right: 0;
+  --mg-tour-bottom: 0;
+  --mg-tour-left: 0;
+
+  transition: none;
+}
+
+.mg-tour-veil::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--mg-ink) 22%, transparent);
+  backdrop-filter: blur(6px) saturate(80%);
+  clip-path: polygon(
+    evenodd,
+    0 0,
+    100% 0,
+    100% 100%,
+    0 100%,
+    0 0,
+    var(--mg-tour-left) var(--mg-tour-top),
+    var(--mg-tour-right) var(--mg-tour-top),
+    var(--mg-tour-right) var(--mg-tour-bottom),
+    var(--mg-tour-left) var(--mg-tour-bottom),
+    var(--mg-tour-left) var(--mg-tour-top)
+  );
+  animation: mg-tour-veil 200ms ease-out;
+}
+
+@keyframes mg-tour-veil {
+  from {
+    opacity: 0;
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .mg-tour-veil::before {
+    background: color-mix(in srgb, var(--mg-ink) 55%, transparent);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .mg-tour-veil::before {
+    background: color-mix(in srgb, var(--mg-ink) 55%, transparent);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-tour-veil::before {
+    animation: none;
+  }
 }
 
 .sr-only {
@@ -268,7 +338,7 @@ h1 {
 .workbench {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border: 1px solid #0e0e0e;
+  border: 1px solid var(--mg-ink);
   overflow: hidden;
   background: var(--mg-code-bg);
   color: var(--mg-code-text);
@@ -476,7 +546,7 @@ h1 {
 }
 
 .mg-dialog .mat-mdc-dialog-container .mat-mdc-dialog-surface {
-  outline: 1px solid #0e0e0e;
+  outline: 1px solid var(--mg-ink);
   box-shadow: 8px 8px 0 rgb(14 14 14 / 12%);
 }
 

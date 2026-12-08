@@ -5,7 +5,8 @@ import { catchError, firstValueFrom, of } from 'rxjs';
 import { Analytics, ONCE_KEY } from './analytics';
 import { API } from './api';
 import { devIdentity } from './dev-interceptors';
-import type { Role } from './models';
+import { MigrationDraft } from './migration-draft';
+import type { JourneyState, Role } from './models';
 
 export type { Role } from './models';
 
@@ -14,6 +15,8 @@ export interface Me {
   role: Role;
   authenticated: boolean;
   displayName?: string;
+  revealEmails?: boolean;
+  journeys?: { tour: JourneyState | null };
 }
 
 export interface DevIdentity {
@@ -30,6 +33,7 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
 };
 
 export const SIGN_OUT_URL = '/oauth2/sign_out?rd=/';
+export const JOURNEY_STORAGE_PREFIX = 'mg.tour.';
 export const SIGNED_IN_HOME = '/migrar';
 
 export function safeReturn(target: string | undefined): string | null {
@@ -38,6 +42,21 @@ export function safeReturn(target: string | undefined): string | null {
 
 export function signInUrl(target: string | undefined): string {
   return `/oauth2/start?rd=${encodeURIComponent(safeReturn(target) ?? SIGNED_IN_HOME)}`;
+}
+
+export function shortHash(value: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < value.length; index++) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+export function forgetJourneys(storage: Storage = localStorage): void {
+  Array.from({ length: storage.length }, (_, index) => storage.key(index))
+    .filter((key): key is string => key?.startsWith(JOURNEY_STORAGE_PREFIX) === true)
+    .forEach((key) => storage.removeItem(key));
 }
 
 export function initials(name: string): string {
@@ -56,6 +75,7 @@ export class Auth {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
   private readonly analytics = inject(Analytics);
+  private readonly draft = inject(MigrationDraft);
   private readonly me = signal<Me | null>(null);
   private pending: Promise<Me | null> | null = null;
 
@@ -91,6 +111,10 @@ export class Auth {
     return this.load();
   }
 
+  markJourney(tour: JourneyState): void {
+    this.me.update((me) => (me ? { ...me, journeys: { ...me.journeys, tour } } : me));
+  }
+
   expire(): void {
     this.pending = null;
     this.me.set(null);
@@ -99,7 +123,9 @@ export class Auth {
   signOut(): void {
     this.analytics.event('logout');
     sessionStorage.removeItem(ONCE_KEY);
+    forgetJourneys();
     devIdentity.forget();
+    this.draft.clear();
     this.expire();
     this.document.location.assign(SIGN_OUT_URL);
   }

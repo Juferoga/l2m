@@ -10,9 +10,10 @@ import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
 import { Auth } from '../../core/auth';
 import { describeError } from '../../core/errors';
-import { JOB_STATUSES, blockingSummary, type JobStatus, type ProjectJob, type Scope, shortLanguageLabel, statusLabel } from '../../core/models';
+import { JOB_STATUSES, blockingSummary, type JobStatus, type ProjectJob, type Scope, shortLanguageLabel, ownerLabel, statusLabel } from '../../core/models';
 import { formatCount, formatMs, formatPercent, formatShortDate } from '../../shared/format';
 import { HISTORY_MODES, ModeSwitch } from '../../shared/mode-switch';
+import type { EmptyState } from '../history/history';
 
 export type ProjectColumn = 'id' | 'owner' | 'createdAt' | 'name' | 'languages' | 'status' | 'files' | 'lines' | 'coverage' | 'warnings' | 'totalMs';
 
@@ -27,7 +28,7 @@ function sortValue(project: ProjectJob, column: string): string | number {
     case 'status':
       return project.status;
     case 'owner':
-      return project.owner ?? '';
+      return project.ownerName ?? project.owner ?? '';
     case 'files':
       return project.metrics?.files ?? project.request.files ?? 0;
     case 'lines':
@@ -71,6 +72,7 @@ export class ProjectHistory {
   protected readonly statuses = JOB_STATUSES;
   protected readonly label = shortLanguageLabel;
   protected readonly statusLabel = statusLabel;
+  protected readonly ownerLabel = ownerLabel;
   protected readonly pageSizes = [10, 20, 50];
   protected readonly formatDate = formatShortDate;
   protected readonly formatMs = formatMs;
@@ -79,14 +81,15 @@ export class ProjectHistory {
   protected readonly formatCount = formatCount;
   protected readonly shortId = shortId;
 
-  protected readonly canSeeAll = inject(Auth).canSeeAll;
+  private readonly auth = inject(Auth);
+  protected readonly canSeeAll = this.auth.canSeeAll;
 
   readonly status = signal<JobStatus | null>(null);
   readonly scope = signal<Scope>('mine');
   protected readonly detailParams = computed(() => (this.scope() === 'all' ? { scope: 'all' } : {}));
   readonly sort = signal<Sort>({ active: 'createdAt', direction: 'desc' });
   readonly pageIndex = signal(0);
-  readonly pageSize = signal(20);
+  readonly pageSize = signal(10);
 
   private readonly list = inject(Api).projects(
     () => this.status(),
@@ -103,6 +106,14 @@ export class ProjectHistory {
   private readonly loaded = computed(() => (this.projects.hasValue() ? this.projects.value() : []));
   readonly rows = computed(() => (this.server() ? this.loaded() : sortProjects(this.loaded(), this.sort())));
   readonly total = computed(() => (this.server() ? this.list.total() : this.rows().length));
+  readonly empty = computed<EmptyState>(() => {
+    if (this.projects.isLoading()) return 'loading';
+    if (this.error()) return 'error';
+    if (this.status()) return 'filtered';
+    if (this.scope() === 'all') return 'none';
+    if (this.auth.canMigrate()) return 'start';
+    return this.canSeeAll() ? 'own' : 'none';
+  });
   readonly columns = computed<ProjectColumn[]>(() => [
     'id',
     ...(this.loaded().some((project) => project.owner) ? ['owner' as const] : []),

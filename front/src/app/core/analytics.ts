@@ -25,6 +25,7 @@ export const API_ERROR_CODES = [
   'idempotency_key_reused',
   'last_admin',
   'admin_pinned',
+  'reveal_forbidden',
   'invalid_archive',
   'invalid_multipart',
   'payload_too_large',
@@ -52,6 +53,10 @@ export type RunOutcome = Extract<JobStatus, 'done' | 'failed'>;
 export type Pair = `${SourceLanguage}-${TargetLanguage}`;
 export type DownloadKind = 'archivo' | 'proyecto';
 
+export const HELP_SCREENS = ['migrar', 'migrar-proyecto', 'historial', 'historial-proyectos', 'detalle', 'proyecto', 'reglas', 'metricas', 'usuarios'] as const;
+
+export type HelpScreen = (typeof HELP_SCREENS)[number];
+
 export type AnalyticsEvent =
   | `migrar/enviar/${Pair}`
   | `migrar/terminado/${RunOutcome}`
@@ -70,7 +75,8 @@ export type AnalyticsEvent =
   | 'login'
   | 'logout'
   | `rol/${Role}`
-  | 'grafana/abrir';
+  | 'grafana/abrir'
+  | `ayuda/${HelpScreen}`;
 
 const sources = SOURCE_LANGUAGES.map((option) => option.value);
 const pairs = sources.flatMap((source) => TARGET_LANGUAGES.map((target) => `${source}-${target.value}`));
@@ -97,6 +103,7 @@ export const ANALYTICS_EVENTS: readonly AnalyticsEvent[] = [
   'logout',
   ...roles.map((role) => `rol/${role}`),
   'grafana/abrir',
+  ...HELP_SCREENS.map((screen) => `ayuda/${screen}`),
 ] as AnalyticsEvent[];
 
 const known = new Set<string>(ANALYTICS_EVENTS);

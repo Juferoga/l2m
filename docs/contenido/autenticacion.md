@@ -42,7 +42,7 @@ ADMIN_EMAILS=tu.correo@gmail.com
 | `--email-domain=*` | Login abierto a cualquier cuenta de Google |
 | `--redirect-url`, `--whitelist-domain=${MIGRADOR_HOST}` | El callback y el `rd` solo apuntan al propio dominio; evita redirecciones abiertas |
 | `--upstream=static://202` | No reenvía tráfico, solo responde sí o no a Caddy |
-| `--reverse-proxy`, `--trusted-proxy-ip=172.28.20.2` | Acepta `X-Forwarded-*` solo de Caddy |
+| `--reverse-proxy`, `--trusted-proxy-ip=<IP fija de Caddy>` | Acepta `X-Forwarded-*` solo de Caddy |
 | `--set-xauthrequest` | Pone el correo en la respuesta 202 |
 | `--cookie-secure`, `--cookie-httponly`, `--cookie-samesite=lax`, `--cookie-expire=8h` | Solo HTTPS, invisible para JavaScript, no viaja en POST de otros sitios |
 | `--skip-provider-button`, `--approval-prompt=auto` | Va directo a Google y no pide consentimiento en cada login |
@@ -91,6 +91,8 @@ El secreto de cookie nuevo invalida las sesiones abiertas, que no tienen refresh
 
 El primer `GET /api/me` registra al usuario con el rol por defecto (`migrador`). El front oculta o deshabilita opciones según `role`, pero el API decide en cada petición. La cookie vence a las 8 h; una llamada a `/api` sin cookie recibe 401 `unauthenticated` y el front navega a `/oauth2/start?rd=<ruta>`. `/oauth2/sign_out` borra la cookie de oauth2-proxy; la sesión de Google sigue abierta.
 
+`/api/me` también trae el estado del [recorrido guiado](recorrido.md) (`journeys.tour`), para que el front decida si mostrarlo sin otra llamada, y `revealEmails`, que solo es `true` para un admin de `ADMIN_EMAILS`.
+
 ## Roles
 
 | Rol | Crear | Ver lo suyo | Ver todo (`scope=all`) | Usuarios |
@@ -103,12 +105,14 @@ El primer `GET /api/me` registra al usuario con el rol por defecto (`migrador`).
 - Nunca queda el sistema sin admin (409 `last_admin`).
 - Un usuario aparece en la lista después de su primer login; antes, `PUT` responde 404.
 
-Se cambia desde la página Usuarios o con `curl` y la cookie del admin:
+Se cambia desde la página Usuarios o con `curl` y la cookie del admin. La ruta lleva el `id` del usuario (su `public_id`), que sale en `GET /api/users`:
 
 ```bash
 curl -s -b "_l2m_auth=<cookie>" -X PUT -H 'Content-Type: application/json' \
-  -d '{"role":"auditor"}' https://DOMINIO/api/users/ana@example.com/role
+  -d '{"role":"auditor"}' https://DOMINIO/api/users/<id>/role
 ```
+
+En la lista el correo sale ofuscado. Solo un admin de `ADMIN_EMAILS` puede verlo completo, y cada vez queda auditado ([Seguridad](seguridad.md#r15-correos-a-la-vista-de-los-administradores)).
 
 El cambio aplica desde la siguiente petición en la misma réplica y en máximo `MIGRADOR_ROLE_CACHE_TTL` segundos (15, tope 30) en las demás. No hace falta cerrar sesión: la cookie dice quién es, el rol lo decide el API. Cada cambio queda en el log (`audit role_changed actor=... user=... from=... to=...`) y en `migrador_role_changes_total`.
 
@@ -149,7 +153,7 @@ Abrir `http://localhost:4180`. Para bajarlo: `make login-local-down`.
 | --- | --- |
 | HTTP, `--cookie-secure=false` | No hay TLS en `localhost` |
 | `--redirect-url=http://localhost:4180/oauth2/callback`, `--whitelist-domain=localhost:4180` | Es la segunda URI registrada en el cliente de Google |
-| Caddy en `172.29.0.20`, oauth2-proxy en `172.29.0.21` | `--trusted-proxy-ip` apunta al Caddy local; el API sigue confiando solo en el front (`172.29.0.10`) |
+| Caddy y oauth2-proxy con IP fija en la red interna del compose | `--trusted-proxy-ip` apunta al Caddy local; el API sigue confiando solo en el front (IP fija en esa red) |
 
 Si Google responde `redirect_uri_mismatch`, falta `http://localhost:4180/oauth2/callback` en el cliente OAuth. El front sigue publicado en `127.0.0.1:8088` sin login; por ahí el navegador puede mandar `Remote-User` y el front lo reenvía, así que las pruebas de login van por el 4180.
 

@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Tablas.java",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -15,9 +15,10 @@
         {
           "id": "COBOL-MOVE",
           "title": "MOVE / SET / INITIALIZE a asignación",
-          "count": 2,
+          "count": 3,
           "lines": [
             15,
+            16,
             18
           ]
         },
@@ -81,30 +82,24 @@
           "code": "COBOL-OCCURS",
           "severity": "warning",
           "message": "WS-CELL es un arreglo de varias dimensiones"
-        },
-        {
-          "line": 16,
-          "code": "COBOL-UNKNOWN",
-          "severity": "warning",
-          "message": "ACCEPT no está soportado; se dejó como TODO"
         }
       ],
-      "summary": "9 de 12 sentencias traducidas, 6 reglas, 5 advertencias"
+      "summary": "10 de 12 sentencias traducidas, 6 reglas, 4 advertencias"
     },
     "metrics": {
-      "coverage": 0.75,
+      "coverage": 0.8333,
       "blocking": 0,
       "linesIn": 20,
-      "linesOut": 60,
+      "linesOut": 73,
       "statements": 12,
-      "statementsTranslated": 9,
+      "statementsTranslated": 10,
       "rulesApplied": 6,
-      "warnings": 5
+      "warnings": 4
     }
   },
   "node": {
     "fileName": "tablas.mjs",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -118,9 +113,10 @@
         {
           "id": "COBOL-MOVE",
           "title": "MOVE / SET / INITIALIZE a asignación",
-          "count": 2,
+          "count": 3,
           "lines": [
             15,
+            16,
             18
           ]
         },
@@ -184,30 +180,24 @@
           "code": "COBOL-OCCURS",
           "severity": "warning",
           "message": "WS-CELL es un arreglo de varias dimensiones"
-        },
-        {
-          "line": 16,
-          "code": "COBOL-UNKNOWN",
-          "severity": "warning",
-          "message": "ACCEPT no está soportado; se dejó como TODO"
         }
       ],
-      "summary": "9 de 12 sentencias traducidas, 6 reglas, 5 advertencias"
+      "summary": "10 de 12 sentencias traducidas, 6 reglas, 4 advertencias"
     },
     "metrics": {
-      "coverage": 0.75,
+      "coverage": 0.8333,
       "blocking": 0,
       "linesIn": 20,
-      "linesOut": 50,
+      "linesOut": 63,
       "statements": 12,
-      "statementsTranslated": 9,
+      "statementsTranslated": 10,
       "rulesApplied": 6,
-      "warnings": 5
+      "warnings": 4
     }
   },
   "python": {
     "fileName": "tablas.py",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -221,9 +211,10 @@
         {
           "id": "COBOL-MOVE",
           "title": "MOVE / SET / INITIALIZE a asignación",
-          "count": 2,
+          "count": 3,
           "lines": [
             15,
+            16,
             18
           ]
         },
@@ -287,30 +278,24 @@
           "code": "COBOL-OCCURS",
           "severity": "warning",
           "message": "WS-CELL es un arreglo de varias dimensiones"
-        },
-        {
-          "line": 16,
-          "code": "COBOL-UNKNOWN",
-          "severity": "warning",
-          "message": "ACCEPT no está soportado; se dejó como TODO"
         }
       ],
-      "summary": "9 de 12 sentencias traducidas, 6 reglas, 5 advertencias"
+      "summary": "10 de 12 sentencias traducidas, 6 reglas, 4 advertencias"
     },
     "metrics": {
-      "coverage": 0.75,
+      "coverage": 0.8333,
       "blocking": 0,
       "linesIn": 20,
-      "linesOut": 48,
+      "linesOut": 49,
       "statements": 12,
-      "statementsTranslated": 9,
+      "statementsTranslated": 10,
       "rulesApplied": 6,
-      "warnings": 5
+      "warnings": 4
     }
   },
   "go": {
     "fileName": "tablas.go",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -324,9 +309,10 @@
         {
           "id": "COBOL-MOVE",
           "title": "MOVE / SET / INITIALIZE a asignación",
-          "count": 2,
+          "count": 3,
           "lines": [
             15,
+            16,
             18
           ]
         },
@@ -390,30 +376,24 @@
           "code": "COBOL-OCCURS",
           "severity": "warning",
           "message": "WS-CELL es un arreglo de varias dimensiones"
-        },
-        {
-          "line": 16,
-          "code": "COBOL-UNKNOWN",
-          "severity": "warning",
-          "message": "ACCEPT no está soportado; se dejó como TODO"
         }
       ],
-      "summary": "9 de 12 sentencias traducidas, 6 reglas, 5 advertencias"
+      "summary": "10 de 12 sentencias traducidas, 6 reglas, 4 advertencias"
     },
     "metrics": {
-      "coverage": 0.75,
+      "coverage": 0.8333,
       "blocking": 0,
       "linesIn": 20,
-      "linesOut": 59,
+      "linesOut": 72,
       "statements": 12,
-      "statementsTranslated": 9,
+      "statementsTranslated": 10,
       "rulesApplied": 6,
-      "warnings": 5
+      "warnings": 4
     }
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -427,9 +407,10 @@
         {
           "id": "COBOL-MOVE",
           "title": "MOVE / SET / INITIALIZE a asignación",
-          "count": 2,
+          "count": 3,
           "lines": [
             15,
+            16,
             18
           ]
         },
@@ -493,25 +474,19 @@
           "code": "COBOL-OCCURS",
           "severity": "warning",
           "message": "WS-CELL es un arreglo de varias dimensiones"
-        },
-        {
-          "line": 16,
-          "code": "COBOL-UNKNOWN",
-          "severity": "warning",
-          "message": "ACCEPT no está soportado; se dejó como TODO"
         }
       ],
-      "summary": "9 de 12 sentencias traducidas, 6 reglas, 5 advertencias"
+      "summary": "10 de 12 sentencias traducidas, 6 reglas, 4 advertencias"
     },
     "metrics": {
-      "coverage": 0.75,
+      "coverage": 0.8333,
       "blocking": 0,
       "linesIn": 20,
-      "linesOut": 67,
+      "linesOut": 79,
       "statements": 12,
-      "statementsTranslated": 9,
+      "statementsTranslated": 10,
       "rulesApplied": 6,
-      "warnings": 5
+      "warnings": 4
     }
   }
 }

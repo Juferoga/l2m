@@ -5,9 +5,9 @@
       <h1>Usuarios</h1>
     </div>
     <div class="head-actions">
-      <label class="search">
+      <label class="search" data-tour="buscar">
         <mat-icon aria-hidden="true">search</mat-icon>
-        <input type="search" name="q" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Buscar por correo o nombre" aria-label="Buscar usuarios" autocomplete="off" />
+        <input type="search" name="q" [value]="query()" (input)="query.set($any($event.target).value)" [placeholder]="canReveal() ? 'Buscar por correo o nombre' : 'Buscar por nombre'" aria-label="Buscar usuarios" autocomplete="off" />
       </label>
       <button matButton="outlined" type="button" (click)="users.reload()"><mat-icon>refresh</mat-icon>Recargar</button>
     </div>
@@ -21,7 +21,74 @@
     <div class="alert" role="alert"><mat-icon aria-hidden="true">block</mat-icon>{{ current.message }}</div>
   }
 
-  <section class="board" aria-labelledby="users-title">
+  @if (tourFigures(); as tour) {
+    <section class="tour" data-tour="resumen" aria-labelledby="tour-title">
+      <h2 class="eyebrow" id="tour-title">Recorrido guiado · versión {{ tour.version }} · {{ tour.users }} usuarios</h2>
+      <ul class="tiles" aria-label="Estado del recorrido" [style.--count]="tour.figures.length">
+        @for (figure of tour.figures; track figure.label) {
+          <li class="tile">
+            <span class="label">{{ figure.label }}</span>
+            <strong>{{ figure.value }}</strong>
+          </li>
+        }
+      </ul>
+      <details class="tour-more">
+        <summary><mat-icon aria-hidden="true">expand_more</mat-icon>Detalle: activación y pasos alcanzados</summary>
+        <div class="tour-detail">
+          <div class="tour-block">
+            <h3 class="tour-label" id="activation-title">Con al menos una migración exitosa</h3>
+            <ul class="bars" aria-hidden="true">
+              @for (group of tour.activation; track group.group) {
+                <li>
+                  <span class="bar-label">{{ group.label }}</span>
+                  <span class="bar"><span [style.width.%]="group.share * 100"></span></span>
+                  <span class="bar-value">{{ group.success }} de {{ group.users }} <span class="muted">· {{ group.percent }}</span></span>
+                </li>
+              }
+            </ul>
+            <div class="sr-only">
+              <table aria-labelledby="activation-title">
+                <thead>
+                  <tr>
+                    <th scope="col">Estado del recorrido</th>
+                    <th scope="col">Usuarios</th>
+                    <th scope="col">Con migración exitosa</th>
+                    <th scope="col">Porcentaje</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (group of tour.activation; track group.group) {
+                    <tr>
+                      <th scope="row">{{ group.label }}</th>
+                      <td>{{ group.users }}</td>
+                      <td>{{ group.success }}</td>
+                      <td>{{ group.percent }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+          @if (tour.funnel.length) {
+            <div class="tour-block">
+              <h3 class="tour-label" id="funnel-title">Hasta qué paso llegaron</h3>
+              <ol class="bars" aria-labelledby="funnel-title">
+                @for (step of tour.funnel; track step.step) {
+                  <li>
+                    <span class="bar-label">Paso {{ step.step }}</span>
+                    <span class="bar" aria-hidden="true"><span [style.width.%]="step.share * 100"></span></span>
+                    <span class="bar-value">{{ step.reached }} de {{ tour.started }}</span>
+                  </li>
+                }
+              </ol>
+            </div>
+          }
+        </div>
+      </details>
+    </section>
+  }
+
+  <section class="board" data-tour="usuarios" aria-labelledby="users-title">
     <header class="board-head">
       <p class="eyebrow" id="users-title">{{ total() }} {{ total() === 1 ? 'usuario' : 'usuarios' }}</p>
     </header>
@@ -29,15 +96,19 @@
       <mat-progress-bar mode="indeterminate" aria-label="Cargando usuarios" />
     }
     <div class="scroll">
-      <table mat-table [dataSource]="rows()" [trackBy]="byEmail">
+      <table mat-table [dataSource]="rows()" [trackBy]="byId">
         <caption class="sr-only">Usuarios de la plataforma y su rol</caption>
         <ng-container matColumnDef="user">
           <th mat-header-cell *matHeaderCellDef>Usuario</th>
           <td mat-cell *matCellDef="let user">
             <span class="who">
               <span class="name">
-                {{ user.displayName || user.email }}
-                @if (user.email.toLowerCase() === me()) {
+                @if (user.displayName) {
+                  {{ user.displayName }}
+                } @else {
+                  <ng-container *ngTemplateOutlet="mail; context: { $implicit: user }" />
+                }
+                @if (user.self) {
                   <span class="tag">tú</span>
                 }
                 @if (user.pinned) {
@@ -45,7 +116,7 @@
                 }
               </span>
               @if (user.displayName) {
-                <span class="email">{{ user.email }}</span>
+                <span class="email"><ng-container *ngTemplateOutlet="mail; context: { $implicit: user }" /></span>
               }
             </span>
           </td>
@@ -53,12 +124,27 @@
         <ng-container matColumnDef="role">
           <th mat-header-cell *matHeaderCellDef>Rol</th>
           <td mat-cell *matCellDef="let user">
-            <select class="role" [disabled]="user.pinned || saving().has(user.email)" (change)="changeRole(user, $any($event.target).value)" [attr.aria-label]="'Rol de ' + user.email">
+            <select class="role" [disabled]="user.pinned || saving().has(user.id)" (change)="changeRole(user, $any($event.target).value)" [attr.aria-label]="'Rol de ' + nameOf(user)">
               @for (role of roles; track role) {
                 <option [value]="role" [selected]="role === user.role">{{ roleLabels[role] }}</option>
               }
             </select>
           </td>
+        </ng-container>
+        <ng-container matColumnDef="activity">
+          <th mat-header-cell *matHeaderCellDef>Actividad</th>
+          <td mat-cell *matCellDef="let user" [title]="user.activity?.lastActivityAt ? 'Última actividad: ' + formatDate(user.activity.lastActivityAt) : ''">
+            <span class="activity">
+              {{ activityLabel(user.activity) }}
+              @if (user.activity?.failed) {
+                <span class="failed">{{ failedLabel(user.activity.failed) }}</span>
+              }
+            </span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="tour">
+          <th mat-header-cell *matHeaderCellDef>Recorrido</th>
+          <td mat-cell *matCellDef="let user"><span class="journey" [attr.data-status]="user.tour?.status ?? 'none'">{{ tourLabel(user.tour) }}</span></td>
         </ng-container>
         <ng-container matColumnDef="createdAt">
           <th mat-header-cell *matHeaderCellDef>Alta</th>
@@ -69,7 +155,7 @@
           <td mat-cell *matCellDef="let user" [title]="user.lastSeenAt ?? ''">{{ user.lastSeenAt ? formatDate(user.lastSeenAt) : '—' }}</td>
         </ng-container>
         <tr mat-header-row *matHeaderRowDef="columns"></tr>
-        <tr mat-row *matRowDef="let user; columns: columns" class="row" [class.saving]="saving().has(user.email)"></tr>
+        <tr mat-row *matRowDef="let user; columns: columns" class="row" [class.saving]="saving().has(user.id)"></tr>
         <tr class="mat-row" *matNoDataRow>
           <td class="mat-cell empty" [attr.colspan]="columns.length">
             {{ users.isLoading() ? 'Cargando…' : error() ? 'Sin datos' : search() ? 'Ningún usuario coincide con la búsqueda.' : 'No hay usuarios.' }}
@@ -80,3 +166,23 @@
     <mat-paginator [length]="total()" [pageIndex]="pageIndex()" [pageSize]="pageSize()" [pageSizeOptions]="pageSizes" (page)="paginate($event)" aria-label="Paginación de usuarios" />
   </section>
 </div>
+
+<ng-template #mail let-user>
+  <span class="mail">
+    <span aria-live="polite" [class.revealed]="revealed().has(user.id)">{{ shownEmail(user) }}</span>
+    @if (canReveal()) {
+      @if (revealed().has(user.id)) {
+        <button type="button" class="reveal" (click)="copyEmail(user)" [attr.aria-label]="'Copiar correo de ' + nameOf(user)" matTooltip="Copiar correo">
+          <mat-icon>content_copy</mat-icon>
+        </button>
+        <button type="button" class="reveal" (click)="hide(user)" [attr.aria-label]="'Ocultar correo de ' + nameOf(user)" matTooltip="Ocultar correo">
+          <mat-icon>visibility_off</mat-icon>
+        </button>
+      } @else {
+        <button type="button" class="reveal" (click)="reveal(user)" [disabled]="revealing().has(user.id)" [attr.aria-label]="'Ver correo completo de ' + nameOf(user)" matTooltip="Ver correo completo">
+          <mat-icon>visibility</mat-icon>
+        </button>
+      }
+    }
+  </span>
+</ng-template>

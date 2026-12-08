@@ -3,7 +3,7 @@
   flex-direction: column;
   min-height: 100svh;
   background: #ffffff;
-  color: #0e0e0e;
+  color: var(--mg-ink);
 }
 
 a:focus-visible,
@@ -19,7 +19,7 @@ input:focus-visible + .track {
   gap: 32px;
   min-height: var(--mg-bar);
   padding: 0 var(--mg-gutter);
-  background: #0e0e0e;
+  background: var(--mg-ink);
   color: #ffffff;
 }
 
@@ -37,13 +37,14 @@ input:focus-visible + .track {
 
 .ghost:hover {
   background: #ffffff;
-  color: #0e0e0e;
+  color: var(--mg-ink);
 }
 
 .content {
   flex: 1;
   width: 100%;
   max-width: 1040px;
+  margin-inline: auto;
   padding: 56px var(--mg-gutter) 80px;
 }
 
@@ -69,7 +70,7 @@ h2 {
   justify-content: space-between;
   gap: 16px 32px;
   padding: 24px;
-  border: 2px solid #0e0e0e;
+  border: 2px solid var(--mg-ink);
 }
 
 .state {
@@ -108,7 +109,7 @@ h2 {
   position: relative;
   width: 44px;
   height: 24px;
-  border: 2px solid #0e0e0e;
+  border: 2px solid var(--mg-ink);
   border-radius: 2px;
   background: #ffffff;
 }
@@ -120,11 +121,11 @@ h2 {
   left: 2px;
   width: 16px;
   height: 16px;
-  background: #0e0e0e;
+  background: var(--mg-ink);
 }
 
 .switch input:checked + .track {
-  background: #0e0e0e;
+  background: var(--mg-ink);
 }
 
 .switch input:checked + .track::after {
@@ -143,14 +144,14 @@ h2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-top: 32px;
-  border-top: 2px solid #0e0e0e;
-  border-left: 2px solid #0e0e0e;
+  border-top: 2px solid var(--mg-ink);
+  border-left: 2px solid var(--mg-ink);
 }
 
 .channels article {
   padding: 24px;
-  border-right: 2px solid #0e0e0e;
-  border-bottom: 2px solid #0e0e0e;
+  border-right: 2px solid var(--mg-ink);
+  border-bottom: 2px solid var(--mg-ink);
 }
 
 .tag {
@@ -183,6 +184,9 @@ code {
   font-size: 14px;
 }
 
+.access,
+.journey,
+.admin-view,
 .never {
   margin-top: 32px;
 }
@@ -199,7 +203,7 @@ code {
   justify-content: space-between;
   gap: 16px;
   padding: 28px var(--mg-gutter);
-  border-top: 2px solid #0e0e0e;
+  border-top: 2px solid var(--mg-ink);
   font-size: 14px;
 }
 

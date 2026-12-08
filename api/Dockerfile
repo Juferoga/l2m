@@ -1,7 +1,9 @@
 FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS build
 WORKDIR /build
+COPY .mvn/maven.config .mvn/settings.xml .mvn/
+ENV MAVEN_ARGS="-s /build/.mvn/settings.xml"
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
+RUN for intento in 1 2 3 4 5; do mvn -B -q dependency:go-offline && exit 0; sleep $((intento * 30)); done; exit 1
 COPY src ./src
 RUN mvn -B -q package -DskipTests
 

@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Archrun.java",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -64,7 +64,7 @@
         },
         {
           "id": "COBOL-FILE",
-          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "title": "Archivos secuenciales de texto y de registros fijos",
           "count": 11,
           "lines": [
             6,
@@ -88,7 +88,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 44,
-      "linesOut": 302,
+      "linesOut": 340,
       "statements": 27,
       "statementsTranslated": 27,
       "rulesApplied": 7,
@@ -97,7 +97,7 @@
   },
   "node": {
     "fileName": "archrun.mjs",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -160,7 +160,7 @@
         },
         {
           "id": "COBOL-FILE",
-          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "title": "Archivos secuenciales de texto y de registros fijos",
           "count": 11,
           "lines": [
             6,
@@ -184,7 +184,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 44,
-      "linesOut": 238,
+      "linesOut": 280,
       "statements": 27,
       "statementsTranslated": 27,
       "rulesApplied": 7,
@@ -193,7 +193,7 @@
   },
   "python": {
     "fileName": "archrun.py",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -256,7 +256,7 @@
         },
         {
           "id": "COBOL-FILE",
-          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "title": "Archivos secuenciales de texto y de registros fijos",
           "count": 11,
           "lines": [
             6,
@@ -280,7 +280,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 44,
-      "linesOut": 213,
+      "linesOut": 232,
       "statements": 27,
       "statementsTranslated": 27,
       "rulesApplied": 7,
@@ -289,7 +289,7 @@
   },
   "go": {
     "fileName": "archrun.go",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -352,7 +352,7 @@
         },
         {
           "id": "COBOL-FILE",
-          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "title": "Archivos secuenciales de texto y de registros fijos",
           "count": 11,
           "lines": [
             6,
@@ -376,7 +376,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 44,
-      "linesOut": 331,
+      "linesOut": 361,
       "statements": 27,
       "statementsTranslated": 27,
       "rulesApplied": 7,
@@ -385,7 +385,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.1.0",
+    "engineVersion": "3.2.0",
     "report": {
       "rulesApplied": [
         {
@@ -448,7 +448,7 @@
         },
         {
           "id": "COBOL-FILE",
-          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "title": "Archivos secuenciales de texto y de registros fijos",
           "count": 11,
           "lines": [
             6,
@@ -472,7 +472,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 44,
-      "linesOut": 346,
+      "linesOut": 374,
       "statements": 27,
       "statementsTranslated": 27,
       "rulesApplied": 7,

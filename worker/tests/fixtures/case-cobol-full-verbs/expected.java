@@ -26,10 +26,10 @@ public class Verbos implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        mainPara();
+        flujo(0, 2);
     }
 
-    private void mainPara() {
+    private int mainPara() {
         wsQ = (int) fitInt(wsA / wsB, 5, false);
         wsR = (int) fitInt(Math.subtractExact((long) wsA, Math.multiplyExact((long) wsQ, (long) wsB)), 5, false);
         wsAvg = fitPic(BigDecimal.valueOf(wsA).divide(BigDecimal.valueOf(wsB), 38, RoundingMode.DOWN).setScale(2, RoundingMode.HALF_UP), 5, false);
@@ -70,20 +70,44 @@ public class Verbos implements CommandLineRunner {
         }
         wsName = "                    ";
         wsCount = 0;
-        subPara();
-        subExit();
+        flujo(1, 2);
         logger.info("FIN {}", fmtPic(BigDecimal.valueOf(wsCount), 3, 0, false));
+        return -2;
     }
 
-    private void subPara() {
+    private int subPara() {
         if (wsCount > 0) {
-            // TODO(legacy2modern): COBOL-GOTO (linea 69) GO TO SUB-EXIT
-            //   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
+            return 2;
         }
         logger.info("SUB");
+        return -1;
     }
 
-    private void subExit() {
+    private int subExit() {
+        return -1;
+    }
+
+    private void flujo(int inicio, int fin) {
+        int actual = 0;
+        int siguiente = 0;
+        actual = inicio;
+        while (actual >= 0) {
+            siguiente = -1;
+            switch (actual) {
+                case 0 -> siguiente = mainPara();
+                case 1 -> siguiente = subPara();
+                case 2 -> siguiente = subExit();
+            }
+            if (siguiente == -2) {
+                return;
+            } else if (siguiente >= 0) {
+                actual = siguiente;
+            } else if (actual == fin || actual >= 2) {
+                return;
+            } else {
+                actual++;
+            }
+        }
     }
 
     private static BigDecimal fitPic(BigDecimal value, int digits, boolean signed) {

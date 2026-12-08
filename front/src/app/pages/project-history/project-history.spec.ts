@@ -55,7 +55,7 @@ describe('ProjectHistory', () => {
     http.expectOne('/api/projects?limit=200').flush([newer, older], total);
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
-    http.expectOne('/api/projects?limit=20&offset=0').flush([newer, older], total);
+    http.expectOne('/api/projects?limit=10&offset=0').flush([newer, older], total);
     await fixture.whenStable();
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
@@ -66,7 +66,7 @@ describe('ProjectHistory', () => {
 
     paginator.nextPage();
     fixture.detectChanges();
-    http.expectOne('/api/projects?limit=20&offset=20').flush([older], total);
+    http.expectOne('/api/projects?limit=10&offset=10').flush([older], total);
     await fixture.whenStable();
     fixture.detectChanges();
     expect(element.querySelectorAll('tr.row').length).toBe(1);
@@ -106,9 +106,80 @@ describe('ProjectHistory', () => {
 
     fixture.debugElement.query(By.css('.scope')).triggerEventHandler('change', { value: 'all' });
     fixture.detectChanges();
-    http.expectOne('/api/projects?limit=200&scope=all').flush([{ ...older, owner: 'luis@ejemplo.test' }]);
+    http.expectOne('/api/projects?limit=200&scope=all').flush([{ ...older, owner: 'lu•••@ej•••.test', ownerName: 'Luis Gómez' }]);
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(element.querySelector('td.mat-column-owner')?.textContent?.trim()).toBe('luis@ejemplo.test');
+    expect(element.querySelector('td.mat-column-owner')?.textContent?.trim()).toBe('Luis Gómez');
+  });
+
+  describe('empty states', () => {
+    beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] }));
+
+    async function render(rows: unknown[] = []) {
+      const http = TestBed.inject(HttpTestingController);
+      const fixture = TestBed.createComponent(ProjectHistory);
+      fixture.detectChanges();
+      http.expectOne('/api/projects?limit=200').flush(rows);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const element: HTMLElement = fixture.nativeElement;
+      return { http, fixture, element, state: () => element.querySelector('.empty-state') };
+    }
+
+    it('invites a migrador without history to migrate', async () => {
+      await signInAs('migrador');
+      const { state } = await render();
+      expect(state()?.getAttribute('aria-live')).toBe('polite');
+      expect(state()?.querySelector('.empty-title')?.textContent).toContain('Aún no has migrado ningún proyecto');
+      expect(state()?.querySelector('a')?.getAttribute('href')).toBe('/migrar/proyecto');
+    });
+
+    it('keeps the filter message when a status is selected', async () => {
+      await signInAs('migrador');
+      const { http, fixture, state } = await render();
+      fixture.debugElement.query(By.css('.status-filter')).triggerEventHandler('change', { value: 'failed' });
+      fixture.detectChanges();
+      http.expectOne('/api/projects?limit=200&status=failed').flush([]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(state()?.textContent?.trim()).toBe('No hay proyectos con ese filtro.');
+      expect(state()?.querySelector('a')).toBeNull();
+    });
+
+    it('gives auditors a neutral text and a way to see everyone', async () => {
+      await signInAs('auditor');
+      const { http, fixture, state } = await render();
+      expect(state()?.querySelector('.empty-title')?.textContent).toContain('No hay proyectos a tu nombre');
+      expect(state()?.querySelector('a')).toBeNull();
+
+      (state()?.querySelector('button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.scope()).toBe('all');
+      http.expectOne('/api/projects?limit=200&scope=all').flush([]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(state()?.querySelector('.empty-title')?.textContent).toContain('Todavía no hay proyectos registrados');
+      expect(state()?.querySelector('a, button')).toBeNull();
+    });
+
+    it('does not tell an admin looking at Todos that they never migrated', async () => {
+      await signInAs('admin');
+      const { http, fixture, state } = await render();
+      expect(state()?.querySelector('a')?.getAttribute('href')).toBe('/migrar/proyecto');
+
+      fixture.debugElement.query(By.css('.scope')).triggerEventHandler('change', { value: 'all' });
+      fixture.detectChanges();
+      http.expectOne('/api/projects?limit=200&scope=all').flush([]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(state()?.querySelector('.empty-title')?.textContent).toContain('Todavía no hay proyectos registrados');
+      expect(state()?.querySelector('a')).toBeNull();
+    });
+
+    it('shows the empty state only without rows', async () => {
+      await signInAs('migrador');
+      const { element } = await render([older]);
+      expect(element.querySelector('.empty-state')).toBeNull();
+    });
   });
 });

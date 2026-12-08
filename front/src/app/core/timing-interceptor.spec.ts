@@ -10,7 +10,7 @@ describe('routeKey', () => {
   });
 
   it('never sends an email in the route', () => {
-    expect(routeKey('PUT', '/api/users/ana%40ejemplo.test/role')).toBe('PUT /api/users/:email/role');
+    expect(routeKey('PUT', '/api/users/0b8f6d2e-4c1a-4e7b-9a3d-000000000001/role')).toBe('PUT /api/users/:id/role');
     expect(routeKey('GET', '/api/users?q=ana%40ejemplo.test')).toBe('GET /api/users');
   });
 });

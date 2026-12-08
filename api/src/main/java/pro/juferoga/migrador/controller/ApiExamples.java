@@ -22,7 +22,7 @@ final class ApiExamples {
             + "\"metrics\":{\"totalMs\":3,\"phasesMs\":{\"lex\":0,\"parse\":1,\"transform\":1,\"generate\":1,"
             + "\"report\":0},\"linesIn\":3,\"linesOut\":3,\"statements\":2,\"statementsTranslated\":2,"
             + "\"rulesApplied\":2,\"warnings\":0,\"coverage\":1.0},"
-            + "\"result\":{\"engineVersion\":\"3.1.0\",\"fileName\":\"Valida.java\","
+            + "\"result\":{\"engineVersion\":\"3.2.0\",\"fileName\":\"Valida.java\","
             + "\"code\":\"if (amount > 0) {\\n    approve();\\n}\","
             + "\"report\":{\"rulesApplied\":[{\"id\":\"COBOL-IF\",\"title\":\"IF / ELSE / END-IF a if/else\","
             + "\"count\":1,\"lines\":[1]}],\"warnings\":[],"
@@ -69,9 +69,48 @@ final class ApiExamples {
             + "\"message\":\"Inicia sesion para usar el API\",\"details\":[]}";
 
     static final String ME = "{\"user\":\"ana@ejemplo.test\",\"role\":\"migrador\",\"authenticated\":true,"
-            + "\"displayName\":\"Ana\"}";
+            + "\"displayName\":\"Ana\",\"revealEmails\":false,"
+            + "\"journeys\":{\"tour\":{\"key\":\"principal\",\"version\":1,\"status\":\"completed\",\"step\":4}}}";
 
-    static final String RULES = "{\"engineVersion\":\"3.1.0\","
+    static final String USER = "{\"id\":\"0b8f6c1e-3d2a-4f5b-9c7e-1a2b3c4d5e6f\",\"email\":\"an•••@ej•••.test\","
+            + "\"role\":\"migrador\",\"displayName\":\"Ana\",\"createdAt\":\"2026-12-05T10:00:00Z\","
+            + "\"lastSeenAt\":\"2026-12-08T09:12:44.120Z\",\"pinned\":false,\"self\":false,"
+            + "\"activity\":{\"migrations\":14,\"projects\":2,\"failed\":1,"
+            + "\"lastActivityAt\":\"2026-12-08T09:10:02.511Z\"},"
+            + "\"tour\":{\"version\":1,\"status\":\"completed\",\"step\":4}}";
+
+    static final String USER_LIST = "[" + USER + "]";
+
+    static final String ROLE_CHANGE = "{\"role\":\"auditor\"}";
+
+    static final String REVEALED = "{\"id\":\"0b8f6c1e-3d2a-4f5b-9c7e-1a2b3c4d5e6f\",\"email\":\"ana@ejemplo.test\"}";
+
+    static final String REVEAL_FORBIDDEN = "{\"error\":\"reveal_forbidden\","
+            + "\"message\":\"Solo un admin fijado en ADMIN_EMAILS puede ver el correo completo\",\"details\":[]}";
+
+    static final String USER_NOT_FOUND = "{\"error\":\"not_found\",\"message\":\"No existe el usuario\","
+            + "\"details\":[]}";
+
+    static final String JOURNEY_EVENTS = "{\"version\":1,\"events\":[{\"step\":0,\"action\":\"started\"},"
+            + "{\"step\":1,\"action\":\"step\"},{\"step\":4,\"action\":\"completed\"}]}";
+
+    static final String JOURNEY_VALIDATION = "{\"error\":\"validation_error\","
+            + "\"message\":\"La solicitud no es valida\","
+            + "\"details\":[\"events[0].step: debe ser menor que o igual a 50\"]}";
+
+    static final String JOURNEY_NOT_FOUND = "{\"error\":\"not_found\",\"message\":\"No existe el recorrido\","
+            + "\"details\":[]}";
+
+    static final String JOURNEY_SUMMARY = "{\"key\":\"principal\",\"version\":1,\"users\":12,\"started\":1,"
+            + "\"completed\":6,\"skipped\":2,"
+            + "\"steps\":[{\"step\":0,\"reached\":9},{\"step\":1,\"reached\":8},{\"step\":2,\"reached\":7},"
+            + "{\"step\":3,\"reached\":7},{\"step\":4,\"reached\":6}],"
+            + "\"activation\":[{\"group\":\"completed\",\"users\":6,\"withSuccess\":5},"
+            + "{\"group\":\"skipped\",\"users\":2,\"withSuccess\":1},"
+            + "{\"group\":\"started\",\"users\":1,\"withSuccess\":0},"
+            + "{\"group\":\"none\",\"users\":3,\"withSuccess\":0}]}";
+
+    static final String RULES = "{\"engineVersion\":\"3.2.0\","
             + "\"rules\":[{\"id\":\"COBOL-IF\",\"sourceLanguage\":\"cobol\","
             + "\"title\":\"IF / ELSE / END-IF a if/else\","
             + "\"description\":\"Condicionales con ELSE opcional y END-IF\","

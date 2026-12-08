@@ -6,16 +6,16 @@ Esta es la única página con cifras. El resto de la documentación enlaza aquí
 
 | Cifra | Valor | Fuente |
 | --- | --- | --- |
-| Versión del motor | 3.1.0 | `worker/Cargo.toml` |
-| Reglas de migración | 24 (14 COBOL, 10 Delphi) | `RULES` en `worker/src/engine/rules.rs` |
-| Códigos de warning | 22 | `CODES` en el mismo archivo |
+| Versión del motor | 3.2.0 | `worker/Cargo.toml` |
+| Reglas de migración | 25 (15 COBOL, 10 Delphi) | `RULES` en `worker/src/engine/rules.rs` |
+| Códigos de warning | 23 | `CODES` en el mismo archivo |
 | Destinos | Java, Node, Python, Go y Rust | `worker/src/engine/emit/` |
-| Pruebas | API 323, worker 143, front 187 | `progreso.json`, clave `pruebas` |
+| Pruebas | API 374, worker 245, front 358 | `progreso.json`, clave `pruebas` |
 | Casos golden | 47 casos por 5 destinos, más 2 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
-| Equivalencia por archivo | 95/95 (19 programas por 5 destinos) | clave `equivalenciaArchivos` |
-| Equivalencia por proyecto | 20/20 (4 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
-| Corpus, archivo suelto | 1342 de 1568 archivos sin error (85,6 %), 0 pánicos, 0 timeouts | clave `corpus` |
-| Corpus ampliado (14 repos nuevos) | 699 de 1018 archivos sin error (68,7 %), proyectos 15 de 21, 0 pánicos, 0 timeouts | clave `corpus`, campo `reposAmpliados` |
+| Equivalencia por archivo | 120/120 (24 programas por 5 destinos) | clave `equivalenciaArchivos` |
+| Equivalencia por proyecto | 25/25 (5 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
+| Corpus, archivo suelto | 1349 de 1568 archivos sin error (86,0 %), 0 pánicos, 0 timeouts | clave `corpus` |
+| Corpus ampliado (14 repos nuevos) | 872 de 1018 archivos sin error (85,7 %), proyectos 15 de 21, 0 pánicos, 0 timeouts | clave `corpus`, campo `reposAmpliados` |
 | Corpus, proyectos | 47 de 52; los otros 5 superan los límites de tamaño | clave `corpus` |
 | Caos | 200 jobs, 0 perdidos, 0 procesados dos veces | clave `robustez` |
 | Carga con caché fría | 278 trabajos/s con 96 usuarios virtuales y concurrencia 16, 0 % de 5xx | clave `carga` |
@@ -125,6 +125,8 @@ Después vinieron Rust como destino, `GRANDES.cbl` (montos de 17 dígitos), `TRU
 | 3.0.6 | 90/90 | 15/15 | `COPY REPLACING` en modo proyecto (`transferencias-cobol`) |
 | 3.0.7 | 90/90 | 20/20 | `CALL` dinámico en modo proyecto (`despacho-cobol`) |
 | 3.0.8 | 95/95 | 20/20 | Interfaces y clases genéricas en Delphi (`INTERFACES.pas`) |
+| 3.1.0 | 115/115 | 25/25 | Archivos `LINE SEQUENTIAL`, `NUMVAL`/`TEST-NUMVAL`, nivel 88 con subíndice, `VALUE` en `OCCURS` y choque de nombres en Go (`calculo-cobol`) |
+| 3.2.0 | 120/120 | 25/25 | Grupos completos, `REDEFINES`, `GO TO` en sección, `ACCEPT`, registro fijo y `objfpc` (`GRUPOS.cbl`) |
 
 ### Decimales
 

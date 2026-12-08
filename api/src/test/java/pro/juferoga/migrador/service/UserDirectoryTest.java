@@ -2,7 +2,6 @@ package pro.juferoga.migrador.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -27,9 +26,9 @@ import org.junit.jupiter.api.Test;
 import pro.juferoga.migrador.exception.ConflictException;
 import pro.juferoga.migrador.exception.InvalidRequestException;
 import pro.juferoga.migrador.exception.NotFoundException;
-import pro.juferoga.migrador.model.Page;
+import pro.juferoga.migrador.model.AppUser;
+import pro.juferoga.migrador.model.Identity;
 import pro.juferoga.migrador.model.Role;
-import pro.juferoga.migrador.model.UserView;
 import pro.juferoga.migrador.repository.H2Database;
 import pro.juferoga.migrador.repository.UserRepository;
 
@@ -122,7 +121,7 @@ class UserDirectoryTest {
         clock.advance(6);
         assertEquals(Role.AUDITOR, directory.resolve("ana@ejemplo.test", null).role());
 
-        UserView view = directory.changeRole("raiz@ejemplo.test", "ana@ejemplo.test", "migrador");
+        AppUser view = directory.changeRole("raiz@ejemplo.test", "ana@ejemplo.test", "migrador");
         assertEquals(Role.MIGRADOR, view.role());
         assertEquals(Role.MIGRADOR, directory.resolve("ana@ejemplo.test", null).role());
         assertEquals(1.0, registry.counter(UserDirectory.ROLE_CHANGES_METRIC, "from", "auditor", "to", "migrador")
@@ -164,22 +163,14 @@ class UserDirectoryTest {
         assertThrows(NotFoundException.class, () -> directory.changeRole("raiz@ejemplo.test", "nadie@x.test", "auditor"));
         assertThrows(NotFoundException.class, () -> directory.changeRole("raiz@ejemplo.test", "a b", "auditor"));
         assertThrows(InvalidRequestException.class, () -> directory.changeRole("raiz@ejemplo.test", "a@x.test", "root"));
-        assertThrows(InvalidRequestException.class, () -> directory.list(null, null, "x".repeat(101)));
     }
 
     @Test
-    void listMarksPinnedUsersAndOmitsNothingRequired() {
-        directory.resolve("raiz@ejemplo.test", null);
-        clock.advance(1);
-        directory.resolve("ana@ejemplo.test", "Ana");
-        Page<UserView> page = directory.list("10", "0", "  ");
-        assertEquals(2, page.total());
-        UserView raiz = page.items().get(0);
-        assertEquals("raiz@ejemplo.test", raiz.email());
-        assertTrue(raiz.pinned());
-        assertNull(raiz.displayName());
-        assertFalse(page.items().get(1).pinned());
-        assertEquals(1, directory.list(null, null, "ANA").total());
+    void onlyAuthenticatedPinnedAdminsCanRevealEmails() {
+        assertTrue(directory.canReveal(new Identity("raiz@ejemplo.test", Role.ADMIN, true, null)));
+        assertFalse(directory.canReveal(new Identity("jefa@ejemplo.test", Role.ADMIN, true, null)));
+        assertFalse(directory.canReveal(new Identity("raiz@ejemplo.test", Role.MIGRADOR, true, null)));
+        assertFalse(directory.canReveal(new Identity("anonymous", Role.ADMIN, false, null)));
     }
 
     @Test

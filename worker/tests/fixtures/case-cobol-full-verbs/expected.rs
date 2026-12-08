@@ -30,10 +30,10 @@ impl Verbos {
     }
 
     fn run(&mut self) {
-        self.main_para();
+        self.flujo(0, 2);
     }
 
-    fn main_para(&mut self) {
+    fn main_para(&mut self) -> i64 {
         self.ws_q = fit_pic(i128::from(self.ws_a / self.ws_b), 5, false);
         self.ws_r = fit_pic(i128::from(self.ws_a - self.ws_q * self.ws_b), 5, false);
         self.ws_avg = fit_pic(round_div(dec_div(dec_mul(i128::from(self.ws_a), 1000), i128::from(self.ws_b)), 10), 7, false);
@@ -79,20 +79,51 @@ impl Verbos {
         }
         self.ws_name = String::from("                    ");
         self.ws_count = 0;
-        self.sub_para();
-        Self::sub_exit();
+        self.flujo(1, 2);
         println!("FIN {}", fmt_pic(i128::from(self.ws_count), 3, 0, false));
+        -2
     }
 
-    fn sub_para(&self) {
+    fn sub_para(&self) -> i64 {
         if self.ws_count > 0 {
-            // TODO(legacy2modern): COBOL-GOTO (linea 69) GO TO SUB-EXIT
-            //   sin el salto, el flujo sigue de largo; revisar si corresponde return o break
+            return 2;
         }
         println!("SUB");
+        -1
     }
 
-    fn sub_exit() {}
+    fn sub_exit() -> i64 {
+        -1
+    }
+
+    fn flujo(&mut self, inicio: i64, fin: i64) {
+        let mut siguiente: i64;
+        let mut actual: i64 = inicio;
+        while actual >= 0 {
+            siguiente = -1;
+            match actual {
+                0 => {
+                    siguiente = self.main_para();
+                }
+                1 => {
+                    siguiente = self.sub_para();
+                }
+                2 => {
+                    siguiente = Self::sub_exit();
+                }
+                _ => {}
+            }
+            if siguiente == -2 {
+                return;
+            } else if siguiente >= 0 {
+                actual = siguiente;
+            } else if actual == fin || actual >= 2 {
+                return;
+            } else {
+                actual += 1;
+            }
+        }
+    }
 }
 
 fn main() {

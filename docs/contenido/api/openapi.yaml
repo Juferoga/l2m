@@ -11,6 +11,8 @@ tags:
   description: Resumen de los últimos 1000 jobs
 - name: Proyectos
   description: Traducción de un proyecto completo en .zip
+- name: Recorridos
+  description: "Recorrido guiado: estado por usuario y embudo de pasos sin correo"
 - name: Salud
   description: "Estado de base de datos, caché y workers"
 - name: Telemetría
@@ -82,6 +84,10 @@ components:
             $ref: "#/components/schemas/JobEvent"
         owner:
           type: string
+        ownerName:
+          type: string
+        ownerSelf:
+          type: boolean
     JobEvent:
       type: object
       properties:
@@ -112,6 +118,111 @@ components:
         lines:
           type: integer
           format: int32
+    JourneyActivation:
+      type: object
+      properties:
+        group:
+          type: string
+        users:
+          type: integer
+          format: int64
+        withSuccess:
+          type: integer
+          format: int64
+    JourneyBatch:
+      type: object
+      required:
+      - version
+      - events
+      properties:
+        version:
+          type: integer
+          format: int32
+          maximum: 999
+          minimum: 1
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/JourneyEvent"
+          minItems: 1
+          maxItems: 20
+        measure:
+          type: boolean
+    JourneyEvent:
+      type: object
+      required:
+      - step
+      - action
+      properties:
+        step:
+          type: integer
+          format: int32
+          maximum: 50
+          minimum: 0
+        action:
+          type: string
+          pattern: started|step|completed|skipped|replayed
+    JourneyState:
+      type: object
+      properties:
+        key:
+          type: string
+        version:
+          type: integer
+          format: int32
+        status:
+          $ref: "#/components/schemas/JourneyStatus"
+        step:
+          type: integer
+          format: int32
+    JourneyStatus:
+      type: string
+      enum:
+      - started
+      - completed
+      - skipped
+    JourneyStepCount:
+      type: object
+      properties:
+        step:
+          type: integer
+          format: int32
+        reached:
+          type: integer
+          format: int64
+    JourneySummary:
+      type: object
+      properties:
+        key:
+          type: string
+        version:
+          type: integer
+          format: int32
+        users:
+          type: integer
+          format: int64
+        started:
+          type: integer
+          format: int64
+        completed:
+          type: integer
+          format: int64
+        skipped:
+          type: integer
+          format: int64
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/JourneyStepCount"
+        activation:
+          type: array
+          items:
+            $ref: "#/components/schemas/JourneyActivation"
+    Journeys:
+      type: object
+      properties:
+        tour:
+          $ref: "#/components/schemas/JourneyState"
     JsonNode:
       type: object
       properties:
@@ -182,6 +293,10 @@ components:
           type: boolean
         displayName:
           type: string
+        revealEmails:
+          type: boolean
+        journeys:
+          $ref: "#/components/schemas/Journeys"
     MigrationRequest:
       type: object
       properties:
@@ -230,6 +345,10 @@ components:
             $ref: "#/components/schemas/JobEvent"
         owner:
           type: string
+        ownerName:
+          type: string
+        ownerSelf:
+          type: boolean
     ProjectRequest:
       type: object
       properties:
@@ -245,6 +364,29 @@ components:
         lines:
           type: integer
           format: int32
+    RemigrateRequest:
+      type: object
+      required:
+      - targetLanguage
+      properties:
+        targetLanguage:
+          type: string
+          description: "Destino nuevo, distinto del destino del proyecto original"
+          examples:
+          - node
+          enum:
+          - java
+          - node
+          - python
+          - go
+          - rust
+    RevealedEmail:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
     Role:
       type: string
       enum:
@@ -289,12 +431,184 @@ components:
         value:
           type: number
           format: double
+    UserActivity:
+      type: object
+      properties:
+        migrations:
+          type: integer
+          format: int64
+        projects:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+        lastActivityAt:
+          $ref: "#/components/schemas/Instant"
+    UserView:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+        displayName:
+          type: string
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        lastSeenAt:
+          $ref: "#/components/schemas/Instant"
+        pinned:
+          type: boolean
+        self:
+          type: boolean
+        activity:
+          $ref: "#/components/schemas/UserActivity"
+        tour:
+          $ref: "#/components/schemas/JourneyState"
 paths:
+  /api/journeys/tour/{key}/events:
+    post:
+      summary: Registrar pasos del recorrido
+      description: Guarda el estado del recorrido de quien llama y cuenta cada paso
+        sin su correo.
+      tags:
+      - Recorridos
+      parameters:
+      - description: Recorrido
+        example: principal
+        name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              completo:
+                value:
+                  version: 1
+                  events:
+                  - step: 0
+                    action: started
+                  - step: 1
+                    action: step
+                  - step: 4
+                    action: completed
+            schema:
+              $ref: "#/components/schemas/JourneyBatch"
+        required: true
+      responses:
+        "204":
+          description: Eventos registrados
+        "400":
+          description: "version, step, action o cantidad de eventos inválidos"
+          content:
+            application/json:
+              examples:
+                validacion:
+                  value:
+                    error: validation_error
+                    message: La solicitud no es valida
+                    details:
+                    - "events[0].step: debe ser menor que o igual a 50"
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Sin sesión
+          content:
+            application/json:
+              examples:
+                sin-sesion:
+                  value:
+                    error: unauthenticated
+                    message: Inicia sesion para usar el API
+                    details: []
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No existe el recorrido
+          content:
+            application/json:
+              examples:
+                no-existe:
+                  value:
+                    error: not_found
+                    message: No existe el recorrido
+                    details: []
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Límite de peticiones por minuto superado
+  /api/journeys/tour/{key}/summary:
+    get:
+      summary: Resumen del recorrido
+      description: "Solo cifras: cuántos lo empezaron, completaron o saltaron, hasta\
+        \ qué paso llegaron y cuántos de cada grupo tienen al menos una migración\
+        \ exitosa. Nunca correos."
+      tags:
+      - Recorridos
+      parameters:
+      - description: Recorrido
+        example: principal
+        name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Resumen
+          content:
+            application/json:
+              examples:
+                principal:
+                  value:
+                    key: principal
+                    version: 1
+                    users: 12
+                    started: 1
+                    completed: 6
+                    skipped: 2
+                    steps:
+                    - step: 0
+                      reached: 9
+                    - step: 1
+                      reached: 8
+                    - step: 2
+                      reached: 7
+                    - step: 3
+                      reached: 7
+                    - step: 4
+                      reached: 6
+                    activation:
+                    - group: completed
+                      users: 6
+                      withSuccess: 5
+                    - group: skipped
+                      users: 2
+                      withSuccess: 1
+                    - group: started
+                      users: 1
+                      withSuccess: 0
+                    - group: none
+                      users: 3
+                      withSuccess: 0
+              schema:
+                $ref: "#/components/schemas/JourneySummary"
+        "403":
+          description: Solo un admin puede ver el resumen
+        "404":
+          description: No existe el recorrido
   /api/me:
     get:
       summary: Identidad actual
       description: "Correo, rol y nombre que el API tomó del header Remote-User puesto\
-        \ por el proxy de login."
+        \ por el proxy de login, si puede ver correos completos y el estado del recorrido\
+        \ guiado (null si nunca lo empezó)."
       tags:
       - Identidad
       responses:
@@ -309,6 +623,13 @@ paths:
                     role: migrador
                     authenticated: true
                     displayName: Ana
+                    revealEmails: false
+                    journeys:
+                      tour:
+                        key: principal
+                        version: 1
+                        status: completed
+                        step: 4
               schema:
                 $ref: "#/components/schemas/Me"
         "401":
@@ -405,7 +726,7 @@ paths:
                       warnings: 0
                       coverage: 1.0
                     result:
-                      engineVersion: 3.1.0
+                      engineVersion: 3.2.0
                       fileName: Valida.java
                       code: |-
                         if (amount > 0) {
@@ -571,7 +892,7 @@ paths:
                       warnings: 0
                       coverage: 1.0
                     result:
-                      engineVersion: 3.1.0
+                      engineVersion: 3.2.0
                       fileName: Valida.java
                       code: |-
                         if (amount > 0) {
@@ -857,7 +1178,8 @@ paths:
   /api/projects/{id}/download:
     get:
       summary: Descargar el proyecto traducido
-      description: Zip con el código generado y el reporte, los fuentes originales en legacy/ y los archivos de datos del zip subido en su ruta original.
+      description: "Zip con el código generado y el reporte, los fuentes originales\
+        \ en legacy/ y los archivos de datos del zip subido en su ruta original."
       tags:
       - Proyectos
       parameters:
@@ -887,6 +1209,117 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/projects/{id}/remigrate:
+    post:
+      summary: Migrar un proyecto a otro lenguaje
+      description: "Crea un proyecto nuevo con los mismos archivos fuente, el mismo\
+        \ origen y el mismo nombre del original, pero con otro destino, sin volver\
+        \ a subir el zip. Sirve también para proyectos creados desde un ejemplo. Aplica\
+        \ las mismas reglas de acceso que el detalle (scope=all para admin) y el proyecto\
+        \ nuevo queda a nombre de quien lo pide."
+      tags:
+      - Proyectos
+      parameters:
+      - description: Id del proyecto original
+        example: P20261205-1a2b3c4d5e6f7a8b
+        name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - description: all para partir de un proyecto de otro dueño (admin)
+        name: scope
+        in: query
+        schema:
+          type: string
+      - description: Clave opcional para reintentar sin duplicar el proyecto
+        name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              a-node:
+                value:
+                  targetLanguage: node
+            schema:
+              $ref: "#/components/schemas/RemigrateRequest"
+        required: true
+      responses:
+        "202":
+          description: Proyecto nuevo aceptado
+          headers:
+            Idempotent-Replayed:
+              description: true si la misma Idempotency-Key ya había creado este proyecto
+          content:
+            application/json:
+              examples:
+                encolado:
+                  value:
+                    id: P20261205-9c8b7a6d5e4f3a2b
+                    createdAt: 2026-12-05T11:00:00.300Z
+                    updatedAt: 2026-12-05T11:00:00.300Z
+                    status: queued
+                    request:
+                      sourceLanguage: cobol
+                      targetLanguage: node
+                      projectName: cooperativa
+                      files: 6
+                      lines: 420
+                    metrics:
+                      totalMs: 0
+                      files: 6
+                      linesIn: 420
+                      linesOut: 0
+                      statements: 0
+                      statementsTranslated: 0
+                      rulesApplied: 0
+                      warnings: 0
+                      coverage: 0.0
+                    traceId: 0af7651916cd43dd8448eb211c80319c
+                    cacheHit: false
+              schema:
+                $ref: "#/components/schemas/ProjectJob"
+        "400":
+          description: Destino inválido o igual al del original
+          content:
+            application/json:
+              examples:
+                mismo-destino:
+                  value:
+                    error: validation_error
+                    message: La solicitud no es valida
+                    details:
+                    - "targetLanguage: el proyecto ya esta en java; elige otro destino"
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: El rol auditor no puede crear proyectos
+        "404":
+          description: No existe o es de otro dueño
+          content:
+            application/json:
+              examples:
+                no-existe:
+                  value:
+                    error: not_found
+                    message: No existe el proyecto
+                    details: []
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Idempotency-Key en proceso
+        "422":
+          description: Idempotency-Key reutilizada con otro cuerpo
+        "429":
+          description: Límite de peticiones por minuto superado
+        "503":
+          description: Demasiadas cargas a la vez; reintentar tras Retry-After
+          headers:
+            Retry-After:
+              description: Segundos de espera
   /api/rules:
     get:
       summary: Catálogo de reglas
@@ -903,7 +1336,7 @@ paths:
               examples:
                 catalogo:
                   value:
-                    engineVersion: 3.1.0
+                    engineVersion: 3.2.0
                     rules:
                     - id: COBOL-IF
                       sourceLanguage: cobol
@@ -969,34 +1402,116 @@ paths:
   /api/users:
     get:
       summary: Listar usuarios
+      description: "El correo siempre llega ofuscado. q busca por correo o nombre\
+        \ solo si quien llama puede ver correos completos; si no, solo por nombre."
       tags:
       - Usuarios
       parameters:
-      - name: limit
+      - description: "Tamaño de página, 50 por defecto y 200 como máximo"
+        example: "50"
+        name: limit
         in: query
         schema:
           type: string
-      - name: offset
+      - description: Desplazamiento
+        example: "0"
+        name: offset
         in: query
         schema:
           type: string
-      - name: q
+      - description: Texto a buscar
+        example: ana
+        name: q
         in: query
         schema:
           type: string
       responses:
         "200":
-          description: OK
+          description: Página de usuarios con su actividad y su recorrido
+          headers:
+            X-Total-Count:
+              description: Total de usuarios del filtro
           content:
             application/json:
-              schema: {}
-  /api/users/{email}/role:
-    put:
-      summary: Cambiar el rol de un usuario
+              examples:
+                lista:
+                  value:
+                  - id: 0b8f6c1e-3d2a-4f5b-9c7e-1a2b3c4d5e6f
+                    email: an•••@ej•••.test
+                    role: migrador
+                    displayName: Ana
+                    createdAt: 2026-12-05T10:00:00Z
+                    lastSeenAt: 2026-12-08T09:12:44.120Z
+                    pinned: false
+                    self: false
+                    activity:
+                      migrations: 14
+                      projects: 2
+                      failed: 1
+                      lastActivityAt: 2026-12-08T09:10:02.511Z
+                    tour:
+                      version: 1
+                      status: completed
+                      step: 4
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserView"
+        "403":
+          description: Solo un admin puede administrar usuarios
+  /api/users/{id}/reveal:
+    post:
+      summary: Ver el correo completo de un usuario
+      description: Solo para un admin fijado en ADMIN_EMAILS. Cada consulta queda
+        auditada.
       tags:
       - Usuarios
       parameters:
-      - name: email
+      - description: id público del usuario
+        name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Correo completo
+          content:
+            application/json:
+              examples:
+                revelado:
+                  value:
+                    id: 0b8f6c1e-3d2a-4f5b-9c7e-1a2b3c4d5e6f
+                    email: ana@ejemplo.test
+              schema:
+                $ref: "#/components/schemas/RevealedEmail"
+        "403":
+          description: "No es admin, o es un admin no fijado en ADMIN_EMAILS"
+          content:
+            application/json:
+              examples:
+                no-fijado:
+                  value:
+                    error: reveal_forbidden
+                    message: Solo un admin fijado en ADMIN_EMAILS puede ver el correo
+                      completo
+                    details: []
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No existe el usuario
+        "429":
+          description: Límite de consultas por hora superado
+  /api/users/{id}/role:
+    put:
+      summary: Cambiar el rol de un usuario
+      description: id es el id público; por compatibilidad con el front anterior también
+        acepta el correo.
+      tags:
+      - Usuarios
+      parameters:
+      - description: "id público del usuario o, por compatibilidad, su correo"
+        name: id
         in: path
         required: true
         schema:
@@ -1004,17 +1519,58 @@ paths:
       requestBody:
         content:
           application/json:
+            examples:
+              auditor:
+                value:
+                  role: auditor
             schema:
               $ref: "#/components/schemas/RoleChange"
         required: true
       responses:
         "200":
-          description: OK
+          description: Usuario con el rol nuevo
           content:
             application/json:
-              schema: {}
+              examples:
+                usuario:
+                  value:
+                    id: 0b8f6c1e-3d2a-4f5b-9c7e-1a2b3c4d5e6f
+                    email: an•••@ej•••.test
+                    role: migrador
+                    displayName: Ana
+                    createdAt: 2026-12-05T10:00:00Z
+                    lastSeenAt: 2026-12-08T09:12:44.120Z
+                    pinned: false
+                    self: false
+                    activity:
+                      migrations: 14
+                      projects: 2
+                      failed: 1
+                      lastActivityAt: 2026-12-08T09:10:02.511Z
+                    tour:
+                      version: 1
+                      status: completed
+                      step: 4
+              schema:
+                $ref: "#/components/schemas/UserView"
         "400":
-          description: Bad Request
+          description: Rol inválido
+        "403":
+          description: Solo un admin puede administrar usuarios
+        "404":
+          description: No existe el usuario
+          content:
+            application/json:
+              examples:
+                no-existe:
+                  value:
+                    error: not_found
+                    message: No existe el usuario
+                    details: []
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Admin fijado en ADMIN_EMAILS o último admin
   /health:
     get:
       summary: Salud del servicio
@@ -1029,7 +1585,7 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 info:
   title: Legacy2Modern API
-  version: 1.1.0
+  version: 1.2.0
   description: "API de Legacy2Modern: recibe código COBOL o Delphi, encola la traducció\
     n al worker y devuelve el resultado con su reporte. La identidad llega en el header\
     \ Remote-User que pone el proxy de login."

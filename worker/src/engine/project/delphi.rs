@@ -6,12 +6,12 @@ use super::{
     topo_order, used_externs,
 };
 use crate::engine::delphi::ast;
-use crate::engine::delphi::lexer::lex;
+use crate::engine::delphi::lexer::lex_full;
 use crate::engine::delphi::lower::{Env, ExportedRoutine, UnitExport, lower_with};
-use crate::engine::delphi::parser::parse;
+use crate::engine::delphi::parser::parse_mode;
 use crate::engine::ir::{Program, RoutineId, Type, VarKind};
 use crate::engine::{Budget, EngineError, Phase, transform};
-use crate::model::{GraphEdge, ProjectFile, SourceLanguage};
+use crate::model::{DisplayMode, GraphEdge, ProjectFile, SourceLanguage};
 
 pub const STANDARD_UNITS: &[&str] = &[
     "System",
@@ -43,6 +43,15 @@ pub const STANDARD_UNITS: &[&str] = &[
     "Crt",
     "Dos",
     "ObjPas",
+    "FGL",
+    "BaseUnix",
+    "Unix",
+    "UnixType",
+    "CTypes",
+    "DynLibs",
+    "SyncObjs",
+    "TypInfo",
+    "Rtti",
 ];
 
 fn export(program: &Program, module: &str) -> UnitExport {
@@ -101,6 +110,7 @@ pub(crate) fn build(
     budget: &Budget,
     clock: &mut Clock,
     workers: usize,
+    display: DisplayMode,
 ) -> Result<Built, EngineError> {
     let mut sources = Vec::new();
     let mut parsed: Vec<Parsed> = Vec::new();
@@ -110,18 +120,18 @@ pub(crate) fn build(
             return Ok((None, Duration::ZERO, Duration::ZERO));
         }
         let lexing = Instant::now();
-        let tokens = super::sized(&file.content).and_then(|()| lex(&file.content, budget));
-        let lexed = lexing.elapsed();
-        let tokens = match tokens {
-            Ok(tokens) => tokens,
+        let lexed = super::sized(&file.content).and_then(|()| lex_full(&file.content, budget));
+        let lexed_in = lexing.elapsed();
+        let lexed = match lexed {
+            Ok(lexed) => lexed,
             Err(EngineError::Timeout) => return Err(EngineError::Timeout),
-            Err(error) => return Ok((Some(Err(error)), lexed, Duration::ZERO)),
+            Err(error) => return Ok((Some(Err(error)), lexed_in, Duration::ZERO)),
         };
         let parsing = Instant::now();
-        match parse(&tokens, budget) {
-            Ok(ast) => Ok((Some(Ok(ast)), lexed, parsing.elapsed())),
+        match parse_mode(&lexed.tokens, lexed.mode, budget) {
+            Ok(ast) => Ok((Some(Ok(ast)), lexed_in, parsing.elapsed())),
             Err(EngineError::Timeout) => Err(EngineError::Timeout),
-            Err(error) => Ok((Some(Err(error)), lexed, parsing.elapsed())),
+            Err(error) => Ok((Some(Err(error)), lexed_in, parsing.elapsed())),
         }
     })?;
     let mut analyses = Vec::with_capacity(analyzed.len());
@@ -223,6 +233,7 @@ pub(crate) fn build(
         let item = &parsed[index];
         let env = Env {
             project: true,
+            display,
             units: exports.clone(),
             standard: STANDARD_UNITS.iter().map(|name| name.to_string()).collect(),
         };

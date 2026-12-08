@@ -31,6 +31,8 @@ public class JobRepository {
     private static final String LIST_COLUMNS = "id, created_at, updated_at, started_at, finished_at, status, "
             + "source_language, target_language, file_name, code_sha256, metrics_json, result_json, error, trace_id, "
             + "cache_hit";
+    private static final String OWNER_COLUMNS = ", owner, (SELECT display_name FROM app_user "
+            + "WHERE app_user.email = migration_job.owner) AS owner_name";
     private static final String DETAIL_COLUMNS = LIST_COLUMNS + ", source_code";
 
     private final AgroalDataSource dataSource;
@@ -99,7 +101,8 @@ public class JobRepository {
     }
 
     private Optional<Job> findOne(String where, List<String> params, boolean withOwner) {
-        String sql = "SELECT " + DETAIL_COLUMNS + (withOwner ? ", owner" : "") + " FROM migration_job WHERE " + where;
+        String sql = "SELECT " + DETAIL_COLUMNS + (withOwner ? OWNER_COLUMNS : "") + " FROM migration_job "
+                + "WHERE " + where;
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             bind(statement, params);
@@ -121,7 +124,7 @@ public class JobRepository {
     }
 
     private List<Job> listWhere(String where, List<String> params, int limit, int offset, boolean withOwner) {
-        String sql = "SELECT " + LIST_COLUMNS + (withOwner ? ", owner" : "") + " FROM migration_job WHERE " + where
+        String sql = "SELECT " + LIST_COLUMNS + (withOwner ? OWNER_COLUMNS : "") + " FROM migration_job WHERE " + where
                 + "ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?";
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -318,6 +321,6 @@ public class JobRepository {
     }
 
     private static Job owned(Job job, ResultSet rows, boolean withOwner) throws SQLException {
-        return withOwner ? job.withOwner(rows.getString("owner")) : job;
+        return withOwner ? job.withOwner(rows.getString("owner")).withOwnerName(rows.getString("owner_name")) : job;
     }
 }

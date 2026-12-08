@@ -8,7 +8,7 @@ Motor que traduce COBOL y Delphi a Java Spring Boot, Node.js, Python, Go o Rust,
 | Documentación | https://docs.l2m.juferoga.pro |
 | Video (6 y 15 min) | https://video.juferoga.pro |
 | Observabilidad en vivo | https://grafana.juferoga.pro |
-| Versión actual | [v1.1.1](https://github.com/Juferoga/l2m/releases/tag/v1.1.1), imágenes firmadas con cosign y procedencia SLSA |
+| Versión actual | [v1.3.0](https://github.com/Juferoga/l2m/releases/tag/v1.3.0), imágenes firmadas con cosign y procedencia SLSA |
 
 [![Video de presentación](https://img.youtube.com/vi/jjEA3y3OE-k/hqdefault.jpg)](https://video.juferoga.pro)
 
@@ -18,11 +18,11 @@ Motor que traduce COBOL y Delphi a Java Spring Boot, Node.js, Python, Go o Rust,
 
 | Componente | Lenguaje | Quality gate | Cobertura | Duplicación | Pruebas |
 | --- | --- | --- | --- | --- | --- |
-| API | Java (Quarkus) | [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-api&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-api&branch=main) | [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-api&metric=coverage)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-api&branch=main) | [![Duplicación](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-api&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-api&branch=main) | 323 |
-| Motor (worker) | Rust | [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=coverage)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | [![Duplicación](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | 143 |
-| Front | Angular | [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=coverage)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | [![Duplicación](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | 187 |
+| API | Java (Quarkus) | [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-api&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-api&branch=main) | [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-api&metric=coverage)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-api&branch=main) | [![Duplicación](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-api&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-api&branch=main) | 335 |
+| Motor (worker) | Rust | [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=coverage)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | [![Duplicación](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | 183 |
+| Front | Angular | [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=coverage)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | [![Duplicación](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | 228 |
 
-Cada insignia abre el análisis del componente. La equivalencia (95/95 archivos y 20/20 proyectos ejecutados contra GnuCOBOL o Free Pascal) se mide aparte, en [Pruebas y calidad](docs/contenido/pruebas/index.md#cifras).
+Cada insignia abre el análisis del componente. La equivalencia (120/120 archivos y 25/25 proyectos ejecutados contra GnuCOBOL o Free Pascal) se mide aparte, en [Pruebas y calidad](docs/contenido/pruebas/index.md#cifras).
 
 Cada traducción trae un reporte con las reglas aplicadas, los warnings y la cobertura. El motor trata la entrada como texto: no la compila ni la ejecuta.
 
@@ -42,7 +42,7 @@ El trabajo empezó el viernes 4 de diciembre de 2026, después de la jornada lab
 | 4. Despliegue | On-premise y nube | [On-premise](docs/contenido/despliegue-onpremise.md), [Google Cloud](docs/contenido/despliegue-gcp.md) (donde corre producción), [AWS](docs/contenido/despliegue-cloud-aws.md), [Oracle Always Free](docs/contenido/despliegue-oracle.md) (sin capacidad A1 al desplegar), [despliegue continuo](docs/contenido/despliegue-continuo.md) y [costos](docs/contenido/costos.md) |
 | 5. Seguridad | Al menos 3 riesgos y su mitigación | [Seguridad](docs/contenido/seguridad.md) |
 
-Además del reto: una [prueba de equivalencia](docs/contenido/pruebas/index.md#equivalencia) que compila y ejecuta el original con GnuCOBOL o Free Pascal y compara su salida con la de las cinco traducciones, un [corpus](docs/contenido/corpus.md) de código público, [robustez](docs/contenido/robustez.md) ante caídas con outbox y lease, y [carga](docs/contenido/carga.md) medida con k6. Las cifras están en [Pruebas y calidad](docs/contenido/pruebas/index.md#cifras).
+Además del reto: una [prueba de equivalencia](docs/contenido/pruebas/index.md#equivalencia) que compila y ejecuta el original con GnuCOBOL o Free Pascal y compara su salida con la de las cinco traducciones, un [corpus](docs/contenido/corpus.md) de código público, [robustez](docs/contenido/robustez.md) ante caídas con outbox y lease, [carga](docs/contenido/carga.md) medida con k6 y una [ronda de validación con usuarios reales](docs/contenido/validacion.md) antes de la 1.2.0. Las cifras están en [Pruebas y calidad](docs/contenido/pruebas/index.md#cifras).
 
 ## Arquitectura
 
@@ -92,7 +92,7 @@ El sitio se genera con MkDocs desde `docs/` (configuración en `docs/mkdocs.yml`
 | --- | --- |
 | Arquitectura y contrato | [arquitectura.md](docs/contenido/arquitectura.md), [contrato.md](docs/contenido/contrato.md) |
 | Motor | [motor.md](docs/contenido/motor.md), [corpus.md](docs/contenido/corpus.md) |
-| Calidad | [pruebas/index.md](docs/contenido/pruebas/index.md), [carga.md](docs/contenido/carga.md), [robustez.md](docs/contenido/robustez.md) |
+| Calidad | [pruebas/index.md](docs/contenido/pruebas/index.md), [carga.md](docs/contenido/carga.md), [robustez.md](docs/contenido/robustez.md), [validacion.md](docs/contenido/validacion.md) |
 | Seguridad e identidad | [seguridad.md](docs/contenido/seguridad.md), [autenticacion.md](docs/contenido/autenticacion.md), [correos.md](docs/contenido/correos.md) |
 | Despliegue | [despliegue/index.md](docs/contenido/despliegue/index.md), [despliegue-gcp.md](docs/contenido/despliegue-gcp.md), [despliegue-continuo.md](docs/contenido/despliegue-continuo.md), [costos.md](docs/contenido/costos.md) |
 | Observabilidad | [observabilidad.md](docs/contenido/observabilidad.md) |

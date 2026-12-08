@@ -56,7 +56,7 @@ pub const RULES: &[RuleInfo] = &[
         id: "COBOL-DISPLAY",
         source: Cobol,
         title: "DISPLAY a logger",
-        description: "DISPLAY se traduce a una llamada al logger del destino, concatenando literales y variables con el formato idiomático (placeholders SLF4J, template literals, %s de logging, Printf).",
+        description: "DISPLAY se traduce a una llamada al logger del destino, concatenando literales y variables con el formato idiomático (placeholders SLF4J, template literals, %s de logging, Printf). Es el valor por defecto (display=logger). Con la opción display=stdout (--display stdout en la CLI) DISPLAY escribe en la salida estándar tal como el original (System.out.println, print, console.log, fmt.Println, println!), sin fecha ni nivel, y WITH NO ADVANCING omite el salto de línea.",
         example: "DISPLAY \"CLIENTE: \" WS-NAME \" SALDO: \" WS-BALANCE",
     },
     RuleInfo {
@@ -160,7 +160,7 @@ pub const RULES: &[RuleInfo] = &[
         id: "DELPHI-WRITELN",
         source: Delphi,
         title: "WriteLn / Write / ShowMessage a logger",
-        description: "WriteLn, Write y ShowMessage se traducen al logger del destino; los formatos de ancho y decimales (x:0:2) se respetan.",
+        description: "WriteLn, Write y ShowMessage se traducen al logger del destino; los formatos de ancho y decimales (x:0:2) se respetan. Es el valor por defecto (display=logger). Con la opción display=stdout (--display stdout en la CLI) escriben en la salida estándar y Write no agrega el salto de línea.",
         example: "WriteLn('Total: ', Total);\nShowMessage('Listo');",
     },
     RuleInfo {
@@ -239,8 +239,8 @@ pub const RULES: &[RuleInfo] = &[
         rule: Rule::CobolFile,
         id: "COBOL-FILE",
         source: Cobol,
-        title: "Archivos LINE SEQUENTIAL a E/S de texto",
-        description: "SELECT ... ASSIGN TO (literal o campo) con ORGANIZATION IS LINE SEQUENTIAL y FILE STATUS, el FD con sus registros de nivel 01 (campos alfanuméricos, numéricos DISPLAY con signo incrustado y FILLER), OPEN INPUT, OUTPUT y EXTEND, READ [INTO] con AT END y NOT AT END, WRITE [FROM] con BEFORE o AFTER ADVANCING y CLOSE se traducen a funciones de E/S de texto de la biblioteca estándar de cada destino, con la semántica de GnuCOBOL 3.2: al leer se quita el salto de línea (y un \\r final), el registro se rellena con espacios y una línea más larga que el registro se parte en varios registros con estado 06; al escribir se quitan los espacios finales y se agrega un salto de línea. FILE STATUS toma los códigos de GnuCOBOL: 00, 05 (OPTIONAL que no existe), 06, 10 (fin de archivo), 30, 35 (no existe), 37 (sin permiso), 41, 42, 46, 47 y 48. Sin FILE STATUS, un error termina el programa como lo hace GnuCOBOL. La ruta es la del ASSIGN, relativa al directorio de trabajo; si no tiene separadores de directorio, las variables de entorno DD_nombre o dd_nombre la reemplazan. INDEXED, RELATIVE, el secuencial de registros fijos, I-O, REWRITE, DELETE, START, acceso RANDOM o DYNAMIC, LINAGE, SORT y registros con OCCURS, REDEFINES o campos COMP quedan como TODO con el motivo.",
+        title: "Archivos secuenciales de texto y de registros fijos",
+        description: "SELECT ... ASSIGN TO (literal o campo) con ORGANIZATION IS LINE SEQUENTIAL o SEQUENTIAL (por defecto) y FILE STATUS, el FD con sus registros de nivel 01 (campos alfanuméricos, numéricos DISPLAY con signo incrustado y FILLER), OPEN INPUT, OUTPUT y EXTEND, READ [INTO] con AT END y NOT AT END, WRITE [FROM] con BEFORE o AFTER ADVANCING y CLOSE se traducen a funciones de E/S de la biblioteca estándar de cada destino, con la semántica de GnuCOBOL 3.2. En LINE SEQUENTIAL, al leer se quita el salto de línea (y un \\r final), el registro se rellena con espacios y una línea más larga que el registro se parte en varios registros con estado 06; al escribir se quitan los espacios finales y se agrega un salto de línea. En SEQUENTIAL se leen y escriben los registros por su ancho fijo en bytes, conservando espacios y saltos de línea como datos. FILE STATUS toma los códigos de GnuCOBOL: 00, 05 (OPTIONAL que no existe), 06, 10 (fin de archivo), 30, 35 (no existe), 37 (sin permiso), 41, 42, 46, 47 y 48. Sin FILE STATUS, un error termina el programa como lo hace GnuCOBOL. La ruta es la del ASSIGN, relativa al directorio de trabajo; si no tiene separadores de directorio, las variables de entorno DD_nombre o dd_nombre la reemplazan. INDEXED, RELATIVE, registros de longitud variable, ADVANCING en registros fijos, I-O, REWRITE, DELETE, START, acceso RANDOM o DYNAMIC, LINAGE, SORT y registros con OCCURS, REDEFINES o campos COMP quedan como TODO con el motivo.",
         example: "IDENTIFICATION DIVISION.\nPROGRAM-ID. COPIA.\nENVIRONMENT DIVISION.\nINPUT-OUTPUT SECTION.\nFILE-CONTROL.\n    SELECT ENTRADA ASSIGN TO \"entrada.txt\"\n        ORGANIZATION IS LINE SEQUENTIAL\n        FILE STATUS IS WS-ESTADO.\n    SELECT SALIDA ASSIGN TO \"salida.txt\"\n        ORGANIZATION IS LINE SEQUENTIAL.\nDATA DIVISION.\nFILE SECTION.\nFD  ENTRADA.\n01  REG-ENTRADA.\n    05  CODIGO      PIC X(4).\n    05  MONTO       PIC 9(5)V99.\nFD  SALIDA.\n01  REG-SALIDA      PIC X(40).\nWORKING-STORAGE SECTION.\n01  WS-ESTADO       PIC XX.\n01  WS-FIN          PIC X VALUE \"N\".\n01  WS-TOTAL        PIC 9(7)V99 VALUE 0.\nPROCEDURE DIVISION.\n    OPEN INPUT ENTRADA OUTPUT SALIDA\n    IF WS-ESTADO NOT = \"00\"\n        DISPLAY \"NO SE PUDO ABRIR: \" WS-ESTADO\n        STOP RUN\n    END-IF\n    PERFORM UNTIL WS-FIN = \"S\"\n        READ ENTRADA\n            AT END MOVE \"S\" TO WS-FIN\n            NOT AT END\n                ADD MONTO TO WS-TOTAL\n                WRITE REG-SALIDA FROM CODIGO\n        END-READ\n    END-PERFORM\n    CLOSE ENTRADA SALIDA\n    DISPLAY \"TOTAL: \" WS-TOTAL\n    STOP RUN.",
     },
 ];
@@ -285,6 +285,7 @@ pub enum Code {
     DelphiUnitMissing,
     CobolSqlPartial,
     CobolCallDynamic,
+    CobolScreen,
 }
 
 pub struct CodeInfo {
@@ -308,7 +309,7 @@ pub const CODES: &[CodeInfo] = &[
         id: "COBOL-REDEFINES",
         source: Cobol,
         severity: Severity::Warning,
-        message: "REDEFINES comparte memoria entre campos y no tiene equivalente; no se tradujo",
+        message: "No se pudo representar el almacenamiento compartido por REDEFINES",
     },
     CodeInfo {
         code: Code::CobolCopy,
@@ -329,7 +330,7 @@ pub const CODES: &[CodeInfo] = &[
         id: "COBOL-FILE-IO",
         source: Cobol,
         severity: Severity::Warning,
-        message: "Archivo o sentencia de E/S fuera de lo soportado (solo LINE SEQUENTIAL con OPEN, READ, WRITE y CLOSE); no se traduce",
+        message: "Archivo o sentencia de E/S fuera de lo soportado (se admite LINE SEQUENTIAL y SEQUENTIAL de registros fijos con OPEN, READ, WRITE y CLOSE); no se traduce",
     },
     CodeInfo {
         code: Code::CobolOccurs,
@@ -358,6 +359,13 @@ pub const CODES: &[CodeInfo] = &[
         source: Cobol,
         severity: Severity::Warning,
         message: "Sentencia COBOL no soportada; se dejó como comentario TODO",
+    },
+    CodeInfo {
+        code: Code::CobolScreen,
+        id: "COBOL-SCREEN",
+        source: Cobol,
+        severity: Severity::Blocking,
+        message: "La interfaz de terminal de COBOL requiere migración manual",
     },
     CodeInfo {
         code: Code::DelphiPointer,
@@ -392,7 +400,7 @@ pub const CODES: &[CodeInfo] = &[
         id: "DELPHI-CLASS",
         source: Delphi,
         severity: Severity::Warning,
-        message: "Las clases simples (herencia simple, campos, constructores, destructor, virtual/override, propiedades) se traducen a clases nativas en Java, Node y Python, a struct con embebido e interfaz en Go y a una struct por jerarquía con despacho por etiqueta en Rust; una interfaz por clase se vuelve interface en Java, abc.ABC en Python y raíz abstracta en los demás, y las clases genéricas del programa se instancian por tipo; varias interfaces por clase, genéricos de la RTL, class of, métodos de clase, eventos, is/as, propiedades indexadas, sobrecarga, records con métodos y métodos que usan variables globales no se traducen",
+        message: "Las clases simples (herencia simple, campos, constructores, destructor, virtual/override, propiedades) se traducen a clases nativas en Java, Node y Python, a struct con embebido e interfaz en Go y a una struct por jerarquía con despacho por etiqueta en Rust; una interfaz por clase se vuelve interface en Java, abc.ABC en Python y raíz abstracta en los demás, y las clases genéricas del programa se instancian por tipo; una clase que hereda de una clase que no está en el programa o que implementa varias interfaces se traduce sin esa herencia y lo heredado queda como TODO; genéricos de la RTL, class of, métodos de clase, eventos, is/as, propiedades indexadas, sobrecarga, records con métodos y métodos que usan variables globales no se traducen",
     },
     CodeInfo {
         code: Code::DelphiVarParam,

@@ -2,7 +2,8 @@ import { DOCUMENT } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Auth, type Me, initials, signInUrl } from './auth';
+import { Auth, type Me, initials, shortHash, signInUrl } from './auth';
+import { MigrationDraft } from './migration-draft';
 
 describe('Auth', () => {
   let auth: Auth;
@@ -63,11 +64,35 @@ describe('Auth', () => {
     expect(auth.role()).toBeNull();
   });
 
-  it('signs out through the proxy', async () => {
+  it('signs out through the proxy and forgets the tour kept in this browser', async () => {
     await signIn({ user: 'ana@ejemplo.test', role: 'admin', authenticated: true });
+    const draft = TestBed.inject(MigrationDraft);
+    draft.file.code.set('DISPLAY "X".');
+    draft.project.projectName.set('cooperativa');
+    localStorage.setItem('mg.tour.principal.abc', '1:completed');
+    localStorage.setItem('mg.sidebar.collapsed', '1');
     auth.signOut();
     expect(assign).toHaveBeenCalledWith('/oauth2/sign_out?rd=/');
     expect(auth.profile()).toBeNull();
+    expect(draft.file.code()).toBe('');
+    expect(draft.project.projectName()).toBe('');
+    expect(localStorage.getItem('mg.tour.principal.abc')).toBeNull();
+    expect(localStorage.getItem('mg.sidebar.collapsed')).toBe('1');
+    localStorage.removeItem('mg.sidebar.collapsed');
+  });
+
+  it('marks the tour on the loaded profile', async () => {
+    auth.markJourney({ key: 'principal', version: 1, status: 'started', step: 0 });
+    expect(auth.profile()).toBeNull();
+    await signIn({ user: 'ana@ejemplo.test', role: 'admin', authenticated: true, journeys: { tour: null } });
+    auth.markJourney({ key: 'principal', version: 1, status: 'skipped', step: 2 });
+    expect(auth.profile()?.journeys?.tour).toEqual({ key: 'principal', version: 1, status: 'skipped', step: 2 });
+  });
+
+  it('hashes users into short, stable keys without the email', () => {
+    expect(shortHash('ana@ejemplo.test')).toBe(shortHash('ana@ejemplo.test'));
+    expect(shortHash('ana@ejemplo.test')).not.toBe(shortHash('luis@ejemplo.test'));
+    expect(shortHash('ana@ejemplo.test')).toMatch(/^[0-9a-z]{1,7}$/);
   });
 
   it('builds the Google link with a safe, encoded return path', () => {

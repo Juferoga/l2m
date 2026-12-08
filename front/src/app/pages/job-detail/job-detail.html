@@ -43,7 +43,7 @@
       @if (current.owner) {
         <div class="fact">
           <dt>Dueño</dt>
-          <dd [title]="current.owner">{{ current.owner }}</dd>
+          <dd [title]="ownerLabel(current)">{{ ownerLabel(current) }}</dd>
         </div>
       }
       <div class="fact">
@@ -103,7 +103,7 @@
         <header class="pane-head">
           <span class="lang">{{ label(current.request.targetLanguage) }}</span>
           <span class="file-name">{{ current.result?.fileName ?? 'sin resultado' }}</span>
-          <span class="tools">
+          <span class="tools" data-tour="resultado">
             <button type="button" class="tool" (click)="copy()" [disabled]="!current.result" aria-label="Copiar código generado" matTooltip="Copiar">
               <mat-icon>content_copy</mat-icon>
             </button>
@@ -122,7 +122,7 @@
         />
       </div>
 
-      <footer class="statusbar">
+      <footer class="statusbar" data-tour="fases">
         @if (running()) {
           <mat-progress-bar mode="indeterminate" aria-label="Migración en curso" />
         }
@@ -138,7 +138,7 @@
     </section>
     <p class="sr-only" aria-live="polite">{{ traceNote() }}</p>
 
-    <section class="block" aria-labelledby="report-title">
+    <section class="block" aria-labelledby="report-title" data-tour="reporte">
       <p class="eyebrow" id="report-title">Reporte</p>
       <mg-report-panel [job]="current" (lineSelected)="goToLine($event)" />
     </section>

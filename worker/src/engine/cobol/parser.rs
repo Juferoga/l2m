@@ -2,9 +2,9 @@ use std::collections::HashSet;
 
 use super::ast::{
     Advance, ArithOp, Assign, Bounds, Call, CallArg, ClassTest, DataItem, Delimiter, DivideMode,
-    ExitKind, Expr, Fig, FileDesc, FileSelect, Handlers, Issue, IssueKind, Literal, Loop, Object,
-    OpenMode, Passing, Program, Read, Ref, RelOp, Section, SetMode, Stmt, StmtKind, StringInto,
-    Subject, Target, Unit, Unstring, Varying, When, Write,
+    ExitKind, Expr, Fig, FileDesc, FileSelect, GoToTarget, Handlers, Issue, IssueKind, Literal,
+    Loop, Object, OpenMode, Passing, Program, Read, RecordSize, Ref, RelOp, Section, SetMode, Sign,
+    Stmt, StmtKind, StringInto, Subject, Target, Unit, Unstring, Varying, When, Write,
 };
 use super::lexer::{Kind, Token};
 use crate::engine::{Budget, EngineError, MAX_DEPTH, MAX_TERMS};
@@ -131,6 +131,27 @@ const KEYWORDS: &[&str] = &[
     "DEPENDING",
 ];
 
+fn text_literal(token: Token) -> Literal {
+    if token.raw.starts_with(['X', 'x'])
+        && token
+            .raw
+            .get(2..token.raw.len().saturating_sub(1))
+            .is_some_and(|body| {
+                body.chars()
+                    .filter(|ch| !ch.is_whitespace())
+                    .count()
+                    .is_multiple_of(2)
+                    && body
+                        .chars()
+                        .all(|ch| ch.is_whitespace() || ch.is_ascii_hexdigit())
+            })
+    {
+        Literal::Hex(token.text)
+    } else {
+        Literal::Str(token.text)
+    }
+}
+
 fn figurative(word: &str) -> Option<Fig> {
     Some(match word {
         "ZERO" | "ZEROS" | "ZEROES" => Fig::Zero,
@@ -181,6 +202,32 @@ fn is_terminator(word: &str) -> bool {
 
 fn is_reserved(word: &str) -> bool {
     is_verb(word) || KEYWORDS.contains(&word) || is_terminator(word) || figurative(word).is_some()
+}
+
+fn is_screen_clause(word: &str) -> bool {
+    matches!(
+        word,
+        "LINE"
+            | "COLUMN"
+            | "COL"
+            | "POSITION"
+            | "POS"
+            | "BACKGROUND-COLOR"
+            | "BACKGROUND-COLOUR"
+            | "FOREGROUND-COLOR"
+            | "FOREGROUND-COLOUR"
+            | "BELL"
+            | "BEEP"
+            | "BLANK"
+            | "BLINK"
+            | "ERASE"
+            | "HIGHLIGHT"
+            | "LOWLIGHT"
+            | "OVERLINE"
+            | "REVERSE-VIDEO"
+            | "SCROLL"
+            | "UNDERLINE"
+    )
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -321,6 +368,7 @@ pub struct Parser<'a> {
     conditions: HashSet<String>,
     arrays: HashSet<String>,
     data_names: HashSet<String>,
+    screen_names: HashSet<String>,
     paragraphs: HashSet<String>,
     last_rel: Option<(Expr, RelOp, bool)>,
 }
@@ -334,6 +382,7 @@ pub fn parse(tokens: &[Token], budget: &Budget) -> Result<Program, EngineError> 
         conditions: HashSet::new(),
         arrays: HashSet::new(),
         data_names: HashSet::new(),
+        screen_names: HashSet::new(),
         paragraphs: HashSet::new(),
         last_rel: None,
     };
@@ -494,7 +543,7 @@ impl<'a> Parser<'a> {
                             && self.peek_at(1).is_some_and(|next| next.kind == Kind::Word))
                             || (matches!(
                                 token.text.as_str(),
-                                "WORKING-STORAGE" | "LOCAL-STORAGE" | "LINKAGE" | "FILE"
+                                "WORKING-STORAGE" | "LOCAL-STORAGE" | "LINKAGE" | "FILE" | "SCREEN"
                             ) && self.peek_at(1).is_some_and(|next| next.is_word("SECTION")))
                     });
                     if data_start {
@@ -557,7 +606,7 @@ impl<'a> Parser<'a> {
             }
             Kind::Str => {
                 self.pos += 1;
-                Some(Literal::Str(token.text))
+                Some(text_literal(token))
             }
             Kind::Op if (token.text == "-" || token.text == "+") => {
                 let next = self.peek_at(1)?.clone();
@@ -578,6 +627,7 @@ impl<'a> Parser<'a> {
                     let inner = self.literal()?;
                     return Some(match inner {
                         Literal::Str(text) | Literal::Num(text) => Literal::All(text),
+                        Literal::Hex(text) => Literal::AllHex(text),
                         other => other,
                     });
                 }
@@ -630,20 +680,21 @@ impl<'a> Parser<'a> {
                 if self.at_kind(Kind::Period) {
                     self.pos += 1;
                 }
+                if token.is_word("SCREEN") {
+                    program.issues.push(Issue {
+                        kind: IssueKind::Screen,
+                        line: token.line,
+                        text: self.text(start),
+                    });
+                    self.screen_section()?;
+                }
             }
             Kind::Word
                 if token.text == "FD"
                     && *section == Section::File
                     && self.peek_at(1).is_some_and(|next| next.kind == Kind::Word) =>
             {
-                let name = self.toks[start + 1].text.clone();
-                self.skip_through_period();
-                program.files.push(FileDesc {
-                    name,
-                    records: Vec::new(),
-                    line: token.line,
-                    text: self.text(start),
-                });
+                program.files.push(self.file_desc());
             }
             Kind::Word if matches!(token.text.as_str(), "FD" | "SD" | "RD") => {
                 self.skip_through_period();
@@ -651,6 +702,8 @@ impl<'a> Parser<'a> {
                     program.files.push(FileDesc {
                         name: String::new(),
                         records: Vec::new(),
+                        recording_mode: None,
+                        record_size: None,
                         line: token.line,
                         text: String::new(),
                     });
@@ -688,6 +741,78 @@ impl<'a> Parser<'a> {
         Ok(false)
     }
 
+    fn screen_section(&mut self) -> Res<()> {
+        let start = self.pos;
+        while let Some(token) = self.peek() {
+            self.budget.tick()?;
+            if self.division().is_some()
+                || (token.kind == Kind::Word
+                    && self.peek_at(1).is_some_and(|next| next.is_word("SECTION")))
+            {
+                break;
+            }
+            if self.pos == start || self.toks[self.pos - 1].kind == Kind::Period {
+                if token.kind == Kind::Word && is_verb(&token.text) && !token.is_word("COPY") {
+                    break;
+                }
+                if token.kind == Kind::Num
+                    && let Some(name) = self.peek_at(1)
+                    && self.is_identifier(name)
+                    && !is_screen_clause(&name.text)
+                    && !matches!(name.text.as_str(), "FILLER" | "PIC" | "PICTURE" | "VALUE")
+                {
+                    self.screen_names.insert(name.text.clone());
+                }
+            }
+            self.pos += 1;
+        }
+        Ok(())
+    }
+
+    fn file_desc(&mut self) -> FileDesc {
+        let start = self.pos;
+        let name = self.toks[start + 1].text.clone();
+        let line = self.toks[start].line;
+        self.skip_through_period();
+        let mut recording_mode = None;
+        let mut record_size = None;
+        for (at, token) in self.toks[start + 2..self.pos].iter().enumerate() {
+            let mut tail = self.toks[start + 3 + at..self.pos].iter().peekable();
+            if token.is_word("RECORDING") {
+                tail.next_if(|next| next.is_word("MODE"));
+                tail.next_if(|next| next.is_word("IS"));
+                recording_mode = tail
+                    .next()
+                    .filter(|next| next.kind == Kind::Word)
+                    .map(|next| next.text.clone());
+            } else if token.is_word("RECORD") {
+                tail.next_if(|next| next.is_word("IS"));
+                tail.next_if(|next| next.is_word("CONTAINS"));
+                if let Some(size) = tail.next() {
+                    if size.is_word("VARYING") {
+                        record_size = Some(RecordSize::Varying);
+                    } else if size.kind == Kind::Num
+                        && let Ok(width) = size.text.parse()
+                    {
+                        record_size = Some(if tail.next_if(|next| next.is_word("TO")).is_some() {
+                            RecordSize::Varying
+                        } else {
+                            RecordSize::Fixed(width)
+                        });
+                    }
+                }
+            }
+        }
+        FileDesc {
+            name,
+            records: Vec::new(),
+            recording_mode,
+            record_size,
+            line,
+            text: self.text(start),
+        }
+    }
+
     fn item(&mut self, program: &mut Program, section: Section) -> Res<()> {
         let start = self.pos;
         let Some(token) = self.peek().cloned() else {
@@ -708,6 +833,8 @@ impl<'a> Parser<'a> {
             name: None,
             picture: None,
             usage: None,
+            sign: None,
+            synchronized: false,
             value: None,
             conditions: Vec::new(),
             occurs: None,
@@ -746,8 +873,12 @@ impl<'a> Parser<'a> {
             }
             match token.text.as_str() {
                 "REDEFINES" => {
-                    item.redefines = self.peek().map(|t| t.text.clone());
-                    self.pos += 1;
+                    if let Some(target) = self.peek().filter(|target| self.is_identifier(target)) {
+                        item.redefines = Some(target.text.clone());
+                        self.pos += 1;
+                    } else {
+                        item.redefines = Some(String::new());
+                    }
                 }
                 "RENAMES" => item.renames = true,
                 "PIC" | "PICTURE" => {
@@ -761,9 +892,24 @@ impl<'a> Parser<'a> {
                     item.usage = self.peek().map(|t| t.text.clone());
                     self.pos += 1;
                 }
-                "COMP" | "COMP-1" | "COMP-2" | "COMP-3" | "COMP-4" | "COMP-5" | "COMPUTATIONAL"
-                | "COMPUTATIONAL-1" | "COMPUTATIONAL-2" | "COMPUTATIONAL-3" | "BINARY"
-                | "PACKED-DECIMAL" | "INDEX" => item.usage = Some(token.text.clone()),
+                "SIGN" => {
+                    self.eat_word("IS");
+                    let leading = self.eat_word("LEADING");
+                    if !leading {
+                        self.eat_word("TRAILING");
+                    }
+                    let separate = self.eat_word("SEPARATE");
+                    if separate {
+                        self.eat_word("CHARACTER");
+                    }
+                    item.sign = Some(Sign { leading, separate });
+                }
+                "SYNC" | "SYNCHRONIZED" => item.synchronized = true,
+                "DISPLAY" | "COMP" | "COMP-1" | "COMP-2" | "COMP-3" | "COMP-4" | "COMP-5"
+                | "COMPUTATIONAL" | "COMPUTATIONAL-1" | "COMPUTATIONAL-2" | "COMPUTATIONAL-3"
+                | "COMPUTATIONAL-4" | "COMPUTATIONAL-5" | "BINARY" | "PACKED-DECIMAL" | "INDEX" => {
+                    item.usage = Some(token.text.clone())
+                }
                 "VALUE" | "VALUES" => {
                     self.eat_word("IS");
                     self.eat_word("ARE");
@@ -1010,6 +1156,7 @@ impl<'a> Parser<'a> {
                 "EVALUATE" => self.evaluate()?,
                 "PERFORM" => self.perform()?,
                 "MOVE" => self.move_stmt()?,
+                "ACCEPT" => self.accept()?,
                 "DISPLAY" => self.display()?,
                 "COMPUTE" => self.compute()?,
                 "ADD" => self.add()?,
@@ -1056,19 +1203,45 @@ impl<'a> Parser<'a> {
                 "GO" => {
                     self.pos += 1;
                     self.eat_word("TO");
-                    while self
-                        .peek()
-                        .is_some_and(|t| self.is_identifier(t) || t.kind == Kind::Num)
-                    {
+                    let mut targets = Vec::new();
+                    while self.peek().is_some_and(|t| {
+                        (self.is_identifier(t)
+                            || t.kind == Kind::Num
+                            || (t.kind == Kind::Word
+                                && !is_verb(&t.text)
+                                && !is_terminator(&t.text)
+                                && self.paragraphs.contains(&t.text)))
+                            && !t.is_word("DEPENDING")
+                    }) {
+                        let name = self.toks[self.pos].text.clone();
                         self.pos += 1;
+                        let section = if self.eat_word("OF") || self.eat_word("IN") {
+                            if self.peek().is_some_and(|t| {
+                                self.is_identifier(t)
+                                    || t.kind == Kind::Num
+                                    || (t.kind == Kind::Word && self.paragraphs.contains(&t.text))
+                            }) {
+                                let qualifier = self.toks[self.pos].text.clone();
+                                self.pos += 1;
+                                Some(qualifier)
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        };
+                        targets.push(GoToTarget { name, section });
                     }
-                    if self.eat_word("DEPENDING") {
+                    let depending = if self.eat_word("DEPENDING") {
                         self.eat_word("ON");
                         if self.at_identifier() {
                             self.reference()?;
                         }
-                    }
-                    StmtKind::GoTo
+                        true
+                    } else {
+                        false
+                    };
+                    StmtKind::GoTo { targets, depending }
                 }
                 "SET" => self.set()?,
                 "INITIALIZE" => {
@@ -1463,6 +1636,31 @@ impl<'a> Parser<'a> {
         })
     }
 
+    fn accept(&mut self) -> Res<StmtKind> {
+        let start = self.pos;
+        self.pos += 1;
+        let mut form = "ACCEPT".to_string();
+        if self.at_identifier() {
+            let target = self.reference()?;
+            if self.peek().is_none_or(|token| {
+                matches!(token.kind, Kind::Period | Kind::Exec)
+                    || token.kind == Kind::Word
+                        && (is_verb(&token.text) || is_terminator(&token.text))
+            }) {
+                self.eat_word("END-ACCEPT");
+                return Ok(StmtKind::Accept(target));
+            }
+            if self.eat_word("FROM")
+                && let Some(source) = self.peek().filter(|token| token.kind == Kind::Word)
+            {
+                form = format!("ACCEPT FROM {}", source.text);
+            }
+        }
+        self.pos = start;
+        self.skip_statement("ACCEPT");
+        Ok(StmtKind::Unsupported(form))
+    }
+
     fn operand_start(&self) -> bool {
         self.peek().is_some_and(|token| match token.kind {
             Kind::Num | Kind::Str => true,
@@ -1483,18 +1681,86 @@ impl<'a> Parser<'a> {
     fn display(&mut self) -> Res<StmtKind> {
         self.pos += 1;
         let mut items = Vec::new();
-        while self.operand_start() {
+        while self.operand_start() && !self.at_display_screen() {
             self.budget.tick()?;
             items.push(self.primary()?);
         }
+        if self.at_display_screen() {
+            return self.display_screen();
+        }
         if self.eat_word("UPON") {
+            if self.at_word("CRT") {
+                return self.display_screen();
+            }
             self.pos += 1;
         }
         self.eat_word("WITH");
+        let mut newline = true;
         if self.eat_word("NO") {
             self.eat_word("ADVANCING");
+            newline = false;
         }
-        Ok(StmtKind::Display(items))
+        if self.at_display_screen() {
+            return self.display_screen();
+        }
+        self.eat_word("END-DISPLAY");
+        Ok(StmtKind::Display { items, newline })
+    }
+
+    fn at_display_screen(&self) -> bool {
+        self.at_display_position()
+            || self.peek().is_some_and(|token| {
+                token.kind == Kind::Word
+                    && !self.data_names.contains(&token.text)
+                    && (is_screen_clause(&token.text) || self.screen_names.contains(&token.text))
+            })
+    }
+
+    fn at_display_position(&self) -> bool {
+        self.at_word("AT") && !self.peek_at(1).is_some_and(|token| token.is_word("END"))
+    }
+
+    fn display_screen(&mut self) -> Res<StmtKind> {
+        while let Some(token) = self.peek() {
+            match token.kind {
+                Kind::Period | Kind::Exec | Kind::Bad => break,
+                Kind::Word
+                    if token.is_word("END")
+                        && self.peek_at(1).is_some_and(|next| next.is_word("OF")) => {}
+                Kind::Word
+                    if is_verb(&token.text)
+                        || is_terminator(&token.text)
+                        || matches!(
+                            token.text.as_str(),
+                            "NOT" | "ON" | "EXCEPTION" | "INVALID"
+                        )
+                        || (token.is_word("AT") && !self.at_display_position()) =>
+                {
+                    break;
+                }
+                _ => {}
+            }
+            self.budget.tick()?;
+            self.pos += 1;
+        }
+        loop {
+            let negated = usize::from(self.at_word("NOT"));
+            let on = usize::from(
+                self.peek_at(negated)
+                    .is_some_and(|token| token.is_word("ON")),
+            );
+            let offset = negated + on;
+            if !self
+                .peek_at(offset)
+                .is_some_and(|token| token.is_word("EXCEPTION"))
+            {
+                break;
+            }
+            self.pos += offset + 1;
+            self.block()?;
+        }
+        self.eat_word("END-DISPLAY");
+        Ok(StmtKind::DisplayScreen)
     }
 
     fn targets(&mut self) -> Res<Vec<Target>> {
@@ -2224,10 +2490,9 @@ impl<'a> Parser<'a> {
 
     fn abbreviated(&mut self) -> Res<Expr> {
         if let Some((subject, _, _)) = self.last_rel.clone() {
-            let negated = self.at_word("NOT") && self.peek_at(1).is_some_and(relop_token);
-            if negated {
-                self.pos += 1;
-            }
+            let start = self.pos;
+            self.eat_word("IS");
+            let negated = self.eat_word("NOT");
             if self.peek().is_some_and(relop_token) {
                 let op = self.relop()?;
                 let right = self.arith()?;
@@ -2239,6 +2504,7 @@ impl<'a> Parser<'a> {
                     rel
                 });
             }
+            self.pos = start;
         }
         let expr = self.not_expr()?;
         if !self.is_boolean(&expr)
@@ -2431,7 +2697,7 @@ impl<'a> Parser<'a> {
             }
             Kind::Str => {
                 self.pos += 1;
-                Ok(Expr::Lit(Literal::Str(token.text)))
+                Ok(Expr::Lit(text_literal(token)))
             }
             Kind::Op if token.text == "-" || token.text == "+" => self.unary(),
             Kind::LParen => {
@@ -2525,20 +2791,24 @@ impl<'a> Parser<'a> {
             return Err(self.error("se esperaba un nombre de campo"));
         };
         self.pos += 1;
+        let mut qualifiers = Vec::new();
         while (self.at_word("OF") || self.at_word("IN"))
-            && self.peek_at(1).is_some_and(|t| t.kind == Kind::Word)
+            && let Some(qualifier) = self.peek_at(1).filter(|t| t.kind == Kind::Word)
         {
+            qualifiers.push(qualifier.text.clone());
             self.pos += 2;
         }
         let mut reference = Ref {
             name: token.text.clone(),
+            qualifiers,
             subscripts: Vec::new(),
             refmod: false,
             slice: None,
             line: token.line,
         };
+        let last = &self.toks[self.pos - 1];
         let adjacent = self.peek().is_some_and(|next| {
-            next.kind == Kind::LParen && next.line == token.line && next.col == token.end_col + 1
+            next.kind == Kind::LParen && next.line == last.line && next.col == last.end_col + 1
         });
         let colon = self.refmod_ahead();
         let unknown =
@@ -2693,6 +2963,27 @@ mod tests {
     }
 
     #[test]
+    fn abbreviated_relation_accepts_is_after_and() {
+        let parsed = program(
+            "IF A(1:1) IS EQUAL TO B(1:1) AND IS EQUAL TO 1 DISPLAY 'OK' END-DISPLAY END-IF",
+        )
+        .expect("parse");
+        let StmtKind::If { cond, .. } = &parsed.leading[0].kind else {
+            panic!("expected IF");
+        };
+        let Expr::And(left, right) = cond else {
+            panic!("expected AND, got {cond:?}");
+        };
+        let (Expr::Rel(RelOp::Eq, subject, _), Expr::Rel(RelOp::Eq, repeated, value)) =
+            (left.as_ref(), right.as_ref())
+        else {
+            panic!("expected two equalities, got {cond:?}");
+        };
+        assert_eq!(repeated, subject);
+        assert_eq!(value.as_ref(), &Expr::Lit(Literal::Num("1".into())));
+    }
+
+    #[test]
     fn period_closes_open_scopes() {
         let parsed = program("MAIN.\n  IF A > 1 DISPLAY 'A'\n  DISPLAY 'B'.\n  DISPLAY 'C'.")
             .expect("parse");
@@ -2773,5 +3064,106 @@ mod tests {
         assert_eq!(parsed.items.len(), 4);
         assert_eq!(parsed.items[1].conditions.len(), 2);
         assert_eq!(parsed.items[3].occurs, Some(5));
+    }
+
+    #[test]
+    fn accept_from_source_falls_back_to_unsupported_form() {
+        let parsed = program("ACCEPT WS-X FROM DATE DISPLAY 'A' END-DISPLAY").expect("parse");
+        assert_eq!(parsed.leading.len(), 2);
+        assert!(matches!(
+            &parsed.leading[0].kind,
+            StmtKind::Unsupported(form) if form == "ACCEPT FROM DATE"
+        ));
+    }
+
+    #[test]
+    fn display_upon_and_screen_clauses_after_options() {
+        let upon_crt = program("DISPLAY 'A' UPON CRT").expect("parse");
+        assert!(matches!(upon_crt.leading[0].kind, StmtKind::DisplayScreen));
+        let upon_sysout = program("DISPLAY 'A' UPON SYSOUT").expect("parse");
+        assert!(matches!(
+            upon_sysout.leading[0].kind,
+            StmtKind::Display { .. }
+        ));
+        let advancing = program("DISPLAY 'A' WITH NO ADVANCING LINE 3").expect("parse");
+        assert!(matches!(advancing.leading[0].kind, StmtKind::DisplayScreen));
+    }
+
+    #[test]
+    fn sort_description_in_file_section_is_recorded_without_name() {
+        let parsed = program(
+            "IDENTIFICATION DIVISION.\nPROGRAM-ID. DEMO.\nDATA DIVISION.\nFILE SECTION.\nSD SORTF.\nWORKING-STORAGE SECTION.\n01 WS-X PIC 9.\nPROCEDURE DIVISION.\nMAIN.\n    STOP RUN.",
+        )
+        .expect("parse");
+        assert_eq!(parsed.files.len(), 1);
+        assert!(parsed.files[0].name.is_empty());
+        assert!(
+            parsed
+                .issues
+                .iter()
+                .any(|issue| matches!(issue.kind, IssueKind::FileDescription))
+        );
+    }
+
+    #[test]
+    fn parses_goto_targets_qualifiers_and_depending() {
+        let parsed = program(
+            "PROCEDURE DIVISION.\nSEC-A SECTION.\nP1.\n    GO TO P2\n    GO TO P2 OF SEC-A\n    GO TO 100\n    GO TO P1 P2 DEPENDING ON WS-N\n    GO TO.\nP2.\n    EXIT.\n100.\n    EXIT.",
+        )
+        .expect("parse");
+        let body = &parsed.units[1].body;
+        assert_eq!(
+            body[0].kind,
+            StmtKind::GoTo {
+                targets: vec![GoToTarget {
+                    name: "P2".into(),
+                    section: None,
+                }],
+                depending: false,
+            }
+        );
+        assert_eq!(
+            body[1].kind,
+            StmtKind::GoTo {
+                targets: vec![GoToTarget {
+                    name: "P2".into(),
+                    section: Some("SEC-A".into()),
+                }],
+                depending: false,
+            }
+        );
+        assert_eq!(
+            body[2].kind,
+            StmtKind::GoTo {
+                targets: vec![GoToTarget {
+                    name: "100".into(),
+                    section: None,
+                }],
+                depending: false,
+            }
+        );
+        assert_eq!(
+            body[3].kind,
+            StmtKind::GoTo {
+                targets: vec![
+                    GoToTarget {
+                        name: "P1".into(),
+                        section: None,
+                    },
+                    GoToTarget {
+                        name: "P2".into(),
+                        section: None,
+                    },
+                ],
+                depending: true,
+            }
+        );
+        assert_eq!(
+            body[4].kind,
+            StmtKind::GoTo {
+                targets: Vec::new(),
+                depending: false,
+            }
+        );
     }
 }

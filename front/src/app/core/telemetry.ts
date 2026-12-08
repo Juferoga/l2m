@@ -86,6 +86,20 @@ export function pageName(url: string): string {
   return first;
 }
 
+export function keepalivePost(url: string, body: string): void {
+  fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    keepalive: true,
+  }).catch(() => undefined);
+}
+
+export function beacon(url: string, body: string): void {
+  if (typeof navigator.sendBeacon === 'function' && navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }))) return;
+  keepalivePost(url, body);
+}
+
 @Injectable({ providedIn: 'root' })
 export class Telemetry {
   private readonly router = inject(Router);
@@ -171,27 +185,15 @@ export class Telemetry {
 
   flush(useBeacon = false): void {
     if (this.buffer.length === 0) return;
-    if (useBeacon && typeof navigator.sendBeacon === 'function') {
-      while (this.buffer.length) {
-        const body = this.batch();
-        if (!navigator.sendBeacon(API.telemetry, new Blob([body], { type: 'application/json' }))) this.post(body);
-      }
+    if (!useBeacon) {
+      keepalivePost(API.telemetry, this.batch());
       return;
     }
-    this.post(this.batch());
+    while (this.buffer.length) beacon(API.telemetry, this.batch());
   }
 
   private batch(): string {
     return JSON.stringify({ events: this.buffer.splice(0, TELEMETRY_BATCH_SIZE) });
-  }
-
-  private post(body: string): void {
-    fetch(API.telemetry, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-      keepalive: true,
-    }).catch(() => undefined);
   }
 
   private leave(): void {

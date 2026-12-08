@@ -10,9 +10,11 @@ import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
 import { Auth } from '../../core/auth';
 import { describeError } from '../../core/errors';
-import { JOB_STATUSES, blockingSummary, type Job, type JobStatus, type Scope, languageLabel, statusLabel } from '../../core/models';
+import { JOB_STATUSES, blockingSummary, type Job, type JobStatus, type Scope, languageLabel, ownerLabel, statusLabel } from '../../core/models';
 import { formatMs, formatPercent, formatShortDate } from '../../shared/format';
 import { HISTORY_MODES, ModeSwitch } from '../../shared/mode-switch';
+
+export type EmptyState = 'loading' | 'error' | 'filtered' | 'none' | 'start' | 'own';
 
 export type HistoryColumn = 'id' | 'owner' | 'createdAt' | 'languages' | 'status' | 'lines' | 'coverage' | 'warnings' | 'totalMs';
 
@@ -25,7 +27,7 @@ function sortValue(job: Job, column: string): string | number {
     case 'status':
       return job.status;
     case 'owner':
-      return job.owner ?? '';
+      return job.ownerName ?? job.owner ?? '';
     case 'lines':
       return job.metrics?.linesIn ?? job.request.lines ?? 0;
     case 'coverage':
@@ -63,20 +65,22 @@ export class History {
   protected readonly statuses = JOB_STATUSES;
   protected readonly label = languageLabel;
   protected readonly statusLabel = statusLabel;
+  protected readonly ownerLabel = ownerLabel;
   protected readonly pageSizes = [10, 20, 50];
   protected readonly formatDate = formatShortDate;
   protected readonly formatMs = formatMs;
   protected readonly formatPercent = formatPercent;
   protected readonly blockingSummary = blockingSummary;
 
-  protected readonly canSeeAll = inject(Auth).canSeeAll;
+  private readonly auth = inject(Auth);
+  protected readonly canSeeAll = this.auth.canSeeAll;
 
   readonly status = signal<JobStatus | null>(null);
   readonly scope = signal<Scope>('mine');
   protected readonly detailParams = computed(() => (this.scope() === 'all' ? { scope: 'all' } : {}));
   readonly sort = signal<Sort>({ active: 'createdAt', direction: 'desc' });
   readonly pageIndex = signal(0);
-  readonly pageSize = signal(20);
+  readonly pageSize = signal(10);
 
   private readonly list = inject(Api).jobs(
     () => this.status(),
@@ -93,6 +97,14 @@ export class History {
   private readonly loaded = computed(() => (this.jobs.hasValue() ? this.jobs.value() : []));
   readonly rows = computed(() => (this.server() ? this.loaded() : sortJobs(this.loaded(), this.sort())));
   readonly total = computed(() => (this.server() ? this.list.total() : this.rows().length));
+  readonly empty = computed<EmptyState>(() => {
+    if (this.jobs.isLoading()) return 'loading';
+    if (this.error()) return 'error';
+    if (this.status()) return 'filtered';
+    if (this.scope() === 'all') return 'none';
+    if (this.auth.canMigrate()) return 'start';
+    return this.canSeeAll() ? 'own' : 'none';
+  });
   readonly columns = computed<HistoryColumn[]>(() => [
     'id',
     ...(this.loaded().some((job) => job.owner) ? ['owner' as const] : []),

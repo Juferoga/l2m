@@ -14,6 +14,7 @@ pub fn example(source: crate::model::SourceLanguage, code: &str, target: TargetL
     let options = Options {
         fragment: true,
         deadline: None,
+        ..Options::default()
     };
     match engine::translate(&request, &options) {
         Ok(translation) => translation.result.code,
