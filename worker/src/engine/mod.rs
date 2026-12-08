@@ -227,18 +227,19 @@ pub fn translate(request: &Request<'_>, options: &Options) -> Result<Translation
             })?
         }
         SourceLanguage::Delphi => {
-            let (tokens, lexed) = clock.run(Phase::Lex, || {
-                let lexed = delphi::lexer::lex_notes(request.code, &budget)?;
-                let detail = format!("{} tokens Delphi", lexed.0.len());
+            let lexed = clock.run(Phase::Lex, || {
+                let lexed = delphi::lexer::lex_full(request.code, &budget)?;
+                let detail = format!("{} tokens Delphi", lexed.tokens.len());
                 Ok((lexed, detail))
             })?;
             notes.extend(
                 lexed
+                    .notes
                     .into_iter()
                     .map(|(line, message)| (rules::Code::DelphiUnknown, line, message)),
             );
             let ast = clock.run(Phase::Parse, || {
-                let ast = delphi::parser::parse(&tokens, &budget)?;
+                let ast = delphi::parser::parse_mode(&lexed.tokens, lexed.mode, &budget)?;
                 let detail = format!(
                     "{} declaraciones, {} rutinas",
                     ast.decls.len(),

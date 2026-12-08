@@ -1,3 +1,4 @@
+use super::ast::Mode;
 use crate::engine::{Budget, EngineError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,11 +32,9 @@ impl Token {
 }
 
 const SYMBOLS: &[&str] = &[
-    ":=", "<>", "<=", ">=", "..", "(", ")", "[", "]", ",", ";", ":", ".", "=", "<", ">", "+", "-",
-    "*", "/", "^", "@",
+    ":=", "+=", "-=", "*=", "/=", "**", "<>", "<=", ">=", "><", "..", "(", ")", "[", "]", ",", ";",
+    ":", ".", "=", "<", ">", "+", "-", "*", "/", "^", "@",
 ];
-
-const DEFINES: &[&str] = &[];
 
 struct Frame {
     parent: bool,
@@ -44,17 +43,41 @@ struct Frame {
     transparent: bool,
 }
 
-fn defined(name: &str) -> bool {
-    DEFINES
-        .iter()
-        .any(|symbol| symbol.eq_ignore_ascii_case(name))
+struct State {
+    frames: Vec<Frame>,
+    notes: Notes,
+    defines: Vec<String>,
+    mode: Mode,
 }
 
-fn condition(expr: &str) -> Option<bool> {
+impl State {
+    fn defined(&self, name: &str) -> bool {
+        self.defines
+            .iter()
+            .any(|symbol| symbol.eq_ignore_ascii_case(name))
+    }
+
+    fn define(&mut self, name: &str) {
+        if !name.is_empty() && !self.defined(name) {
+            self.defines.push(name.to_string());
+        }
+    }
+
+    fn undef(&mut self, name: &str) {
+        self.defines
+            .retain(|symbol| !symbol.eq_ignore_ascii_case(name));
+    }
+
+    fn live(&self) -> bool {
+        self.frames.last().is_none_or(|frame| frame.active)
+    }
+}
+
+fn condition(expr: &str, defines: &[String]) -> Option<bool> {
     let expr = expr.trim();
     let lower = expr.to_ascii_lowercase();
     if let Some(rest) = lower.strip_prefix("not ") {
-        return condition(rest).map(|value| !value);
+        return condition(rest, defines).map(|value| !value);
     }
     let inner = lower
         .strip_prefix("defined")?
@@ -65,30 +88,69 @@ fn condition(expr: &str) -> Option<bool> {
     if inner.is_empty() || !inner.chars().all(|c| c.is_alphanumeric() || c == '_') {
         return None;
     }
-    Some(defined(inner))
+    Some(
+        defines
+            .iter()
+            .any(|symbol| symbol.eq_ignore_ascii_case(inner)),
+    )
 }
 
-fn directive(body: &str, line: usize, frames: &mut Vec<Frame>, notes: &mut Notes) {
+fn directive(body: &str, line: usize, state: &mut State) {
     let body = body.trim();
     let split = body
         .find(|c: char| !(c.is_alphanumeric() || c == '_'))
         .unwrap_or(body.len());
     let name = body[..split].to_ascii_uppercase();
     let arg = body[split..].trim();
-    let live = frames.last().is_none_or(|frame| frame.active);
+    let live = state.live();
     let symbol = arg.split_whitespace().next().unwrap_or("");
     let evaluated = match name.as_str() {
-        "IFDEF" => Some(defined(symbol)),
-        "IFNDEF" => Some(!defined(symbol)),
-        "IF" => condition(arg),
+        "MODE" => {
+            if live {
+                match symbol.to_ascii_lowercase().as_str() {
+                    "objfpc" => {
+                        state.mode = Mode::ObjFpc;
+                        state.define("FPC");
+                        state.define("FPC_OBJFPC");
+                        state.undef("FPC_DELPHI");
+                    }
+                    "delphi" | "delphiunicode" => {
+                        state.mode = Mode::Delphi;
+                        state.define("FPC");
+                        state.define("FPC_DELPHI");
+                        state.undef("FPC_OBJFPC");
+                    }
+                    "fpc" | "tp" | "macpas" | "iso" | "extendedpascal" => {
+                        state.define("FPC");
+                    }
+                    _ => {}
+                }
+            }
+            return;
+        }
+        "DEFINE" => {
+            if live {
+                state.define(symbol);
+            }
+            return;
+        }
+        "UNDEF" => {
+            if live {
+                state.undef(symbol);
+            }
+            return;
+        }
+        "IFDEF" => Some(state.defined(symbol)),
+        "IFNDEF" => Some(!state.defined(symbol)),
+        "IF" => condition(arg, &state.defines),
         "IFOPT" => None,
         "ELSE" | "ELSEIF" => {
-            match frames.last_mut() {
+            match state.frames.last_mut() {
                 Some(frame) if !frame.transparent => {
                     frame.active = frame.parent && !frame.taken;
                     frame.taken = true;
                     if name == "ELSEIF" && frame.parent {
-                        notes.push((
+                        state.notes.push((
                             line,
                             format!(
                                 "Directiva {{${body}}} no evaluada; se tomó como rama alternativa"
@@ -97,20 +159,24 @@ fn directive(body: &str, line: usize, frames: &mut Vec<Frame>, notes: &mut Notes
                     }
                 }
                 Some(_) => {}
-                None => notes.push((line, format!("Directiva {{${body}}} sin {{$IF}} abierto"))),
+                None => state
+                    .notes
+                    .push((line, format!("Directiva {{${body}}} sin {{$IF}} abierto"))),
             }
             return;
         }
         "ENDIF" | "IFEND" => {
-            if frames.pop().is_none() {
-                notes.push((line, format!("Directiva {{${body}}} sin {{$IF}} abierto")));
+            if state.frames.pop().is_none() {
+                state
+                    .notes
+                    .push((line, format!("Directiva {{${body}}} sin {{$IF}} abierto")));
             }
             return;
         }
         _ => return,
     };
     match evaluated {
-        Some(value) => frames.push(Frame {
+        Some(value) => state.frames.push(Frame {
             parent: live,
             active: live && value,
             taken: value,
@@ -118,12 +184,12 @@ fn directive(body: &str, line: usize, frames: &mut Vec<Frame>, notes: &mut Notes
         }),
         None => {
             if live {
-                notes.push((
+                state.notes.push((
                     line,
                     format!("Directiva {{${body}}} no evaluada; se conservaron todas sus ramas"),
                 ));
             }
-            frames.push(Frame {
+            state.frames.push(Frame {
                 parent: live,
                 active: live,
                 taken: true,
@@ -135,13 +201,27 @@ fn directive(body: &str, line: usize, frames: &mut Vec<Frame>, notes: &mut Notes
 
 pub type Notes = Vec<(usize, String)>;
 
+pub struct Lexed {
+    pub tokens: Vec<Token>,
+    pub notes: Notes,
+    pub mode: Mode,
+}
+
 pub fn lex(code: &str, budget: &Budget) -> Result<Vec<Token>, EngineError> {
-    lex_notes(code, budget).map(|(tokens, _)| tokens)
+    lex_full(code, budget).map(|lexed| lexed.tokens)
 }
 
 pub fn lex_notes(code: &str, budget: &Budget) -> Result<(Vec<Token>, Notes), EngineError> {
-    let mut frames: Vec<Frame> = Vec::new();
-    let mut notes = Vec::new();
+    lex_full(code, budget).map(|lexed| (lexed.tokens, lexed.notes))
+}
+
+pub fn lex_full(code: &str, budget: &Budget) -> Result<Lexed, EngineError> {
+    let mut state = State {
+        frames: Vec::new(),
+        notes: Vec::new(),
+        defines: Vec::new(),
+        mode: Mode::Delphi,
+    };
     let chars: Vec<char> = code.chars().collect();
     let mut positions = Vec::with_capacity(chars.len() + 1);
     let (mut line, mut col) = (1, 1);
@@ -173,12 +253,36 @@ pub fn lex_notes(code: &str, budget: &Budget) -> Result<(Vec<Token>, Notes), Eng
             continue;
         }
         if ch == '{' {
+            if chars.get(i + 1) == Some(&'$') {
+                match chars[i..].iter().position(|c| *c == '}') {
+                    Some(offset) => {
+                        let body: String = chars[i + 2..i + offset].iter().collect();
+                        directive(&body, line, &mut state);
+                        i += offset + 1;
+                        continue;
+                    }
+                    None => return Err(EngineError::syntax(line, col, "comentario { sin cerrar")),
+                }
+            }
+            if state.mode == Mode::ObjFpc {
+                let mut depth = 1usize;
+                let mut j = i + 1;
+                while j < n && depth > 0 {
+                    if chars[j] == '{' {
+                        depth += 1;
+                    } else if chars[j] == '}' {
+                        depth -= 1;
+                    }
+                    j += 1;
+                }
+                if depth > 0 {
+                    return Err(EngineError::syntax(line, col, "comentario { sin cerrar"));
+                }
+                i = j;
+                continue;
+            }
             match chars[i..].iter().position(|c| *c == '}') {
                 Some(offset) => {
-                    if chars.get(i + 1) == Some(&'$') {
-                        let body: String = chars[i + 2..i + offset].iter().collect();
-                        directive(&body, line, &mut frames, &mut notes);
-                    }
                     i += offset + 1;
                     continue;
                 }
@@ -186,6 +290,39 @@ pub fn lex_notes(code: &str, budget: &Budget) -> Result<(Vec<Token>, Notes), Eng
             }
         }
         if ch == '(' && chars.get(i + 1) == Some(&'*') {
+            if chars.get(i + 2) == Some(&'$') {
+                let mut j = i + 3;
+                while j + 1 < n && !(chars[j] == '*' && chars[j + 1] == ')') {
+                    j += 1;
+                }
+                if j + 1 >= n {
+                    return Err(EngineError::syntax(line, col, "comentario (* sin cerrar"));
+                }
+                let body: String = chars[i + 3..j].iter().collect();
+                directive(&body, line, &mut state);
+                i = j + 2;
+                continue;
+            }
+            if state.mode == Mode::ObjFpc {
+                let mut depth = 1usize;
+                let mut j = i + 2;
+                while j + 1 < n && depth > 0 {
+                    if chars[j] == '(' && chars[j + 1] == '*' {
+                        depth += 1;
+                        j += 2;
+                    } else if chars[j] == '*' && chars[j + 1] == ')' {
+                        depth -= 1;
+                        j += 2;
+                    } else {
+                        j += 1;
+                    }
+                }
+                if depth > 0 {
+                    return Err(EngineError::syntax(line, col, "comentario (* sin cerrar"));
+                }
+                i = j;
+                continue;
+            }
             let mut j = i + 2;
             while j + 1 < n && !(chars[j] == '*' && chars[j + 1] == ')') {
                 j += 1;
@@ -197,7 +334,7 @@ pub fn lex_notes(code: &str, budget: &Budget) -> Result<(Vec<Token>, Notes), Eng
             continue;
         }
         let start = i;
-        let live = frames.last().is_none_or(|frame| frame.active);
+        let live = state.live();
         let push = |tokens: &mut Vec<Token>, kind: Kind, text: String, end: usize| {
             if !live {
                 return;
@@ -284,6 +421,8 @@ pub fn lex_notes(code: &str, budget: &Budget) -> Result<(Vec<Token>, Notes), Eng
         }
         if ch.is_ascii_digit()
             || (ch == '$' && chars.get(i + 1).is_some_and(|c| c.is_ascii_hexdigit()))
+            || (ch == '%' && chars.get(i + 1).is_some_and(|c| matches!(c, '0' | '1')))
+            || (ch == '&' && chars.get(i + 1).is_some_and(|c| ('0'..='7').contains(c)))
         {
             let mut j = i;
             if ch == '$' {
@@ -293,6 +432,28 @@ pub fn lex_notes(code: &str, budget: &Budget) -> Result<(Vec<Token>, Notes), Eng
                 }
                 let digits: String = chars[i + 1..j].iter().collect();
                 let value = i64::from_str_radix(&digits, 16).unwrap_or(i64::MAX);
+                push(&mut tokens, Kind::Int, value.to_string(), j);
+                i = j;
+                continue;
+            }
+            if ch == '%' {
+                j += 1;
+                while j < n && matches!(chars[j], '0' | '1') {
+                    j += 1;
+                }
+                let digits: String = chars[i + 1..j].iter().collect();
+                let value = i64::from_str_radix(&digits, 2).unwrap_or(i64::MAX);
+                push(&mut tokens, Kind::Int, value.to_string(), j);
+                i = j;
+                continue;
+            }
+            if ch == '&' {
+                j += 1;
+                while j < n && ('0'..='7').contains(&chars[j]) {
+                    j += 1;
+                }
+                let digits: String = chars[i + 1..j].iter().collect();
+                let value = i64::from_str_radix(&digits, 8).unwrap_or(i64::MAX);
                 push(&mut tokens, Kind::Int, value.to_string(), j);
                 i = j;
                 continue;
@@ -333,7 +494,10 @@ pub fn lex_notes(code: &str, budget: &Budget) -> Result<(Vec<Token>, Notes), Eng
         }
         if ch.is_alphabetic()
             || ch == '_'
-            || (ch == '&' && chars.get(i + 1).is_some_and(|c| c.is_alphabetic()))
+            || (ch == '&'
+                && chars
+                    .get(i + 1)
+                    .is_some_and(|c| c.is_alphabetic() || *c == '_'))
         {
             let mut j = if ch == '&' { i + 1 } else { i };
             let begin = j;
@@ -362,7 +526,11 @@ pub fn lex_notes(code: &str, budget: &Budget) -> Result<(Vec<Token>, Notes), Eng
         }
         i += 1;
     }
-    Ok((tokens, notes))
+    Ok(Lexed {
+        tokens,
+        notes: state.notes,
+        mode: state.mode,
+    })
 }
 
 #[cfg(test)]
