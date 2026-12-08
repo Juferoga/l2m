@@ -340,9 +340,25 @@ main {
 }
 
 @media (max-width: 560px) {
+  .side-head {
+    padding: 0 4px 0 12px;
+  }
+
   .side-head mg-brand {
     max-width: 24px;
     overflow: hidden;
+  }
+
+  .link {
+    padding: 0 8px;
+  }
+
+  .side-foot {
+    padding-right: 8px;
+  }
+
+  .user {
+    gap: 4px;
   }
 }
 
@@ -357,5 +373,23 @@ main {
   .survey {
     right: 16px;
     bottom: 16px;
+    left: 16px;
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: none;
+  }
+
+  .survey > * {
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 360px) {
+  .side-head {
+    display: none;
+  }
+
+  .link {
+    padding: 0 6px;
   }
 }
