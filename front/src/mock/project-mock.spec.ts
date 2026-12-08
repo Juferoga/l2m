@@ -2,7 +2,7 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
-import { MockError, createFromForm, projectMock, downloadProject, getProject, listProjects, remigrate, resetProjectMock } from './project-mock';
+import { MockError, createFromForm, projectMock, downloadProject, downloadSample, getProject, listProjects, remigrate, resetProjectMock } from './project-mock';
 import { readZip } from './zip';
 
 function form(fields: Record<string, string | File>): FormData {
@@ -40,6 +40,18 @@ describe('project mock', () => {
     expect([mismatch.status, mismatch.code]).toEqual([400, 'validation_error']);
   });
 
+  it('keeps the chosen display, defaults to logger and rejects other values', async () => {
+    const stdout = await createFromForm(form({ sourceLanguage: 'cobol', targetLanguage: 'python', sampleId: 'cooperativa-cobol', display: 'stdout' }));
+    expect(stdout.request.display).toBe('stdout');
+    expect(remigrate(stdout.id, { targetLanguage: 'go' }).request.display).toBe('stdout');
+
+    const plain = await createFromForm(form({ sourceLanguage: 'cobol', targetLanguage: 'python', sampleId: 'cooperativa-cobol' }));
+    expect(plain.request.display).toBe('logger');
+
+    const invalid = await rejection({ sourceLanguage: 'cobol', targetLanguage: 'java', sampleId: 'cooperativa-cobol', display: 'stderr' });
+    expect([invalid.status, invalid.code]).toEqual([400, 'invalid_display']);
+  });
+
   it('runs a sample from queued to done and names it after the sample', async () => {
     vi.useFakeTimers();
     const created = await createFromForm(form({ sourceLanguage: 'delphi', targetLanguage: 'go', sampleId: 'facturacion-delphi' }));
@@ -72,6 +84,15 @@ describe('project mock', () => {
     expect(() => remigrate(created.id, { targetLanguage: 'go' })).toThrow(MockError);
     expect(() => remigrate(created.id, { targetLanguage: 'cobol' })).toThrow(MockError);
     expect(() => remigrate('P20261205-ffffffffffffffff', { targetLanguage: 'rust' })).toThrow(MockError);
+  });
+
+  it('zips only the house samples, with a README', async () => {
+    const { blob, fileName } = downloadSample('cooperativa-cobol');
+    expect(fileName).toBe('cooperativa-cobol.zip');
+    const entries = await readZip(await blob.arrayBuffer());
+    expect(entries.map((entry) => entry.path)).toEqual(expect.arrayContaining(['README.txt', 'copy/SOCIO.cpy']));
+    expect(() => downloadSample('repo-cobol-saludo')).toThrow(MockError);
+    expect(() => downloadSample('no-existe')).toThrow(MockError);
   });
 
   it('filters and limits the list', () => {

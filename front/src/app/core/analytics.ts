@@ -21,6 +21,7 @@ export const API_ERROR_CODES = [
   'busy',
   'unavailable',
   'sample_not_found',
+  'sample_not_downloadable',
   'idempotency_in_progress',
   'idempotency_key_reused',
   'last_admin',
@@ -68,6 +69,8 @@ export type AnalyticsEvent =
   | `proyecto/terminado/${RunOutcome}`
   | 'proyecto/cache'
   | `ejemplo/${DownloadKind}/${SourceLanguage}`
+  | 'ejemplo/descargar'
+  | 'ejemplo/github'
   | `descargar/${DownloadKind}`
   | 'descargar/reporte'
   | 'copiar-resultado'
@@ -97,6 +100,8 @@ export const ANALYTICS_EVENTS: readonly AnalyticsEvent[] = [
   ...outcomes.map((outcome) => `proyecto/terminado/${outcome}`),
   'proyecto/cache',
   ...kinds.flatMap((kind) => sources.map((source) => `ejemplo/${kind}/${source}`)),
+  'ejemplo/descargar',
+  'ejemplo/github',
   ...kinds.map((kind) => `descargar/${kind}`),
   'descargar/reporte',
   'copiar-resultado',

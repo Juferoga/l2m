@@ -120,6 +120,8 @@ components:
         lines:
           type: integer
           format: int32
+        display:
+          type: string
     JourneyActivation:
       type: object
       properties:
@@ -321,6 +323,13 @@ components:
           type: boolean
           description: "false: se borra al pasar la ventana corta de retención"
           default: true
+        display:
+          type: string
+          description: Salida de DISPLAY y WriteLn en el código generado
+          default: logger
+          enum:
+          - logger
+          - stdout
     ProjectJob:
       type: object
       properties:
@@ -373,6 +382,8 @@ components:
         lines:
           type: integer
           format: int32
+        display:
+          type: string
     RemigrateRequest:
       type: object
       required:
@@ -816,6 +827,7 @@ paths:
                       fileName: VALIDA.cbl
                       codeSha256: 9f2c4e1b7a5d3c8e0f6a2b4d1c7e9a3b5d8f0e2c4a6b8d1f3e5a7c9b0d2f4e6a
                       lines: 3
+                      display: logger
                     metrics:
                       totalMs: 3
                       phasesMs:
@@ -881,6 +893,7 @@ paths:
                   sourceLanguage: cobol
                   targetLanguage: java
                   fileName: VALIDA.cbl
+                  display: logger
                   code: |2-
                            IF AMOUNT > 0
                                PERFORM APPROVE
@@ -909,6 +922,7 @@ paths:
                       fileName: VALIDA.cbl
                       codeSha256: 9f2c4e1b7a5d3c8e0f6a2b4d1c7e9a3b5d8f0e2c4a6b8d1f3e5a7c9b0d2f4e6a
                       lines: 3
+                      display: logger
                     traceId: 4bf92f3577b34da6a3ce929d0e0e4736
                     cacheHit: false
               schema:
@@ -982,6 +996,7 @@ paths:
                       fileName: VALIDA.cbl
                       codeSha256: 9f2c4e1b7a5d3c8e0f6a2b4d1c7e9a3b5d8f0e2c4a6b8d1f3e5a7c9b0d2f4e6a
                       lines: 3
+                      display: logger
                     metrics:
                       totalMs: 3
                       phasesMs:
@@ -1084,6 +1099,7 @@ paths:
                       projectName: cooperativa
                       files: 6
                       lines: 420
+                      display: logger
                     metrics:
                       totalMs: 40
                       files: 6
@@ -1159,6 +1175,15 @@ paths:
                   enum:
                   - "true"
                   - "false"
+                display:
+                  description: Salida de DISPLAY y WriteLn en el código generado
+                  type: string
+                  examples:
+                  - logger
+                  default: logger
+                  enum:
+                  - logger
+                  - stdout
         required: true
       responses:
         "202":
@@ -1180,6 +1205,7 @@ paths:
                       projectName: cooperativa
                       files: 6
                       lines: 420
+                      display: logger
                     metrics:
                       totalMs: 40
                       files: 6
@@ -1253,6 +1279,7 @@ paths:
                       projectName: cooperativa
                       files: 6
                       lines: 420
+                      display: logger
                     metrics:
                       totalMs: 40
                       files: 6
@@ -1374,6 +1401,7 @@ paths:
                       projectName: cooperativa
                       files: 6
                       lines: 420
+                      display: logger
                     metrics:
                       totalMs: 0
                       files: 6
@@ -1478,6 +1506,9 @@ paths:
   /api/samples/projects:
     get:
       summary: Proyectos de ejemplo
+      description: "Catálogo del worker con los metadatos de samples/project-meta.json\
+        \ por id: nivel, cobertura por destino, estado, motor, fecha y, en los del\
+        \ corpus, github. descargable es true solo en los de la casa."
       tags:
       - Catálogo
       responses:
@@ -1486,6 +1517,37 @@ paths:
           content:
             application/json:
               schema: {}
+  /api/samples/projects/{id}/zip:
+    get:
+      summary: Descargar un proyecto de ejemplo de la casa
+      description: "Zip armado en memoria con los archivos del ejemplo y un README.txt,\
+        \ hasta 1 MiB. Los del corpus no se redistribuyen: se enlazan a GitHub fijados\
+        \ al commit."
+      tags:
+      - Catálogo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Zip
+          headers:
+            Content-Disposition:
+              description: attachment; filename="<id>.zip"
+          content:
+            application/zip:
+              schema:
+                format: binary
+                type: string
+        "404":
+          description: No existe o es del corpus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/surveys/{key}/responses:
     post:
       summary: Responder o descartar la encuesta

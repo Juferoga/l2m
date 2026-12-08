@@ -619,6 +619,51 @@ def pct(part, whole):
     return round(100.0 * part / whole, 1) if whole else 0.0
 
 
+DEFAULT_TIER = "dificil"
+
+
+def tier_of(repo):
+    return repo.get("tier") or DEFAULT_TIER
+
+
+def coverage_stats(ok):
+    statements = sum(r.get("statements", 0) for r in ok)
+    translated = sum(r.get("statementsTranslated", 0) for r in ok)
+    return (
+        round(sum(r.get("coverage") or 0 for r in ok) / len(ok), 3) if ok else None,
+        round(translated / statements, 3) if statements else None,
+        statements,
+    )
+
+
+def aggregate_tiers(reference_single, repos):
+    info = {repo["name"]: (tier_of(repo), repo["language"]) for repo in repos}
+    groups = collections.defaultdict(list)
+    for r in reference_single:
+        if r["repo"] in info:
+            groups[info[r["repo"]]].append(r)
+    result = {}
+    for (tier, lang), rows in sorted(groups.items()):
+        ok = [r for r in rows if r["status"] == "ok"]
+        migrable = [r for r in ok if not r.get("exclusion")]
+        mean, global_coverage, statements = coverage_stats(ok)
+        migrable_mean, migrable_global, migrable_statements = coverage_stats(migrable)
+        result.setdefault(tier, {})[lang] = {
+            "repos": sorted({r["repo"] for r in rows}),
+            "files": len(rows),
+            "okFiles": len(ok),
+            "okPct": pct(len(ok), len(rows)),
+            "statements": statements,
+            "avgCoverage": mean,
+            "globalCoverage": global_coverage,
+            "migrableFiles": len(migrable),
+            "migrableStatements": migrable_statements,
+            "migrableCoverage": migrable_mean,
+            "migrableGlobalCoverage": migrable_global,
+        }
+    return result
+
+
 def aggregate(records, sources, manifest, reference):
     repos = manifest["repos"]
     by_repo = {}
@@ -653,6 +698,7 @@ def aggregate(records, sources, manifest, reference):
             "license": repo["license"],
             "language": repo["language"],
             "nivel": repo.get("nivel"),
+            "tier": tier_of(repo),
             "migrableFiles": len(migrable),
             "migrableCoverage": round(sum(r.get("coverage") or 0 for r in migrable) / len(migrable), 3) if migrable else None,
             "migrableGlobalCoverage": round(sum(r.get("statementsTranslated", 0) for r in migrable) / migrable_statements, 3) if migrable_statements else None,
@@ -810,6 +856,7 @@ def aggregate(records, sources, manifest, reference):
 
     return {
         "byRepo": by_repo,
+        "byTier": aggregate_tiers(reference_single, repos),
         "byTarget": {k: dict(v) for k, v in sorted(by_target.items())},
         "divergentAcrossTargets": divergent,
         "totals": {"files": total_files, "lines": total_lines, "byLanguage": dict(by_language)},
@@ -860,6 +907,33 @@ def md_table(headers, rows):
     return "\n".join(out)
 
 
+def as_pct(value):
+    return f"{round(100 * value, 1)} %" if value is not None else "-"
+
+
+def render_tiers(by_tier):
+    if not by_tier:
+        return []
+    out = ["## Por tier (modo archivo suelto)", ""]
+    out.append(f"Campo `tier` del manifiesto; los repos sin él cuentan como `{DEFAULT_TIER}`. Cobertura global: sentencias traducidas sobre reconocidas en los archivos ok. Cobertura media: promedio por archivo ok. Migrable: lo mismo sin los archivos excluidos.")
+    out.append("")
+    rows = []
+    for tier, langs in sorted(by_tier.items()):
+        for lang, data in sorted(langs.items()):
+            rows.append([
+                tier, lang, len(data["repos"]), data["files"], f"{data['okPct']}%", data["statements"],
+                as_pct(data["globalCoverage"]), as_pct(data["avgCoverage"]),
+                data["migrableFiles"], as_pct(data["migrableGlobalCoverage"]), as_pct(data["migrableCoverage"]),
+            ])
+    out.append(md_table(["tier", "lenguaje", "repos", "archivos", "ok", "sentencias", "cobertura global", "cobertura media", "archivos migrables", "migrable global", "migrable media"], rows))
+    out.append("")
+    for lang in sorted({lang for langs in by_tier.values() for lang in langs}):
+        parts = [f"{tier}: {as_pct(langs[lang]['globalCoverage'])} (migrable {as_pct(langs[lang]['migrableGlobalCoverage'])})" for tier, langs in sorted(by_tier.items()) if lang in langs]
+        out.append(f"- {lang}, cobertura global por tier: " + "; ".join(parts) + ".")
+    out.append("")
+    return out
+
+
 def render_report(summary, meta):
     out = []
     out.append("# Corpus real: reporte")
@@ -895,6 +969,7 @@ def render_report(summary, meta):
         ])
     out.append(md_table(["repo", "nivel", "cobertura media", "cobertura migrable", "migrable global", "archivos ok migrables", "excluidos (archivos y sentencias de los ok)"], rows))
     out.append("")
+    out.extend(render_tiers(summary.get("byTier", {})))
     out.append("## Brechas: lo que no se traduce, por código y construcción")
     out.append("")
     out.append("Advertencias de los archivos ok, sin las de severidad info. Las sentencias sin traducir de cada archivo se reparten en partes iguales entre sus advertencias; la ganancia es esa parte sobre todas las sentencias del lenguaje, en puntos de cobertura global. Es una estimación.")
@@ -1051,7 +1126,7 @@ def command_run(args):
         "reference": reference,
         "timeoutSeconds": timeout,
         "inventory": inventory,
-        "repos": [{k: r.get(k) for k in ("name", "repo", "url", "commit", "license", "language", "nivel")} for r in manifest["repos"]],
+        "repos": [{**{k: r.get(k) for k in ("name", "repo", "url", "commit", "license", "language", "nivel")}, "tier": tier_of(r)} for r in manifest["repos"]],
     }
     for r in records:
         r.pop("warningMessages", None)

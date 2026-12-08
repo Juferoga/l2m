@@ -40,6 +40,10 @@
         <dt>Archivo</dt>
         <dd>{{ current.request.fileName ?? '—' }}</dd>
       </div>
+      <div class="fact">
+        <dt>Salida de DISPLAY</dt>
+        <dd>{{ displayLabel(current.request.display) }}</dd>
+      </div>
       @if (current.owner) {
         <div class="fact">
           <dt>Dueño</dt>

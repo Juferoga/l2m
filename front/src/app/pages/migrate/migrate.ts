@@ -16,6 +16,8 @@ import { Favicon } from '../../core/favicon';
 import { MigrationDraft } from '../../core/migration-draft';
 import { PendingZip, carriesFiles, droppedZip } from '../../core/pending-zip';
 import {
+  DISPLAY_HELP,
+  DISPLAY_MODES,
   type Job,
   type Sample,
   SOURCE_LANGUAGES,
@@ -35,6 +37,7 @@ import { MAX_CODE_BYTES, MAX_CODE_LINES, codeStats, formatBytes, validateRequest
 import { CodeEditor } from '../../shared/code-editor';
 import { type TraceSource, injectRuleHref, injectTraceTrack } from '../../shared/editor-trace';
 import { downloadText, formatMs } from '../../shared/format';
+import { FieldHelp } from '../../shared/field-help';
 import { MIGRATE_MODES, ModeSwitch } from '../../shared/mode-switch';
 import { ReportPanel } from '../../shared/report-panel';
 import { reportFileName, reportMarkdown } from '../../shared/report-markdown';
@@ -53,6 +56,7 @@ export type RunPhase = 'idle' | 'submitting' | 'polling' | 'done' | 'failed';
     MatProgressBarModule,
     MatTooltipModule,
     CodeEditor,
+    FieldHelp,
     ModeSwitch,
     ReportPanel,
   ],
@@ -76,6 +80,8 @@ export class Migrate {
   protected readonly modes = MIGRATE_MODES;
   protected readonly sources = SOURCE_LANGUAGES;
   protected readonly targets = TARGET_LANGUAGES;
+  protected readonly displayModes = DISPLAY_MODES;
+  protected readonly displayHelp = DISPLAY_HELP;
   protected readonly maxBytes = MAX_CODE_BYTES;
   protected readonly maxLines = MAX_CODE_LINES;
   protected readonly label = languageLabel;
@@ -87,6 +93,7 @@ export class Migrate {
   readonly target = this.draft.target;
   readonly code = this.draft.code;
   readonly fileName = this.draft.fileName;
+  readonly display = this.draft.display;
   readonly attempted = signal(false);
   readonly job = signal<Job | null>(null);
   private readonly submitted = signal('');
@@ -216,6 +223,7 @@ export class Migrate {
           sourceLanguage: this.source(),
           targetLanguage: this.target(),
           code: this.code(),
+          display: this.display(),
           ...(fileName ? { fileName } : {}),
         },
         newIdempotencyKey(),

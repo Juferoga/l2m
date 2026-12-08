@@ -55,6 +55,8 @@ const CODE_MESSAGES: Readonly<Record<string, string>> = {
   zip_sources_too_large: 'Los archivos fuente superan 8 MiB en total.',
   zip_files_json_too_large: 'El proyecto es demasiado grande para procesarse.',
   sample_not_found: 'El proyecto de ejemplo no existe.',
+  invalid_display: 'La salida de DISPLAY debe ser Registro (logger) o Consola (stdout).',
+  sample_not_downloadable: 'Ese ejemplo no se puede descargar: solo los de la casa traen .zip.',
 };
 
 function busyMessage(retryAfter: string | null): string {

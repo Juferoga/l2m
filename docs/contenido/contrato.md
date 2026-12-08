@@ -33,7 +33,8 @@ CORS permite `GET`, `POST`, `PUT` y `OPTIONS`, acepta `Idempotency-Key` y expone
 | Detalle en curso, listas, creación | `no-store` |
 | `GET /api/me`, `GET /api/users`, `POST /api/users/{id}/reveal`, `GET /api/journeys/tour/{key}/summary`, `GET /api/surveys/{key}/summary` | `private, no-store` |
 | `GET /api/metrics/summary` | `private, no-cache` |
-| `GET /api/rules`, `GET /api/samples*` | `public, max-age=60` |
+| `GET /api/rules`, `GET /api/samples`, `GET /api/samples/projects` | `public, max-age=60` |
+| `GET /api/samples/projects/{id}/zip` | `private, max-age=3600` |
 
 ### Errores
 
@@ -42,12 +43,14 @@ Siempre `ErrorResponse { error, message, details[] }`, sin eco del código recib
 | HTTP | `error` | Cuándo |
 | --- | --- | --- |
 | 400 | `validation_error` | Campo inválido, parámetro fuera de rango, `Idempotency-Key` mal formada (se rechaza antes de leer el cuerpo) |
+| 400 | `invalid_display` | `display` distinto de `logger` o `stdout` (ver [Migraciones](#migraciones)) |
 | 400 | `invalid_json` | Cuerpo que no es JSON o trae campos extra |
 | 400 | `zip_*`, `sample_not_found` | Proyecto rechazado (ver [Proyectos](#proyectos)) |
 | 401 | `unauthenticated` | `MIGRADOR_AUTH_REQUIRED=true` y no hay identidad de confianza |
 | 403 | `forbidden` | El rol no permite la acción |
 | 403 | `reveal_forbidden` | Un admin que no está en `ADMIN_EMAILS` pide ver un correo completo |
 | 404 | `not_found` | No existe o es de otro dueño; ambos casos son indistinguibles |
+| 404 | `sample_not_downloadable` | El ejemplo de proyecto no existe o es del corpus (solo los de la casa se descargan) |
 | 404 | `survey_target_not_found` | La migración o el proyecto de una respuesta de encuesta no existe o es de otro dueño |
 | 409 | `idempotency_in_progress` | Otra solicitud con la misma llave no se pudo resolver; reintentar con la misma llave |
 | 409 | `last_admin`, `admin_pinned` | Cambio de rol no permitido (ver [Usuarios](#usuarios-identidad-y-roles)) |
@@ -68,18 +71,19 @@ Siempre `ErrorResponse { error, message, details[] }`, sin eco del código recib
 | `GET /api/migrations?limit&offset&status&scope` | `Job[]` sin `sourceCode` ni `events` |
 | `GET /api/migrations/{id}?scope` | `Job` completo; 404 |
 
-Entrada `MigrationRequest { sourceLanguage, targetLanguage, code, fileName?, retain? }`. El API valida y el worker vuelve a validar:
+Entrada `MigrationRequest { sourceLanguage, targetLanguage, code, fileName?, retain?, display? }`. El API valida y el worker vuelve a validar:
 
 - `code` no vacío, máximo 64 KiB en UTF-8 y 5000 líneas, sin caracteres de control salvo tab, `\n`, `\r` y `\f`, sin bidi (U+202A a U+202E, U+2066 a U+2069).
 - `fileName` opcional, hasta 100 caracteres, `^[A-Za-z0-9._-]+$`.
 - `retain` opcional, `true` por defecto. Con `false` el job se borra a las `MIGRADOR_RETENCION_EFIMERA_HORAS` de terminar en vez de a los `MIGRADOR_RETENCION_DIAS`. Ver [retención](seguridad.md#retención-de-jobs).
+- `display` opcional: a dónde escribe el código generado lo que en el programa original es `DISPLAY` o `WriteLn`. `logger` (por defecto) usa el logger del destino, que agrega nivel y hora y en Python (`logging`) y Go (`log`) escribe a stderr; `stdout` escribe a la salida estándar tal cual, lo que conviene en programas interactivos (`ACCEPT`, `ReadLn`) o cuando otro proceso lee esa salida. Ausente o vacío vale `logger`; otro valor es 400 `invalid_display` con `details: ["display: debe ser logger | stdout"]`. Se guarda en `display_mode` y sale en `request.display`.
 
 ```json
 {
   "id": "20261204-1a2b3c4d5e6f7a8b",
   "createdAt": "...", "updatedAt": "...", "startedAt": "...", "finishedAt": "...",
   "status": "done",
-  "request": { "sourceLanguage": "cobol", "targetLanguage": "java", "fileName": "VALIDA.cbl", "codeSha256": "...", "lines": 6 },
+  "request": { "sourceLanguage": "cobol", "targetLanguage": "java", "fileName": "VALIDA.cbl", "codeSha256": "...", "lines": 6, "display": "logger" },
   "sourceCode": "IF AMOUNT > 0 ...",
   "metrics": { "totalMs": 3, "phasesMs": { "lex": 0, "parse": 1, "transform": 1, "generate": 1, "report": 0 },
                "linesIn": 6, "linesOut": 5, "statements": 3, "statementsTranslated": 3, "rulesApplied": 2, "warnings": 0, "blocking": 0, "coverage": 1.0 },
@@ -121,7 +125,7 @@ Con `scope=mine` no aparece ninguno de los tres.
 
 ### Idempotency-Key
 
-La llave vale por dueño y vence a las 24 h. Se guarda en la misma transacción que el job y su outbox. Se compara el sha256 de una forma canónica de la solicitud (lenguajes, `fileName` y `code` normalizado; en proyectos, `projectName`, nombre y sha256 del zip, o `sampleId`).
+La llave vale por dueño y vence a las 24 h. Se guarda en la misma transacción que el job y su outbox. Se compara el sha256 de una forma canónica de la solicitud (lenguajes, `fileName`, `code` normalizado y `display`; en proyectos, `projectName`, nombre y sha256 del zip, o `sampleId`, y `display`). Reintentar con la misma llave y otra salida es 422.
 
 | Caso | Respuesta |
 | --- | --- |
@@ -139,13 +143,18 @@ La llave vale por dueño y vence a las 24 h. Se guarda en la misma transacción 
 | `GET /api/projects/{id}?scope` | `ProjectJob` completo con `events` |
 | `GET /api/projects/{id}/download?scope` | `application/zip`, `Content-Disposition: attachment; filename="<projectName>-<target>.zip"`; 409 si no está `done` |
 | `POST /api/projects/{id}/remigrate?scope` | 202 `ProjectJob` nuevo, igual que `POST /api/projects` |
-| `GET /api/samples/projects` | `[{ id, sourceLanguage, title, files: [{ path, content }] }]` |
+| `GET /api/samples/projects` | `[{ id, sourceLanguage, title, files: [{ path, content }], descargable, nivel?, cobertura?, estado?, motor?, fecha?, archivos?, lineas?, origen?, github? }]` |
+| `GET /api/samples/projects/{id}/zip` | `application/zip`, `Content-Disposition: attachment; filename="<id>.zip"`; solo ejemplos de la casa, 404 `sample_not_downloadable` para los del corpus o un id desconocido |
 
-Entrada `multipart/form-data`: `sourceLanguage`, `targetLanguage`, `projectName?` (`^[A-Za-z0-9._-]{1,60}$`), `retain?` (`true` \| `false`, igual que en migraciones) y uno de `file` (zip) o `sampleId`. Ambos o ninguno es 400 `validation_error`; un `sampleId` desconocido, 400 `sample_not_found`; el `sourceLanguage` debe coincidir con el del ejemplo. Sin `projectName` se usa el id del ejemplo.
+Entrada `multipart/form-data`: `sourceLanguage`, `targetLanguage`, `projectName?` (`^[A-Za-z0-9._-]{1,60}$`), `retain?` (`true` \| `false`, igual que en migraciones), `display?` (`logger` \| `stdout`, igual que en migraciones) y uno de `file` (zip) o `sampleId`. Ambos o ninguno es 400 `validation_error`; un `sampleId` desconocido, 400 `sample_not_found`; el `sourceLanguage` debe coincidir con el del ejemplo. Sin `projectName` se usa el id del ejemplo.
 
 El API valida y extrae el zip en memoria; el worker nunca lo ve y nada del zip se ejecuta.
 
-`remigrate` recibe JSON `{ targetLanguage }` y crea un proyecto nuevo con los archivos ya guardados del original (`files_json`), su `sourceLanguage`, su nombre y su `retain`, sin volver a subir el zip; sirve igual para proyectos creados desde un ejemplo. El original debe ser visible con las reglas del detalle (`scope=all` solo para admin) y el nuevo queda a nombre de quien lo pide. Un destino inválido o igual al del original es 400 `validation_error`; un original que no existe o es de otro dueño, 404. Lleva el mismo rate limit, el mismo límite de cargas simultáneas (503 `busy`) y la misma `Idempotency-Key` que la creación.
+Los ejemplos se enriquecen por `id` con `api/src/main/resources/samples/project-meta.json`: `nivel` (`basico` \| `medio` \| `dificil`), `cobertura` por destino (o `null` si no hay dato), `estado`, `motor` y `fecha` del reporte, `archivos` y `lineas` si el worker no los trae y, en los del corpus, `github` (carpeta fijada al commit). `descargable` es `true` solo en los que no traen `origen`. Los campos nuevos son opcionales y el resto del formato no cambia. El archivo se regenera con `make -C tools/corpus ejemplos`; la regla del nivel está en [Corpus](corpus.md#nivel-cobertura-y-descarga).
+
+La descarga arma el zip en memoria con los archivos del ejemplo y un `README.txt` que explica cómo subirlo en Migrar proyecto; se niega (404) si pasaría de 1 MiB. Como el resto de `/api`, pide sesión detrás de Caddy y con `MIGRADOR_AUTH_REQUIRED=true`.
+
+`remigrate` recibe JSON `{ targetLanguage }` y crea un proyecto nuevo con los archivos ya guardados del original (`files_json`), su `sourceLanguage`, su nombre, su `retain` y su `display`, sin volver a subir el zip; sirve igual para proyectos creados desde un ejemplo. El original debe ser visible con las reglas del detalle (`scope=all` solo para admin) y el nuevo queda a nombre de quien lo pide. Un destino inválido o igual al del original es 400 `validation_error`; un original que no existe o es de otro dueño, 404. Lleva el mismo rate limit, el mismo límite de cargas simultáneas (503 `busy`) y la misma `Idempotency-Key` que la creación.
 
 | Límite | Valor |
 | --- | --- |
@@ -436,6 +445,7 @@ Fuente editable: [`ciclo-job.drawio`](diagramas/ciclo-job.drawio).
 - Fencing: el resultado solo se guarda `WHERE status='running' AND lease_owner=?`. Un worker que perdió el lease descarta su trabajo.
 - Reclamo: `XAUTOCLAIM` de mensajes inactivos más de 60 s (`CLAIM_IDLE_MS`). `LEASE_MS` vale 45 s y siempre es menor que 3/4 de ese tiempo. Tras 3 entregas el job pasa a `failed` y se copia a `migrador:jobs:dlq`, solo si nadie tiene un lease vigente.
 - Tiempo máximo: 5 s por archivo (`error: "timeout"`), 30 s por proyecto. Los archivos de un proyecto se traducen en paralelo (`PROJECT_FILE_CONCURRENCY`, 4 por defecto) con salida idéntica a la serie.
+- El mensaje solo lleva el id: el worker lee el job completo de MySQL, con su `display_mode`.
 - El `traceparent` une el span HTTP del API con `migrador.job` en el worker y sus hijos `migrador.<fase>`.
 
 Por qué cada pieza: [Robustez](robustez.md).
@@ -444,13 +454,15 @@ Por qué cada pieza: [Robustez](robustez.md).
 
 | Clave | Escribe | TTL | Contenido |
 | --- | --- | --- | --- |
-| `migrador:result:<sha256>` | worker | 7 días | `{ result, metrics }`. Clave `sha256(engineVersion\|source\|target\|code)` |
-| `migrador:result:project:<sha256>` | worker | 7 días | Igual, con `projectName` y `files_json` en la clave |
+| `migrador:result:<sha256>` | worker | 7 días | `{ result, metrics }`. Clave `sha256(engineVersion\|source\|target\|code)`; con `display: stdout`, `sha256(engineVersion\|source\|target\|code\|stdout)` |
+| `migrador:result:project:<sha256>` | worker | 7 días | Igual, `sha256(engineVersion\|source\|target\|projectName\|files_json)`, y `\|stdout` al final con `display: stdout` |
 | `migrador:engine:version` | worker al iniciar | sin TTL | Versión vigente, para que el API calcule la clave |
 | `migrador:catalog`, `migrador:samples`, `migrador:samples:projects` | worker al iniciar | sin TTL | Catálogo y ejemplos |
 | `migrador:workers:<id>` y ZSET `migrador:workers:index` | worker cada 10 s | 30 s | Latido `{ id, version, concurrency, startedAt }` |
 | `migrador:api:summary:<tag>` | API | 15 s | Resumen del dueño |
 | `migrador:api:job:<id>:<tag>`, `migrador:api:project:<id>:<tag>` | API | 24 h | Detalle terminado con eventos, solo con `scope=mine`. Con `scope=all` no se cachea, porque `ownerSelf` depende de quien mira; sigue con `ETag` y `private, no-cache` |
+
+Con `logger` la clave es la de antes del campo `display`, así que la caché que ya existía sigue valiendo; `stdout` agrega el sufijo y nunca comparte resultado con `logger`. El API y el worker calculan la misma clave byte a byte.
 
 `<tag>` son los primeros 16 hex de `sha256(owner)`. La caché de resultados se comparte entre dueños: el mismo código da el mismo resultado. Si hay acierto al recibir el POST, el API crea el job en `done` sin encolar; si no, el worker vuelve a mirar antes de traducir.
 
@@ -470,7 +482,7 @@ Fuente editable: [`modelo-datos.drawio`](diagramas/modelo-datos.drawio).
 
 | Tabla | Columnas clave |
 | --- | --- |
-| `migration_job` | `id`, `status`, `source_language`, `target_language`, `file_name`, `code_sha256`, `source_code` MEDIUMTEXT, `metrics_json`, `result_json`, `error`, `trace_id`, `cache_hit`, `owner`, `lease_owner`, `lease_until`, `runs`, `retain`, fechas. Índices `(created_at)`, `(status, created_at)`, `(status, finished_at)`, `(owner, created_at)`, `(owner, status, created_at)` |
+| `migration_job` | `id`, `status`, `source_language`, `target_language`, `file_name`, `code_sha256`, `source_code` MEDIUMTEXT, `metrics_json`, `result_json`, `error`, `trace_id`, `cache_hit`, `owner`, `lease_owner`, `lease_until`, `runs`, `retain`, `display_mode` (`logger` \| `stdout`, V13, `logger` por defecto), fechas. Índices `(created_at)`, `(status, created_at)`, `(status, finished_at)`, `(owner, created_at)`, `(owner, status, created_at)` |
 | `project_job` | Igual, con `project_name`, `archive_sha256`, `files_json` y `result_json` LONGTEXT |
 | `migration_event` | `job_id`, `ts`, `phase`, `level`, `message` (2000), `duration_ms`. Índice `(job_id, id)` |
 | `job_outbox` | `job_id` único, `kind` (`file` \| `project`), `traceparent`, `available_at`, `attempts`, `publications`, `sent_at`, `stream_id`, `last_error` |

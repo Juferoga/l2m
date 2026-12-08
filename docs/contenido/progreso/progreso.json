@@ -3075,6 +3075,38 @@
         "Seguir repartiendo el esfuerzo entre COBOL y Delphi"
       ],
       "razon": "COBOL ya está en 84 % de cobertura de sentencias y Delphi en 22 %, y las brechas mayores de Delphi están en tipos, RTL y clases, no en la interfaz. La interfaz no tiene un equivalente honesto en los destinos sin reescribirla. Un motor determinista se puede probar por equivalencia contra Free Pascal; una traducción con un modelo no"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Tier de negocio en el corpus",
+      "eleccion": "Se agregan cuatro repos Delphi de código de negocio (ACBr boletos y PagFor, T2TiERP nómina y contabilidad, ZUGFeRD-for-Delphi, eInvoice4D) marcados con tier negocio, sin quitar los repos difíciles, que quedan como tier dificil. Los criterios (licencia OSI, sobre todo lógica, unos 20 archivos .pas o más, señal de uso real, dominio de negocio en el README, no frameworks de interfaz) se fijaron antes de medir, y run.py reporta la cobertura de cada tier por separado",
+      "alternativas": [
+        "Reemplazar los repos difíciles por repos de negocio",
+        "Mezclar todo en una sola cifra de cobertura Delphi",
+        "Elegir los repos después de ver cuánto cubre el motor"
+      ],
+      "razon": "Los repos Delphi del corpus son frameworks, clientes de escritorio, un juego y un emulador, que no se parecen a lo que una empresa migra. Quitarlos borraría la serie histórica y escondería lo difícil; mezclar todo no deja decir cuánto se cubre del código de negocio. Fijar los criterios antes evita escoger repos que favorezcan al motor"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Ejemplos de proyecto: nivel, cobertura y descarga",
+      "eleccion": "Cada ejemplo muestra lenguaje, nivel (básico, medio o difícil), origen y cobertura, con filtros por lenguaje y nivel. Los de la casa se descargan en .zip desde GET /api/samples/projects/{id}/zip, con sesión, armado en memoria hasta 1 MiB y con un README.txt; los del corpus enlazan a GitHub fijado al commit y a la carpeta, sin redistribuir su código. Nivel, cobertura, archivos y líneas salen de api/src/main/resources/samples/project-meta.json, que regenera tools/corpus/ejemplos.py desde out/corpus.json y out/equivalence.json con una regla fija de puntos por líneas, archivos y cobertura en Java",
+      "alternativas": [
+        "Servir también en .zip los ejemplos del corpus",
+        "Asignar el nivel a mano en el catálogo",
+        "Calcular nivel y cobertura en el worker al publicar el catálogo"
+      ],
+      "razon": "Redistribuir código de terceros obliga a cargar con sus licencias y avisos en cada descarga; el enlace fijado al commit da lo mismo sin ese riesgo. Un nivel a mano envejece con cada versión del motor, mientras que el script lo recalcula con el último reporte y falla si falta un dato. Dejarlo fuera del worker evita tocarlo antes de #248 y el API lo une por id sin cambiar el formato del catálogo"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Salida de DISPLAY elegible en la web",
+      "eleccion": "Las pantallas Migrar y Migrar proyecto y el API (campo display: logger | stdout) dejan elegir la salida de DISPLAY y WriteLn. El logger sigue por defecto (#178); stdout se guarda con el job, entra en la clave de caché y se mantiene al remigrar un proyecto (#254)",
+      "alternativas": [
+        "Dejar stdout solo en el CLI",
+        "Cambiar el valor por defecto a stdout"
+      ],
+      "razon": "En Python (logging) y Go (log) el logger escribe a stderr: en la prueba con usuarios un programa interactivo migrado mostraba sus mensajes por otro canal y quien lo ejecutaba no entendía qué pasaba, y un proceso que lee la salida estándar no recibía nada. Ofrecer la opción en la web resuelve esos casos sin mover los archivos generados ni la caché existente de quien sigue con el logger"
     }
   ]
 }

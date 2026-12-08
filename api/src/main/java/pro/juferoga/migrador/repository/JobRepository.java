@@ -30,7 +30,7 @@ public class JobRepository {
 
     private static final String LIST_COLUMNS = "id, created_at, updated_at, started_at, finished_at, status, "
             + "source_language, target_language, file_name, code_sha256, metrics_json, result_json, error, trace_id, "
-            + "cache_hit";
+            + "cache_hit, display_mode";
     private static final String OWNER_COLUMNS = ", owner, (SELECT display_name FROM app_user "
             + "WHERE app_user.email = migration_job.owner) AS owner_name";
     private static final String DETAIL_COLUMNS = LIST_COLUMNS + ", source_code";
@@ -47,7 +47,8 @@ public class JobRepository {
             IdempotencyRecord idempotency) {
         String sql = "INSERT INTO migration_job (id, created_at, updated_at, started_at, finished_at, status, "
                 + "source_language, target_language, file_name, code_sha256, source_code, metrics_json, result_json, "
-                + "error, trace_id, cache_hit, owner, retain) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "error, trace_id, cache_hit, owner, retain, display_mode) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection connection = dataSource.getConnection()) {
             connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             connection.setAutoCommit(false);
@@ -74,6 +75,7 @@ public class JobRepository {
                 statement.setBoolean(16, job.cacheHit());
                 statement.setString(17, owner);
                 statement.setBoolean(18, retain);
+                statement.setString(19, request.display());
                 statement.executeUpdate();
                 for (JobEvent event : events) {
                     insertEvent(connection, event);
@@ -250,7 +252,8 @@ public class JobRepository {
                 rows.getString("target_language"),
                 rows.getString("file_name"),
                 rows.getString("code_sha256"),
-                lines);
+                lines,
+                rows.getString("display_mode"));
         return new Job(
                 rows.getString("id"),
                 instant(rows, "created_at"),
