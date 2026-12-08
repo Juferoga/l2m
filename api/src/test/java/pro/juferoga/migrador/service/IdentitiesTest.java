@@ -51,7 +51,7 @@ class IdentitiesTest {
         assertEquals(Owners.ANONYMOUS, identity.user());
         assertFalse(identity.authenticated());
         assertEquals(Role.MIGRADOR, identity.role());
-        assertEquals(0, repository.count(null));
+        assertEquals(0, repository.count(null, true));
         assertThrows(UnauthenticatedException.class, () -> required.resolve("203.0.113.7", "raiz@ejemplo.test", null));
     }
 

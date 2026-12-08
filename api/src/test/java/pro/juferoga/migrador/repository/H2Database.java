@@ -13,6 +13,7 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
+import org.h2.Driver;
 
 public final class H2Database {
 
@@ -49,6 +50,17 @@ public final class H2Database {
                 + "created_at TIMESTAMP(3) NOT NULL, last_seen_at TIMESTAMP(3), updated_at TIMESTAMP(3) NOT NULL, "
                 + "updated_by VARCHAR(100), CONSTRAINT ck_app_user_role CHECK (role IN ('admin', 'migrador', 'auditor')), "
                 + "CONSTRAINT ck_app_user_email_lower CHECK (email = LOWER(email)))",
+        "ALTER TABLE app_user ADD COLUMN public_id CHAR(36) NULL",
+        "ALTER TABLE app_user ADD CONSTRAINT uq_app_user_public_id UNIQUE (public_id)",
+        "CREATE TABLE user_journey (email VARCHAR(100) NOT NULL, kind VARCHAR(16) NOT NULL, "
+                + "journey_key VARCHAR(32) NOT NULL, version SMALLINT NOT NULL, status VARCHAR(16) NOT NULL, "
+                + "step_reached SMALLINT DEFAULT 0 NOT NULL, started_at TIMESTAMP(3) NOT NULL, "
+                + "updated_at TIMESTAMP(3) NOT NULL, finished_at TIMESTAMP(3), PRIMARY KEY (email, kind, journey_key))",
+        "CREATE TABLE journey_event (id BIGINT AUTO_INCREMENT PRIMARY KEY, kind VARCHAR(16) NOT NULL, "
+                + "journey_key VARCHAR(32) NOT NULL, version SMALLINT NOT NULL, step SMALLINT NOT NULL, "
+                + "action VARCHAR(16) NOT NULL, role VARCHAR(16) NOT NULL, created_at TIMESTAMP(3) NOT NULL)",
+        "CREATE TABLE email_reveal (id BIGINT AUTO_INCREMENT PRIMARY KEY, actor VARCHAR(100) NOT NULL, "
+                + "target_public_id CHAR(36) NOT NULL, revealed_at TIMESTAMP(3) NOT NULL)",
         "CREATE TABLE mail_outbox (id BIGINT AUTO_INCREMENT PRIMARY KEY, event_key VARCHAR(160) NOT NULL, "
                 + "kind VARCHAR(24) NOT NULL, ref_id VARCHAR(100) NOT NULL, recipient VARCHAR(100) NOT NULL, "
                 + "status VARCHAR(16) DEFAULT 'pending' NOT NULL, created_at TIMESTAMP(3) NOT NULL, "
@@ -69,6 +81,7 @@ public final class H2Database {
     public static H2Database create() {
         String url = "jdbc:h2:mem:l2m" + UUID.randomUUID().toString().replace("-", "")
                 + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=2000";
+        Driver.load();
         AgroalDataSource dataSource = mock(AgroalDataSource.class);
         try {
             when(dataSource.getConnection()).thenAnswer(invocation -> DriverManager.getConnection(url));
@@ -112,6 +125,15 @@ public final class H2Database {
         } catch (SQLException exception) {
             throw new IllegalStateException(exception);
         }
+    }
+
+    public void job(String table, String id, String owner, String status, Instant at) {
+        boolean migration = table.equals("migration_job");
+        String extra = migration ? "code_sha256, source_code" : "project_name, archive_sha256, files_json";
+        String values = migration ? "'x', 'x'" : "'p', 'x', '[]'";
+        update("INSERT INTO " + table + " (id, created_at, updated_at, status, source_language, target_language, "
+                + "metrics_json, owner, " + extra + ") VALUES (?, ?, ?, ?, 'cobol', 'java', '{}', ?, " + values + ")",
+                id, at, at, status, owner);
     }
 
     public long count(String sql) {

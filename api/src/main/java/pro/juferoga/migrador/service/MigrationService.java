@@ -121,26 +121,34 @@ public class MigrationService {
                 () -> repository.count(filter, owner));
     }
 
-    public Page<Job> listAllOwners(String limit, String offset, String status) {
+    public Page<Job> listAllOwners(String limit, String offset, String status, String viewer) {
         int effective = parseLimit(limit);
         int skip = parseOffset(offset);
         String filter = parseStatus(status);
-        return Page.of(repository.listAllOwners(effective, skip, filter), effective, skip,
-                () -> repository.countAllOwners(filter));
+        List<Job> items = repository.listAllOwners(effective, skip, filter).stream()
+                .map(job -> job.seenBy(viewer)).toList();
+        return Page.of(items, effective, skip, () -> repository.countAllOwners(filter));
     }
 
     public CachedBody detail(String id, String owner) {
         return detail(id, CacheKeys.job(id, owner), () -> repository.findById(id, owner));
     }
 
-    public CachedBody detailAnyOwner(String id) {
-        return detail(id, CacheKeys.jobAnyOwner(id), () -> repository.findByIdAnyOwner(id));
+    public CachedBody detailAnyOwner(String id, String viewer) {
+        requireId(id);
+        Job job = repository.findByIdAnyOwner(id).orElseThrow(() -> new NotFoundException("No existe la migracion"));
+        String body = write(job.seenBy(viewer).withEvents(repository.events(id)));
+        return job.terminal() ? new CachedBody(body, ETags.of(body), true) : new CachedBody(body, null, false);
     }
 
-    private CachedBody detail(String id, String key, Supplier<Optional<Job>> finder) {
+    private static void requireId(String id) {
         if (id == null || !JOB_ID.matcher(id).matches()) {
             throw new NotFoundException("No existe la migracion");
         }
+    }
+
+    private CachedBody detail(String id, String key, Supplier<Optional<Job>> finder) {
+        requireId(id);
         Optional<String> cached = cache.get("job", key);
         if (cached.isPresent()) {
             return new CachedBody(cached.get(), ETags.of(cached.get()), true);

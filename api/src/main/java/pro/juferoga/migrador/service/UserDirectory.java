@@ -21,10 +21,9 @@ import pro.juferoga.migrador.exception.ConflictException;
 import pro.juferoga.migrador.exception.InvalidRequestException;
 import pro.juferoga.migrador.exception.NotFoundException;
 import pro.juferoga.migrador.model.AppUser;
+import pro.juferoga.migrador.model.Identity;
 import pro.juferoga.migrador.model.MailMessage;
-import pro.juferoga.migrador.model.Page;
 import pro.juferoga.migrador.model.Role;
-import pro.juferoga.migrador.model.UserView;
 import pro.juferoga.migrador.repository.UserRepository;
 
 @ApplicationScoped
@@ -35,7 +34,6 @@ public class UserDirectory {
     public static final String ADMIN_PINNED = "admin_pinned";
     public static final long MAX_CACHE_TTL = 30;
     public static final int MAX_CACHED = 10_000;
-    public static final int MAX_QUERY = 100;
 
     private static final Logger LOG = Logger.getLogger(UserDirectory.class);
     private static final Pattern EMAIL = Pattern.compile("^[a-z0-9._@+-]{1," + Owners.MAX_LENGTH + "}$");
@@ -95,6 +93,10 @@ public class UserDirectory {
         return pinned.contains(normalize(email));
     }
 
+    public boolean canReveal(Identity identity) {
+        return identity.admin() && identity.authenticated() && pinned(identity.user());
+    }
+
     public AppUser resolve(String email, String displayName) {
         Instant now = clock.instant();
         Entry entry = cache.get(email);
@@ -132,7 +134,7 @@ public class UserDirectory {
         if (stale || renamed) {
             repository.touch(email, displayName, now);
             user = new AppUser(user.email(), displayName == null ? user.displayName() : displayName, user.role(),
-                    user.createdAt(), now, user.updatedAt(), user.updatedBy());
+                    user.createdAt(), now, user.updatedAt(), user.updatedBy(), user.publicId());
         }
         return user;
     }
@@ -143,16 +145,7 @@ public class UserDirectory {
                 .map(admin -> MailMessage.userRegistered(email, admin)).toList();
     }
 
-    public Page<UserView> list(String limit, String offset, String query) {
-        int effective = MigrationService.parseLimit(limit);
-        int skip = MigrationService.parseOffset(offset);
-        String filter = query(query);
-        List<UserView> items = repository.list(effective, skip, filter).stream()
-                .map(user -> UserView.of(user, pinned(user.email()))).toList();
-        return new Page<>(items, repository.count(filter));
-    }
-
-    public UserView changeRole(String actor, String target, String roleText) {
+    public AppUser changeRole(String actor, String target, String roleText) {
         Role role = Role.parse(roleText).orElseThrow(() -> new InvalidRequestException(
                 "role: debe ser admin | migrador | auditor"));
         String email = normalize(target);
@@ -171,19 +164,8 @@ public class UserDirectory {
             LOG.infof("audit role_changed actor=%s user=%s from=%s to=%s", audit.subject(actor),
                     audit.subject(email), previous.value(), role.value());
         }
-        AppUser updated = previous == role ? current.withRole(role)
-                : new AppUser(email, current.displayName(), role, current.createdAt(), current.lastSeenAt(), now, actor);
-        return UserView.of(updated, pinned(email));
-    }
-
-    static String query(String query) {
-        if (query == null || query.isBlank()) {
-            return null;
-        }
-        String value = query.strip().toLowerCase(Locale.ROOT);
-        if (value.length() > MAX_QUERY) {
-            throw new InvalidRequestException("q: maximo " + MAX_QUERY + " caracteres");
-        }
-        return value;
+        return previous == role ? current.withRole(role)
+                : new AppUser(email, current.displayName(), role, current.createdAt(), current.lastSeenAt(), now, actor,
+                        current.publicId());
     }
 }

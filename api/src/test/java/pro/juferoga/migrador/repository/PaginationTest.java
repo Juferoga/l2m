@@ -123,6 +123,15 @@ class PaginationTest {
     }
 
     @Test
+    void allOwnersReadsCarryTheOwnersNameWhenItIsKnown() {
+        database.update("INSERT INTO app_user (email, display_name, role, created_at, updated_at) "
+                + "VALUES ('luis', 'Luis', 'auditor', ?, ?)", BASE, BASE);
+        assertEquals("Luis", jobs.findByIdAnyOwner("20261205-ffffffffffffffff").orElseThrow().ownerName());
+        assertEquals(null, projects.findByIdAnyOwner("P20261205-0000000000000000").orElseThrow().ownerName());
+        assertEquals(null, jobs.findById("20261205-ffffffffffffffff", "luis").orElseThrow().ownerName());
+    }
+
+    @Test
     void allOwnersReadsAreExplicitAndCarryTheOwner() throws Exception {
         assertEquals(24, jobs.countAllOwners(null));
         assertEquals(18, jobs.countAllOwners("done"));

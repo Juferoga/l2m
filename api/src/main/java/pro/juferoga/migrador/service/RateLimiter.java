@@ -16,7 +16,7 @@ public class RateLimiter {
 
     private static final Logger LOG = Logger.getLogger(RateLimiter.class);
 
-    private static final long WINDOW_MILLIS = 60_000L;
+    static final long MINUTE_MILLIS = 60_000L;
 
     static final long OPEN_MS = 5_000L;
     static final String KEY_PREFIX = "migrador:ratelimit:";
@@ -48,6 +48,7 @@ public class RateLimiter {
             """;
 
     private final String scope;
+    private final long windowMillis;
     private final int capacity;
     private final int maxClients;
     private final Clock clock;
@@ -67,8 +68,14 @@ public class RateLimiter {
 
     RateLimiter(String scope, int perMinute, int maxClients, Clock clock, RedisDataSource redis,
             MeterRegistry registry) {
+        this(scope, perMinute, MINUTE_MILLIS, maxClients, clock, redis, registry);
+    }
+
+    RateLimiter(String scope, int perWindow, long windowMillis, int maxClients, Clock clock, RedisDataSource redis,
+            MeterRegistry registry) {
         this.scope = scope;
-        this.capacity = perMinute;
+        this.windowMillis = windowMillis;
+        this.capacity = perWindow;
         this.maxClients = Math.max(1, maxClients);
         this.clock = clock;
         this.redis = redis;
@@ -104,7 +111,7 @@ public class RateLimiter {
 
     private long shared(String key, long now) {
         return redis.execute("EVAL", SCRIPT, "1", KEY_PREFIX + scope + ":" + key, String.valueOf(capacity),
-                String.valueOf(WINDOW_MILLIS), String.valueOf(now)).toLong();
+                String.valueOf(windowMillis), String.valueOf(now)).toLong();
     }
 
     private synchronized long local(String key, long now) {
@@ -113,12 +120,12 @@ public class RateLimiter {
             bucket = new Bucket(capacity, now);
             buckets.put(key, bucket);
         }
-        bucket.refill(now, capacity);
+        bucket.refill(now, capacity, windowMillis);
         if (bucket.tokens >= 1.0) {
             bucket.tokens -= 1.0;
             return 0;
         }
-        return (long) Math.ceil((1.0 - bucket.tokens) * WINDOW_MILLIS / capacity);
+        return (long) Math.ceil((1.0 - bucket.tokens) * windowMillis / capacity);
     }
 
     private static RateLimitDecision decide(long waitMillis) {
@@ -146,9 +153,9 @@ public class RateLimiter {
             this.updatedAt = updatedAt;
         }
 
-        private void refill(long now, int capacity) {
+        private void refill(long now, int capacity, long window) {
             if (now > updatedAt) {
-                tokens = Math.min(capacity, tokens + (now - updatedAt) * (double) capacity / WINDOW_MILLIS);
+                tokens = Math.min(capacity, tokens + (now - updatedAt) * (double) capacity / window);
                 updatedAt = now;
             }
         }

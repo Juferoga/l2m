@@ -8,11 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -324,5 +326,26 @@ class MigrationServiceTest {
         return new Job(id, Instant.EPOCH, Instant.EPOCH, null, null, status,
                 new JobRequest("cobol", "java", null, Hashing.sha256Hex(CODE), 2), CODE, mapper.createObjectNode(),
                 null, null, null, false, null);
+    }
+
+    @Test
+    void readsAcrossOwnersShowTheOwnerMaskedAndAreNeverCachedPerViewer() {
+        String id = "20261204-1a2b3c4d5e6f7a8b";
+        Job job = new Job(id, Instant.EPOCH, Instant.EPOCH, null, Instant.EPOCH, "done", null, null, null, null, null,
+                null, false, null, "luis@ejemplo.test").withOwnerName("Luis");
+        when(repository.findByIdAnyOwner(id)).thenReturn(Optional.of(job));
+        when(repository.events(id)).thenReturn(List.of());
+        CachedBody body = migrations.detailAnyOwner(id, "luis@ejemplo.test");
+        assertTrue(body.immutable());
+        assertTrue(body.body().contains("\"owner\":\"lu•••@ej•••.test\",\"ownerName\":\"Luis\",\"ownerSelf\":true"),
+                body.body());
+        verify(cache, never()).put(anyString(), anyString(), anyLong());
+        assertThrows(NotFoundException.class, () -> migrations.detailAnyOwner("x", "luis@ejemplo.test"));
+
+        when(repository.listAllOwners(50, 0, null)).thenReturn(List.of(job));
+        lenient().when(repository.countAllOwners(null)).thenReturn(1L);
+        Job listed = migrations.listAllOwners(null, null, null, "ana@ejemplo.test").items().get(0);
+        assertEquals("lu•••@ej•••.test", listed.owner());
+        assertFalse(listed.ownerSelf());
     }
 }

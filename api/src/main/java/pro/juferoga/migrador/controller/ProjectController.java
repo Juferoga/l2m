@@ -122,7 +122,7 @@ public class ProjectController {
             @QueryParam("scope") String scope, @Context HttpServerRequest http) {
         Identity identity = identities.of(http);
         Page<ProjectJob> page = Identities.scope(scope, identity) == ReadScope.ALL
-                ? service.listAllOwners(limit, offset, status)
+                ? service.listAllOwners(limit, offset, status, identity.user())
                 : service.list(limit, offset, status, identity.user());
         return Response.ok(page.items()).header(HttpHeaders.CACHE_CONTROL, MigrationController.NO_STORE)
                 .header(MigrationController.TOTAL_COUNT, page.total()).build();
@@ -147,7 +147,7 @@ public class ProjectController {
             @QueryParam("scope") String scope, @Context HttpServerRequest http) {
         Identity identity = identities.of(http);
         boolean all = Identities.scope(scope, identity) == ReadScope.ALL;
-        CachedBody cached = all ? service.detailAnyOwner(id) : service.detail(id, identity.user());
+        CachedBody cached = all ? service.detailAnyOwner(id, identity.user()) : service.detail(id, identity.user());
         return MigrationController.respond(cached, ifNoneMatch, all);
     }
 

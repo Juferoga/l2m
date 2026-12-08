@@ -5,17 +5,21 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import pro.juferoga.migrador.exception.ConflictException;
 import pro.juferoga.migrador.exception.NotFoundException;
 import pro.juferoga.migrador.model.AppUser;
 import pro.juferoga.migrador.model.MailMessage;
 import pro.juferoga.migrador.model.Role;
+import pro.juferoga.migrador.model.UserActivity;
 import pro.juferoga.migrador.repository.UserRepository;
 
 class InMemoryUsers extends UserRepository {
 
     private final Map<String, AppUser> rows = new ConcurrentHashMap<>();
+    private final List<String> reveals = new CopyOnWriteArrayList<>();
 
     InMemoryUsers() {
         super(null);
@@ -28,7 +32,8 @@ class InMemoryUsers extends UserRepository {
 
     @Override
     public boolean insert(String email, String displayName, Role role, Instant now) {
-        return rows.putIfAbsent(email, new AppUser(email, displayName, role, now, now, now, "registro")) == null;
+        return rows.putIfAbsent(email, new AppUser(email, displayName, role, now, now, now, "registro",
+                UUID.randomUUID().toString())) == null;
     }
 
     @Override
@@ -40,7 +45,7 @@ class InMemoryUsers extends UserRepository {
     public void touch(String email, String displayName, Instant now) {
         rows.computeIfPresent(email, (key, user) -> new AppUser(key,
                 displayName == null ? user.displayName() : displayName, user.role(), user.createdAt(), now,
-                user.updatedAt(), user.updatedBy()));
+                user.updatedAt(), user.updatedBy(), user.publicId()));
     }
 
     @Override
@@ -63,13 +68,40 @@ class InMemoryUsers extends UserRepository {
     }
 
     @Override
-    public List<AppUser> list(int limit, int offset, String query) {
-        return rows.values().stream().filter(user -> query == null || user.email().contains(query))
+    public Optional<AppUser> findByPublicId(String publicId) {
+        return rows.values().stream().filter(user -> publicId.equals(user.publicId())).findFirst();
+    }
+
+    @Override
+    public List<AppUser> list(int limit, int offset, String query, boolean byEmail) {
+        return rows.values().stream().filter(user -> matches(user, query, byEmail))
                 .sorted(Comparator.comparing(AppUser::email)).skip(offset).limit(limit).toList();
     }
 
     @Override
-    public long count(String query) {
-        return rows.values().stream().filter(user -> query == null || user.email().contains(query)).count();
+    public long count(String query, boolean byEmail) {
+        return rows.values().stream().filter(user -> matches(user, query, byEmail)).count();
+    }
+
+    @Override
+    public Map<String, UserActivity> activity(List<String> emails) {
+        return Map.of();
+    }
+
+    @Override
+    public void recordReveal(String actor, String publicId, Instant now) {
+        reveals.add(actor + ">" + publicId);
+    }
+
+    List<String> reveals() {
+        return List.copyOf(reveals);
+    }
+
+    private static boolean matches(AppUser user, String query, boolean byEmail) {
+        if (query == null) {
+            return true;
+        }
+        boolean byName = user.displayName() != null && user.displayName().toLowerCase().contains(query);
+        return byName || byEmail && user.email().contains(query);
     }
 }

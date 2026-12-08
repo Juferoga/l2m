@@ -13,6 +13,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -525,5 +526,21 @@ class ProjectServiceTest {
     @SuppressWarnings("unchecked")
     private static ArgumentCaptor<List<JobEvent>> listCaptor() {
         return ArgumentCaptor.forClass((Class<List<JobEvent>>) (Class<?>) List.class);
+    }
+
+    @Test
+    void readsAcrossOwnersShowTheOwnerMasked() {
+        String id = "P20261205-1a2b3c4d5e6f7a8b";
+        ProjectJob job = new ProjectJob(id, Instant.EPOCH, Instant.EPOCH, null, null, "running", null, null, null,
+                null, null, false, null, "luis@ejemplo.test");
+        when(repository.findByIdAnyOwner(id)).thenReturn(Optional.of(job));
+        when(events.events(id)).thenReturn(List.of());
+        CachedBody body = projects.detailAnyOwner(id, "ana@ejemplo.test");
+        assertFalse(body.immutable());
+        assertTrue(body.body().contains("\"owner\":\"lu•••@ej•••.test\",\"ownerSelf\":false"), body.body());
+
+        when(repository.listAllOwners(50, 0, null)).thenReturn(List.of(job));
+        lenient().when(repository.countAllOwners(null)).thenReturn(1L);
+        assertTrue(projects.listAllOwners(null, null, null, "luis@ejemplo.test").items().get(0).ownerSelf());
     }
 }
