@@ -15,32 +15,44 @@ fn visibility(vis: Vis) -> Visibility {
 impl Lower<'_> {
     pub(super) fn register_classes(&mut self, decls: &[Decl]) {
         for decl in decls {
-            let Decl::Type {
-                name,
-                def: TypeDef::Class(def),
-                line,
-                ..
-            } = decl
-            else {
-                continue;
-            };
-            let Ok(base) = self.class_base(def) else {
-                continue;
-            };
-            let key = name.to_ascii_lowercase();
-            let id = ClassId(self.program.classes.len());
-            self.program.classes.push(Class {
-                display: name.clone(),
-                base,
-                interface: def.interface,
-                fields: Vec::new(),
-                field_visibility: Vec::new(),
-                methods: Vec::new(),
-                line: *line,
-            });
-            self.infos.push(ClassInfo::default());
-            self.class_keys.insert(key.clone(), id);
-            self.types.insert(key, Ok(Type::Object(id)));
+            match decl {
+                Decl::Type {
+                    name,
+                    def: TypeDef::Class(def),
+                    line,
+                    ..
+                } => {
+                    let Ok(base) = self.class_base(def) else {
+                        continue;
+                    };
+                    let key = name.to_ascii_lowercase();
+                    let id = ClassId(self.program.classes.len());
+                    self.program.classes.push(Class {
+                        display: name.clone(),
+                        base,
+                        interface: def.interface,
+                        fields: Vec::new(),
+                        field_visibility: Vec::new(),
+                        methods: Vec::new(),
+                        line: *line,
+                    });
+                    self.infos.push(ClassInfo::default());
+                    self.class_keys.insert(key.clone(), id);
+                    self.types.insert(key, Ok(Type::Object(id)));
+                }
+                Decl::Type {
+                    name,
+                    def: TypeDef::Alias(TypeRef::Named(target)),
+                    ..
+                } => {
+                    if let Some(&id) = self.class_keys.get(&target.to_ascii_lowercase()) {
+                        let key = name.to_ascii_lowercase();
+                        self.class_keys.insert(key.clone(), id);
+                        self.types.insert(key, Ok(Type::Object(id)));
+                    }
+                }
+                _ => {}
+            }
         }
     }
 

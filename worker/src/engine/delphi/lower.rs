@@ -197,13 +197,15 @@ pub fn lower_with(
 fn base_type(name: &str) -> Option<Type> {
     Some(match name {
         "integer" | "longint" | "smallint" | "shortint" | "byte" | "word" | "cardinal"
-        | "longword" | "nativeint" | "nativeuint" | "fixedint" | "fixeduint" => Type::Int,
-        "int64" | "uint64" => Type::Long,
+        | "longword" | "dword" | "nativeint" | "nativeuint" | "fixedint" | "fixeduint" | "int8"
+        | "uint8" | "int16" | "uint16" | "int32" | "uint32" => Type::Int,
+        "int64" | "uint64" | "qword" | "ptrint" | "ptruint" | "sizeint" | "sizeuint" => Type::Long,
         "double" | "single" | "real" | "extended" | "real48" | "comp" => Type::Float,
         "currency" => Type::Decimal(4),
-        "string" | "char" | "ansichar" | "widechar" | "shortstring" | "ansistring"
-        | "widestring" | "unicodestring" | "pchar" => Type::Str,
-        "boolean" | "bytebool" | "wordbool" | "longbool" => Type::Bool,
+        "string" | "char" | "ansichar" | "widechar" | "unicodechar" | "ucs4char"
+        | "shortstring" | "ansistring" | "widestring" | "unicodestring" | "rawbytestring"
+        | "utf8string" | "pchar" => Type::Str,
+        "boolean" | "bytebool" | "wordbool" | "longbool" | "qwordbool" => Type::Bool,
         _ => return None,
     })
 }
@@ -493,14 +495,21 @@ impl Lower<'_> {
                     match def {
                         TypeDef::Enum(values) => {
                             self.types.insert(key, Ok(Type::Int));
-                            for (index, value) in values.iter().enumerate() {
+                            let mut next = 0i64;
+                            for (value, explicit) in values {
+                                if let Some(expr) = explicit
+                                    && let Some(number) = self.const_int(expr)
+                                {
+                                    next = number;
+                                }
                                 let id = self.program.add_var(Var {
                                     display: value.clone(),
                                     ty: Type::Int,
                                     kind: VarKind::Const,
-                                    init: Some(Expr::Int(index as i64)),
+                                    init: Some(Expr::Int(next)),
                                     line: *line,
                                 });
+                                next = next.saturating_add(1);
                                 if global {
                                     self.program.globals.push(id);
                                 } else {
@@ -553,6 +562,10 @@ impl Lower<'_> {
                                 self.type_lows.insert(key.clone(), low);
                             }
                             match &resolved {
+                                Ok(Type::Object(id)) => {
+                                    self.class_keys.insert(key.clone(), *id);
+                                    self.tracker.translated(Rule::DelphiVar, *line);
+                                }
                                 Ok(_) => self.tracker.translated(Rule::DelphiVar, *line),
                                 Err((code, reason)) => {
                                     self.tracker.untranslated(*code, *line, reason.clone(), 1);
@@ -717,6 +730,10 @@ impl Lower<'_> {
                 Body::Asm(_) => Some((
                     Code::DelphiAsm,
                     format!("{} está escrita en ensamblador", routine.name),
+                )),
+                Body::Block(_) if routine.owner.as_deref() == Some("operator") => Some((
+                    Code::DelphiUnknown,
+                    "La sobrecarga de operadores no se traduce".to_string(),
                 )),
                 Body::Block(_) if routine.qualified => Some(match method {
                     Some(Err(error)) => error,
@@ -1663,6 +1680,12 @@ impl Lower<'_> {
                 }
             }
             ast::Expr::Index(inner, args) => {
+                if through_pointer(inner) {
+                    return skip(
+                        Code::DelphiPointer,
+                        "Asignación a través de un puntero; no se traduce",
+                    );
+                }
                 let ast::Expr::Name(name) = inner.as_ref() else {
                     return skip(Code::DelphiUnknown, "Índice sobre una expresión compleja");
                 };
@@ -1832,6 +1855,12 @@ impl Lower<'_> {
                 _ => skip(Code::DelphiUnknown, "Llamada no reconocida"),
             },
             ast::Expr::Index(inner, args) => {
+                if through_pointer(inner) {
+                    return skip(
+                        Code::DelphiPointer,
+                        "Asignación a través de un puntero; no se traduce",
+                    );
+                }
                 let ast::Expr::Name(name) = inner.as_ref() else {
                     return skip(Code::DelphiUnknown, "Índice sobre una expresión compleja");
                 };
@@ -1932,6 +1961,9 @@ impl Lower<'_> {
             DBin::Sub => BinOp::Sub,
             DBin::Mul => BinOp::Mul,
             DBin::Div => BinOp::Div,
+            DBin::Pow => {
+                return skip(Code::DelphiUnknown, "La potencia ** no se traduce");
+            }
             DBin::IntDiv | DBin::Mod if lt.is_integral() && rt.is_integral() => {
                 let op = if op == DBin::IntDiv {
                     BinOp::IntDiv
@@ -2130,6 +2162,17 @@ impl Lower<'_> {
                     Expr::binary(BinOp::Mod, value, Expr::Int(2)),
                     Expr::Int(0),
                 ));
+            }
+            "ord" => {
+                want(1)?;
+                let value = lowered.pop().unwrap_or(Expr::Int(0));
+                if self.program.ty(&value).is_integral() {
+                    return Ok(value);
+                }
+                return skip(
+                    Code::DelphiUnknown,
+                    "Ord solo se traduce sobre enteros y enumeraciones",
+                );
             }
             "succ" | "pred" => {
                 want(1)?;

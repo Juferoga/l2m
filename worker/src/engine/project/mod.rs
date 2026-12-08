@@ -27,7 +27,7 @@ pub const MAX_PATH_DEPTH: usize = 8;
 pub const TIMEOUT: Duration = Duration::from_secs(30);
 
 pub const COBOL_EXTENSIONS: &[&str] = &["cbl", "cob", "cpy", "cobol"];
-pub const DELPHI_EXTENSIONS: &[&str] = &["pas", "dpr", "inc"];
+pub const DELPHI_EXTENSIONS: &[&str] = &["pas", "dpr", "pp", "lpr", "inc"];
 
 #[derive(Debug, Clone)]
 pub struct ProjectRequest {

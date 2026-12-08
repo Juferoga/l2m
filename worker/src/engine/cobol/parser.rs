@@ -2990,4 +2990,40 @@ mod tests {
         assert_eq!(parsed.items[1].conditions.len(), 2);
         assert_eq!(parsed.items[3].occurs, Some(5));
     }
+
+    #[test]
+    fn accept_from_source_falls_back_to_unsupported_form() {
+        let parsed = program("ACCEPT WS-X FROM DATE DISPLAY 'A' END-DISPLAY").expect("parse");
+        assert_eq!(parsed.leading.len(), 2);
+        assert!(matches!(
+            &parsed.leading[0].kind,
+            StmtKind::Unsupported(form) if form == "ACCEPT FROM DATE"
+        ));
+    }
+
+    #[test]
+    fn display_upon_and_screen_clauses_after_options() {
+        let upon_crt = program("DISPLAY 'A' UPON CRT").expect("parse");
+        assert!(matches!(upon_crt.leading[0].kind, StmtKind::DisplayScreen));
+        let upon_sysout = program("DISPLAY 'A' UPON SYSOUT").expect("parse");
+        assert!(matches!(upon_sysout.leading[0].kind, StmtKind::Display(_)));
+        let advancing = program("DISPLAY 'A' WITH NO ADVANCING LINE 3").expect("parse");
+        assert!(matches!(advancing.leading[0].kind, StmtKind::DisplayScreen));
+    }
+
+    #[test]
+    fn sort_description_in_file_section_is_recorded_without_name() {
+        let parsed = program(
+            "IDENTIFICATION DIVISION.\nPROGRAM-ID. DEMO.\nDATA DIVISION.\nFILE SECTION.\nSD SORTF.\nWORKING-STORAGE SECTION.\n01 WS-X PIC 9.\nPROCEDURE DIVISION.\nMAIN.\n    STOP RUN.",
+        )
+        .expect("parse");
+        assert_eq!(parsed.files.len(), 1);
+        assert!(parsed.files[0].name.is_empty());
+        assert!(
+            parsed
+                .issues
+                .iter()
+                .any(|issue| matches!(issue.kind, IssueKind::FileDescription))
+        );
+    }
 }
