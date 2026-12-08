@@ -11,17 +11,24 @@ public class LegacyProgram implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(LegacyProgram.class);
 
-    private BigDecimal wsTotalAmount = BigDecimal.ZERO;
-    private int wsPrice;
-    private int wsQty;
-
     @Override
     public void run(String... args) {
-        wsTotalAmount = BigDecimal.valueOf(wsPrice * wsQty);
-        if (wsTotalAmount.compareTo(new BigDecimal("1000.50")) > 0) {
-            logger.info("DESCUENTO");
-            wsTotalAmount = wsTotalAmount.subtract(BigDecimal.valueOf(50));
+        new Execution().run(args);
+    }
+
+    private final class Execution {
+
+        private BigDecimal wsTotalAmount = BigDecimal.ZERO;
+        private int wsPrice;
+        private int wsQty;
+
+        void run(String... args) {
+            wsTotalAmount = BigDecimal.valueOf(wsPrice * wsQty);
+            if (wsTotalAmount.compareTo(new BigDecimal("1000.50")) > 0) {
+                logger.info("DESCUENTO");
+                wsTotalAmount = wsTotalAmount.subtract(BigDecimal.valueOf(50));
+            }
+            logger.info("TOTAL: {}", wsTotalAmount);
         }
-        logger.info("TOTAL: {}", wsTotalAmount);
     }
 }

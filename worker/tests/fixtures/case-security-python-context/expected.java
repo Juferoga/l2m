@@ -12,37 +12,44 @@ public class Lc implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(Lc.class);
 
-    private int localcontext = 5;
-    private int decDiv = 5;
-    private BigDecimal wsAmt = new BigDecimal("10.25");
-    private BigDecimal wsT = BigDecimal.ZERO;
-
     @Override
     public void run(String... args) {
-        mainPara();
+        new Execution().run(args);
     }
 
-    private void mainPara() {
-        wsT = fitPic(wsAmt.divide(BigDecimal.valueOf(7), 40, RoundingMode.DOWN).setScale(2, RoundingMode.HALF_UP), 7, false);
-        logger.info("{}{}{}", fmtPic(wsT, 7, 2, false), fmtPic(BigDecimal.valueOf(localcontext), 4, 0, false), fmtPic(BigDecimal.valueOf(decDiv), 4, 0, false));
-    }
+    private final class Execution {
 
-    private static BigDecimal fitPic(BigDecimal value, int digits, boolean signed) {
-        BigDecimal kept = value.remainder(BigDecimal.TEN.pow(digits));
-        return signed ? kept : kept.abs();
-    }
+        private int localcontext = 5;
+        private int decDiv = 5;
+        private BigDecimal wsAmt = new BigDecimal("10.25");
+        private BigDecimal wsT = BigDecimal.ZERO;
 
-    private static String fmtPic(BigDecimal value, int digits, int scale, boolean signed) {
-        String text = value.abs().setScale(scale, RoundingMode.DOWN).unscaledValue().toString();
-        int width = digits + scale;
-        text = "0".repeat(Math.max(0, width - text.length())) + text;
-        text = text.substring(text.length() - width);
-        if (scale > 0) {
-            text = text.substring(0, digits) + "." + text.substring(digits);
+        void run(String... args) {
+            mainPara();
         }
-        if (!signed) {
-            return text;
+
+        private void mainPara() {
+            wsT = fitPic(wsAmt.divide(BigDecimal.valueOf(7), 40, RoundingMode.DOWN).setScale(2, RoundingMode.HALF_UP), 7, false);
+            logger.info("{}{}{}", fmtPic(wsT, 7, 2, false), fmtPic(BigDecimal.valueOf(localcontext), 4, 0, false), fmtPic(BigDecimal.valueOf(decDiv), 4, 0, false));
         }
-        return (value.signum() < 0 ? "-" : "+") + text;
+
+        private static BigDecimal fitPic(BigDecimal value, int digits, boolean signed) {
+            BigDecimal kept = value.remainder(BigDecimal.TEN.pow(digits));
+            return signed ? kept : kept.abs();
+        }
+
+        private static String fmtPic(BigDecimal value, int digits, int scale, boolean signed) {
+            String text = value.abs().setScale(scale, RoundingMode.DOWN).unscaledValue().toString();
+            int width = digits + scale;
+            text = "0".repeat(Math.max(0, width - text.length())) + text;
+            text = text.substring(text.length() - width);
+            if (scale > 0) {
+                text = text.substring(0, digits) + "." + text.substring(digits);
+            }
+            if (!signed) {
+                return text;
+            }
+            return (value.signum() < 0 ? "-" : "+") + text;
+        }
     }
 }

@@ -10,14 +10,21 @@ public class LegacyProgram implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(LegacyProgram.class);
 
-    private int wsError;
-
     @Override
     public void run(String... args) {
-        if (wsError > 0) {
-            logger.info("ERROR");
-            return;
+        new Execution().run(args);
+    }
+
+    private final class Execution {
+
+        private int wsError;
+
+        void run(String... args) {
+            if (wsError > 0) {
+                logger.info("ERROR");
+                return;
+            }
+            logger.info("OK");
         }
-        logger.info("OK");
     }
 }

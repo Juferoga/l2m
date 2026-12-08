@@ -38,7 +38,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 6,
-      "linesOut": 23,
+      "linesOut": 30,
       "statements": 5,
       "statementsTranslated": 5,
       "rulesApplied": 3,

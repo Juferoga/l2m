@@ -10,18 +10,25 @@ public class LegacyProgram implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(LegacyProgram.class);
 
-    private int wsTotal;
-
     @Override
     public void run(String... args) {
-        mainPara();
+        new Execution().run(args);
     }
 
-    private void mainPara() {
-        initPara();
-    }
+    private final class Execution {
 
-    private void initPara() {
-        wsTotal = 0;
+        private int wsTotal;
+
+        void run(String... args) {
+            mainPara();
+        }
+
+        private void mainPara() {
+            initPara();
+        }
+
+        private void initPara() {
+            wsTotal = 0;
+        }
     }
 }

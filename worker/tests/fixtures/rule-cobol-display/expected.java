@@ -10,11 +10,18 @@ public class LegacyProgram implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(LegacyProgram.class);
 
-    private String wsName = "";
-    private String wsBalance = "";
-
     @Override
     public void run(String... args) {
-        logger.info("CLIENTE: {} SALDO: {}", wsName, wsBalance);
+        new Execution().run(args);
+    }
+
+    private final class Execution {
+
+        private String wsName = "";
+        private String wsBalance = "";
+
+        void run(String... args) {
+            logger.info("CLIENTE: {} SALDO: {}", wsName, wsBalance);
+        }
     }
 }

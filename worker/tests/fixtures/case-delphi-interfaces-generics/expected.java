@@ -12,149 +12,156 @@ public class Interfaces implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(Interfaces.class);
 
-    private ITarifa tarifa;
-    private ParInteger montos;
-    private ParString nombres;
-    private CajaDouble caja;
-
     @Override
     public void run(String... args) {
-        tarifa = new TarifaFija().create(1500);
-        logger.info("{}", aplicar(tarifa, 20000));
-        tarifa = new TarifaPorcentual().create(19);
-        logger.info("{}", aplicar(tarifa, 20000));
-        logger.info("{}", tarifa.nombre());
-        montos = new ParInteger().create(120, 45);
-        logger.info("Par: {} y {}", montos.primero2(), montos.segundo2());
-        montos.intercambiar();
-        logger.info("Intercambiado: {} y {}", montos.primero2(), montos.segundo2());
-        logger.info("Suma: {}", montos.primero2() + montos.segundo2());
-        nombres = new ParString().create("ana", "luis");
-        nombres.intercambiar();
-        logger.info("{} antes que {}", nombres.primero2(), nombres.segundo2());
-        caja = new CajaDouble();
-        caja.guardar(12.5);
-        caja.guardar(caja.sacar() * 2);
-        logger.info("Caja: {} en {} usos", formatFloat(caja.sacar()), caja.usos);
+        new Execution().run(args);
     }
 
-    public String aplicar(ITarifa tarifa2, int monto) {
-        return tarifa2.nombre() + ": " + String.valueOf(tarifa2.calcular(monto));
-    }
+    private final class Execution {
 
-    interface ITarifa {
+        private ITarifa tarifa;
+        private ParInteger montos;
+        private ParString nombres;
+        private CajaDouble caja;
 
-        int calcular(int monto);
-
-        String nombre();
-    }
-
-    class TarifaFija implements ITarifa {
-        protected int valor = 0;
-
-        @Override
-        public String nombre() {
-            return "fija";
+        void run(String... args) {
+            tarifa = new TarifaFija().create(1500);
+            logger.info("{}", aplicar(tarifa, 20000));
+            tarifa = new TarifaPorcentual().create(19);
+            logger.info("{}", aplicar(tarifa, 20000));
+            logger.info("{}", tarifa.nombre());
+            montos = new ParInteger().create(120, 45);
+            logger.info("Par: {} y {}", montos.primero2(), montos.segundo2());
+            montos.intercambiar();
+            logger.info("Intercambiado: {} y {}", montos.primero2(), montos.segundo2());
+            logger.info("Suma: {}", montos.primero2() + montos.segundo2());
+            nombres = new ParString().create("ana", "luis");
+            nombres.intercambiar();
+            logger.info("{} antes que {}", nombres.primero2(), nombres.segundo2());
+            caja = new CajaDouble();
+            caja.guardar(12.5);
+            caja.guardar(caja.sacar() * 2);
+            logger.info("Caja: {} en {} usos", formatFloat(caja.sacar()), caja.usos);
         }
 
-        public TarifaFija create(int aValor) {
-            this.valor = aValor;
-            return this;
+        public String aplicar(ITarifa tarifa2, int monto) {
+            return tarifa2.nombre() + ": " + String.valueOf(tarifa2.calcular(monto));
         }
 
-        @Override
-        public int calcular(int monto) {
-            return monto + this.valor;
-        }
-    }
+        interface ITarifa {
 
-    class TarifaPorcentual implements ITarifa {
-        protected int porcentaje = 0;
+            int calcular(int monto);
 
-        public TarifaPorcentual create(int aPorcentaje) {
-            this.porcentaje = aPorcentaje;
-            return this;
+            String nombre();
         }
 
-        @Override
-        public int calcular(int monto) {
-            return monto + monto * this.porcentaje / 100;
+        class TarifaFija implements ITarifa {
+            protected int valor = 0;
+
+            @Override
+            public String nombre() {
+                return "fija";
+            }
+
+            public TarifaFija create(int aValor) {
+                this.valor = aValor;
+                return this;
+            }
+
+            @Override
+            public int calcular(int monto) {
+                return monto + this.valor;
+            }
         }
 
-        @Override
-        public String nombre() {
-            return "porcentual " + String.valueOf(this.porcentaje) + "%";
-        }
-    }
+        class TarifaPorcentual implements ITarifa {
+            protected int porcentaje = 0;
 
-    class ParInteger {
-        protected int primero = 0;
-        protected int segundo = 0;
+            public TarifaPorcentual create(int aPorcentaje) {
+                this.porcentaje = aPorcentaje;
+                return this;
+            }
 
-        public ParInteger create(int aPrimero, int aSegundo) {
-            this.primero = aPrimero;
-            this.segundo = aSegundo;
-            return this;
-        }
+            @Override
+            public int calcular(int monto) {
+                return monto + monto * this.porcentaje / 100;
+            }
 
-        public final int primero2() {
-            return this.primero;
-        }
-
-        public final int segundo2() {
-            return this.segundo;
+            @Override
+            public String nombre() {
+                return "porcentual " + String.valueOf(this.porcentaje) + "%";
+            }
         }
 
-        public final void intercambiar() {
-            int temporal = 0;
-            temporal = this.primero;
-            this.primero = this.segundo;
-            this.segundo = temporal;
-        }
-    }
+        class ParInteger {
+            protected int primero = 0;
+            protected int segundo = 0;
 
-    class ParString {
-        protected String primero = "";
-        protected String segundo = "";
+            public ParInteger create(int aPrimero, int aSegundo) {
+                this.primero = aPrimero;
+                this.segundo = aSegundo;
+                return this;
+            }
 
-        public ParString create(String aPrimero, String aSegundo) {
-            this.primero = aPrimero;
-            this.segundo = aSegundo;
-            return this;
-        }
+            public final int primero2() {
+                return this.primero;
+            }
 
-        public final String primero2() {
-            return this.primero;
-        }
+            public final int segundo2() {
+                return this.segundo;
+            }
 
-        public final String segundo2() {
-            return this.segundo;
-        }
-
-        public final void intercambiar() {
-            String temporal = "";
-            temporal = this.primero;
-            this.primero = this.segundo;
-            this.segundo = temporal;
-        }
-    }
-
-    class CajaDouble {
-        protected double valor = 0.0;
-        protected int usos = 0;
-
-        public final void guardar(double aValor) {
-            this.valor = aValor;
-            this.usos = this.usos + 1;
+            public final void intercambiar() {
+                int temporal = 0;
+                temporal = this.primero;
+                this.primero = this.segundo;
+                this.segundo = temporal;
+            }
         }
 
-        public final double sacar() {
-            return this.valor;
-        }
-    }
+        class ParString {
+            protected String primero = "";
+            protected String segundo = "";
 
-    private static String formatFloat(double value) {
-        BigDecimal rounded = new BigDecimal(value).round(new MathContext(15));
-        return rounded.stripTrailingZeros().toPlainString();
+            public ParString create(String aPrimero, String aSegundo) {
+                this.primero = aPrimero;
+                this.segundo = aSegundo;
+                return this;
+            }
+
+            public final String primero2() {
+                return this.primero;
+            }
+
+            public final String segundo2() {
+                return this.segundo;
+            }
+
+            public final void intercambiar() {
+                String temporal = "";
+                temporal = this.primero;
+                this.primero = this.segundo;
+                this.segundo = temporal;
+            }
+        }
+
+        class CajaDouble {
+            protected double valor = 0.0;
+            protected int usos = 0;
+
+            public final void guardar(double aValor) {
+                this.valor = aValor;
+                this.usos = this.usos + 1;
+            }
+
+            public final double sacar() {
+                return this.valor;
+            }
+        }
+
+        private static String formatFloat(double value) {
+            BigDecimal rounded = new BigDecimal(value).round(new MathContext(15));
+            return rounded.stripTrailingZeros().toPlainString();
+        }
     }
 }
