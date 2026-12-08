@@ -33,7 +33,8 @@ CORS permite `GET`, `POST`, `PUT` y `OPTIONS`, acepta `Idempotency-Key` y expone
 | Detalle en curso, listas, creación | `no-store` |
 | `GET /api/me`, `GET /api/users`, `POST /api/users/{id}/reveal`, `GET /api/journeys/tour/{key}/summary`, `GET /api/surveys/{key}/summary` | `private, no-store` |
 | `GET /api/metrics/summary` | `private, no-cache` |
-| `GET /api/rules`, `GET /api/samples*` | `public, max-age=60` |
+| `GET /api/rules`, `GET /api/samples`, `GET /api/samples/projects` | `public, max-age=60` |
+| `GET /api/samples/projects/{id}/zip` | `private, max-age=3600` |
 
 ### Errores
 
@@ -48,6 +49,7 @@ Siempre `ErrorResponse { error, message, details[] }`, sin eco del código recib
 | 403 | `forbidden` | El rol no permite la acción |
 | 403 | `reveal_forbidden` | Un admin que no está en `ADMIN_EMAILS` pide ver un correo completo |
 | 404 | `not_found` | No existe o es de otro dueño; ambos casos son indistinguibles |
+| 404 | `sample_not_downloadable` | El ejemplo de proyecto no existe o es del corpus (solo los de la casa se descargan) |
 | 404 | `survey_target_not_found` | La migración o el proyecto de una respuesta de encuesta no existe o es de otro dueño |
 | 409 | `idempotency_in_progress` | Otra solicitud con la misma llave no se pudo resolver; reintentar con la misma llave |
 | 409 | `last_admin`, `admin_pinned` | Cambio de rol no permitido (ver [Usuarios](#usuarios-identidad-y-roles)) |
@@ -139,11 +141,16 @@ La llave vale por dueño y vence a las 24 h. Se guarda en la misma transacción 
 | `GET /api/projects/{id}?scope` | `ProjectJob` completo con `events` |
 | `GET /api/projects/{id}/download?scope` | `application/zip`, `Content-Disposition: attachment; filename="<projectName>-<target>.zip"`; 409 si no está `done` |
 | `POST /api/projects/{id}/remigrate?scope` | 202 `ProjectJob` nuevo, igual que `POST /api/projects` |
-| `GET /api/samples/projects` | `[{ id, sourceLanguage, title, files: [{ path, content }] }]` |
+| `GET /api/samples/projects` | `[{ id, sourceLanguage, title, files: [{ path, content }], descargable, nivel?, cobertura?, estado?, motor?, fecha?, archivos?, lineas?, origen?, github? }]` |
+| `GET /api/samples/projects/{id}/zip` | `application/zip`, `Content-Disposition: attachment; filename="<id>.zip"`; solo ejemplos de la casa, 404 `sample_not_downloadable` para los del corpus o un id desconocido |
 
 Entrada `multipart/form-data`: `sourceLanguage`, `targetLanguage`, `projectName?` (`^[A-Za-z0-9._-]{1,60}$`), `retain?` (`true` \| `false`, igual que en migraciones) y uno de `file` (zip) o `sampleId`. Ambos o ninguno es 400 `validation_error`; un `sampleId` desconocido, 400 `sample_not_found`; el `sourceLanguage` debe coincidir con el del ejemplo. Sin `projectName` se usa el id del ejemplo.
 
 El API valida y extrae el zip en memoria; el worker nunca lo ve y nada del zip se ejecuta.
+
+Los ejemplos se enriquecen por `id` con `api/src/main/resources/samples/project-meta.json`: `nivel` (`basico` \| `medio` \| `dificil`), `cobertura` por destino (o `null` si no hay dato), `estado`, `motor` y `fecha` del reporte, `archivos` y `lineas` si el worker no los trae y, en los del corpus, `github` (carpeta fijada al commit). `descargable` es `true` solo en los que no traen `origen`. Los campos nuevos son opcionales y el resto del formato no cambia. El archivo se regenera con `make -C tools/corpus ejemplos`; la regla del nivel está en [Corpus](corpus.md#nivel-cobertura-y-descarga).
+
+La descarga arma el zip en memoria con los archivos del ejemplo y un `README.txt` que explica cómo subirlo en Migrar proyecto; se niega (404) si pasaría de 1 MiB. Como el resto de `/api`, pide sesión detrás de Caddy y con `MIGRADOR_AUTH_REQUIRED=true`.
 
 `remigrate` recibe JSON `{ targetLanguage }` y crea un proyecto nuevo con los archivos ya guardados del original (`files_json`), su `sourceLanguage`, su nombre y su `retain`, sin volver a subir el zip; sirve igual para proyectos creados desde un ejemplo. El original debe ser visible con las reglas del detalle (`scope=all` solo para admin) y el nuevo queda a nombre de quien lo pide. Un destino inválido o igual al del original es 400 `validation_error`; un original que no existe o es de otro dueño, 404. Lleva el mismo rate limit, el mismo límite de cargas simultáneas (503 `busy`) y la misma `Idempotency-Key` que la creación.
 

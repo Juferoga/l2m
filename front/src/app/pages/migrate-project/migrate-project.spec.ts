@@ -191,7 +191,15 @@ describe('MigrateProject', () => {
 });
 
 describe('MigrateProject samples', () => {
-  const own: ProjectSample = { id: 'cooperativa-cobol', sourceLanguage: 'cobol', title: 'Cooperativa ficticia', files: [{ path: 'A.cbl', content: 'x' }] };
+  const own: ProjectSample = {
+    id: 'cooperativa-cobol',
+    sourceLanguage: 'cobol',
+    title: 'Cooperativa ficticia',
+    files: [{ path: 'A.cbl', content: 'x' }],
+    nivel: 'medio',
+    cobertura: { java: 0.473 },
+    descargable: true,
+  };
   const repo: ProjectSample = {
     id: 'ompf-cobol-curso3',
     sourceLanguage: 'cobol',
@@ -209,7 +217,11 @@ describe('MigrateProject samples', () => {
     },
     archivos: 2,
     lineas: 1234,
+    nivel: 'medio',
+    cobertura: { java: 0.7431, go: 0.7431 },
+    descargable: false,
   };
+  const delphi: ProjectSample = { id: 'facturacion-delphi', sourceLanguage: 'delphi', title: 'Facturación', files: [], nivel: 'basico', descargable: true };
   let fixture: ComponentFixture<MigrateProject>;
   let http: HttpTestingController;
 
@@ -218,48 +230,80 @@ describe('MigrateProject samples', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(MigrateProject);
     fixture.detectChanges();
-    http.expectOne('/api/samples/projects').flush([own, repo]);
+    http.expectOne('/api/samples/projects').flush([own, repo, delphi]);
     await fixture.whenStable();
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
-
-  function openMenu(): HTMLElement {
-    const trigger = [...fixture.nativeElement.querySelectorAll('button')].find((button: HTMLButtonElement) => button.textContent?.includes('Ejemplos')) as HTMLButtonElement;
-    trigger.click();
-    fixture.detectChanges();
-    return document.querySelector('.mg-samples-menu') as HTMLElement;
-  }
-
-  it('groups our samples apart from the pinned public repos', () => {
-    const menu = openMenu();
-    const groups = [...menu.querySelectorAll<HTMLElement>('[role="group"]')];
-    expect(groups.map((group) => group.querySelector('.menu-group')?.textContent?.trim())).toEqual(['Ejemplos propios', 'Repos públicos (fijados por commit)']);
-    expect(groups[0].querySelectorAll('[mat-menu-item]').length).toBe(1);
-    const item = groups[1].querySelector<HTMLButtonElement>('.repo-item');
-    expect(item?.textContent).toContain('openmainframeproject/cobol-programming-course@0123456');
-    expect(item?.querySelector('.license')?.textContent).toBe('CC-BY-4.0');
-    expect(item?.textContent).toContain('2 archivos · 1.234 líneas');
-    expect(groups[1].getAttribute('aria-describedby')).toBe('repo-note');
-    expect(menu.querySelector('#repo-note')?.textContent).toContain('nunca en tiempo de ejecución');
+  afterEach(() => {
+    TestBed.inject(MatDialog).closeAll();
+    http.verify();
   });
 
-  it('loads a repo sample like ours and links to the pinned commit', () => {
-    openMenu().querySelector<HTMLButtonElement>('.repo-item')?.click();
+  async function openCatalog(): Promise<HTMLElement> {
+    const trigger = [...fixture.nativeElement.querySelectorAll('button')].find((button: HTMLButtonElement) => button.textContent?.includes('Ejemplos')) as HTMLButtonElement;
+    expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
+    trigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return document.querySelector('mg-sample-dialog') as HTMLElement;
+  }
+
+  function item(dialog: HTMLElement, title: string): HTMLElement {
+    return [...dialog.querySelectorAll<HTMLElement>('.item')].find((entry) => entry.textContent?.includes(title)) as HTMLElement;
+  }
+
+  it('opens the catalog on the current language with level, origin and coverage tags', async () => {
+    fixture.componentInstance.target.set('go');
+    const dialog = await openCatalog();
+    expect(dialog.querySelector('h2')?.textContent).toBe('Ejemplos de proyecto');
+    expect([...dialog.querySelectorAll('.item-title')].map((title) => title.textContent)).toEqual(['Cooperativa ficticia', 'Curso COBOL 3']);
+    const tags = (title: string) => [...item(dialog, title).querySelectorAll('.tag')].map((tag) => tag.textContent?.trim());
+    expect(tags('Curso COBOL 3')).toEqual(['COBOL', 'Medio', 'Repo público', '≈ 74 % traducido en Go']);
+    expect(tags('Cooperativa ficticia')).toEqual(['COBOL', 'Medio', 'De la casa', '≈ 47 % traducido en Java']);
+    const repoItem = item(dialog, 'Curso COBOL 3');
+    expect(repoItem.textContent).toContain('openmainframeproject/cobol-programming-course@0123456');
+    expect(repoItem.querySelector('.license')?.textContent).toBe('CC-BY-4.0');
+    expect(repoItem.textContent).toContain('2 archivos · 1.234 líneas');
+    const github = repoItem.querySelector<HTMLAnchorElement>('a');
+    expect(github?.getAttribute('href')).toBe(repo.origen?.url);
+    expect(github?.target).toBe('_blank');
+    expect(github?.rel).toBe('noopener noreferrer');
+    expect(dialog.querySelector('.notes')?.textContent).toContain('nunca en tiempo de ejecución');
+    expect(dialog.querySelector('.notes')?.textContent).toContain('200 archivos, 64 KiB y 5000 líneas');
+  });
+
+  it('loads a repo sample like ours and links to the pinned commit', async () => {
+    const dialog = await openCatalog();
+    item(dialog, 'Curso COBOL 3').querySelector<HTMLButtonElement>('button')!.click();
+    await vi.waitFor(() => expect(fixture.componentInstance.sample()).toBe(repo));
     fixture.detectChanges();
     const section: HTMLElement = fixture.nativeElement.querySelector('.sample');
     expect(section.querySelector('.eyebrow')?.textContent).toContain('Repo público');
     const link = section.querySelector<HTMLAnchorElement>('.origin a');
     expect(link?.getAttribute('href')).toBe(repo.origen?.url);
     expect(link?.target).toBe('_blank');
-    expect(link?.rel).toBe('noopener');
+    expect(link?.rel).toBe('noopener noreferrer');
     expect(section.querySelector('.note')?.textContent).toContain('licencia original');
 
     fixture.componentInstance.submit();
     const request = http.expectOne('/api/projects');
     expect((request.request.body as FormData).get('sampleId')).toBe('ompf-cobol-curso3');
     request.flush(makeProject(), { status: 202, statusText: 'Accepted' });
+  });
+
+  it('downloads a house sample as a zip without leaving the page', async () => {
+    const created = vi.fn(() => 'blob:zip');
+    Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() });
+    const dialog = await openCatalog();
+    const download = [...item(dialog, 'Cooperativa ficticia').querySelectorAll('button')].find((button) => button.textContent?.includes('Descargar .zip'))!;
+    download.click();
+    fixture.detectChanges();
+    http
+      .expectOne('/api/samples/projects/cooperativa-cobol/zip')
+      .flush(new Blob(['PK']), { headers: { 'Content-Disposition': 'attachment; filename="cooperativa-cobol.zip"' } });
+    expect(created).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.sample()).toBeNull();
   });
 });
 

@@ -415,3 +415,39 @@ Por qué el commit fijo: el código que se muestra y se traduce es exactamente e
 Por qué no se aceptan URLs arbitrarias: descargar lo que pide el usuario convertiría al worker en un cliente HTTP controlado desde afuera (SSRF hacia la red interna o los metadatos de la nube), permitiría tars enormes o bombas de compresión y traería contenido sin licencia revisada. Con la lista fija nada se descarga en tiempo de ejecución. El modelo de amenazas, el diseño que haría falta (solo `codeload.github.com`, IP fijada y filtrada, sin redirecciones, topes y licencia) y la decisión de no hacerlo por ahora están en [Seguridad, R14](seguridad.md#r14-urls-de-repos-públicos).
 
 Para cambiar la selección: editar `catalogo` en el manifiesto (solo proyectos que ya den `ok` en el corpus), correr `make -C tools/corpus catalogo` y reconstruir el worker (`docker compose build worker`). Si GitHub cambia el tar de un commit, la construcción falla por el SHA-256; `make catalogo` lo vuelve a fijar después de revisar el cambio.
+
+### Nivel, cobertura y descarga
+
+Cada ejemplo, de la casa o del corpus, trae en `GET /api/samples/projects` su nivel, la cobertura por destino, archivos, líneas y la versión del motor y la fecha del reporte de donde salen. Esos datos viven en `api/src/main/resources/samples/project-meta.json`, que no se edita a mano: lo escribe `tools/corpus/ejemplos.py`.
+
+```bash
+make -C tools/corpus ejemplos            # usa out/corpus.json y out/equivalence.json
+make -C tools/corpus ejemplos OUT=/ruta  # con los reportes en otra carpeta
+```
+
+El script lee la clave `catalogo` y los `repos` del manifiesto, el lock del catálogo y los reportes. Cruza cada entrada con los registros `project` de `corpus.json` resolviendo el nombre de la unidad con el manifiesto (un proyecto con nombre propio, o `perSubdir` con y sin el prefijo de la carpeta). Los de la casa salen de `worker/src/project_samples/<id>/`: archivos y líneas se cuentan ahí, y la cobertura se suma por destino desde `equivalence.json` solo si su lista de archivos coincide; si no, queda `null`. Termina con un error claro si falta el reporte, un registro del corpus, el destino de referencia o el commit del lock no coincide con el del manifiesto.
+
+Nivel: se suman puntos y se cuenta 1 cuando no hay cobertura.
+
+| Medida | 0 puntos | 1 punto | 2 puntos |
+| --- | --- | --- | --- |
+| Líneas | hasta 300 | hasta 1500 | más de 1500 |
+| Archivos | hasta 3 | hasta 10 | más de 10 |
+| Cobertura en Java | 0,75 o más | 0,40 o más | menos de 0,40 |
+
+De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes del 4 y el 5 de diciembre (motor 2.1.0 para los de la casa, 3.0.0 para el corpus):
+
+| id | Origen | Archivos | Líneas | Cobertura en Java | Nivel |
+| --- | --- | --- | --- | --- | --- |
+| `facturacion-delphi` | casa | 3 | 113 | 0,92 | básico |
+| `cooperativa-cobol` | casa | 6 | 115 | 0,47 | medio |
+| `ompf-cobol-curso4` | corpus | 2 | 90 | 1,00 | básico |
+| `ompf-cobol-curso3` | corpus | 5 | 932 | 0,74 | medio |
+| `ibm-zopeneditor-sam` | corpus | 6 | 1256 | 0,76 | medio |
+| `dmvc-bloom-filter` | corpus | 1 | 478 | 0,48 | medio |
+| `dmvc-console-colors` | corpus | 1 | 143 | 0,32 | medio |
+| `dmvc-articles-crud` | corpus | 10 | 890 | 0,14 | difícil |
+
+La cobertura de `cooperativa-cobol` viene de la corrida de equivalencia, que traduce archivo por archivo sin resolver los copybooks; en modo proyecto sale más alta.
+
+Solo los de la casa se descargan en .zip (`GET /api/samples/projects/{id}/zip`, ver [Contrato](contrato.md#proyectos)). Los del corpus no se redistribuyen: la interfaz enlaza a la carpeta en GitHub fijada al commit (`https://github.com/<owner>/<repo>/tree/<commit>/<raiz>`) y explica cómo armar el .zip con esa carpeta dentro de los límites de subida.

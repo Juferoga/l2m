@@ -201,6 +201,16 @@ export interface SampleOrigin {
   ruta: string;
 }
 
+export type SampleLevel = 'basico' | 'medio' | 'dificil';
+
+export const SAMPLE_LEVELS: readonly LanguageOption<SampleLevel>[] = [
+  { value: 'basico', label: 'Básico' },
+  { value: 'medio', label: 'Medio' },
+  { value: 'dificil', label: 'Difícil' },
+];
+
+export const SAMPLE_REFERENCE_TARGET: TargetLanguage = 'java';
+
 export interface ProjectSample {
   id: string;
   sourceLanguage: SourceLanguage;
@@ -209,6 +219,13 @@ export interface ProjectSample {
   origen?: SampleOrigin;
   archivos?: number;
   lineas?: number;
+  nivel?: SampleLevel;
+  cobertura?: Partial<Record<TargetLanguage, number>> | null;
+  estado?: string | null;
+  motor?: string | null;
+  fecha?: string | null;
+  github?: string;
+  descargable?: boolean;
 }
 
 export const SOURCE_EXTENSIONS: Readonly<Record<SourceLanguage, readonly string[]>> = {

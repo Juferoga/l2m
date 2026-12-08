@@ -19,6 +19,7 @@ import { readZip, writeZip } from './zip';
 
 const PROJECT_ROUTE = /^\/api\/projects(?:\/([^/]+))?(\/download|\/remigrate)?\/?$/;
 const SAMPLES_ROUTE = '/api/samples/projects';
+const SAMPLE_ZIP_ROUTE = /^\/api\/samples\/projects\/([^/]+)\/zip$/;
 const SUMMARY_ROUTE = '/api/metrics/summary';
 const QUEUED_MS = 600;
 const RUNNING_MS = 2200;
@@ -237,6 +238,13 @@ export function downloadProject(id: string): { blob: Blob; fileName: string } {
   return { blob: new Blob([writeZip(entries)], { type: 'application/zip' }), fileName: `${item.name}-${item.target}.zip` };
 }
 
+export function downloadSample(id: string): { blob: Blob; fileName: string } {
+  const sample = PROJECT_SAMPLES.find((option) => option.id === id);
+  if (!sample || sample.origen) throw new MockError(404, 'sample_not_downloadable', 'El ejemplo no existe o no se puede descargar');
+  const readme = `${sample.title}\n\nProyecto de ejemplo de Legacy2Modern (${id}). Súbelo en Migrar proyecto.\n`;
+  return { blob: new Blob([writeZip([{ path: 'README.txt', content: readme }, ...sample.files])], { type: 'application/zip' }), fileName: `${id}.zip` };
+}
+
 export function fail(request: HttpRequest<unknown>, error: unknown): Observable<never> {
   const known = error instanceof MockError ? error : new MockError(500, 'internal', 'Error del simulador');
   return throwError(
@@ -253,6 +261,12 @@ export function fail(request: HttpRequest<unknown>, error: unknown): Observable<
 function respond(request: HttpRequest<unknown>, id: string | undefined, action: string | undefined): Observable<HttpEvent<unknown>> {
   const path = request.url.split('?')[0];
   if (path === SAMPLES_ROUTE) return of(new HttpResponse({ status: 200, url: request.url, body: PROJECT_SAMPLES }));
+  const sampleZip = path.match(SAMPLE_ZIP_ROUTE);
+  if (sampleZip) {
+    const { blob, fileName } = downloadSample(decodeURIComponent(sampleZip[1]));
+    const headers = new HttpHeaders({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${fileName}"`, 'Cache-Control': 'private, max-age=3600' });
+    return of(new HttpResponse({ status: 200, url: request.url, headers, body: blob }));
+  }
   if (request.method === 'POST' && !id) {
     return from(createFromForm(request.body as FormData)).pipe(map((job) => new HttpResponse({ status: 202, url: request.url, body: job })));
   }
@@ -302,7 +316,7 @@ function withProjects(body: MetricsSummary | null): MetricsSummary | null {
 export function missingRoute(error: unknown): boolean {
   if (!(error instanceof HttpErrorResponse) || error.status !== 404) return false;
   const body = error.error as { error?: unknown } | null;
-  return body?.error !== 'not_found';
+  return body?.error !== 'not_found' && body?.error !== 'sample_not_downloadable';
 }
 
 seed();
@@ -313,7 +327,7 @@ export const projectMock: HttpInterceptorFn = (request, next) => {
     return next(request).pipe(map((event) => (!live && event instanceof HttpResponse ? event.clone({ body: withProjects(event.body as MetricsSummary) }) : event)));
   }
   const match = path.match(PROJECT_ROUTE);
-  if (!match && path !== SAMPLES_ROUTE) return next(request);
+  if (!match && path !== SAMPLES_ROUTE && !SAMPLE_ZIP_ROUTE.test(path)) return next(request);
   if (live) return next(request);
   return next(request).pipe(
     tap((event) => {
