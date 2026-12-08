@@ -1,4 +1,4 @@
-FROM python:3.13-alpine3.22@sha256:e81548ac35b07a3bd4805f275107592ef458b1e893c0e04d45aedaa19416cca5 AS catalogo
+FROM python:3.14-alpine3.22@sha256:6b91e66ab2a880ce9ca5a1b91c70f45963ff71ff68268df056336e1a657d5efd AS catalogo
 RUN adduser -D -u 10001 catalogo
 COPY catalogo/catalogo.py catalogo/catalogo.lock.json /catalogo/
 USER catalogo
@@ -21,7 +21,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 RUN touch src/main.rs src/lib.rs && cargo build --release --locked --bin migrador-worker && test "$(./target/release/migrador-worker version)" != ""
 
-FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tini && adduser -D -u 10001 migrador
 COPY --from=build /src/target/release/migrador-worker /usr/local/bin/migrador-worker
 COPY --from=catalogo --chown=root:root /tmp/catalogo /opt/migrador/catalogo
