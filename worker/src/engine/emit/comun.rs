@@ -445,6 +445,12 @@ const RTL_MATH: [Rtl; 6] = [
     Rtl::Power,
 ];
 
+pub const C_STYLE: RtlStyle = RtlStyle {
+    snake: false,
+    math: C_MATH,
+    flag: flag_lower,
+};
+
 pub const C_MATH: [&str; 6] = [
     "Math.sin",
     "Math.cos",

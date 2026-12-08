@@ -1,44 +1,15 @@
 use super::{Helper, Node};
 use crate::engine::emit::code::{Code, atom, call, method};
 use crate::engine::emit::comun::{
-    C_MATH, RtlLowered, RtlStyle, RtlTarget, c_repeat, flag_lower, rtl_branches, rtl_source,
+    C_STYLE, RtlLowered, RtlStyle, RtlTarget, c_repeat, rtl_branches, rtl_source,
     ternary,
 };
 use crate::engine::ir::{Expr, Type};
 use crate::engine::rtl::Rtl;
 
-const SLICE: &str = include_str!("rtl/slice.js");
+const SOURCES: &[(Rtl, &str)] = rtl_sources!("js");
 
-const DELETE: &str = include_str!("rtl/delete.js");
-
-const INSERT: &str = include_str!("rtl/insert.js");
-
-const REPLACE: &str = include_str!("rtl/replace.js");
-
-const SET_LENGTH: &str = include_str!("rtl/set_length.js");
-
-const POS_EX: &str = include_str!("rtl/pos_ex.js");
-
-const TO_INT_DEF: &str = include_str!("rtl/to_int_def.js");
-
-const TO_FLOAT_DEF: &str = include_str!("rtl/to_float_def.js");
-
-const SOURCES: &[(Rtl, &str)] = &[
-    (Rtl::Slice, SLICE),
-    (Rtl::Delete, DELETE),
-    (Rtl::Insert, INSERT),
-    (Rtl::ReplaceAll, REPLACE),
-    (Rtl::SetLength, SET_LENGTH),
-    (Rtl::PosEx, POS_EX),
-    (Rtl::StrToIntDef, TO_INT_DEF),
-    (Rtl::StrToFloatDef, TO_FLOAT_DEF),
-];
-
-pub(super) const STYLE: RtlStyle = RtlStyle {
-    snake: false,
-    math: C_MATH,
-    flag: flag_lower,
-};
+pub(super) const STYLE: RtlStyle = C_STYLE;
 
 pub(super) fn source(op: Rtl) -> Option<&'static str> {
     rtl_source(SOURCES, op)
