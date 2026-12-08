@@ -36,9 +36,11 @@ enum MemberSym {
     Broken(Code, String),
 }
 
-#[derive(Default)]
 struct ClassInfo {
     members: HashMap<String, MemberSym>,
+    foreign: Option<String>,
+    foreign_class: Option<String>,
+    ready: bool,
 }
 
 #[derive(Clone)]
@@ -481,6 +483,7 @@ impl Lower<'_> {
 
     fn decls(&mut self, decls: &[Decl], global: bool) -> Result<Vec<VarId>, EngineError> {
         let mut created = Vec::new();
+        let mut waiting = Vec::new();
         if global {
             self.register_classes(decls);
         }
@@ -522,7 +525,10 @@ impl Lower<'_> {
                             self.tracker.translated(Rule::DelphiVar, *line);
                         }
                         TypeDef::Class(def) => match self.class_keys.get(&key).copied() {
-                            Some(id) => self.class_members(id, def, *line)?,
+                            Some(id) => {
+                                waiting.push((id, def, *line));
+                                self.flush_classes(&mut waiting, false)?;
+                            }
                             None => {
                                 let reason = self
                                     .class_base(def)
@@ -690,6 +696,7 @@ impl Lower<'_> {
                 }
             }
         }
+        self.flush_classes(&mut waiting, true)?;
         Ok(created)
     }
 
@@ -1585,10 +1592,11 @@ impl Lower<'_> {
                     Code::DelphiUnknown,
                     format!("{name} es una variable, no una rutina"),
                 ),
-                None => skip(
+                None => Err(self.undeclared(
                     Code::DelphiUnknown,
                     format!("La rutina {name} no está declarada en el código recibido"),
-                ),
+                    name,
+                )),
             },
         }
     }
@@ -1682,7 +1690,11 @@ impl Lower<'_> {
                         Code::DelphiUnknown,
                         format!("{name} es una rutina y no se puede asignar"),
                     ),
-                    None => skip(Code::DelphiUnknown, format!("{name} no está declarado")),
+                    None => Err(self.undeclared(
+                        Code::DelphiUnknown,
+                        format!("{name} no está declarado"),
+                        name,
+                    )),
                 }
             }
             ast::Expr::Index(inner, args) => {
@@ -1721,6 +1733,13 @@ impl Lower<'_> {
         let id = match self.lookup(name) {
             Some(Sym::Var(id)) => id,
             Some(Sym::Broken(code, reason)) => return skip(code, reason),
+            None => {
+                return Err(self.undeclared(
+                    Code::DelphiUnknown,
+                    format!("{name} no está declarado"),
+                    name,
+                ));
+            }
             _ => return skip(Code::DelphiUnknown, format!("{name} no está declarado")),
         };
         self.check_scope(id)?;
@@ -1821,7 +1840,11 @@ impl Lower<'_> {
                 skip(Code::DelphiUnknown, format!("{name} requiere argumentos"))
             }
             Some(Sym::Broken(code, reason)) => skip(code, reason),
-            None => skip(Code::DelphiUnknown, format!("{name} no está declarado")),
+            None => Err(self.undeclared(
+                Code::DelphiUnknown,
+                format!("{name} no está declarado"),
+                name,
+            )),
         }
     }
 
@@ -2208,10 +2231,11 @@ impl Lower<'_> {
                 );
             }
             _ => {
-                return skip(
+                return Err(self.undeclared(
                     Code::DelphiUnknown,
                     format!("La función {name} no está soportada o no está declarada"),
-                );
+                    name,
+                ));
             }
         };
         if matches!(

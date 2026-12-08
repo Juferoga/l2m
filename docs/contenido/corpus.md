@@ -219,7 +219,24 @@ Una clase genérica (`TCaja<T> = class`) se instancia por cada uso concreto del 
 
 Con el motor 3.0.8 la cobertura de horse pasó de 0,145 a 0,161 y la de DMVCFramework de 0,096 a 0,110; en los proyectos de horse se traducen entre 26 y 38 sentencias más. Los avisos `DELPHI-CLASS` por interfaces bajaron de 285 a 127 (en Java); los que quedan son clases con varias interfaces, que es lo común en esos repos. Ningún estado cambió y no hay pánicos.
 
-Quedan como `TODO` con `DELPHI-CLASS`: una clase que implementa varias interfaces o que hereda de una clase e implementa interfaces, `class of`, métodos de clase, eventos, `is`/`as`, propiedades indexadas, sobrecarga, records con métodos y métodos que escriben variables globales. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
+Quedan como `TODO` con `DELPHI-CLASS`: `class of`, métodos de clase, eventos, `is`/`as`, propiedades indexadas, sobrecarga, records con métodos y métodos que escriben variables globales. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
+
+### Clases que heredan de algo que no se traduce
+
+Una clase que hereda de una clase que no está en el programa (`TComponent`, `TThread`, `TForm`, una clase de otra unit) o que implementa varias interfaces ya no se descarta: se traduce sin esa herencia, con un aviso `DELPHI-CLASS` ("La clase `TFoo` se tradujo sin heredar de `TThread`"). Si la base sí es una clase del programa, se conserva y solo se quitan las interfaces. Sus campos, propiedades y métodos se traducen como en cualquier clase, y dentro de los métodos solo queda como `TODO` la sentencia que usa algo heredado de la base que falta (`Terminate`, `Caption`, `inherited Create`), con un mensaje que nombra esa base. Un `override` de un método de esa base queda como virtual. Una clase que se declara después de su descendiente (con declaración adelantada) ahora también se traduce con su jerarquía.
+
+Medido sobre los 6 repos Delphi, archivo suelto, destino `java` (motor 3.1.0, antes y después del cambio). El estado de los archivos no cambió y no hay pánicos ni timeouts en ninguno de los 5 destinos.
+
+| repo | archivos ok | cobertura media antes | después | cobertura global antes | después |
+| --- | --- | --- | --- | --- | --- |
+| horse | 91,7 % | 0,165 | 0,191 | 0,128 | 0,149 |
+| delphimvcframework | 94,4 % | 0,112 | 0,191 | 0,119 | 0,180 |
+| heidisql | 83,8 % | 0,059 | 0,147 | 0,059 | 0,150 |
+| transgui | 82,1 % | 0,202 | 0,342 | 0,235 | 0,392 |
+| kam-remake | 85,3 % | 0,182 | 0,214 | 0,162 | 0,193 |
+| fpps4 | 88,2 % | 0,131 | 0,143 | 0,111 | 0,120 |
+
+Los avisos "`<id>` es un método de una clase que no se traduce" bajaron de 9283 a 1642. Los que quedan son de clases que el parser no reconoce (secciones `const` dentro de la clase, atributos en parámetros) o de records con métodos. La brecha mayor pasa a ser "El tipo `<id>` no se reconoce" en las firmas de esos métodos (por ejemplo `Sender: TObject`), que deja el método entero como `TODO`.
 
 ## SQL embebido
 

@@ -14,46 +14,104 @@ fn visibility(vis: Vis) -> Visibility {
 
 impl Lower<'_> {
     pub(super) fn register_classes(&mut self, decls: &[Decl]) {
-        for decl in decls {
-            match decl {
-                Decl::Type {
-                    name,
-                    def: TypeDef::Class(def),
-                    line,
-                    ..
-                } => {
-                    let Ok(base) = self.class_base(def) else {
-                        continue;
-                    };
-                    let key = name.to_ascii_lowercase();
-                    let id = ClassId(self.program.classes.len());
-                    self.program.classes.push(Class {
-                        display: name.clone(),
-                        base,
-                        interface: def.interface,
-                        fields: Vec::new(),
-                        field_visibility: Vec::new(),
-                        methods: Vec::new(),
-                        line: *line,
-                    });
-                    self.infos.push(ClassInfo::default());
-                    self.class_keys.insert(key.clone(), id);
-                    self.types.insert(key, Ok(Type::Object(id)));
-                }
-                Decl::Type {
-                    name,
-                    def: TypeDef::Alias(TypeRef::Named(target)),
-                    ..
-                } => {
-                    if let Some(&id) = self.class_keys.get(&target.to_ascii_lowercase()) {
-                        let key = name.to_ascii_lowercase();
-                        self.class_keys.insert(key.clone(), id);
-                        self.types.insert(key, Ok(Type::Object(id)));
+        let mut done = vec![false; decls.len()];
+        loop {
+            let mut progress = false;
+            for (index, decl) in decls.iter().enumerate() {
+                match decl {
+                    Decl::Type {
+                        name,
+                        def: TypeDef::Class(def),
+                        line,
+                        ..
+                    } if !done[index] => {
+                        if let Ok(base) = self.class_base(def) {
+                            self.add_class(name, def, *line, base, None, None);
+                            done[index] = true;
+                            progress = true;
+                        }
                     }
+                    Decl::Type {
+                        name,
+                        def: TypeDef::Alias(TypeRef::Named(target)),
+                        ..
+                    } => {
+                        if let Some(&id) = self.class_keys.get(&target.to_ascii_lowercase()) {
+                            let key = name.to_ascii_lowercase();
+                            self.class_keys.insert(key.clone(), id);
+                            self.types.insert(key, Ok(Type::Object(id)));
+                        }
+                    }
+                    _ => {}
                 }
-                _ => {}
             }
+            if progress {
+                continue;
+            }
+            let pending: Vec<(usize, &String, &ast::ClassDef, usize)> = decls
+                .iter()
+                .enumerate()
+                .filter_map(|(index, decl)| match decl {
+                    Decl::Type {
+                        name,
+                        def: TypeDef::Class(def),
+                        line,
+                        ..
+                    } if !done[index] && !def.interface => Some((index, name, def, *line)),
+                    _ => None,
+                })
+                .collect();
+            let waiting: HashSet<String> = pending
+                .iter()
+                .map(|(_, name, ..)| name.to_ascii_lowercase())
+                .collect();
+            let depends = |def: &ast::ClassDef| {
+                def.base
+                    .iter()
+                    .chain(def.interfaces.iter())
+                    .any(|parent| waiting.contains(&parent.to_ascii_lowercase()))
+            };
+            let pick = pending
+                .iter()
+                .find(|(_, _, def, _)| !depends(def))
+                .or_else(|| pending.first());
+            let Some(&(index, name, def, line)) = pick else {
+                break;
+            };
+            let (base, foreign, parent) = self.partial_base(def);
+            self.add_class(name, def, line, base, Some(foreign), parent);
+            done[index] = true;
         }
+    }
+
+    fn add_class(
+        &mut self,
+        name: &str,
+        def: &ast::ClassDef,
+        line: usize,
+        base: Option<ClassId>,
+        foreign: Option<String>,
+        foreign_class: Option<String>,
+    ) {
+        let key = name.to_ascii_lowercase();
+        let id = ClassId(self.program.classes.len());
+        self.program.classes.push(Class {
+            display: name.to_string(),
+            base,
+            interface: def.interface,
+            fields: Vec::new(),
+            field_visibility: Vec::new(),
+            methods: Vec::new(),
+            line,
+        });
+        self.infos.push(ClassInfo {
+            members: HashMap::new(),
+            foreign,
+            foreign_class,
+            ready: false,
+        });
+        self.class_keys.insert(key.clone(), id);
+        self.types.insert(key, Ok(Type::Object(id)));
     }
 
     fn is_interface(&self, name: &str) -> Option<ClassId> {
@@ -114,6 +172,78 @@ impl Lower<'_> {
         }
     }
 
+    fn partial_base(&self, def: &ast::ClassDef) -> (Option<ClassId>, String, Option<String>) {
+        let mut dropped: Vec<String> = def
+            .interfaces
+            .iter()
+            .filter(|name| !IMPLICIT_INTERFACES.contains(&name.to_ascii_lowercase().as_str()))
+            .cloned()
+            .collect();
+        let mut base = None;
+        let mut parent = None;
+        if let Some(first) = &def.base {
+            let key = first.to_ascii_lowercase();
+            let implicit = IMPLICIT_INTERFACES.contains(&key.as_str())
+                || matches!(key.as_str(), "tobject" | "tinterfacedobject");
+            match self.class_keys.get(&key) {
+                _ if implicit => {}
+                Some(id) if !self.program.class(*id).interface => base = Some(*id),
+                Some(_) => dropped.insert(0, first.clone()),
+                None => {
+                    dropped.insert(0, first.clone());
+                    let mut chars = first.chars();
+                    let interface_like = chars.next() == Some('I')
+                        && chars.next().is_some_and(|next| next.is_ascii_uppercase());
+                    if !interface_like {
+                        parent = Some(first.clone());
+                    }
+                }
+            }
+        }
+        (base, dropped.join(", "), parent)
+    }
+
+    fn foreign_class(&self, class: ClassId) -> Option<String> {
+        let mut current = Some(class);
+        while let Some(id) = current {
+            if let Some(parent) = &self.infos[id.0].foreign_class {
+                return Some(parent.clone());
+            }
+            current = self.program.class(id).base;
+        }
+        None
+    }
+
+    fn frame_foreign(&self) -> Option<String> {
+        let class = self.frame.as_ref()?.class?;
+        self.foreign_class(class)
+    }
+
+    pub(super) fn undeclared(&self, code: Code, message: String, name: &str) -> Fail {
+        match self.frame_foreign() {
+            Some(foreign) => Fail::Skip(
+                Code::DelphiClass,
+                format!(
+                    "{name} no está declarado; puede ser un miembro heredado de {foreign}, que no se traduce"
+                ),
+            ),
+            None => Fail::Skip(code, message),
+        }
+    }
+
+    fn not_member(&self, class: ClassId, name: &str) -> Fail {
+        let display = &self.program.class(class).display;
+        Fail::Skip(
+            Code::DelphiClass,
+            match self.foreign_class(class) {
+                Some(foreign) => format!(
+                    "{name} no es un miembro de {display}; puede venir de {foreign}, que no se traduce"
+                ),
+                None => format!("{name} no es un miembro de {display}"),
+            },
+        )
+    }
+
     pub(super) fn member(&self, class: ClassId, key: &str) -> Option<(ClassId, MemberSym)> {
         let mut current = Some(class);
         while let Some(id) = current {
@@ -161,6 +291,39 @@ impl Lower<'_> {
         self.infos[class.0]
             .members
             .insert(name.to_ascii_lowercase(), MemberSym::Broken(code, reason));
+    }
+
+    pub(super) fn flush_classes(
+        &mut self,
+        waiting: &mut Vec<(ClassId, &ast::ClassDef, usize)>,
+        force: bool,
+    ) -> Result<(), EngineError> {
+        loop {
+            let next = waiting.iter().position(|(id, ..)| {
+                force
+                    || self
+                        .program
+                        .class(*id)
+                        .base
+                        .is_none_or(|base| self.infos[base.0].ready)
+            });
+            let Some(index) = next else {
+                return Ok(());
+            };
+            let (id, def, line) = waiting.remove(index);
+            if let Some(foreign) = self.infos[id.0].foreign.clone() {
+                let name = self.program.class(id).display.clone();
+                self.tracker.warn(
+                    Code::DelphiClass,
+                    line,
+                    format!(
+                        "La clase {name} se tradujo sin heredar de {foreign}; lo que use de ahí queda como TODO"
+                    ),
+                );
+            }
+            self.class_members(id, def, line)?;
+            self.infos[id.0].ready = true;
+        }
     }
 
     pub(super) fn class_members(
@@ -395,14 +558,17 @@ impl Lower<'_> {
                 match found.filter(|id| self.program.is_virtual(*id)) {
                     Some(parent) => (Dispatch::Override, Some(parent)),
                     None => {
-                        self.tracker.warn(
-                            Code::DelphiClass,
-                            decl.line,
-                            format!(
+                        let message = match self.foreign_class(class) {
+                            Some(foreign) => format!(
+                                "{}: redefine un método de {foreign}, que no se traduce; se trató como virtual",
+                                decl.name
+                            ),
+                            None => format!(
                                 "{}: override sin un método virtual en la clase base; se trató como virtual",
                                 decl.name
                             ),
-                        );
+                        };
+                        self.tracker.warn(Code::DelphiClass, decl.line, message);
                         (Dispatch::Virtual, None)
                     }
                 }
@@ -596,13 +762,7 @@ impl Lower<'_> {
         args: &[ast::Expr],
     ) -> R<Expr> {
         let Some((_, member)) = self.member(class, &name.to_ascii_lowercase()) else {
-            return skip(
-                Code::DelphiClass,
-                format!(
-                    "{name} no es un miembro de {}",
-                    self.program.class(class).display
-                ),
-            );
+            return Err(self.not_member(class, name));
         };
         match member {
             MemberSym::Field(id) => {
@@ -672,13 +832,7 @@ impl Lower<'_> {
             if key == "free" && args.is_empty() {
                 return self.free_stmt(object, class, line);
             }
-            return skip(
-                Code::DelphiClass,
-                format!(
-                    "{name} no es un miembro de {}",
-                    self.program.class(class).display
-                ),
-            );
+            return Err(self.not_member(class, name));
         };
         match member {
             MemberSym::Method(id) => {
@@ -803,13 +957,7 @@ impl Lower<'_> {
             _ => return Ok(None),
         };
         let Some((_, member)) = self.member(class, &name.to_ascii_lowercase()) else {
-            return skip(
-                Code::DelphiClass,
-                format!(
-                    "{name} no es un miembro de {}",
-                    self.program.class(class).display
-                ),
-            );
+            return Err(self.not_member(class, &name));
         };
         let access = match member {
             MemberSym::Field(id) => Access::Field(id),
@@ -982,13 +1130,17 @@ impl Lower<'_> {
         let key = name.to_ascii_lowercase();
         let base = self.program.class(class).base;
         let Some(found) = base.and_then(|base| self.find_method(base, &key)) else {
-            return if matches!(key.as_str(), "create" | "destroy") {
-                Ok((None, Vec::new()))
-            } else {
-                skip(
+            let lifecycle = matches!(key.as_str(), "create" | "destroy");
+            return match self.foreign_class(class) {
+                Some(parent) => skip(
+                    Code::DelphiClass,
+                    format!("inherited {name} viene de {parent}, que no se traduce"),
+                ),
+                None if lifecycle => Ok((None, Vec::new())),
+                None => skip(
                     Code::DelphiClass,
                     format!("inherited: la clase base no define {name}"),
-                )
+                ),
             };
         };
         let arity = self.program.routine(found).params.len();

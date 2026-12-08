@@ -646,6 +646,9 @@ impl Rust<'_> {
             self.w.line("use std::rc::Rc;");
             self.w.blank();
             self.allows.insert("dead_code");
+            if program.classes.iter().all(|class| class.methods.is_empty()) {
+                self.allows.insert("unused_imports");
+            }
         }
         let reads = self.all_reads();
         for id in &program.globals {
@@ -903,6 +906,31 @@ impl Rust<'_> {
         let program = self.program;
         let routine = &program.routines[position];
         let read = read_vars(&routine.body);
+        let mut hidden = false;
+        let mut endless = false;
+        walk_stmts(&routine.body, &mut |stmt| {
+            hidden |= matches!(stmt, Stmt::Todo(_) | Stmt::TodoAt(..));
+            endless |= matches!(
+                stmt,
+                Stmt::While {
+                    cond: Expr::Bool(true),
+                    ..
+                }
+            );
+        });
+        if hidden {
+            self.allows.insert("unused_assignments");
+        }
+        if endless {
+            self.allows.insert("while_true");
+        }
+        if routine
+            .locals
+            .iter()
+            .any(|id| program.var(*id).kind == VarKind::Const)
+        {
+            self.allows.insert("non_snake_case");
+        }
         for id in &routine.params {
             let var = program.var(*id);
             let name = self.names.var(*id);
