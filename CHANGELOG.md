@@ -2,6 +2,37 @@
 
 Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/). La versión del motor (`worker/Cargo.toml`) es aparte y va en cada entrada.
 
+## [1.2.0] - 2026-12-07
+
+Motor 3.1.0. Versión de la ronda de validación con usuarios reales: un programador auditó migraciones COBOL → Java y COBOL → Node y un diseñador UI/UX revisó la interfaz. Cada hallazgo se verificó contra el código antes de corregirlo. Pruebas: API 335, worker 183, front 228. Equivalencia 115/115 por archivo y 25/25 por proyecto. Corpus con el motor 3.1.0: 0 pánicos y 0 timeouts en 21 repos; 85,6 % de archivos ok en los 7 repos de siempre (antes 83,2 %). CI completo en unos 3 minutos y medio.
+
+### Añadido
+
+- Archivos `LINE SEQUENTIAL` en COBOL: `OPEN`, `READ … AT END / NOT AT END`, `WRITE`, `CLOSE` y `FILE STATUS` ([#157](https://github.com/Juferoga/l2m/pull/157)).
+- `FUNCTION TEST-NUMVAL` ([#154](https://github.com/Juferoga/l2m/pull/154)).
+- Pendientes **bloqueantes**: un `TODO` que cambia el flujo de control (un `IF` de guarda con `EXIT`/`GO TO`, o un ciclo cuyo avance no se tradujo) se marca aparte en el reporte y en la interfaz ([#151](https://github.com/Juferoga/l2m/pull/151)).
+- Directivas `>>` de COBOL, como `>>SOURCE FORMAT FREE` ([#142](https://github.com/Juferoga/l2m/pull/142)).
+- Migrar un proyecto ya migrado a otro lenguaje, con un modal para nombrarlo ([#152](https://github.com/Juferoga/l2m/pull/152)).
+- El ZIP del proyecto incluye las fuentes originales en `legacy/` y los archivos de datos que el programa abre ([#149](https://github.com/Juferoga/l2m/pull/149)).
+- Pantalla Migrar: pendientes por revisar, el botón Migrar en la franja, reportes descargables ([#143](https://github.com/Juferoga/l2m/pull/143)) y un botón para limpiar la entrada y el resultado ([#132](https://github.com/Juferoga/l2m/pull/132)).
+- SEO básico y vista previa del enlace al compartir ([#146](https://github.com/Juferoga/l2m/pull/146)).
+- Corpus ampliado con 14 repos nuevos por nivel (normal, raro y loco), ranking de brechas y cobertura migrable ([#161](https://github.com/Juferoga/l2m/pull/161)).
+
+### Corregido
+
+- `NUMVAL` exacto: se convierte desde el texto sin pasar por coma flotante, en los cinco destinos ([#154](https://github.com/Juferoga/l2m/pull/154)).
+- Nivel 88 con subíndice sobre elementos de `OCCURS` ([#147](https://github.com/Juferoga/l2m/pull/147)) y `VALUE` de un `OCCURS` replicado en cada elemento ([#150](https://github.com/Juferoga/l2m/pull/150)).
+- Go: el grupo que se llama igual que el paquete de su copybook ya no choca con el import ([#163](https://github.com/Juferoga/l2m/pull/163)), y el código generado pasa `gofmt` ([#164](https://github.com/Juferoga/l2m/pull/164)).
+- Muestra de trazabilidad de la landing con el `GO TO` explicado ([#144](https://github.com/Juferoga/l2m/pull/144)).
+- `migrador_jobs_total` nace en 0 al arrancar el worker, así Grafana cuenta la primera migración después de un reinicio ([#160](https://github.com/Juferoga/l2m/pull/160)).
+- Despliegue continuo:
+  - El CD escribe los digests verificados en el `.env` del Compose, así recrear un servicio a mano no vuelve a imágenes viejas ([#162](https://github.com/Juferoga/l2m/pull/162)).
+  - Un rollback después de una migración de Flyway ya no deja el API caído: el API tolera migraciones futuras y el CD respalda la base antes de desplegar ([#165](https://github.com/Juferoga/l2m/pull/165)).
+
+### Cambiado
+
+- CI de 9 m 53 s a unos 3 m 30 s: la capa de herramientas se parte en cuatro para descargarse en paralelo, y `ignoradas` ya no reescribe la caché ([#159](https://github.com/Juferoga/l2m/pull/159)).
+
 ## [1.1.1] - 2026-12-07
 
 Motor 3.0.8, sin cambios en la traducción.
@@ -70,6 +101,7 @@ Primera versión pública. Motor 3.0.5. Pruebas: API 294, worker 126, front 183.
 - Observabilidad con Alloy hacia Grafana Cloud, dashboards y alertas como código.
 - Imágenes `ghcr.io/juferoga/l2m-api`, `l2m-worker` y `l2m-front` para `linux/amd64` y `linux/arm64`.
 
+[1.2.0]: https://github.com/Juferoga/l2m/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/Juferoga/l2m/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/Juferoga/l2m/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Juferoga/l2m/releases/tag/v1.0.0
