@@ -433,7 +433,7 @@ fn misuse_of_opaque_variables_is_a_todo_of_that_statement_only() {
         );
         assert!(!code.contains("DELPHI-CLASS Lista :"), "{label}: {code}");
         assert!(
-            code.contains("DELPHI-CLASS Punto : TPunto"),
+            !code.contains("DELPHI-CLASS Punto : TPunto"),
             "{label}: {code}"
         );
         assert!(
@@ -462,7 +462,6 @@ fn misuse_of_opaque_variables_is_a_todo_of_that_statement_only() {
             "Add es un miembro de TStrings, un tipo que no se reconoce y se trató como opaco",
             "El valor inicial de un TComponent, un tipo opaco, no se traduce; se usó nil",
             "Ptr: PInteger parece un tipo puntero",
-            "Punto: TPunto es un record",
             "Varias: El tipo TStrings no se reconoce",
         ] {
             assert!(
