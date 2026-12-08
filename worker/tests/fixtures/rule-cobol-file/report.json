@@ -70,7 +70,7 @@
         },
         {
           "id": "COBOL-FILE",
-          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "title": "Archivos secuenciales de texto y de registros fijos",
           "count": 8,
           "lines": [
             6,
@@ -91,7 +91,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 39,
-      "linesOut": 302,
+      "linesOut": 340,
       "statements": 23,
       "statementsTranslated": 23,
       "rulesApplied": 8,
@@ -169,7 +169,7 @@
         },
         {
           "id": "COBOL-FILE",
-          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "title": "Archivos secuenciales de texto y de registros fijos",
           "count": 8,
           "lines": [
             6,
@@ -190,7 +190,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 39,
-      "linesOut": 238,
+      "linesOut": 280,
       "statements": 23,
       "statementsTranslated": 23,
       "rulesApplied": 8,
@@ -268,7 +268,7 @@
         },
         {
           "id": "COBOL-FILE",
-          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "title": "Archivos secuenciales de texto y de registros fijos",
           "count": 8,
           "lines": [
             6,
@@ -289,7 +289,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 39,
-      "linesOut": 211,
+      "linesOut": 230,
       "statements": 23,
       "statementsTranslated": 23,
       "rulesApplied": 8,
@@ -367,7 +367,7 @@
         },
         {
           "id": "COBOL-FILE",
-          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "title": "Archivos secuenciales de texto y de registros fijos",
           "count": 8,
           "lines": [
             6,
@@ -388,7 +388,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 39,
-      "linesOut": 331,
+      "linesOut": 361,
       "statements": 23,
       "statementsTranslated": 23,
       "rulesApplied": 8,
@@ -466,7 +466,7 @@
         },
         {
           "id": "COBOL-FILE",
-          "title": "Archivos LINE SEQUENTIAL a E/S de texto",
+          "title": "Archivos secuenciales de texto y de registros fijos",
           "count": 8,
           "lines": [
             6,
@@ -487,7 +487,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 39,
-      "linesOut": 344,
+      "linesOut": 372,
       "statements": 23,
       "statementsTranslated": 23,
       "rulesApplied": 8,

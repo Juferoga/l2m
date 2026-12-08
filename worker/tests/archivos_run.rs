@@ -3,15 +3,18 @@ mod common;
 
 use std::fs;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Output};
 
-use migrador_worker::model::TargetLanguage;
+use migrador_worker::model::{JobResult, SourceLanguage, TargetLanguage};
 
-use common::{cases, translate};
+use common::{Case, cases, translate};
 
 const EXPECTED: &str = include_str!("fixtures/case-cobol-archivos-run/run-output.txt");
 const WRITTEN: &str = include_str!("fixtures/case-cobol-archivos-run/salida-esperada.txt");
 const INPUT: &str = include_str!("fixtures/case-cobol-archivos-run/entrada.txt");
+const FIXED_PROGRAM: &str = include_str!("common/fixed_sequential.cbl");
+const FIXED_INPUT: &[u8] = b"1uA\r\n\xff07Z  \x0025B";
+const FIXED_OUTPUT: &[u8] = b"1uA\r\n\xff07Z  \x0025B  \x00OK    ";
 
 const JAVA_STUBS: &[(&str, &str)] = &[
     (
@@ -51,24 +54,21 @@ fn build(command: &mut Command, label: &str) {
     );
 }
 
-fn execute(target: TargetLanguage, root: &Path) -> (String, Option<i32>, String) {
-    let case = cases()
-        .into_iter()
-        .find(|case| case.name == "case-cobol-archivos-run")
-        .expect("fixture");
-    let translation = translate(&case, target);
-    let code = translation.result.code;
-    let dir = root.join(target.as_str());
-    let file = dir.join(&translation.result.file_name);
+fn execute_generated(
+    target: TargetLanguage,
+    root: &Path,
+    dir: &Path,
+    result: &JobResult,
+) -> Output {
+    let file = dir.join(&result.file_name);
     let label = target.as_str();
-    write(&dir.join("datos/entrada.txt"), INPUT);
-    write(&file, &code);
+    write(&file, &result.code);
     let mut program = match target {
         TargetLanguage::Java => {
             for (path, content) in JAVA_STUBS {
                 write(&dir.join("stubs").join(path), content);
             }
-            let class = translation.result.file_name.trim_end_matches(".java");
+            let class = result.file_name.trim_end_matches(".java");
             write(
                 &dir.join("Main.java"),
                 &format!(
@@ -107,7 +107,7 @@ fn execute(target: TargetLanguage, root: &Path) -> (String, Option<i32>, String)
                     .args(["build", "-o"])
                     .arg(&binary)
                     .arg(".")
-                    .current_dir(&dir)
+                    .current_dir(dir)
                     .env("GOCACHE", root.join("gocache")),
                 label,
             );
@@ -125,11 +125,21 @@ fn execute(target: TargetLanguage, root: &Path) -> (String, Option<i32>, String)
             Command::new(binary)
         }
     };
-    let output = program
-        .current_dir(&dir)
+    program
+        .current_dir(dir)
         .env("DD_entrada", "datos/entrada.txt")
         .output()
-        .unwrap_or_else(|error| panic!("{label}: {error}"));
+        .unwrap_or_else(|error| panic!("{label}: {error}"))
+}
+
+fn execute(target: TargetLanguage, root: &Path) -> (String, Option<i32>, String) {
+    let case = cases()
+        .into_iter()
+        .find(|case| case.name == "case-cobol-archivos-run")
+        .expect("fixture");
+    let dir = root.join(target.as_str());
+    write(&dir.join("datos/entrada.txt"), INPUT);
+    let output = execute_generated(target, root, &dir, &translate(&case, target).result);
     let text = format!(
         "{}{}",
         String::from_utf8_lossy(&output.stdout),
@@ -137,6 +147,78 @@ fn execute(target: TargetLanguage, root: &Path) -> (String, Option<i32>, String)
     );
     let written = fs::read_to_string(dir.join("salida.txt")).unwrap_or_default();
     (text, output.status.code(), written)
+}
+
+fn fixed_input(dir: &Path) {
+    fs::create_dir_all(dir.join("datos")).expect("dir");
+    fs::write(dir.join("datos/entrada.txt"), FIXED_INPUT).expect("entrada");
+    fs::write(dir.join("salida.bin"), b"archivo existente").expect("salida existente");
+}
+
+#[test]
+#[ignore]
+fn fixed_sequential_files_match_gnucobol_in_every_target() {
+    let root = std::env::temp_dir().join(format!("migrador-archivos-fijos-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let reference = root.join("gnucobol");
+    fixed_input(&reference);
+    write(&reference.join("fijos.cbl"), FIXED_PROGRAM);
+    build(
+        Command::new("cobc")
+            .args(["-free", "-x", "-o", "fijos", "fijos.cbl"])
+            .current_dir(&reference),
+        "cobc",
+    );
+    let expected = Command::new(reference.join("fijos"))
+        .current_dir(&reference)
+        .env("DD_entrada", "datos/entrada.txt")
+        .output()
+        .expect("ejecutar GnuCOBOL");
+    assert!(expected.status.success(), "{expected:?}");
+    let expected_fixed = fs::read(reference.join("salida.bin")).expect("salida de registros fijos");
+    let expected_line = fs::read(reference.join("salida.txt")).expect("salida de texto");
+    assert_eq!(expected_fixed, FIXED_OUTPUT);
+    assert_eq!(expected_line, b"FIN\n");
+
+    for target in TargetLanguage::ALL {
+        let dir = root.join(target.as_str());
+        fixed_input(&dir);
+        let case = Case {
+            name: "archivos-fijos".into(),
+            dir: dir.clone(),
+            source: SourceLanguage::Cobol,
+            code: FIXED_PROGRAM.into(),
+        };
+        let result = translate(&case, target).result;
+        assert!(
+            result.report.warnings.is_empty(),
+            "{:?}",
+            result.report.warnings
+        );
+        let actual = execute_generated(target, &root, &dir, &result);
+        let label = target.as_str();
+        assert_eq!(
+            actual.status.code(),
+            expected.status.code(),
+            "{label}: {actual:?}"
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&[actual.stdout, actual.stderr].concat()),
+            String::from_utf8_lossy(&expected.stdout),
+            "{label}"
+        );
+        assert_eq!(
+            fs::read(dir.join("salida.bin")).expect("salida fija"),
+            expected_fixed,
+            "{label}"
+        );
+        assert_eq!(
+            fs::read(dir.join("salida.txt")).expect("salida de texto"),
+            expected_line,
+            "{label}"
+        );
+    }
+    fs::remove_dir_all(&root).expect("limpiar");
 }
 
 #[test]

@@ -26,8 +26,8 @@ public class Copia implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        wsEstado = fileOpen("ENTRADA", "entrada.txt", "I", false, false);
-        salidaEstado = fileOpen("SALIDA", "salida.txt", "O", false, true);
+        wsEstado = fileOpen("ENTRADA", "entrada.txt", "I", false, false, 0);
+        salidaEstado = fileOpen("SALIDA", "salida.txt", "O", false, true, 0);
         if (!"00".equals(wsEstado)) {
             logger.info("NO SE PUDO ABRIR: {}", wsEstado);
             return;
@@ -71,6 +71,7 @@ public class Copia implements CommandLineRunner {
 
     private static final class CobFile {
         final char mode;
+        final int width;
         final java.io.Reader in;
         final java.io.Writer out;
         String rest;
@@ -78,8 +79,9 @@ public class Copia implements CommandLineRunner {
         boolean ended;
         boolean pending;
 
-        CobFile(char mode, java.io.Reader in, java.io.Writer out) {
+        CobFile(char mode, java.io.Reader in, java.io.Writer out, int width) {
             this.mode = mode;
+            this.width = width;
             this.in = in;
             this.out = out;
         }
@@ -121,11 +123,13 @@ public class Copia implements CommandLineRunner {
         return status;
     }
 
-    private static String fileOpen(String name, String assigned, String mode, boolean optional, boolean strict) {
+    private static String fileOpen(String name, String assigned, String mode, boolean optional, boolean strict, int fixedWidth) {
         if (cobFiles.containsKey(name)) {
             return fileStatus(name, "41", strict);
         }
         java.io.File file = new java.io.File(filePath(assigned));
+        var encoding = fixedWidth > 0 ? java.nio.charset.StandardCharsets.ISO_8859_1
+                                    : java.nio.charset.StandardCharsets.UTF_8;
         String status = "00";
         try {
             if (mode.equals("I")) {
@@ -133,15 +137,15 @@ public class Copia implements CommandLineRunner {
                     if (!optional) {
                         return fileStatus(name, "35", strict);
                     }
-                    cobFiles.put(name, new CobFile('I', null, null));
+                    cobFiles.put(name, new CobFile('I', null, null, fixedWidth));
                     return "05";
                 }
                 if (file.isDirectory() || !file.canRead()) {
                     return fileStatus(name, "37", strict);
                 }
                 java.io.Reader in = new java.io.BufferedReader(new java.io.InputStreamReader(
-                        new java.io.FileInputStream(file), java.nio.charset.StandardCharsets.UTF_8));
-                cobFiles.put(name, new CobFile('I', in, null));
+                        new java.io.FileInputStream(file), encoding));
+                cobFiles.put(name, new CobFile('I', in, null, fixedWidth));
                 return status;
             }
             boolean append = mode.equals("E");
@@ -159,8 +163,8 @@ public class Copia implements CommandLineRunner {
                 return fileStatus(name, "37", strict);
             }
             java.io.Writer out = new java.io.OutputStreamWriter(
-                    new java.io.FileOutputStream(file, append), java.nio.charset.StandardCharsets.UTF_8);
-            cobFiles.put(name, new CobFile(append ? 'E' : 'O', null, out));
+                    new java.io.FileOutputStream(file, append), encoding);
+            cobFiles.put(name, new CobFile(append ? 'E' : 'O', null, out, fixedWidth));
             return status;
         } catch (java.io.IOException | SecurityException error) {
             return fileStatus(name, "30", strict);
@@ -195,6 +199,29 @@ public class Copia implements CommandLineRunner {
         }
         if (file.ended) {
             return fileStatus(name, "46", strict);
+        }
+        if (file.width > 0) {
+            char[] data = java.util.Arrays.copyOf(file.record.toCharArray(), width);
+            int count = 0;
+            try {
+                if (file.in != null) {
+                    while (count < width) {
+                        int read = file.in.read(data, count, width - count);
+                        if (read == -1) {
+                            break;
+                        }
+                        count += read;
+                    }
+                }
+            } catch (java.io.IOException error) {
+                return fileStatus(name, "30", strict);
+            }
+            if (count == 0) {
+                file.ended = true;
+                return atEnd ? "10" : fileStatus(name, "10", strict);
+            }
+            file.record = new String(data);
+            return "00";
         }
         String line = file.rest;
         file.rest = null;
@@ -237,6 +264,17 @@ public class Copia implements CommandLineRunner {
         CobFile file = cobFiles.get(name);
         if (file == null || file.out == null) {
             return fileStatus(name, "48", strict);
+        }
+        if (file.width > 0) {
+            try {
+                int count = Math.min(text.length(), file.width);
+                file.out.write(text, 0, count);
+                file.out.write(" ".repeat(file.width - count));
+                file.out.flush();
+            } catch (java.io.IOException error) {
+                return fileStatus(name, "30", strict);
+            }
+            return "00";
         }
         int end = text.length();
         while (end > 0 && text.charAt(end - 1) == ' ') {

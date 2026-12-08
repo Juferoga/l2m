@@ -1211,7 +1211,7 @@ impl Python<'_> {
                 self.imports.insert("math");
                 call("math.sqrt", vec![self.expr(first)])
             }
-            Builtin::Substr => {
+            Builtin::Substr | Builtin::RecordSlice => {
                 let (begin, end) = substr_bounds(self.program, args);
                 let begin = self.expr(&begin).print();
                 let end = self.expr(&end).print();
@@ -1242,7 +1242,7 @@ impl Python<'_> {
                 }
                 call("format_pic", args)
             }
-            Builtin::FileOpen(mode) => {
+            Builtin::FileOpen(mode, format) => {
                 self.files = true;
                 let codes = vec![
                     self.expr(first),
@@ -1250,6 +1250,7 @@ impl Python<'_> {
                     atom(quote(mode.letter(), false)),
                     self.expr(&args[2]),
                     self.expr(&args[3]),
+                    atom(format.fixed_width().to_string()),
                 ];
                 call("file_open", codes)
             }

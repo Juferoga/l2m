@@ -325,8 +325,16 @@ pub struct FileSelect {
 pub struct FileDesc {
     pub name: String,
     pub records: Vec<String>,
+    pub recording_mode: Option<String>,
+    pub record_size: Option<RecordSize>,
     pub line: usize,
     pub text: String,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum RecordSize {
+    Fixed(u32),
+    Varying,
 }
 
 #[derive(Debug, Clone, PartialEq)]

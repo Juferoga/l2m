@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use super::ast::{
     Advance, ArithOp, Assign, Bounds, Call, CallArg, ClassTest, DataItem, Delimiter, DivideMode,
     ExitKind, Expr, Fig, FileDesc, FileSelect, Handlers, Issue, IssueKind, Literal, Loop, Object,
-    OpenMode, Passing, Program, Read, Ref, RelOp, Section, SetMode, Stmt, StmtKind, StringInto,
-    Subject, Target, Unit, Unstring, Varying, When, Write,
+    OpenMode, Passing, Program, Read, RecordSize, Ref, RelOp, Section, SetMode, Stmt, StmtKind,
+    StringInto, Subject, Target, Unit, Unstring, Varying, When, Write,
 };
 use super::lexer::{Kind, Token};
 use crate::engine::{Budget, EngineError, MAX_DEPTH, MAX_TERMS};
@@ -672,14 +672,7 @@ impl<'a> Parser<'a> {
                     && *section == Section::File
                     && self.peek_at(1).is_some_and(|next| next.kind == Kind::Word) =>
             {
-                let name = self.toks[start + 1].text.clone();
-                self.skip_through_period();
-                program.files.push(FileDesc {
-                    name,
-                    records: Vec::new(),
-                    line: token.line,
-                    text: self.text(start),
-                });
+                program.files.push(self.file_desc());
             }
             Kind::Word if matches!(token.text.as_str(), "FD" | "SD" | "RD") => {
                 self.skip_through_period();
@@ -687,6 +680,8 @@ impl<'a> Parser<'a> {
                     program.files.push(FileDesc {
                         name: String::new(),
                         records: Vec::new(),
+                        recording_mode: None,
+                        record_size: None,
                         line: token.line,
                         text: String::new(),
                     });
@@ -750,6 +745,50 @@ impl<'a> Parser<'a> {
             self.pos += 1;
         }
         Ok(())
+    }
+
+    fn file_desc(&mut self) -> FileDesc {
+        let start = self.pos;
+        let name = self.toks[start + 1].text.clone();
+        let line = self.toks[start].line;
+        self.skip_through_period();
+        let mut recording_mode = None;
+        let mut record_size = None;
+        for (at, token) in self.toks[start + 2..self.pos].iter().enumerate() {
+            let mut tail = self.toks[start + 3 + at..self.pos].iter().peekable();
+            if token.is_word("RECORDING") {
+                tail.next_if(|next| next.is_word("MODE"));
+                tail.next_if(|next| next.is_word("IS"));
+                recording_mode = tail
+                    .next()
+                    .filter(|next| next.kind == Kind::Word)
+                    .map(|next| next.text.clone());
+            } else if token.is_word("RECORD") {
+                tail.next_if(|next| next.is_word("IS"));
+                tail.next_if(|next| next.is_word("CONTAINS"));
+                if let Some(size) = tail.next() {
+                    if size.is_word("VARYING") {
+                        record_size = Some(RecordSize::Varying);
+                    } else if size.kind == Kind::Num
+                        && let Ok(width) = size.text.parse()
+                    {
+                        record_size = Some(if tail.next_if(|next| next.is_word("TO")).is_some() {
+                            RecordSize::Varying
+                        } else {
+                            RecordSize::Fixed(width)
+                        });
+                    }
+                }
+            }
+        }
+        FileDesc {
+            name,
+            records: Vec::new(),
+            recording_mode,
+            record_size,
+            line,
+            text: self.text(start),
+        }
     }
 
     fn item(&mut self, program: &mut Program, section: Section) -> Res<()> {

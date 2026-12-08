@@ -1337,7 +1337,7 @@ impl Node<'_> {
             }
             Builtin::Trunc => self.coerce(first, &Type::Int, Round::Truncate),
             Builtin::Sqrt => call("Math.sqrt", vec![self.as_float(first)]),
-            Builtin::Substr => {
+            Builtin::Substr | Builtin::RecordSlice => {
                 let (begin, end) = substr_bounds(self.program, args);
                 let begin = self.expr(&begin);
                 let end = self.expr(&end);
@@ -1373,7 +1373,7 @@ impl Node<'_> {
                 }
                 call("fmtPic", args)
             }
-            Builtin::FileOpen(mode) => {
+            Builtin::FileOpen(mode, format) => {
                 self.helpers.insert(Helper::Files);
                 let codes = vec![
                     self.plain(first),
@@ -1381,6 +1381,7 @@ impl Node<'_> {
                     atom(quote(mode.letter(), false)),
                     self.plain(&args[2]),
                     self.plain(&args[3]),
+                    atom(format.fixed_width().to_string()),
                 ];
                 call("fileOpen", codes)
             }

@@ -68,15 +68,20 @@
           "lines": [
             23
           ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos secuenciales de texto y de registros fijos",
+          "count": 4,
+          "lines": [
+            6,
+            9,
+            22,
+            32
+          ]
         }
       ],
       "warnings": [
-        {
-          "line": 9,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
-        },
         {
           "line": 12,
           "code": "COBOL-COPY",
@@ -90,35 +95,23 @@
           "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
         },
         {
-          "line": 22,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
-        },
-        {
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "blocking",
           "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
-        },
-        {
-          "line": 32,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
-      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
+      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.7,
+      "coverage": 0.8571,
       "blocking": 1,
       "linesIn": 37,
-      "linesOut": 162,
-      "statements": 20,
-      "statementsTranslated": 14,
-      "rulesApplied": 7,
-      "warnings": 6
+      "linesOut": 396,
+      "statements": 21,
+      "statementsTranslated": 18,
+      "rulesApplied": 8,
+      "warnings": 3
     }
   },
   "node": {
@@ -190,15 +183,20 @@
           "lines": [
             23
           ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos secuenciales de texto y de registros fijos",
+          "count": 4,
+          "lines": [
+            6,
+            9,
+            22,
+            32
+          ]
         }
       ],
       "warnings": [
-        {
-          "line": 9,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
-        },
         {
           "line": 12,
           "code": "COBOL-COPY",
@@ -212,35 +210,23 @@
           "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
         },
         {
-          "line": 22,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
-        },
-        {
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "blocking",
           "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
-        },
-        {
-          "line": 32,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
-      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
+      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.7,
+      "coverage": 0.8571,
       "blocking": 1,
       "linesIn": 37,
-      "linesOut": 139,
-      "statements": 20,
-      "statementsTranslated": 14,
-      "rulesApplied": 7,
-      "warnings": 6
+      "linesOut": 325,
+      "statements": 21,
+      "statementsTranslated": 18,
+      "rulesApplied": 8,
+      "warnings": 3
     }
   },
   "python": {
@@ -312,15 +298,20 @@
           "lines": [
             23
           ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos secuenciales de texto y de registros fijos",
+          "count": 4,
+          "lines": [
+            6,
+            9,
+            22,
+            32
+          ]
         }
       ],
       "warnings": [
-        {
-          "line": 9,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
-        },
         {
           "line": 12,
           "code": "COBOL-COPY",
@@ -334,35 +325,23 @@
           "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
         },
         {
-          "line": 22,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
-        },
-        {
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "blocking",
           "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
-        },
-        {
-          "line": 32,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
-      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
+      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.7,
+      "coverage": 0.8571,
       "blocking": 1,
       "linesIn": 37,
-      "linesOut": 149,
-      "statements": 20,
-      "statementsTranslated": 14,
-      "rulesApplied": 7,
-      "warnings": 6
+      "linesOut": 292,
+      "statements": 21,
+      "statementsTranslated": 18,
+      "rulesApplied": 8,
+      "warnings": 3
     }
   },
   "go": {
@@ -434,15 +413,20 @@
           "lines": [
             23
           ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos secuenciales de texto y de registros fijos",
+          "count": 4,
+          "lines": [
+            6,
+            9,
+            22,
+            32
+          ]
         }
       ],
       "warnings": [
-        {
-          "line": 9,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
-        },
         {
           "line": 12,
           "code": "COBOL-COPY",
@@ -456,35 +440,23 @@
           "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
         },
         {
-          "line": 22,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
-        },
-        {
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "blocking",
           "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
-        },
-        {
-          "line": 32,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
-      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
+      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.7,
+      "coverage": 0.8571,
       "blocking": 1,
       "linesIn": 37,
-      "linesOut": 203,
-      "statements": 20,
-      "statementsTranslated": 14,
-      "rulesApplied": 7,
-      "warnings": 6
+      "linesOut": 435,
+      "statements": 21,
+      "statementsTranslated": 18,
+      "rulesApplied": 8,
+      "warnings": 3
     }
   },
   "rust": {
@@ -556,15 +528,20 @@
           "lines": [
             23
           ]
+        },
+        {
+          "id": "COBOL-FILE",
+          "title": "Archivos secuenciales de texto y de registros fijos",
+          "count": 4,
+          "lines": [
+            6,
+            9,
+            22,
+            32
+          ]
         }
       ],
       "warnings": [
-        {
-          "line": 9,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
-        },
         {
           "line": 12,
           "code": "COBOL-COPY",
@@ -578,35 +555,23 @@
           "message": "WS-BALANCE-TEXT redefine WS-BALANCE y comparte su memoria"
         },
         {
-          "line": 22,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
-        },
-        {
           "line": 28,
           "code": "COBOL-GOTO",
           "severity": "blocking",
           "message": "GO TO no se tradujo porque saltar a otro párrafo no tiene equivalente estructurado; el código generado sigue de largo con la instrucción siguiente, así que revise si corresponde un return o un break"
-        },
-        {
-          "line": 32,
-          "code": "COBOL-FILE-IO",
-          "severity": "warning",
-          "message": "El archivo CLIENTES no se traduce: sin ORGANIZATION IS LINE SEQUENTIAL es un archivo secuencial de registros fijos (sin saltos de línea), que no se traduce"
         }
       ],
-      "summary": "14 de 20 sentencias traducidas, 7 reglas, 6 advertencias (1 bloqueante)"
+      "summary": "18 de 21 sentencias traducidas, 8 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.7,
+      "coverage": 0.8571,
       "blocking": 1,
       "linesIn": 37,
-      "linesOut": 236,
-      "statements": 20,
-      "statementsTranslated": 14,
-      "rulesApplied": 7,
-      "warnings": 6
+      "linesOut": 484,
+      "statements": 21,
+      "statementsTranslated": 18,
+      "rulesApplied": 8,
+      "warnings": 3
     }
   }
 }

@@ -1544,7 +1544,7 @@ impl Java<'_> {
                 "Math.sqrt",
                 vec![self.coerce(first, &Type::Float, Round::Truncate)],
             ),
-            Builtin::Substr => {
+            Builtin::Substr | Builtin::RecordSlice => {
                 let (begin, end) = substr_bounds(self.program, args);
                 let begin = self.expr(&begin);
                 let end = self.expr(&end);
@@ -1576,7 +1576,7 @@ impl Java<'_> {
                     ],
                 )
             }
-            Builtin::FileOpen(mode) => {
+            Builtin::FileOpen(mode, format) => {
                 self.helpers.insert(Helper::Files);
                 let codes = vec![
                     self.expr(first),
@@ -1584,6 +1584,7 @@ impl Java<'_> {
                     atom(quote(mode.letter(), true)),
                     self.expr(&args[2]),
                     self.expr(&args[3]),
+                    atom(format.fixed_width().to_string()),
                 ];
                 call("fileOpen", codes)
             }

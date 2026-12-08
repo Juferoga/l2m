@@ -32,7 +32,7 @@ function fileStatus(name, status, strict) {
   return status;
 }
 
-function fileOpen(name, assigned, mode, optional, strict) {
+function fileOpen(name, assigned, mode, optional, strict, fixedWidth) {
   if (cobFiles.has(name)) {
     return fileStatus(name, \"41\", strict);
   }
@@ -44,8 +44,16 @@ function fileOpen(name, assigned, mode, optional, strict) {
         if (!optional) {
           return fileStatus(name, \"35\", strict);
         }
-        cobFiles.set(name, { mode, lines: [], next: 0, rest: null, record: \"\", ended: false });
+        cobFiles.set(name, { mode, width: fixedWidth, lines: [], next: 0, rest: null, record: \"\", ended: false });
         return \"05\";
+      }
+      if (fixedWidth) {
+        if (nodeFs.statSync(path).isDirectory()) {
+          return fileStatus(name, \"37\", strict);
+        }
+        const fd = nodeFs.openSync(path, \"r\");
+        cobFiles.set(name, { mode, fd, width: fixedWidth, record: \"\", ended: false });
+        return \"00\";
       }
       const lines = nodeFs.readFileSync(path, \"utf8\").split(\"\\n\");
       if (lines[lines.length - 1] === \"\") {
@@ -62,7 +70,7 @@ function fileOpen(name, assigned, mode, optional, strict) {
       status = \"05\";
     }
     const fd = nodeFs.openSync(path, mode === \"E\" ? \"a\" : \"w\");
-    cobFiles.set(name, { mode, fd, pending: false });
+    cobFiles.set(name, { mode, fd, width: fixedWidth, pending: false });
     return status;
   } catch (error) {
     const denied = [\"EACCES\", \"EPERM\", \"EISDIR\"].includes(error.code);
@@ -97,6 +105,29 @@ function fileRead(name, width, strict, atEnd) {
   if (file.ended) {
     return fileStatus(name, \"46\", strict);
   }
+  if (file.width) {
+    const data = Buffer.alloc(width);
+    let count = 0;
+    try {
+      if (file.fd !== undefined) {
+        while (count < width) {
+          const read = nodeFs.readSync(file.fd, data, count, width - count, null);
+          if (read === 0) {
+            break;
+          }
+          count += read;
+        }
+      }
+    } catch {
+      return fileStatus(name, \"30\", strict);
+    }
+    if (count === 0) {
+      file.ended = true;
+      return atEnd ? \"10\" : fileStatus(name, \"10\", strict);
+    }
+    file.record = (data.toString(\"latin1\", 0, count) + file.record.slice(count)).padEnd(width, \"\\x00\");
+    return \"00\";
+  }
   let line = file.rest;
   file.rest = null;
   if (line === null) {
@@ -125,16 +156,27 @@ function fileRecord(name) {
 
 function fileWrite(name, text, when, lines, strict) {
   const file = cobFiles.get(name);
-  if (!file || file.fd === undefined) {
+  if (!file || file.mode === \"I\") {
     return fileStatus(name, \"48\", strict);
   }
-  const advance = lines < 0 ? \"\\f\" : lines === 0 ? \"\\r\" : \"\\n\".repeat(lines);
-  const data = text.replace(/ +$/, \"\");
-  const before = when === 1 ? advance : \"\";
-  const after = when === 2 ? advance : when === 0 ? \"\\n\" : \"\";
-  file.pending = when === 1;
   try {
-    nodeFs.writeSync(file.fd, before + data + after);
+    if (file.width) {
+      const data = Buffer.from(text.slice(0, file.width).padEnd(file.width), \"latin1\");
+      let offset = 0;
+      while (offset < data.length) {
+        const written = nodeFs.writeSync(file.fd, data, offset, data.length - offset);
+        if (written === 0) {
+          return fileStatus(name, \"30\", strict);
+        }
+        offset += written;
+      }
+    } else {
+      const advance = lines < 0 ? \"\\f\" : lines === 0 ? \"\\r\" : \"\\n\".repeat(lines);
+      const before = when === 1 ? advance : \"\";
+      const after = when === 2 ? advance : when === 0 ? \"\\n\" : \"\";
+      file.pending = when === 1;
+      nodeFs.writeSync(file.fd, before + text.replace(/ +$/, \"\") + after);
+    }
   } catch {
     return fileStatus(name, \"30\", strict);
   }

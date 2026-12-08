@@ -20,8 +20,8 @@ registro_leido = ""
 def main():
     global reg_ent, s_nom, s_num, ws_fs, ws_n, salida_estado, falta_estado, registro_leido
     with localcontext(prec=41):
-        ws_fs = file_open("ENTRADA", "entrada", "I", False, False)
-        salida_estado = file_open("SALIDA", ws_ruta, "O", False, True)
+        ws_fs = file_open("ENTRADA", "entrada", "I", False, False, 0)
+        salida_estado = file_open("SALIDA", ws_ruta, "O", False, True, 0)
         logger.info("ESTADO %s", ws_fs)
         while ws_fs != "10":
             ws_fs = file_read("ENTRADA", 10, False, False)
@@ -36,7 +36,7 @@ def main():
         logger.info("FIN %s %s", ws_fs, format_pic(ws_n, 2, 0))
         ws_fs = file_close("ENTRADA", False)
         salida_estado = file_close("SALIDA", True)
-        falta_estado = file_open("FALTA", "falta.txt", "I", False, True)
+        falta_estado = file_open("FALTA", "falta.txt", "I", False, True, 0)
         logger.info("NO LLEGA")
 
 
@@ -73,7 +73,7 @@ def file_status(name, status, strict):
     return status
 
 
-def file_open(name, assigned, mode, optional, strict):
+def file_open(name, assigned, mode, optional, strict, fixed_width):
     if name in cob_files:
         return file_status(name, "41", strict)
     path = file_path(assigned)
@@ -83,18 +83,21 @@ def file_open(name, assigned, mode, optional, strict):
             if not exists:
                 if not optional:
                     return file_status(name, "35", strict)
-                cob_files[name] = {"mode": mode, "handle": None, "rest": None, "record": "", "ended": False}
+                cob_files[name] = {"mode": mode, "handle": None, "rest": None, "record": "", "ended": False, "width": fixed_width}
                 return "05"
-            handle = open(path, "r", encoding="utf-8", errors="replace", newline="")
-            cob_files[name] = {"mode": mode, "handle": handle, "rest": None, "record": "", "ended": False}
+            encoding = "latin-1" if fixed_width else "utf-8"
+            handle = open(path, "r", encoding=encoding, errors="replace", newline="")
+            cob_files[name] = {"mode": mode, "handle": handle, "rest": None, "record": "", "ended": False, "width": fixed_width}
             return "00"
         status = "00"
         if mode == "E" and not exists:
             if not optional:
                 return file_status(name, "35", strict)
             status = "05"
-        handle = open(path, "a" if mode == "E" else "w", encoding="utf-8", newline="")
-        cob_files[name] = {"mode": mode, "handle": handle, "pending": False}
+        encoding = "latin-1" if fixed_width else "utf-8"
+        errors = "replace" if fixed_width else "strict"
+        handle = open(path, "a" if mode == "E" else "w", encoding=encoding, errors=errors, newline="")
+        cob_files[name] = {"mode": mode, "handle": handle, "pending": False, "width": fixed_width}
         return status
     except (PermissionError, IsADirectoryError):
         return file_status(name, "37", strict)
@@ -122,6 +125,17 @@ def file_read(name, width, strict, at_end):
         return file_status(name, "47", strict)
     if file["ended"]:
         return file_status(name, "46", strict)
+    if file["width"]:
+        try:
+            data = file["handle"].read(width) if file["handle"] is not None else ""
+        except OSError:
+            return file_status(name, "30", strict)
+        if not data:
+            file["ended"] = True
+            return "10" if at_end else file_status(name, "10", strict)
+        file["record"] = data + file["record"][len(data):]
+        file["record"] = file["record"].ljust(width, "\x00")
+        return "00"
     line = file["rest"]
     file["rest"] = None
     if line is None:
@@ -151,12 +165,17 @@ def file_write(name, text, when, lines, strict):
     file = cob_files.get(name)
     if file is None or file["mode"] == "I":
         return file_status(name, "48", strict)
-    advance = "\f" if lines < 0 else "\r" if lines == 0 else "\n" * lines
-    before = advance if when == 1 else ""
-    after = advance if when == 2 else "\n" if when == 0 else ""
-    file["pending"] = when == 1
+    width = file["width"]
+    if width:
+        data = text[:width].ljust(width)
+    else:
+        advance = "\f" if lines < 0 else "\r" if lines == 0 else "\n" * lines
+        before = advance if when == 1 else ""
+        after = advance if when == 2 else "\n" if when == 0 else ""
+        file["pending"] = when == 1
+        data = before + text.rstrip(" ") + after
     try:
-        file["handle"].write(before + text.rstrip(" ") + after)
+        file["handle"].write(data)
         file["handle"].flush()
     except OSError:
         return file_status(name, "30", strict)
