@@ -465,10 +465,12 @@ def fit_limits(text):
     return "\n".join(lines)
 
 
-GENERATED_RX = re.compile(r"auto-?generated|generated\s+(by|with|from)|do\s+not\s+(edit|modify)|generado\s+(por|con|autom)", re.I)
+GENERATED_RX = re.compile(r"(?i:auto-?generated|\bgenerated\s+(by|with|from)\b|do\s+not\s+edit\s+(this\s+file\s+)?(manually|by\s+hand)|generado\s+(por|con|automáticamente))|DO NOT EDIT")
 FORM_RX = re.compile(r"\{\$R\s+\*\.(dfm|lfm|fmx|xfm)\s*\}", re.I)
 DELPHI_TEST_RX = re.compile(r"\buses\b[^;]*?\b(DUnitX\.TestFramework|TestFramework|fpcunit|testregistry|TestInsight\.[\w.]+)\s*[,;]", re.I | re.S)
-DESIGN_RX = re.compile(r"\buses\b[^;]*?\b(DesignIntf|DesignEditors|ToolsAPI|PropEdits|ComponentEditors|LazIDEIntf)\s*[,;]|\bRegisterComponents\s*\(", re.I | re.S)
+DESIGN_RX = re.compile(r"\buses\b[^;]*?\b(DesignIntf|DesignEditors|ToolsAPI|PropEdits|ComponentEditors|LazIDEIntf)\s*[,;]", re.I | re.S)
+REGISTER_RX = re.compile(r"\bRegisterComponents\s*\(", re.I)
+REGISTER_UNIT_RX = re.compile(r"(Reg|Register|Registration)\.(pas|dpr|inc)$", re.I)
 TEST_DIRS = {"test", "tests", "unittests", "unittest"}
 
 
@@ -478,7 +480,7 @@ def exclusion(language, rel, text):
         return "generado"
     if language == "delphi" and FORM_RX.search(text):
         return "interfaz"
-    if language == "delphi" and DESIGN_RX.search(text):
+    if language == "delphi" and (DESIGN_RX.search(text) or (REGISTER_UNIT_RX.search(rel) and REGISTER_RX.search(text))):
         return "diseño"
     parts = [p.lower() for p in rel.replace("\\", "/").split("/")[:-1]]
     if any(p in TEST_DIRS for p in parts) and "resources" not in parts:
@@ -761,24 +763,31 @@ def aggregate(records, sources, manifest, reference):
 
     gaps = {}
     lang_statements = collections.Counter()
+    lang_unattributed = collections.Counter()
     for r in reference_single:
         if r["status"] != "ok":
             continue
         lang = language_of[r["repo"]]
         lang_statements[lang] += r.get("statements", 0)
+        missing = max(0, r.get("statements", 0) - r.get("statementsTranslated", 0))
+        found = sum(r.get("gaps", {}).values())
+        if not found:
+            lang_unattributed[lang] += missing
         for key, n in r.get("gaps", {}).items():
             code, construct = key.split("\t", 1)
-            entry = gaps.setdefault((lang, code, construct), {"language": lang, "code": code, "construct": construct, "occurrences": 0, "files": 0, "repos": set()})
+            entry = gaps.setdefault((lang, code, construct), {"language": lang, "code": code, "construct": construct, "occurrences": 0, "files": 0, "repos": set(), "statements": 0.0})
             entry["occurrences"] += n
             entry["files"] += 1
             entry["repos"].add(r["repo"])
+            entry["statements"] += missing * n / found
     gap_table = []
-    for entry in sorted(gaps.values(), key=lambda e: (-e["occurrences"], -e["files"])):
+    for entry in sorted(gaps.values(), key=lambda e: (-e["statements"], -e["occurrences"])):
         total = lang_statements[entry["language"]]
         gap_table.append({
             **entry,
             "repos": sorted(entry["repos"]),
-            "gainPct": round(100.0 * entry["occurrences"] / total, 2) if total else 0.0,
+            "statements": round(entry["statements"], 1),
+            "gainPct": round(100.0 * entry["statements"] / total, 2) if total else 0.0,
         })
 
     error_table = []
@@ -809,6 +818,7 @@ def aggregate(records, sources, manifest, reference):
         "failures": failures,
         "gaps": {
             "statements": dict(lang_statements),
+            "unattributed": dict(lang_unattributed),
             "ranking": gap_table,
         },
         "warningTemplates": [
@@ -886,13 +896,13 @@ def render_report(summary, meta):
     out.append("")
     out.append("## Brechas: lo que no se traduce, por código y construcción")
     out.append("")
-    out.append("Advertencias de los archivos ok (sin las de severidad info). Ganancia: apariciones sobre las sentencias del lenguaje, en puntos de cobertura global; es una estimación, una advertencia vale una sentencia.")
+    out.append("Advertencias de los archivos ok, sin las de severidad info. Las sentencias sin traducir de cada archivo se reparten en partes iguales entre sus advertencias; la ganancia es esa parte sobre todas las sentencias del lenguaje, en puntos de cobertura global. Es una estimación.")
     out.append("")
     for lang in sorted(summary["gaps"]["statements"]):
-        out.append(f"### {lang} ({summary['gaps']['statements'][lang]} sentencias)")
+        out.append(f"### {lang} ({summary['gaps']['statements'][lang]} sentencias, {summary['gaps']['unattributed'].get(lang, 0)} sin traducir y sin advertencia que las explique)")
         out.append("")
-        rows = [[g["code"], g["construct"], g["occurrences"], g["files"], len(g["repos"]), g["gainPct"]] for g in summary["gaps"]["ranking"] if g["language"] == lang][:30]
-        out.append(md_table(["código", "construcción", "apariciones", "archivos", "repos", "ganancia (pp)"], rows))
+        rows = [[g["code"], g["construct"], g["occurrences"], g["statements"], g["files"], len(g["repos"]), g["gainPct"]] for g in summary["gaps"]["ranking"] if g["language"] == lang][:30]
+        out.append(md_table(["código", "construcción", "apariciones", "sentencias estimadas", "archivos", "repos", "ganancia (pp)"], rows))
         out.append("")
     out.append("## Por repositorio (modo proyecto)")
     out.append("")
