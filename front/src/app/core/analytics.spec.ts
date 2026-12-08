@@ -67,6 +67,9 @@ describe('analytics events', () => {
     expect(isAnalyticsEvent('error/zip_invalid')).toBe(true);
     expect(isAnalyticsEvent('rol/auditor')).toBe(true);
     expect(isAnalyticsEvent('descargar/reporte')).toBe(true);
+    expect(isAnalyticsEvent('ayuda/detalle')).toBe(true);
+    expect(isAnalyticsEvent('ayuda/usuarios')).toBe(true);
+    expect(isAnalyticsEvent('ayuda/inicio')).toBe(false);
     expect(isAnalyticsEvent('migrar/enviar/cobol-cobol')).toBe(false);
     expect(isAnalyticsEvent('regla/COBOL-MOVE')).toBe(false);
     expect(isAnalyticsEvent('login/ana@ejemplo.test')).toBe(false);

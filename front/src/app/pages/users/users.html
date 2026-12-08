@@ -5,7 +5,7 @@
       <h1>Usuarios</h1>
     </div>
     <div class="head-actions">
-      <label class="search">
+      <label class="search" data-tour="buscar">
         <mat-icon aria-hidden="true">search</mat-icon>
         <input type="search" name="q" [value]="query()" (input)="query.set($any($event.target).value)" [placeholder]="canReveal() ? 'Buscar por correo o nombre' : 'Buscar por nombre'" aria-label="Buscar usuarios" autocomplete="off" />
       </label>
@@ -22,7 +22,7 @@
   }
 
   @if (tourFigures(); as tour) {
-    <section class="tour" aria-labelledby="tour-title">
+    <section class="tour" data-tour="resumen" aria-labelledby="tour-title">
       <h2 class="eyebrow" id="tour-title">Recorrido guiado · versión {{ tour.version }} · {{ tour.users }} usuarios</h2>
       <ul class="tiles" aria-label="Estado del recorrido" [style.--count]="tour.figures.length">
         @for (figure of tour.figures; track figure.label) {
@@ -88,7 +88,7 @@
     </section>
   }
 
-  <section class="board" aria-labelledby="users-title">
+  <section class="board" data-tour="usuarios" aria-labelledby="users-title">
     <header class="board-head">
       <p class="eyebrow" id="users-title">{{ total() }} {{ total() === 1 ? 'usuario' : 'usuarios' }}</p>
     </header>

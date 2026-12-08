@@ -1,4 +1,5 @@
 import { MediaMatcher } from '@angular/cdk/layout';
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
@@ -10,7 +11,7 @@ import { Analytics } from './analytics';
 import { Auth } from './auth';
 import { RunState } from './run-state';
 import { signInAs } from './testing';
-import { TOUR_COMPACT_QUERY, TOUR_DELAY_MS, TOUR_FLUSH_MS, TOUR_HOLE_PADDING, TOUR_STEPS, TOUR_TARGET_CLASS, TOUR_VEIL_CLASS, Tour, storedTourVersion, tourStorageKey } from './tour';
+import { SCREEN_TOURS, TOUR_COMPACT_QUERY, TOUR_DELAY_MS, TOUR_FLUSH_MS, TOUR_HOLE_PADDING, TOUR_STEPS, TOUR_TARGET_CLASS, TOUR_VEIL_CLASS, Tour, storedTourVersion, tourStorageKey } from './tour';
 
 @Component({
   template: `
@@ -22,8 +23,25 @@ import { TOUR_COMPACT_QUERY, TOUR_DELAY_MS, TOUR_FLUSH_MS, TOUR_HOLE_PADDING, TO
 })
 class MigratePage {}
 
-@Component({ template: `<p>Historial</p>` })
+@Component({
+  template: `
+    <nav data-tour="tipo">Archivos · Proyectos</nav>
+    <div data-tour="estado">Todas · Terminadas</div>
+    <a data-tour="fila">1</a>
+  `,
+})
 class HistoryPage {}
+
+@Component({ template: `<p>Reglas</p>` })
+class RulesPage {}
+
+@Component({
+  template: `
+    <label data-tour="buscar">Buscar</label>
+    <section data-tour="usuarios">Usuarios</section>
+  `,
+})
+class UsersPage {}
 
 @Component({
   imports: [RouterOutlet],
@@ -51,6 +69,10 @@ describe('Tour', () => {
         provideRouter([
           { path: 'migrar', component: MigratePage },
           { path: 'historial', component: HistoryPage },
+          { path: 'reglas', component: RulesPage },
+          { path: 'admin/usuarios', component: UsersPage },
+          { path: 'viejo', redirectTo: 'migrar' },
+          { path: '', pathMatch: 'full', component: RulesPage },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -453,28 +475,65 @@ describe('Tour', () => {
     ]);
   });
 
-  it('closes as skipped when the user leaves the highlighted page', async () => {
-    await setup();
-    await tour.start('first');
-    await tour.next();
-    expect(router.url).toBe('/migrar');
-    const disarm = tour.arm();
-    await router.navigateByUrl('/historial');
-    await vi.waitFor(() => expect(tour.active()).toBe(false));
-    expect(sent().at(-1)).toEqual({ step: 1, action: 'skipped' });
-    disarm();
-  });
+  describe('closes as skipped when the user navigates', () => {
+    it('from the welcome step, without coming back to Migrar', async () => {
+      await setup();
+      const disarm = tour.arm();
+      await tour.start('first');
+      await router.navigateByUrl('/historial');
+      expect(tour.active()).toBe(false);
+      expect(router.url).toBe('/historial');
+      expect(sent().at(-1)).toEqual({ step: 0, action: 'skipped' });
+      expect(TestBed.inject(Auth).profile()?.journeys?.tour?.status).toBe('skipped');
+      disarm();
+    });
 
-  it('stays open when the highlighted element survives the navigation', async () => {
-    await setup('auditor');
-    await tour.start('first');
-    await tour.next();
-    const disarm = tour.arm();
-    await router.navigateByUrl('/migrar');
-    await fixture.whenStable();
-    expect(tour.active()).toBe(true);
-    expect(tour.index()).toBe(1);
-    disarm();
+    it('from a step with an anchor, even when the anchor survives', async () => {
+      await setup('auditor');
+      const disarm = tour.arm();
+      await tour.start('first');
+      await tour.next();
+      await router.navigateByUrl('/migrar');
+      expect(tour.active()).toBe(false);
+      expect(anchor('historial')?.classList).not.toContain(TOUR_TARGET_CLASS);
+      expect(sent().at(-1)).toEqual({ step: 1, action: 'skipped' });
+      disarm();
+    });
+
+    it('with the browser Back button', async () => {
+      await setup();
+      router.setUpLocationChangeListener();
+      await router.navigateByUrl('/historial');
+      await router.navigateByUrl('/migrar');
+      const disarm = tour.arm();
+      await tour.start('first');
+      await tour.next();
+      TestBed.inject(Location).back();
+      await vi.waitFor(() => expect(tour.active()).toBe(false));
+      await vi.waitFor(() => expect(router.url).toBe('/historial'));
+      expect(sent().at(-1)).toEqual({ step: 1, action: 'skipped' });
+      disarm();
+    });
+
+    it('but not on its own navigations, redirects included', async () => {
+      await setup('migrador', { tour: { key: 'principal', version: 1, status: 'completed', step: 6 } });
+      const disarm = tour.arm();
+      await router.navigateByUrl('/historial');
+      tour.replay();
+      await vi.waitFor(() => expect(tour.active()).toBe(true));
+      await tour.next();
+      expect(router.url).toBe('/migrar');
+      expect(tour.active()).toBe(true);
+      expect(anchor('modo')?.classList).toContain(TOUR_TARGET_CLASS);
+      for (let step = 2; step < 6; step++) await tour.next();
+      expect(tour.index()).toBe(5);
+      await tour.back();
+      await tour.next();
+      expect(tour.active()).toBe(true);
+      await router.navigateByUrl('/viejo');
+      expect(tour.active()).toBe(false);
+      disarm();
+    });
   });
 
   it('sends pending events every few seconds and never retries a failed batch', async () => {
@@ -496,5 +555,109 @@ describe('Tour', () => {
     tour.flush();
     http.expectNone('/api/journeys/tour/principal/events');
     tour.skip();
+  });
+
+  describe('help for the current screen', () => {
+    const events = () => vi.spyOn(TestBed.inject(Analytics), 'event');
+
+    it('declares 2 to 4 short steps per screen, anchored to the page', () => {
+      for (const steps of Object.values(SCREEN_TOURS)) {
+        expect(steps.length).toBeGreaterThanOrEqual(2);
+        expect(steps.length).toBeLessThanOrEqual(4);
+        for (const step of steps) {
+          expect(step.anchor).toBeDefined();
+          expect(step.route).toBeUndefined();
+          expect(step.text.length).toBeLessThanOrEqual(90);
+        }
+      }
+      expect(Object.keys(SCREEN_TOURS)).not.toContain('migrar');
+    });
+
+    it('walks only the anchors on the page, counts them and never reaches the API', async () => {
+      await setup('migrador', { tour: null });
+      const count = events();
+      const disarm = tour.arm();
+      await router.navigateByUrl('/historial');
+      tour.help();
+      await vi.waitFor(() => expect(tour.active()).toBe(true));
+      expect(tour.mode()).toBe('screen');
+      expect(count).toHaveBeenCalledWith('ayuda/historial');
+      expect(tour.steps().map((step) => step.anchor)).toEqual(['tipo', 'estado', 'fila']);
+      expect(popover()?.textContent).toContain('Paso 1 de 3');
+      expect(anchor('tipo')?.classList).toContain(TOUR_TARGET_CLASS);
+      tour.help();
+      expect(document.activeElement?.textContent?.trim()).toBe('Siguiente');
+      await tour.next();
+      await tour.next();
+      expect(popover()?.textContent).toContain('Paso 3 de 3');
+      expect(router.url).toBe('/historial');
+      await tour.next();
+      expect(tour.active()).toBe(false);
+      expect(TestBed.inject(Auth).profile()?.journeys?.tour).toBeNull();
+      expect(tour.pending).toEqual([]);
+      tour.flush();
+      http.expectNone('/api/journeys/tour/principal/events');
+      disarm();
+    });
+
+    it('skips without touching the saved state, and closes when leaving the screen', async () => {
+      await setup('auditor', { tour: null });
+      const disarm = tour.arm();
+      tour.help();
+      await vi.waitFor(() => expect(tour.active()).toBe(true));
+      tour.skip();
+      expect(tour.active()).toBe(false);
+      tour.help();
+      await vi.waitFor(() => expect(tour.active()).toBe(true));
+      await router.navigateByUrl('/reglas');
+      expect(tour.active()).toBe(false);
+      expect(TestBed.inject(Auth).profile()?.journeys?.tour).toBeNull();
+      expect(stored('auditor')).toBeNull();
+      http.expectNone('/api/journeys/tour/principal/events');
+      disarm();
+    });
+
+    it('opens the main tour on Migrar', async () => {
+      await setup('migrador', { tour: { key: 'principal', version: 1, status: 'completed', step: 6 } });
+      const count = events();
+      tour.help();
+      await vi.waitFor(() => expect(tour.active()).toBe(true));
+      expect(tour.mode()).toBe('replay');
+      expect(count).toHaveBeenCalledWith('ayuda/migrar');
+      expect(popover()?.textContent).toContain('Paso 1 de 7');
+      tour.skip();
+      expect(sent()).toEqual([{ step: 0, action: 'replayed' }]);
+    });
+
+    it('falls back to the main tour when no anchor of the screen is on the page', async () => {
+      await setup('auditor', { tour: { key: 'principal', version: 1, status: 'completed', step: 4 } });
+      await router.navigateByUrl('/reglas');
+      expect(tour.screenSteps('reglas')).toEqual([]);
+      tour.help();
+      await vi.waitFor(() => expect(tour.mode()).toBe('replay'));
+      tour.skip();
+      sent();
+    });
+
+    it('shows Usuarios steps only to admins', async () => {
+      await setup('admin');
+      await router.navigateByUrl('/admin/usuarios');
+      expect(tour.screenSteps('usuarios').map((step) => step.anchor)).toEqual(['buscar', 'usuarios']);
+      TestBed.resetTestingModule();
+      await setup('migrador');
+      await router.navigateByUrl('/admin/usuarios');
+      expect(tour.screenSteps('usuarios')).toEqual([]);
+    });
+
+    it('does not count screens outside the list', async () => {
+      await setup('auditor', { tour: { key: 'principal', version: 1, status: 'completed', step: 4 } });
+      const count = events();
+      await router.navigateByUrl('/');
+      tour.help();
+      await vi.waitFor(() => expect(tour.active()).toBe(true));
+      expect(count).not.toHaveBeenCalled();
+      tour.skip();
+      sent();
+    });
   });
 });
