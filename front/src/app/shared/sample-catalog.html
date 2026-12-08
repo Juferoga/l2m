@@ -1,0 +1,78 @@
+<div class="filters">
+  <div class="filter">
+    <span class="filter-label" id="sample-filter-language">Lenguaje</span>
+    <mat-button-toggle-group [value]="language()" (change)="language.set($event.value)" aria-labelledby="sample-filter-language" hideSingleSelectionIndicator>
+      <mat-button-toggle [value]="null">Todos</mat-button-toggle>
+      @for (option of sources; track option.value) {
+        <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </div>
+  <div class="filter">
+    <span class="filter-label" id="sample-filter-level">Nivel</span>
+    <mat-button-toggle-group [value]="level()" (change)="level.set($event.value)" aria-labelledby="sample-filter-level" hideSingleSelectionIndicator>
+      <mat-button-toggle [value]="null">Todos</mat-button-toggle>
+      @for (option of levels; track option.value) {
+        <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </div>
+</div>
+
+<p class="count" role="status" aria-live="polite">{{ countLine() }}</p>
+
+@if (visible().length) {
+  <ul class="list">
+    @for (sample of visible(); track sample.id) {
+      <li class="item">
+        <div class="item-main">
+          <p class="item-title" [id]="'sample-' + sample.id">{{ sample.title }}</p>
+          <ul class="tags" aria-label="Características">
+            <li class="tag">{{ label(sample.sourceLanguage) }}</li>
+            @if (sample.nivel; as level) {
+              <li class="tag level" [attr.data-rank]="levelRank(level)">
+                <span class="pips" aria-hidden="true"><i></i><i></i><i></i></span>
+                {{ levelLabel(level) }}
+              </li>
+            }
+            <li class="tag">{{ repo(sample) ? 'Repo público' : 'De la casa' }}</li>
+            @if (coverage(sample); as text) {
+              <li class="tag plain">{{ text }}</li>
+            }
+          </ul>
+          <p class="item-meta">
+            <span>{{ size(sample) }}</span>
+            @if (sample.origen; as origin) {
+              <span class="mono">{{ origin.repo }}&#64;{{ shortCommit(origin.commit) }}</span>
+              <span class="license">{{ origin.licencia }}</span>
+            }
+          </p>
+        </div>
+        <div class="item-actions">
+          <button mat-flat-button type="button" (click)="pick.emit(sample)" [attr.aria-describedby]="'sample-' + sample.id">Usar ejemplo</button>
+          @if (sample.descargable) {
+            <button matButton="outlined" type="button" (click)="download.emit(sample)" [disabled]="downloading() === sample.id" [attr.aria-describedby]="'sample-' + sample.id">
+              <mat-icon aria-hidden="true">download</mat-icon>
+              {{ downloading() === sample.id ? 'Descargando…' : 'Descargar .zip' }}
+            </button>
+          } @else if (url(sample); as href) {
+            <a matButton="outlined" [href]="href" target="_blank" rel="noopener noreferrer" (click)="github.emit(sample)" [attr.aria-describedby]="'sample-' + sample.id">
+              <mat-icon aria-hidden="true">open_in_new</mat-icon>
+              Ver en GitHub
+              <span class="sr-only">(se abre en otra pestaña)</span>
+            </a>
+          }
+        </div>
+      </li>
+    }
+  </ul>
+} @else {
+  <p class="empty">No hay ejemplos con esos filtros.</p>
+}
+
+@if (anyRepo()) {
+  <div class="notes">
+    <p>{{ thirdPartyNote }}</p>
+    <p>{{ zipNote }}</p>
+  </div>
+}
