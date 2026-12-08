@@ -194,7 +194,7 @@ Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 
 <li><span>Rust</span><strong>338</strong><em>+93</em></li>
 <li><span>Angular</span><strong>431</strong><em>+73</em></li>
 </ul>
-<p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Corpus</span>&lt;&lt;CORPUS&gt;&gt;</p>
+<p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Corpus</span>La cobertura global de sentencias Delphi en los repos difíciles pasa de 0,177 a 0,340 y el tier de negocio nuevo queda en 0,258; COBOL se mantiene en 0,839. Ningún pánico ni timeout en 25 repos.</p>
 </div>
 </li>
 </ol>

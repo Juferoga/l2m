@@ -14,10 +14,10 @@ Esta es la única página con cifras. El resto de la documentación enlaza aquí
 | Casos golden | 52 casos por 5 destinos, más 3 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
 | Equivalencia por archivo | 120/120 (24 programas por 5 destinos) | clave `equivalenciaArchivos` |
 | Equivalencia por proyecto | 25/25 (5 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
-| Corpus, archivo suelto | <<CORPUS>> | clave `corpus` |
-| Corpus ampliado (14 repos nuevos) | <<CORPUS>> | clave `corpus`, campo `reposAmpliados` |
-| Corpus, tier de negocio (4 repos Delphi) | <<CORPUS>> | clave `corpus` |
-| Corpus, proyectos | <<CORPUS>> | clave `corpus` |
+| Corpus, archivo suelto | 86,0 % de archivos ok en los 7 repos de siempre; cobertura global de sentencias COBOL 0,839 y Delphi 0,340 (0,177 con el motor 3.2.0); 0 pánicos y 0 timeouts | clave `corpus` |
+| Corpus ampliado (14 repos nuevos) | 86,1 % de archivos ok (877 de 1018; 85,7 % con el motor 3.2.0) | clave `corpus`, campo `reposAmpliados` |
+| Corpus, tier de negocio (4 repos Delphi) | 92,5 % de archivos ok (626 de 677); cobertura global 0,258 | clave `corpus` |
+| Corpus, proyectos | 68 de 80 proyectos ok en los 25 repos (47/52 en los 7 de siempre) | clave `corpus` |
 | Caos | 200 jobs, 0 perdidos, 0 procesados dos veces | clave `robustez` |
 | Carga con caché fría | 278 trabajos/s con 96 usuarios virtuales y concurrencia 16, 0 % de 5xx | clave `carga` |
 

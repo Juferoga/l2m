@@ -1760,6 +1760,508 @@
           }
         ]
       }
+    },
+    {
+      "motor": "3.3.0",
+      "hora": "2026-12-08T21:40:00Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 81.8,
+          "coberturaMedia": 0.75,
+          "coberturaMigrable": 0.75
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 93.8,
+          "coberturaMedia": 0.913,
+          "coberturaMigrable": 0.913
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100.0,
+          "coberturaMedia": 0.891,
+          "coberturaMigrable": 0.891
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 94.9,
+          "coberturaMedia": 0.638,
+          "coberturaMigrable": 0.647
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser",
+          "archivos": 759,
+          "okPct": 78.4,
+          "coberturaMedia": 0.756,
+          "coberturaMigrable": 0.755
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 91.7,
+          "coberturaMedia": 0.377,
+          "coberturaMigrable": 0.392
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 94.4,
+          "coberturaMedia": 0.375,
+          "coberturaMigrable": 0.349
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "reposAmpliados": [
+        {
+          "repo": "IBM/Bank-of-Z",
+          "archivos": 45,
+          "okPct": 91.1,
+          "coberturaMedia": 0.722,
+          "coberturaMigrable": 0.722,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "Apache-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 4,
+          "proyectosTotal": 4
+        },
+        {
+          "repo": "IBMStockTrader/cash-account-cobol",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.851,
+          "coberturaMigrable": 0.851,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "Apache-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "fzn0x/core-banking-system",
+          "archivos": 4,
+          "okPct": 100.0,
+          "coberturaMedia": 1.0,
+          "coberturaMigrable": 1.0,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "arctic-stoat/cob-simpleinventory",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.893,
+          "coberturaMigrable": 0.893,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "HeidiSQL/HeidiSQL",
+          "archivos": 240,
+          "okPct": 84.6,
+          "coberturaMedia": 0.311,
+          "coberturaMigrable": 0.32,
+          "nivel": "normal",
+          "lenguaje": "delphi",
+          "licencia": "GPL-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 3
+        },
+        {
+          "repo": "azac/cobol-on-wheelchair",
+          "archivos": 6,
+          "okPct": 83.3,
+          "coberturaMedia": 0.596,
+          "coberturaMigrable": 0.596,
+          "nivel": "raro",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "ShaunLawrie/TicTacTOBOL",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.865,
+          "coberturaMigrable": 0.865,
+          "nivel": "raro",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 0
+        },
+        {
+          "repo": "transmission-remote-gui/transgui",
+          "archivos": 67,
+          "okPct": 85.1,
+          "coberturaMedia": 0.517,
+          "coberturaMigrable": 0.517,
+          "nivel": "raro",
+          "lenguaje": "delphi",
+          "licencia": "GPL-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "lauryndbrown/Cisp",
+          "archivos": 6,
+          "okPct": 100.0,
+          "coberturaMedia": 0.949,
+          "coberturaMigrable": 0.949,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "shamrice/cbi",
+          "archivos": 37,
+          "okPct": 86.5,
+          "coberturaMedia": 0.498,
+          "coberturaMigrable": 0.498,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "GPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "mikebharris/COBOL-brainfuck",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.756,
+          "coberturaMigrable": 0.756,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "GPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 0
+        },
+        {
+          "repo": "shamrice/COBOL-Roguelike",
+          "archivos": 18,
+          "okPct": 72.2,
+          "coberturaMedia": 0.544,
+          "coberturaMigrable": 0.544,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "GPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 3,
+          "proyectosTotal": 3
+        },
+        {
+          "repo": "Kromster80/kam_remake",
+          "archivos": 353,
+          "okPct": 85.6,
+          "coberturaMedia": 0.406,
+          "coberturaMigrable": 0.403,
+          "nivel": "loco",
+          "lenguaje": "delphi",
+          "licencia": "AGPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 2
+        },
+        {
+          "repo": "red-prig/fpPS4",
+          "archivos": 238,
+          "okPct": 88.2,
+          "coberturaMedia": 0.238,
+          "coberturaMigrable": 0.229,
+          "nivel": "loco",
+          "lenguaje": "delphi",
+          "licencia": "LGPL-2.1",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 2,
+          "proyectosTotal": 2
+        }
+      ],
+      "reposNegocio": [
+        {
+          "repo": "frones/ACBr",
+          "archivos": 173,
+          "okPct": 84.4,
+          "coberturaMedia": 0.269,
+          "coberturaGlobal": 0.199,
+          "coberturaMigrable": 0.272,
+          "lenguaje": "delphi",
+          "licencia": "LGPL-2.1",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 2
+        },
+        {
+          "repo": "alberteije/T2TiERP-1-Delphi",
+          "archivos": 360,
+          "okPct": 99.4,
+          "coberturaMedia": 0.321,
+          "coberturaGlobal": 0.305,
+          "coberturaMigrable": 0.322,
+          "lenguaje": "delphi",
+          "licencia": "MIT AND LGPL-2.1",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 2,
+          "proyectosTotal": 2
+        },
+        {
+          "repo": "LandrixSoftware/ZUGFeRD-for-Delphi",
+          "archivos": 84,
+          "okPct": 73.8,
+          "coberturaMedia": 0.718,
+          "coberturaGlobal": 0.338,
+          "coberturaMigrable": 0.718,
+          "lenguaje": "delphi",
+          "licencia": "Apache-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "delphiforce/eInvoice4D",
+          "archivos": 60,
+          "okPct": 100.0,
+          "coberturaMedia": 0.435,
+          "coberturaGlobal": 0.469,
+          "coberturaMigrable": 0.44,
+          "lenguaje": "delphi",
+          "licencia": "LGPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 2,
+          "proyectosTotal": 2
+        }
+      ],
+      "brechas": {
+        "cobol": [
+          {
+            "codigo": "COBOL-REDEFINES",
+            "construccion": "No se pudo determinar el almacenamiento compartido de <id> con <id>",
+            "apariciones": 4000,
+            "sentencias": 4215.0,
+            "archivos": 252,
+            "repos": 5,
+            "gananciaPp": 4.13
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "Bloque EXEC no SQL",
+            "apariciones": 509,
+            "sentencias": 1453.6,
+            "archivos": 54,
+            "repos": 4,
+            "gananciaPp": 1.43
+          },
+          {
+            "codigo": "COBOL-COPY",
+            "construccion": "COPY incluye un copybook que no está disponible",
+            "apariciones": 892,
+            "sentencias": 1404.9,
+            "archivos": 278,
+            "repos": 8,
+            "gananciaPp": 1.38
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "<id> tiene subíndice pero no es un arreglo",
+            "apariciones": 526,
+            "sentencias": 1068.0,
+            "archivos": 132,
+            "repos": 9,
+            "gananciaPp": 1.05
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "<id> no está declarado",
+            "apariciones": 449,
+            "sentencias": 619.0,
+            "archivos": 169,
+            "repos": 7,
+            "gananciaPp": 0.61
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "Sentencia no reconocida que empieza con N",
+            "apariciones": 433,
+            "sentencias": 598.0,
+            "archivos": 44,
+            "repos": 3,
+            "gananciaPp": 0.59
+          },
+          {
+            "codigo": "COBOL-CALL-MISSING",
+            "construccion": "El programa llamado <id> no está incluido",
+            "apariciones": 855,
+            "sentencias": 553.6,
+            "archivos": 199,
+            "repos": 10,
+            "gananciaPp": 0.54
+          },
+          {
+            "codigo": "COBOL-OCCURS",
+            "construccion": "<id> es un arreglo de varias dimensiones",
+            "apariciones": 290,
+            "sentencias": 379.3,
+            "archivos": 19,
+            "repos": 4,
+            "gananciaPp": 0.37
+          },
+          {
+            "codigo": "COBOL-FILE-IO",
+            "construccion": "WRITE ADVANCING no se traduce en archivos secuenciales de registros fijos",
+            "apariciones": 340,
+            "sentencias": 352.4,
+            "archivos": 250,
+            "repos": 3,
+            "gananciaPp": 0.35
+          },
+          {
+            "codigo": "COBOL-GOTO",
+            "construccion": "GO TO no se tradujo porque salta fuera de la sección actual o a un párrafo inexistente",
+            "apariciones": 324,
+            "sentencias": 335.0,
+            "archivos": 231,
+            "repos": 1,
+            "gananciaPp": 0.33
+          }
+        ],
+        "delphi": [
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "<id> no está declarado; puede ser un miembro heredado de <id>, que no se traduce",
+            "apariciones": 13498,
+            "sentencias": 27090.7,
+            "archivos": 951,
+            "repos": 10,
+            "gananciaPp": 10.13
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "El tipo <id> no se reconoce",
+            "apariciones": 8885,
+            "sentencias": 14995.0,
+            "archivos": 1615,
+            "repos": 10,
+            "gananciaPp": 5.61
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "<id> es un miembro de <id>, un tipo que no se reconoce y se trató como opaco",
+            "apariciones": 9361,
+            "sentencias": 14569.6,
+            "archivos": 1149,
+            "repos": 10,
+            "gananciaPp": 5.45
+          },
+          {
+            "codigo": "DELPHI-UNKNOWN",
+            "construccion": "<id> no está declarado",
+            "apariciones": 7014,
+            "sentencias": 12670.4,
+            "archivos": 837,
+            "repos": 9,
+            "gananciaPp": 4.74
+          },
+          {
+            "codigo": "DELPHI-POINTER",
+            "construccion": "<id> parece un tipo puntero",
+            "apariciones": 3408,
+            "sentencias": 9265.7,
+            "archivos": 294,
+            "repos": 7,
+            "gananciaPp": 3.47
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "redefine un método de <id>, que no se traduce",
+            "apariciones": 2694,
+            "sentencias": 6105.1,
+            "archivos": 443,
+            "repos": 10,
+            "gananciaPp": 2.28
+          },
+          {
+            "codigo": "DELPHI-POINTER",
+            "construccion": "Los tipos puntero no tienen equivalente seguro",
+            "apariciones": 1937,
+            "sentencias": 5890.5,
+            "archivos": 226,
+            "repos": 6,
+            "gananciaPp": 2.2
+          },
+          {
+            "codigo": "DELPHI-UNKNOWN",
+            "construccion": "El tipo <id> no está soportado",
+            "apariciones": 2709,
+            "sentencias": 4434.0,
+            "archivos": 284,
+            "repos": 7,
+            "gananciaPp": 1.66
+          },
+          {
+            "codigo": "DELPHI-POINTER",
+            "construccion": "Pointer parece un tipo puntero",
+            "apariciones": 1336,
+            "sentencias": 3763.2,
+            "archivos": 236,
+            "repos": 6,
+            "gananciaPp": 1.41
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "<id> es un método de una clase que no se traduce",
+            "apariciones": 661,
+            "sentencias": 2735.2,
+            "archivos": 70,
+            "repos": 6,
+            "gananciaPp": 1.02
+          }
+        ]
+      },
+      "nota": "Motor 3.3.0 (v1.4.0: tipos no reconocidos como opacos, herencia entre clases propias, métodos de clase y sobrecarga, rutinas de la RTL, records, arreglos dinámicos y excepciones en Delphi; INITIALIZE con OCCURS en COBOL). Cobertura global de sentencias Delphi en los repos difíciles: 0,177 → 0,340; tier de negocio nuevo: 0,258; COBOL igual en 0,839. Los 7 repos de siempre siguen en 86,0 % de archivos ok y el ampliado pasa de 85,7 % a 86,1 %. 68 de 80 proyectos ok en 25 repos. Ningún pánico ni timeout."
     }
   ],
   "robustez": [
