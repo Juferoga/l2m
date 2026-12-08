@@ -2,6 +2,12 @@
 
 Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/). La versión del motor (`worker/Cargo.toml`) es aparte y va en cada entrada.
 
+## [Unreleased]
+
+### Añadido
+
+- Copias públicas sin login de los cinco dashboards de Grafana (`l2m-publico-*`), sin variables y sin paneles que identifiquen usuarios: logs, trazas, redes /24, User-Agent y rutas crudas. `importar.sh --ocultar-publicos` las apaga y `--mostrar-publicos` las vuelve a activar.
+
 ## [1.4.1] - 2026-12-08
 
 Motor 3.3.1. Versión de corrección: la documentación, los diagramas y la descripción de las reglas quedan al día con lo que hace la 1.4.0. El motor solo cambia el texto de una regla; la versión sube para que la caché no devuelva reportes con el texto viejo.
@@ -180,6 +186,7 @@ Primera versión pública. Motor 3.0.5. Pruebas: API 294, worker 126, front 183.
 - Observabilidad con Alloy hacia Grafana Cloud, dashboards y alertas como código.
 - Imágenes `ghcr.io/juferoga/l2m-api`, `l2m-worker` y `l2m-front` para `linux/amd64` y `linux/arm64`.
 
+[Unreleased]: https://github.com/Juferoga/l2m/compare/v1.4.1...HEAD
 [1.4.1]: https://github.com/Juferoga/l2m/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/Juferoga/l2m/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Juferoga/l2m/compare/v1.2.0...v1.3.0
