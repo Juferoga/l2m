@@ -12,30 +12,30 @@ uses
   Classes, SysUtils;
 
 type
-  TMiLista = TStringList;
+  TMiLista = TStringStream;
 
   TAgenda = class
   private
-    FLista: TStrings;
-    FDueno: TObject;
+    FLista: TCollection;
+    FDueno: TPersistent;
     FCuenta: Integer;
   public
-    property Lista: TStrings read FLista write FLista;
-    property Dueno: TObject read FDueno write FDueno;
-    procedure Asignar(Origen: TStrings);
+    property Lista: TCollection read FLista write FLista;
+    property Dueno: TPersistent read FDueno write FDueno;
+    procedure Asignar(Origen: TCollection);
     function Tiene: Boolean;
-    function Copia: TStrings;
+    function Copia: TCollection;
     function Cuenta: Integer;
   end;
 
 var
-  Global: TObject;
+  Global: TPersistent;
   Otra: TMiLista = nil;
   Total: Integer;
 
-procedure TAgenda.Asignar(Origen: TStrings);
+procedure TAgenda.Asignar(Origen: TCollection);
 var
-  Previa: TStrings;
+  Previa: TCollection;
 begin
   Previa := FLista;
   FLista := Origen;
@@ -52,9 +52,9 @@ begin
   Result := Assigned(FLista) or (FDueno <> nil);
 end;
 
-function TAgenda.Copia: TStrings;
+function TAgenda.Copia: TCollection;
 var
-  Tmp: TStrings;
+  Tmp: TCollection;
 begin
   Tmp := Lista;
   Result := Tmp;
@@ -77,7 +77,7 @@ procedure Recorrer(Veces: Integer);
 var
   I: Integer;
   Fecha: TDateTime;
-  Actual: TObject;
+  Actual: TPersistent;
 begin
   Actual := Global;
   for I := 1 to Veces do
@@ -92,7 +92,7 @@ end;
 
 var
   A: TAgenda;
-  Nada: TStrings;
+  Nada: TCollection;
 begin
   Total := 0;
   WriteLn(Assigned(Global));
@@ -161,14 +161,14 @@ begin
   Destino := Origen;
 end;
 
-procedure Sacar(out Destino: TStrings);
+procedure Sacar(out Destino: TCollection);
 begin
   Destino := nil;
 end;
 
 procedure Ignorar;
 var
-  Sin: TStrings;
+  Sin: TCollection;
 begin
   Sin := nil;
 end;
@@ -186,7 +186,7 @@ end;
 var
   H, Ninguna: THija;
   X, Y, O: TObject;
-  L: TStrings;
+  L: TCollection;
 begin
   H := THija.Create;
   WriteLn(H.Vacia);
@@ -223,17 +223,17 @@ type
   end;
 
 const
-  Fija: TStrings = nil;
+  Fija: TCollection = nil;
 
 var
   G: TComponent = 5;
-  Varias: array[1..3] of TStrings;
+  Varias: array[1..3] of TCollection;
 
 procedure Usar;
 var
   Ptr: PInteger;
   Punto: TPunto;
-  Lista: TStrings;
+  Lista: TCollection;
   N: Integer;
   S: string;
   B: Boolean;
@@ -325,7 +325,7 @@ fn opaque_fields_variables_and_properties_keep_their_routines_in_every_target() 
                 .all(|warning| !warning.contains(UNKNOWN_TYPE)),
             "{label}: {warnings:?}"
         );
-        for name in ["TStrings", "TObject", "TMiLista", "TDateTime"] {
+        for name in ["TCollection", "TPersistent", "TMiLista", "TDateTime"] {
             assert_eq!(
                 warnings
                     .iter()
@@ -398,7 +398,10 @@ fn alias_of_an_external_class_is_opaque_under_its_own_name() {
         let translation = translate(FIELDS_PROGRAM, target);
         let code = &translation.result.code;
         let label = target.as_str();
-        assert!(!code.contains("TMiLista = TStringList"), "{label}: {code}");
+        assert!(
+            !code.contains("TMiLista = TStringStream"),
+            "{label}: {code}"
+        );
         assert!(
             !code.contains("DELPHI-CLASS function Vacia"),
             "{label}: {code}"
@@ -407,7 +410,7 @@ fn alias_of_an_external_class_is_opaque_under_its_own_name() {
         assert!(
             warnings
                 .iter()
-                .all(|warning| !warning.contains("El tipo TStringList no se reconoce")),
+                .all(|warning| !warning.contains("El tipo TStringStream no se reconoce")),
             "{label}: {warnings:?}"
         );
     }
@@ -459,10 +462,10 @@ fn misuse_of_opaque_variables_is_a_todo_of_that_statement_only() {
         }
         let warnings = messages(&translation);
         for expected in [
-            "Add es un miembro de TStrings, un tipo que no se reconoce y se trató como opaco",
+            "Add es un miembro de TCollection, un tipo que no se reconoce y se trató como opaco",
             "El valor inicial de un TComponent, un tipo opaco, no se traduce; se usó nil",
             "Ptr: PInteger parece un tipo puntero",
-            "Varias: El tipo TStrings no se reconoce",
+            "Varias: El tipo TCollection no se reconoce",
         ] {
             assert!(
                 warnings.iter().any(|warning| warning.contains(expected)),

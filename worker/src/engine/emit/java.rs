@@ -20,6 +20,7 @@ use crate::engine::names::pascal;
 use crate::engine::rtl::Rtl;
 use crate::model::DisplayMode;
 
+mod colecciones;
 mod rtl;
 
 emitter_sources!(
@@ -252,6 +253,7 @@ struct Java<'a> {
     names: Names,
     imports: BTreeSet<&'static str>,
     helpers: BTreeSet<Helper>,
+    collections: BTreeSet<crate::engine::colecciones::Kind>,
     w: Writer,
     loops: usize,
     ctor: bool,
@@ -273,6 +275,7 @@ pub fn generate(program: &Program, fragment: bool) -> String {
         names,
         imports: BTreeSet::new(),
         helpers: BTreeSet::new(),
+        collections: BTreeSet::new(),
         w: Writer::new("    "),
         loops: 0,
         ctor: false,
@@ -418,6 +421,17 @@ impl Java<'_> {
     fn helpers(&mut self) {
         write_storage_source(&mut self.w, self.program, storage::STORAGE);
 
+        self.collections
+            .extend(super::colecciones::declared_kinds(self.program));
+        if !self.collections.is_empty() {
+            self.w.blank();
+            let hook = self.failure_hook();
+            self.w.source(&hook);
+        }
+        for kind in self.collections.clone() {
+            self.w.blank();
+            self.w.source(colecciones::text(kind));
+        }
         let helpers: Vec<Helper> = self.helpers.iter().copied().collect();
         for helper in helpers {
             self.w.blank();
@@ -537,6 +551,7 @@ impl Java<'_> {
             Type::Str => "String".into(),
             Type::Bool => "boolean".into(),
             Type::Array(inner, _) | Type::Dynamic(inner) => format!("{}[]", self.type_name(inner)),
+            Type::Collection(found) => self.collection_type(found),
             Type::Opaque(_) | Type::Unknown => "Object".into(),
         }
     }
@@ -561,10 +576,10 @@ impl Java<'_> {
                     let name = self.names.class(class);
                     format!("Stream.generate({name}::new).limit({size}).toArray({name}[]::new)")
                 }
-                None => format!("new {}[{size}]", self.type_name(inner)),
+                None => self.array_creation(inner, &size.to_string()),
             },
             Type::Dynamic(inner) => self.new_array(inner, "0"),
-            Type::Opaque(_) | Type::Unknown => "null".into(),
+            Type::Opaque(_) | Type::Collection(_) | Type::Unknown => "null".into(),
         }
     }
 
@@ -587,7 +602,7 @@ impl Java<'_> {
                 self.imports.insert("java.util.stream.Stream");
                 format!("Stream.generate({supplier}).limit({len}).toArray({name}[]::new)")
             }
-            None => format!("new {name}[{len}]"),
+            None => self.array_creation(elem, len),
         }
     }
 
@@ -1134,6 +1149,10 @@ impl Java<'_> {
                 "throw new UnsupportedOperationException({});",
                 quote(text, true)
             )),
+            Stmt::Eval(value) => {
+                let code = self.expr(value).print();
+                self.w.line(format!("{code};"));
+            }
         }
     }
 
@@ -1432,6 +1451,9 @@ impl Java<'_> {
                 let len = self.coerce(len, &Type::Int, Round::Truncate).print();
                 atom(self.new_array(elem, &len))
             }
+            Expr::NewCollection(found, args) => {
+                super::colecciones::collection_new(self, found, args)
+            }
             Expr::New { class, ctor, args } => {
                 let created = call(format!("new {}", self.names.class(*class)), vec![]);
                 let Some(ctor) = ctor else {
@@ -1645,6 +1667,9 @@ impl Java<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if let Builtin::Collection(op) = builtin {
+            return super::colecciones::collection_call(self, op, args);
+        }
         if builtin == Builtin::ReadLine {
             self.helpers.insert(Helper::ReadLine);
             return call("acceptLine", vec![]);
@@ -1662,7 +1687,7 @@ impl Java<'_> {
             return atom("null");
         };
         match builtin {
-            Builtin::CurrentDate | Builtin::ReadLine => atom("null"),
+            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Collection(_) => atom("null"),
             Builtin::Max | Builtin::Min => self.extreme(builtin, args),
             Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
             Builtin::TrimStart => method(self.expr(first), "stripLeading", vec![]),
@@ -1916,6 +1941,7 @@ pub fn record(program: &Program, def: &crate::engine::ir::RecordDef) -> String {
         names,
         imports: BTreeSet::new(),
         helpers: BTreeSet::new(),
+        collections: BTreeSet::new(),
         w: Writer::new("    "),
         loops: 0,
         ctor: false,

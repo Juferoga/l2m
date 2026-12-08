@@ -264,7 +264,7 @@ impl Lower<'_> {
         }
     }
 
-    fn chain_destructor(&self, class: Option<ClassId>) -> Option<RoutineId> {
+    pub(super) fn chain_destructor(&self, class: Option<ClassId>) -> Option<RoutineId> {
         let mut current = class;
         while let Some(id) = current {
             for routine in &self.program.class(id).methods {
@@ -1058,7 +1058,7 @@ impl Lower<'_> {
         }
     }
 
-    fn simple_object(object: &Expr) -> bool {
+    pub(super) fn simple_object(object: &Expr) -> bool {
         let mut pure = true;
         object.walk(&mut |inner| {
             if matches!(
@@ -1071,7 +1071,7 @@ impl Lower<'_> {
         pure
     }
 
-    fn free_stmt(&mut self, object: Expr, class: ClassId, line: usize) -> R<Vec<Stmt>> {
+    pub(super) fn free_stmt(&mut self, object: Expr, class: ClassId, line: usize) -> R<Vec<Stmt>> {
         let Some(destroy) = self.chain_destructor(Some(class)) else {
             self.done(Rule::DelphiRoutine, line);
             return Ok(Vec::new());
@@ -1099,6 +1099,10 @@ impl Lower<'_> {
             return skip(Code::DelphiClass, "FreeAndNil espera un argumento");
         };
         let object = self.expr(target)?;
+        if let Some(mut out) = self.rtl_free(&object)? {
+            out.extend(self.assign_stmt(target, Expr::Nil, line)?);
+            return Ok(out);
+        }
         let class = self.object_class(&object, "Free")?;
         let mut out = self.free_stmt(object, class, line)?;
         out.extend(self.assign_stmt(target, Expr::Nil, line)?);
@@ -1111,6 +1115,9 @@ impl Lower<'_> {
         value: Expr,
         line: usize,
     ) -> R<Vec<Stmt>> {
+        if let Some(out) = self.rtl_assign(target, Some(&value), None, line)? {
+            return Ok(out);
+        }
         if let Some(out) = self.assign_member(target, Some(&value), None, line)? {
             return Ok(out);
         }
@@ -1297,7 +1304,13 @@ impl Lower<'_> {
         if let Some(class) = self.class_of_name(inner) {
             return self.new_expr(class, name, args);
         }
+        if let Some(created) = self.rtl_new(inner, name, args)? {
+            return Ok(created);
+        }
         let object = self.expr(inner)?;
+        if let Some(found) = self.rtl_member_expr(&object, name, args)? {
+            return Ok(found);
+        }
         let class = self.object_class(&object, name)?;
         self.member_expr(object, class, name, args)
     }
@@ -1326,6 +1339,9 @@ impl Lower<'_> {
             );
         }
         let object = self.expr(inner)?;
+        if let Some(out) = self.rtl_member_stmt(object.clone(), name, args, line)? {
+            return Ok(out);
+        }
         let class = self.object_class(&object, name)?;
         self.member_stmt(object, class, name, args, line)
     }
@@ -1339,7 +1355,10 @@ impl Lower<'_> {
                 if !through_pointer(inner) && self.class_of_name(inner).is_none() =>
             {
                 let object = self.expr(inner)?;
-                if matches!(self.program.ty(&object), Type::Object(_) | Type::Opaque(_)) {
+                if matches!(
+                    self.program.ty(&object),
+                    Type::Object(_) | Type::Opaque(_) | Type::Collection(_)
+                ) {
                     Ok(Some(self.expr(target)?))
                 } else {
                     Ok(None)

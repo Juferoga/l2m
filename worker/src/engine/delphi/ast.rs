@@ -269,7 +269,11 @@ pub enum StmtKind {
         down: bool,
         body: Box<Stmt>,
     },
-    ForIn,
+    ForIn {
+        var: String,
+        collection: Expr,
+        body: Box<Stmt>,
+    },
     While {
         cond: Expr,
         body: Box<Stmt>,
@@ -318,7 +322,9 @@ impl Stmt {
                 }
                 out
             }
-            StmtKind::For { body, .. } | StmtKind::While { body, .. } => vec![body.as_ref()],
+            StmtKind::For { body, .. }
+            | StmtKind::ForIn { body, .. }
+            | StmtKind::While { body, .. } => vec![body.as_ref()],
             StmtKind::Labeled(inner) | StmtKind::With(inner) => vec![inner.as_ref()],
             StmtKind::Case { arms, default, .. } => {
                 let mut out: Vec<&Stmt> = arms.iter().map(|arm| arm.body.as_ref()).collect();

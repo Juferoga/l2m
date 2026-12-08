@@ -140,6 +140,12 @@ impl Mentions {
                 self.expr(to);
                 self.stmt(body);
             }
+            StmtKind::ForIn {
+                collection, body, ..
+            } => {
+                self.expr(collection);
+                self.stmt(body);
+            }
             StmtKind::While { cond, body } => {
                 self.expr(cond);
                 self.stmt(body);
@@ -184,11 +190,7 @@ impl Mentions {
                     self.expr(value);
                 }
             }
-            StmtKind::Empty
-            | StmtKind::ForIn
-            | StmtKind::Goto
-            | StmtKind::Asm
-            | StmtKind::Inherited(None) => {}
+            StmtKind::Empty | StmtKind::Goto | StmtKind::Asm | StmtKind::Inherited(None) => {}
         }
     }
 
@@ -459,10 +461,14 @@ impl Lower<'_> {
     }
 
     fn handler_var(&mut self, name: &str, class: ClassId, line: usize) -> VarId {
+        self.pending_var(name, Type::Object(class), line)
+    }
+
+    pub(super) fn pending_var(&mut self, name: &str, ty: Type, line: usize) -> VarId {
         let global = self.frame.is_none();
         let id = self.program.add_var(Var {
             display: name.to_string(),
-            ty: Type::Object(class),
+            ty,
             kind: if global {
                 VarKind::Global
             } else {
