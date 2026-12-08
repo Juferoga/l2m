@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
+use super::code::{Assoc, Code, atom, bin, call, index, method, prop, slice, un};
 use super::{
     DIVISION_SCALE, Names, Piece, SqlSyntax, Style, Writer, arm_condition, assign_names,
     compound_line, compound_op, concat_parts, constant_literal, division_scale, exact_scale,
@@ -725,14 +725,15 @@ impl Go<'_> {
                 let base = self.names.class(base).to_string();
                 self.w.line(base);
             }
+            let mut rows = Vec::new();
             if !virtuals.is_empty() {
-                let field = self.table_field(id);
-                let interface = self.interface_name(id);
-                self.w.line(format!("{field} {interface}"));
+                rows.push((self.table_field(id), self.interface_name(id)));
             }
             for field in &class.fields {
                 let var = program.var(*field);
-                let line = format!("{} {}", self.names.var(*field), self.type_name(&var.ty));
+                rows.push((self.names.var(*field).to_string(), self.type_name(&var.ty)));
+            }
+            for line in aligned(rows) {
                 self.w.line(line);
             }
             self.w.close("}");
@@ -2070,9 +2071,9 @@ impl Go<'_> {
             }
             Builtin::Substr => {
                 let (begin, end) = substr_bounds(self.program, args);
-                let begin = self.expr(&begin).print_go();
-                let end = self.expr(&end).print_go();
-                index(self.expr(first), atom(format!("{begin}:{end}")))
+                let begin = self.expr(&begin);
+                let end = self.expr(&end);
+                slice(self.expr(first), begin, end)
             }
             Builtin::Pos => {
                 self.imports.insert("strings");
@@ -2163,6 +2164,17 @@ impl Go<'_> {
     }
 }
 
+fn aligned(rows: Vec<(String, String)>) -> Vec<String> {
+    let width = rows
+        .iter()
+        .map(|(name, _)| name.chars().count())
+        .max()
+        .unwrap_or(0);
+    rows.into_iter()
+        .map(|(name, rest)| format!("{name:<width$} {rest}"))
+        .collect()
+}
+
 fn go_constructor(type_name: &str) -> String {
     match type_name.rsplit_once('.') {
         Some((package, name)) => format!("{package}.New{name}"),
@@ -2195,21 +2207,24 @@ pub fn records(program: &Program, package: &str, defs: &[crate::engine::ir::Reco
         let class = &def.type_name;
         generator.w.blank();
         generator.w.open(format!("type {class} struct {{"));
+        let mut fields = Vec::new();
         let mut inits = Vec::new();
         let mut arrays = Vec::new();
         for id in &def.fields {
             let var = program.var(*id);
             let name = generator.names.var(*id).to_string();
-            let ty = generator.type_name(&var.ty);
-            generator.w.line(format!("{name} {ty}"));
+            fields.push((name.clone(), generator.type_name(&var.ty)));
             match &var.init {
                 Some(_) if matches!(var.ty, Type::Array(..)) => arrays.push((name, var)),
                 Some(init) => {
                     let value = generator.coerce(init, &var.ty, Round::Truncate).print_go();
-                    inits.push(format!("{name}: {value},"));
+                    inits.push((format!("{name}:"), format!("{value},")));
                 }
                 None => {}
             }
+        }
+        for line in aligned(fields) {
+            generator.w.line(line);
         }
         generator.w.close("}");
         generator.w.blank();
@@ -2223,7 +2238,7 @@ pub fn records(program: &Program, package: &str, defs: &[crate::engine::ir::Reco
             generator.w.line(format!("{head}{class}{{}}"));
         } else {
             generator.w.open(format!("{head}{class}{{"));
-            for line in inits {
+            for line in aligned(inits) {
                 generator.w.line(line);
             }
             generator.w.close("}");

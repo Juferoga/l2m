@@ -22,6 +22,7 @@ INTERVALO="${L2M_CD_INTERVALO:-5}"
 ACTUAL="${ESTADO}/actual.env"
 ANTERIOR="${ESTADO}/anterior.env"
 FALLIDO="${ESTADO}/fallido.env"
+RESPALDO="${ESTADO}/respaldo.sql.gz"
 TAG=""
 
 registro() {
@@ -56,6 +57,60 @@ trap 'rm -rf "$TEMPORAL"' EXIT
 if [ ! -f "${DIR_VM}/.env" ]; then
   registro warn sin_configuracion archivo="${DIR_VM}/.env"
   terminar sin_configuracion 0
+fi
+
+imagenes() {
+  grep '^L2M_IMAGEN_' "$1" | sort
+}
+
+sincronizar_env() {
+  local fuente="$1" destino="${DIR_VM}/.env" nuevo
+  if [ "$(imagenes "$destino")" = "$(imagenes "$fuente")" ]; then
+    return 0
+  fi
+  if ! nuevo="$(mktemp "${DIR_VM}/.env.XXXXXX" 2>/dev/null)"; then
+    registro warn env_no_escribible archivo="$destino"
+    return 0
+  fi
+  if awk -v fuente="$fuente" '
+    BEGIN {
+      while ((getline linea < fuente) > 0) {
+        if (linea ~ /^L2M_IMAGEN_[A-Z]+=/) {
+          clave = substr(linea, 1, index(linea, "=") - 1)
+          valor[clave] = linea
+          orden[++n] = clave
+        }
+      }
+    }
+    /^L2M_IMAGEN_[A-Z]+=/ {
+      clave = substr($0, 1, index($0, "=") - 1)
+      if ((clave in valor) && !(clave in escrita)) {
+        print valor[clave]
+        escrita[clave] = 1
+      }
+      next
+    }
+    { print }
+    END {
+      for (i = 1; i <= n; i++) {
+        if (!(orden[i] in escrita)) {
+          print valor[orden[i]]
+        }
+      }
+    }
+  ' "$destino" > "$nuevo" \
+    && chmod --reference="$destino" "$nuevo" \
+    && chown --reference="$destino" "$nuevo" \
+    && mv -f "$nuevo" "$destino"; then
+    registro info env_sincronizado archivo="$destino"
+  else
+    rm -f "$nuevo"
+    registro warn env_no_escribible archivo="$destino"
+  fi
+}
+
+if [ -f "$ACTUAL" ]; then
+  sincronizar_env "$ACTUAL"
 fi
 
 consultar() {
@@ -113,10 +168,6 @@ for componente in "${COMPONENTES[@]}"; do
   fi
   printf 'L2M_IMAGEN_%s=%s/l2m-%s@%s\n' "${componente^^}" "$REGISTRO" "$componente" "$digest" >> "${TEMPORAL}/nuevo.env"
 done
-
-imagenes() {
-  grep '^L2M_IMAGEN_' "$1" | sort
-}
 
 if [ -f "$ACTUAL" ] && [ "$(imagenes "$ACTUAL")" = "$(imagenes "${TEMPORAL}/nuevo.env")" ]; then
   registro info sin_cambios tag="$TAG"
@@ -204,11 +255,41 @@ esperar_salud() {
   return 1
 }
 
+mysql_local() {
+  if [ "${USE_HEATWAVE:-false}" = "true" ]; then
+    return 1
+  fi
+  (
+    cd "$DIR_VM"
+    "${compose[@]}" exec -T mysql sh -c "MYSQL_PWD=\"\$MYSQL_ROOT_PASSWORD\" exec $1"
+  )
+}
+
+esquema() {
+  local version
+  version="$(mysql_local "mysql -uroot -N -B -e 'SELECT COALESCE(MAX(installed_rank), 0) FROM migrador.flyway_schema_history'" 2>/dev/null || true)"
+  if [[ "$version" =~ ^[0-9]+$ ]]; then
+    printf '%s' "$version"
+  fi
+}
+
+esquema_antes="$(esquema)"
+if [ -n "$esquema_antes" ] \
+  && mysql_local "mysqldump -uroot --single-transaction --routines --triggers --events --no-tablespaces --set-gtid-purged=OFF --add-drop-database --databases migrador" \
+    2> "${TEMPORAL}/respaldo.log" | gzip > "${RESPALDO}.tmp"; then
+  mv "${RESPALDO}.tmp" "$RESPALDO"
+  registro info respaldo esquema="$esquema_antes" archivo="$RESPALDO"
+else
+  rm -f "${RESPALDO}.tmp" "$RESPALDO"
+  registro warn respaldo_omitido esquema="${esquema_antes:-desconocido}"
+fi
+
 if ! componer "${TEMPORAL}/nuevo.env" pull --quiet; then
   registro error descarga_fallida tag="$TAG"
   terminar error 1
 fi
 
+grep '^L2M_IMAGEN_' "${DIR_VM}/.env" > "${TEMPORAL}/env-previo.env" || true
 if [ -f "$ACTUAL" ]; then
   cp "$ACTUAL" "$ANTERIOR"
 else
@@ -216,6 +297,7 @@ else
 fi
 cp "${TEMPORAL}/nuevo.env" "${ACTUAL}.tmp"
 mv "${ACTUAL}.tmp" "$ACTUAL"
+sincronizar_env "$ACTUAL"
 registro info desplegando tag="$TAG"
 
 if componer "$ACTUAL" up -d && esperar_salud "$ACTUAL"; then
@@ -230,13 +312,25 @@ if [ -f "$ANTERIOR" ]; then
   cp "$ANTERIOR" "$ACTUAL"
   restaurar="$ACTUAL"
   previo="$(grep '^L2M_CD_TAG=' "$ANTERIOR" | cut -d= -f2)"
+  sincronizar_env "$ACTUAL"
 else
   restaurar=""
   previo="local"
+  sincronizar_env "${TEMPORAL}/env-previo.env"
 fi
 if componer "$restaurar" up -d && esperar_salud "$restaurar"; then
   registro warn revertido tag="$TAG" restaurado="$previo"
   terminar revertido 1
+fi
+esquema_despues="$(esquema)"
+if [ -f "$RESPALDO" ] && [ -n "$esquema_despues" ] && [ "$esquema_despues" != "$esquema_antes" ]; then
+  registro warn restaurando_respaldo tag="$TAG" esquema_antes="$esquema_antes" esquema_despues="$esquema_despues"
+  if (cd "$DIR_VM" && "${compose[@]}" stop api worker) > /dev/null 2>&1 \
+    && gzip -dc "$RESPALDO" | mysql_local "mysql -uroot" \
+    && componer "$restaurar" up -d && esperar_salud "$restaurar"; then
+    registro warn revertido tag="$TAG" restaurado="$previo" respaldo=restaurado
+    terminar revertido 1
+  fi
 fi
 registro error reversion_fallida tag="$TAG" restaurado="$previo"
 terminar reversion_fallida 1

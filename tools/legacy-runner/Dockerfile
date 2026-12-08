@@ -43,6 +43,7 @@ RUN mkdir src \
 FROM herramientas AS ignoradas
 COPY worker/src ./src
 COPY worker/tests ./tests
+COPY samples /samples
 RUN touch src/main.rs src/lib.rs \
  && cargo test --locked --tests -- --ignored
 
@@ -51,15 +52,24 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
     TZ=UTC
+# Una capa por toolchain grande en vez de una sola de ~530 MB: en CI las capas
+# salen de la caché de GitHub Actions y BuildKit las descarga en paralelo; un
+# solo blob grande se baja en serie y tardaba casi tres minutos.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openjdk-21-jdk-headless \
+ && rm -rf /var/lib/apt/lists/*
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends rustc \
+ && rm -rf /var/lib/apt/lists/*
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends golang-go \
+ && rm -rf /var/lib/apt/lists/*
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       gnucobol3 \
       fp-compiler \
-      openjdk-21-jdk-headless \
       nodejs \
       python3 \
-      golang-go \
-      rustc \
       make \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 10001 runner \
