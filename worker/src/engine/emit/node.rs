@@ -20,7 +20,10 @@ use crate::engine::ir::{
     RoutineId, Spec, Sql, SqlAction, Stmt, StorageView, Type, UnOp, Var, VarId, has_cursor,
     has_files, has_sql, reads_stdin,
 };
+use crate::engine::rtl::Rtl;
 use crate::model::DisplayMode;
+
+mod rtl;
 
 emitter_sources!("node", &["function "], &[], '/');
 
@@ -265,6 +268,7 @@ enum Helper {
     GroupRaw,
     GroupCompare,
     GroupOverpunch,
+    Rtl(Rtl),
 }
 
 const READ_LINE: &str = r#"function acceptLine() {
@@ -495,6 +499,7 @@ impl Node<'_> {
                 Helper::GroupCompare => GROUP_COMPARE,
                 Helper::GroupOverpunch => GROUP_OVERPUNCH,
                 Helper::Records => RECORD_HELPERS,
+                Helper::Rtl(op) => rtl::source(op).unwrap_or(""),
             });
         }
     }
@@ -1343,6 +1348,7 @@ impl Node<'_> {
         };
         match builtin {
             Builtin::CurrentDate | Builtin::ReadLine => atom("undefined"),
+            Builtin::Rtl(op) => self.rtl(op, args),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 let max = builtin == Builtin::Max;

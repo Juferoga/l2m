@@ -17,7 +17,10 @@ use crate::engine::ir::{
     VarId, VarKind, Visibility, has_cursor, has_sql,
 };
 use crate::engine::names::pascal;
+use crate::engine::rtl::Rtl;
 use crate::model::DisplayMode;
+
+mod rtl;
 
 emitter_sources!(
     "java",
@@ -239,6 +242,7 @@ enum Helper {
     GroupRaw,
     GroupCompare,
     GroupOverpunch,
+    Rtl(Rtl),
 }
 
 struct Java<'a> {
@@ -464,6 +468,11 @@ impl Java<'_> {
                     self.w.source(NUMVAL);
                 }
                 Helper::TestNumVal => self.w.source(TEST_NUMVAL),
+                Helper::Rtl(op) => {
+                    if let Some(text) = rtl::source(op) {
+                        self.w.source(text);
+                    }
+                }
                 Helper::FitInt => {
                     self.w.open(
                         "private static long fitInt(long value, int digits, boolean signed) {",
@@ -1585,6 +1594,7 @@ impl Java<'_> {
         match builtin {
             Builtin::CurrentDate | Builtin::ReadLine => atom("null"),
             Builtin::Max | Builtin::Min => self.extreme(builtin, args),
+            Builtin::Rtl(op) => self.rtl(op, args),
             Builtin::TrimStart => method(self.expr(first), "stripLeading", vec![]),
             Builtin::TrimEnd => method(self.expr(first), "stripTrailing", vec![]),
             Builtin::Reverse => {

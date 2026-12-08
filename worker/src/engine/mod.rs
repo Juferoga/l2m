@@ -6,6 +6,7 @@ pub mod ir;
 pub mod names;
 pub mod project;
 pub mod report;
+pub mod rtl;
 pub mod rules;
 pub mod transform;
 

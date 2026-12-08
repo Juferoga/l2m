@@ -13,10 +13,12 @@ use crate::engine::ir::{
     RoutineId, Spec, Sql, Stmt, StorageView, Type, UnOp, Var, VarId, VarKind, has_sql, walk_stmts,
 };
 use crate::engine::names::{pascal, snake};
+use crate::engine::rtl::Rtl;
 use crate::model::SourceLanguage;
 
 mod archivos;
 mod flujo;
+mod rtl;
 mod sql;
 mod storage;
 
@@ -115,6 +117,7 @@ enum Helper {
     GroupRaw,
     GroupCompare,
     GroupOverpunch,
+    Rtl(Rtl),
 }
 
 const READ_LINE: &str = "fn accept_line() -> String {
@@ -1707,6 +1710,7 @@ impl Rust<'_> {
                 Helper::GroupCompare => GROUP_COMPARE,
                 Helper::GroupOverpunch => GROUP_OVERPUNCH,
                 Helper::Records => RECORD_HELPERS,
+                Helper::Rtl(op) => rtl::source(op).unwrap_or(""),
             };
             self.w.source(source);
         }
@@ -2832,6 +2836,7 @@ impl Rust<'_> {
         };
         match builtin {
             Builtin::CurrentDate | Builtin::ReadLine => atom("String::new()"),
+            Builtin::Rtl(op) => self.rtl(op, args),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 match ty {
