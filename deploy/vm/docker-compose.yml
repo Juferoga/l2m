@@ -23,6 +23,7 @@ services:
       GRAFANA_REDIRECT_URL: ${GRAFANA_REDIRECT_URL:-https://grafana.com}
       VIDEO_REDIRECT_HOST: ${VIDEO_REDIRECT_HOST:-video.localhost}
       VIDEO_REDIRECT_URL: ${VIDEO_REDIRECT_URL:-https://github.com/Juferoga/l2m}
+      PRESENTACION_HOST: ${PRESENTACION_HOST:-presentacion.localhost}
       AUTH_PROVIDER: ${AUTH_PROVIDER:-oauth2}
     ports:
       - "80:80"
@@ -30,6 +31,7 @@ services:
       - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./presentacion:/srv/presentacion:ro
       - caddy-data:/data
       - caddy-config:/config
     networks:

@@ -257,6 +257,15 @@ Acceso corto: Caddy responde en `GRAFANA_REDIRECT_HOST` con un 302 a `GRAFANA_RE
 
 El video de presentación usa el mismo mecanismo: `VIDEO_REDIRECT_HOST` responde con un 302 (sin caché) a `VIDEO_REDIRECT_URL`. En producción `https://video.juferoga.pro` apunta a la página de videos de estos docs (`/video/`), con la versión corta y la completa; publicar una versión nueva es cambiar esa variable y recrear Caddy, sin tocar los enlaces ya compartidos.
 
+Las diapositivas de la sustentación son un build estático de Vite que vive fuera de este repo. Caddy las sirve en `PRESENTACION_HOST` (en producción `presentacion.juferoga.pro`) desde `~/migrador/presentacion`, montado en solo lectura en `/srv/presentacion`, sin listar directorios (vacío responde 404), con `noindex`, caché larga e inmutable para `/assets/*`, `no-cache` para el resto y 404 en `/guion.html`. Para publicar una versión, desde el proyecto de las diapositivas:
+
+```bash
+npm run build
+rsync -a --delete --exclude guion.html dist/ l2m-gcp:~/migrador/presentacion/
+```
+
+No hace falta reiniciar Caddy para cambiar el contenido. La primera vez hay que crear el directorio como el usuario de la VM (`mkdir -p ~/migrador/presentacion`, `desplegar.sh` ya lo hace) antes de levantar Caddy, porque si falta Docker lo crea como root y `rsync` no puede escribir; luego se agrega `PRESENTACION_HOST=presentacion.juferoga.pro` al `.env` y se recrea Caddy.
+
 | Panel | Tipo | Fuente | Qué muestra |
 | --- | --- | --- | --- |
 | Migraciones completadas | Stat | `migrador_jobs_total{status="done"}` | Trabajos terminados con éxito en el rango |
