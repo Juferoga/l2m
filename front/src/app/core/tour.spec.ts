@@ -1,4 +1,5 @@
 import { MediaMatcher } from '@angular/cdk/layout';
+import { FlexibleConnectedPositionStrategy } from '@angular/cdk/overlay';
 import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -11,7 +12,7 @@ import { Analytics } from './analytics';
 import { Auth } from './auth';
 import { RunState } from './run-state';
 import { signInAs } from './testing';
-import { SCREEN_TOURS, TOUR_COMPACT_QUERY, TOUR_DELAY_MS, TOUR_FLUSH_MS, TOUR_HOLE_PADDING, TOUR_STEPS, TOUR_TARGET_CLASS, TOUR_VEIL_CLASS, Tour, storedTourVersion, tourStorageKey } from './tour';
+import { SCREEN_TOURS, TOUR_COMPACT_QUERY, TOUR_DELAY_MS, TOUR_DOCK_QUERY, TOUR_FLUSH_MS, TOUR_HOLE_PADDING, TOUR_STEPS, TOUR_TARGET_CLASS, TOUR_VEIL_CLASS, Tour, storedTourVersion, tourStorageKey } from './tour';
 
 @Component({
   template: `
@@ -47,9 +48,11 @@ class UsersPage {}
   imports: [RouterOutlet],
   template: `
     <aside class="side">
-      <a data-tour="historial">Historial</a>
-      <a data-tour="reglas">Reglas</a>
-      <a data-tour="metricas">Métricas</a>
+      <nav aria-label="Principal">
+        <a data-tour="historial">Historial</a>
+        <a data-tour="reglas">Reglas</a>
+        <a data-tour="metricas">Métricas</a>
+      </nav>
       <button type="button" class="help" data-tour="ayuda">Ayuda</button>
     </aside>
     <router-outlet />
@@ -343,6 +346,23 @@ describe('Tour', () => {
     await tour.back();
     await tour.next();
     expect(popover()?.textContent).toContain('Aquí quedan las migraciones');
+    tour.skip();
+  });
+
+  it('opens above the bottom bar on phones and keeps the full text, since the bar shows labels', async () => {
+    await setup('auditor');
+    vi.spyOn(TestBed.inject(MediaMatcher), 'matchMedia').mockImplementation((query) => ({ matches: query === TOUR_COMPACT_QUERY || query === TOUR_DOCK_QUERY }) as MediaQueryList);
+    const positions = vi.spyOn(FlexibleConnectedPositionStrategy.prototype, 'withPositions');
+    const preferred = () => positions.mock.lastCall![0][0];
+    await tour.start('first');
+    await tour.next();
+    expect(popover()?.textContent).toContain('Aquí quedan las migraciones');
+    expect(preferred()).toMatchObject({ originY: 'top', overlayY: 'bottom' });
+    await tour.next();
+    await tour.next();
+    await tour.next();
+    expect(anchor('ayuda')?.classList).toContain(TOUR_TARGET_CLASS);
+    expect(preferred()).toMatchObject({ originX: 'end', overlayX: 'start' });
     tour.skip();
   });
 

@@ -10,7 +10,7 @@
 
   <nav aria-label="Principal">
     @for (link of links(); track link.path) {
-      <a class="link" [routerLink]="link.path" [attr.data-tour]="link.tour" routerLinkActive="active" ariaCurrentWhenActive="page" [matTooltip]="link.label" matTooltipPosition="right" [matTooltipDisabled]="!compact() && !collapsed()">
+      <a class="link" [routerLink]="link.path" [attr.data-tour]="link.tour" routerLinkActive="active" ariaCurrentWhenActive="page" [matTooltip]="link.label" matTooltipPosition="right" [matTooltipDisabled]="!iconsOnly()">
         <mat-icon aria-hidden="true">{{ link.icon }}</mat-icon>
         <span class="nav-label">{{ link.label }}</span>
       </a>
@@ -21,10 +21,9 @@
     <div class="user">
       <span class="identity">
         <span class="avatar" aria-hidden="true">{{ initials() }}</span>
-        <button type="button" class="health" [class]="state()" (click)="openStatus()" [attr.aria-label]="stateLabel() + ', ver detalle'" [matTooltip]="stateLabel()" matTooltipPosition="right">
-          <span class="sr-only" role="status" aria-live="polite">{{ stateLabel() }}</span>
-        </button>
+        <button type="button" class="health" [class]="state()" (click)="openStatus()" [attr.aria-label]="stateLabel() + ', ver detalle'" [matTooltip]="stateLabel()" matTooltipPosition="right"></button>
       </span>
+      <span class="sr-only" role="status" aria-live="polite">{{ stateLabel() }}</span>
       @if (profile(); as user) {
         <span class="who">
           <span class="name" [title]="user.user">{{ name() }}</span>
@@ -37,9 +36,30 @@
       <button type="button" class="out" (click)="signOut()" aria-label="Cerrar sesión" matTooltip="Cerrar sesión">
         <mat-icon>logout</mat-icon>
       </button>
+      <button #accountButton type="button" class="account" [matMenuTriggerFor]="account" [attr.aria-label]="accountLabel()">
+        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+        <span class="dot" [class]="state()" aria-hidden="true"></span>
+      </button>
     </div>
   </div>
 </aside>
+
+<mat-menu #account="matMenu" xPosition="before">
+  @if (profile(); as user) {
+    <div class="account-head">
+      <span class="account-name" [title]="user.user">{{ name() }}</span>
+      <span class="account-role">{{ roles[user.role] }}</span>
+    </div>
+  }
+  <button mat-menu-item type="button" class="account-status" (click)="openStatus(accountButton)" [attr.aria-label]="stateLabel() + ', ver detalle'">
+    <span class="dot" matMenuItemIcon [class]="state()" aria-hidden="true"></span>
+    {{ stateLabel() }}
+  </button>
+  <button mat-menu-item type="button" class="account-out" (click)="signOut()">
+    <mat-icon>logout</mat-icon>
+    Cerrar sesión
+  </button>
+</mat-menu>
 
 <main id="contenido" tabindex="-1">
   <router-outlet />

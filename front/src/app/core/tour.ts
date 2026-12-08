@@ -28,13 +28,14 @@ export const TOUR_DELAY_MS = 600;
 export const TOUR_FLUSH_MS = 4000;
 export const TOUR_BATCH_SIZE = 20;
 export const TOUR_COMPACT_QUERY = '(max-width: 900px)';
+export const TOUR_DOCK_QUERY = '(max-width: 599.98px)';
 export const TOUR_TARGET_CLASS = 'mg-tour-target';
 export const TOUR_VEIL_CLASS = 'mg-tour-veil';
 export const TOUR_HOLE_PADDING = 12;
 export const TOUR_SAMPLE_LABEL = 'Cargar un ejemplo';
 
 export type TourMode = 'first' | 'replay' | 'screen';
-export type TourPlacement = 'below' | 'right';
+export type TourPlacement = 'below' | 'right' | 'above';
 
 export interface TourStep {
   title: string;
@@ -50,6 +51,7 @@ export interface TourStep {
 const BELOW: ConnectedPosition = { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 12 };
 const BELOW_END: ConnectedPosition = { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 12 };
 const ABOVE: ConnectedPosition = { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -12 };
+const ABOVE_CENTER: ConnectedPosition = { originX: 'center', originY: 'top', overlayX: 'center', overlayY: 'bottom', offsetY: -12 };
 const RIGHT: ConnectedPosition = { originX: 'end', originY: 'center', overlayX: 'start', overlayY: 'center', offsetX: 12 };
 const LEFT: ConnectedPosition = { originX: 'start', originY: 'center', overlayX: 'end', overlayY: 'center', offsetX: -12 };
 
@@ -58,6 +60,7 @@ const HOLE_EDGES = ['top', 'right', 'bottom', 'left'] as const;
 const POSITIONS: Readonly<Record<TourPlacement, ConnectedPosition[]>> = {
   below: [BELOW, BELOW_END, ABOVE, RIGHT, LEFT],
   right: [RIGHT, BELOW, ABOVE],
+  above: [ABOVE_CENTER],
 };
 
 const HISTORY_STEP: TourStep = {
@@ -394,9 +397,11 @@ export class Tour {
       target.classList.add(TOUR_TARGET_CLASS);
       this.target = target;
     }
+    const docked = target !== null && this.docked(target);
     const strategy = target
       ? createFlexibleConnectedPositionStrategy(this.injector, target)
-          .withPositions(POSITIONS[step.placement ?? 'below'])
+          .withPositions(POSITIONS[docked ? 'above' : (step.placement ?? 'below')])
+          .withFlexibleDimensions(!docked)
           .withPush(true)
           .withViewportMargin(12)
       : createGlobalPositionStrategy(this.injector).centerHorizontally().centerVertically();
@@ -434,7 +439,11 @@ export class Tour {
   }
 
   private iconsOnly(target: HTMLElement): boolean {
-    return target.closest('.collapsed') !== null || this.media.matchMedia(TOUR_COMPACT_QUERY).matches;
+    return target.closest('.collapsed') !== null || (this.media.matchMedia(TOUR_COMPACT_QUERY).matches && !this.media.matchMedia(TOUR_DOCK_QUERY).matches);
+  }
+
+  private docked(target: HTMLElement): boolean {
+    return this.media.matchMedia(TOUR_DOCK_QUERY).matches && target.closest('.side nav') !== null;
   }
 
   private attach(strategy: PositionStrategy): ComponentRef<TourPopover> {
