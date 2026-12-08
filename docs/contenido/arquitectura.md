@@ -87,12 +87,14 @@ Tablas y columnas en el [contrato](contrato.md#modelo-de-datos).
 | `V9__mail_outbox.sql` | `mail_outbox`, `mail_state` |
 | `V10__retention.sql` | `retain` e índices para la purga |
 | `V11__journeys.sql` | `app_user.public_id`, `user_journey`, `journey_event`, `email_reveal` ([recorrido guiado](recorrido.md)) |
+| `V12__surveys.sql` | `survey_response` ([encuesta CES](encuesta.md)) |
+| `V13__display_mode.sql` | `display_mode` (`logger` por defecto o `stdout`) en `migration_job` y `project_job` |
 
 ## Escalabilidad
 
 - El API no guarda estado salvo la caché de roles, que es por réplica. El rate limit se comparte en Valkey y solo cae a un cupo local por réplica si Valkey no responde. Varias réplicas publican el outbox a la vez gracias a `SKIP LOCKED`.
 - Los workers comparten el grupo `workers` y Valkey reparte cada mensaje a uno. En AWS escalan por mensajes en cola por tarea (`infra/terraform/ecs.tf`).
-- La caché de resultados usa `sha256(versión del motor | origen | destino | código)`: un acierto es correcto por construcción y no hay que invalidar nada. El API mira antes de encolar y el worker antes de traducir.
+- La caché de resultados usa `sha256(versión del motor | origen | destino | código)`, con `|stdout` al final si el job pide `display: stdout` (con `logger` la clave no cambia): un acierto es correcto por construcción y no hay que invalidar nada. El API mira antes de encolar y el worker antes de traducir.
 - Los jobs terminados son inmutables: 24 h en Valkey y `immutable` con `ETag` hacia el navegador.
 - `/health` lee un ZSET de workers en vez de recorrer el keyspace con `SCAN`.
 - El motor tarda milisegundos por archivo, así que MySQL (lease, resultado y eventos con `fsync`) se satura antes que los workers. Las mediciones están en [Carga](carga.md).

@@ -1,28 +1,10 @@
 # Costos
 
-El despliegue público corre gratis. La opción AWS es un diseño con Terraform que no está encendido; su costo es una estimación. Google Cloud es la alternativa a Oracle mientras no haya capacidad A1 y corre con el crédito de la prueba gratuita.
+Producción corre en una VM de Google Cloud ([Despliegue en Google Cloud](despliegue-gcp.md)), pagada con el crédito de la prueba gratuita. Oracle Always Free costaría 0 USD, pero no tuvo capacidad A1 al desplegar: su infraestructura está en Terraform y no se usa. La opción AWS es un diseño con Terraform que no está encendido. Los costos de Google Cloud y AWS son estimaciones.
 
-## Despliegue actual: 0 USD al mes
+## Despliegue actual: Google Cloud
 
-Los cupos son los de Oracle y de cada proveedor en 2026; cambian, así que conviene confirmarlos antes de aplicar. El detalle de Oracle está en [Despliegue en Oracle](despliegue-oracle.md).
-
-| Servicio | Plan | Uso en el proyecto | Límite que importa |
-| --- | --- | --- | --- |
-| Oracle Cloud, cómputo | Always Free | Una VM `VM.Standard.A1.Flex` de 2 OCPU y 12 GB | 2 OCPU y 12 GB de A1 por cuenta: la VM usa todo el cupo |
-| Oracle Cloud, almacenamiento | Always Free | Volumen de arranque de 100 GB | 200 GB de bloque en total, sumando arranque y volúmenes |
-| Oracle Cloud, Object Storage | Always Free | Respaldos y zips con ciclo de vida | 20 GB |
-| Oracle Cloud, base de datos | HeatWave Always Free (`MySQL.Free`), opcional | MySQL gestionado en lugar del contenedor | Un nodo, 50 GB de datos y 50 GB de respaldos |
-| Oracle Cloud, Bastion | Sin costo | SSH sin puertos abiertos | Sesiones de 3 horas como máximo |
-| Grafana Cloud | Free | Métricas, logs y trazas fuera de la VM | 10 000 series de métricas, 50 GB de logs, 50 GB de trazas, 14 días de retención |
-| Mailtrap | Free | Correos transaccionales | 4000 correos al mes y 150 al día |
-| GoatCounter | Gratis para uso no comercial | Analítica del front, sin cookies | Pensado para sitios pequeños |
-| GitHub | Repositorio público | Actions, Pages para esta documentación y GHCR para las imágenes | Gratis en repos públicos; Actions con runners estándar |
-
-Si un límite se agota, el efecto es acotado. Si Mailtrap rechaza un envío por el tope diario, el correo sigue en `mail_outbox` y se reintenta con espera creciente hasta agotar los intentos ([Correos](correos.md)). Si Grafana Cloud rechaza datos, la aplicación sigue funcionando y solo se pierde telemetría.
-
-## Google Cloud: estimación
-
-Corresponde a [Despliegue en Google Cloud](despliegue-gcp.md): una VM `e2-standard-2` en us-central1 con 40 GB `pd-balanced` e IP estática, 730 horas al mes, precios de lista sin impuestos. Es una estimación. Durante la prueba gratuita (300 USD, 90 días) no hay cobro mientras la cuenta no se pase a pago.
+Una VM `e2-standard-2` en us-central1 con 40 GB `pd-balanced` e IP estática, 730 horas al mes, precios de lista sin impuestos. Es una estimación. Durante la prueba gratuita (300 USD, 90 días) no hay cobro mientras la cuenta no se pase a pago.
 
 | Componente | USD al mes, aprox. |
 | --- | --- |
@@ -31,6 +13,29 @@ Corresponde a [Despliegue en Google Cloud](despliegue-gcp.md): una VM `e2-standa
 | IP externa estática en uso | 3,7 |
 | Salida a internet con tráfico bajo | 1 a 3 |
 | Total | 58 a 60 |
+
+Los servicios externos de producción van en planes gratis. Los cupos son los de cada proveedor en 2026; cambian, así que conviene confirmarlos.
+
+| Servicio | Plan | Uso en el proyecto | Límite que importa |
+| --- | --- | --- | --- |
+| Grafana Cloud | Free | Métricas, logs y trazas fuera de la VM | 10 000 series de métricas, 50 GB de logs, 50 GB de trazas, 14 días de retención |
+| Mailtrap | Free | Correos transaccionales | 4000 correos al mes y 150 al día |
+| GoatCounter | Gratis para uso no comercial | Analítica del front, sin cookies | Pensado para sitios pequeños |
+| GitHub | Repositorio público | Actions, Pages para esta documentación y GHCR para las imágenes | Gratis en repos públicos; Actions con runners estándar |
+
+Si un límite se agota, el efecto es acotado. Si Mailtrap rechaza un envío por el tope diario, el correo sigue en `mail_outbox` y se reintenta con espera creciente hasta agotar los intentos ([Correos](correos.md)). Si Grafana Cloud rechaza datos, la aplicación sigue funcionando y solo se pierde telemetría.
+
+## Oracle Always Free: 0 USD al mes, sin uso
+
+La misma pila en Oracle entra en los cupos Always Free. La infraestructura está en `infra/oracle/`, pero la VM A1 no se pudo crear por falta de capacidad ([problemas conocidos](despliegue-oracle.md#problemas-conocidos)). El detalle está en [Despliegue en Oracle](despliegue-oracle.md). Los servicios externos serían los mismos de la tabla anterior.
+
+| Servicio | Plan | Uso en el proyecto | Límite que importa |
+| --- | --- | --- | --- |
+| Oracle Cloud, cómputo | Always Free | Una VM `VM.Standard.A1.Flex` de 2 OCPU y 12 GB | 2 OCPU y 12 GB de A1 por cuenta: la VM usa todo el cupo |
+| Oracle Cloud, almacenamiento | Always Free | Volumen de arranque de 100 GB | 200 GB de bloque en total, sumando arranque y volúmenes |
+| Oracle Cloud, Object Storage | Always Free | Respaldos y zips con ciclo de vida | 20 GB |
+| Oracle Cloud, base de datos | HeatWave Always Free (`MySQL.Free`), opcional | MySQL gestionado en lugar del contenedor | Un nodo, 50 GB de datos y 50 GB de respaldos |
+| Oracle Cloud, Bastion | Sin costo | SSH sin puertos abiertos | Sesiones de 3 horas como máximo |
 
 ## AWS: estimación
 
