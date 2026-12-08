@@ -2,10 +2,6 @@ package main
 
 import "log"
 
-// TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N : Integer);
-// TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N, M : Integer);
-// TODO(legacy2modern): DELPHI-CLASS class function TContador.Nuevo : TContador;
-
 var c *Contador
 
 type IFiguraVirtual interface {
@@ -28,6 +24,18 @@ func (self *Contador) create(inicial int) {
 	self.valor = inicial
 }
 
+func (self *Contador) sumar(n int) {
+	self.valor += n
+}
+
+func (self *Contador) sumar2(n int, m int) {
+	self.valor = self.valor + n + m
+}
+
+func contadorNuevo() *Contador {
+	return newContadorCreate(0)
+}
+
 func (self *Contador) valor2() int {
 	return self.valor
 }
@@ -35,7 +43,7 @@ func (self *Contador) valor2() int {
 func main() {
 	log.SetFlags(0)
 	c = newContadorCreate(10)
-	// TODO(legacy2modern): DELPHI-UNKNOWN C.Sumar(5)
+	c.sumar(5)
 	log.Printf("%v", c.valor2())
 }
 
