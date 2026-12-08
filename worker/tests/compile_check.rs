@@ -4,6 +4,7 @@ mod common;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use migrador_worker::engine::project::{ProjectRequest, translate_project};
 use migrador_worker::model::{ProjectFile, SourceLanguage, TargetLanguage};
@@ -201,89 +202,132 @@ fn generated_code_compiles() {
         .is_ok_and(|output| output.status.success())
         .then(|| "go".to_string());
     let rustc = tool(&["rustc"]);
+    let cases = cases();
+    let next = AtomicUsize::new(0);
+    let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let results: Vec<(Vec<String>, [usize; 5])> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..workers)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut failures = Vec::new();
+                    let mut counts = [0usize; 5];
+                    while let Some(case) = cases.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        let dir = root.join(&case.name);
+                        for target in TargetLanguage::ALL {
+                            let translation = translate(case, target);
+                            let file = dir
+                                .join(target.as_str())
+                                .join(&translation.result.file_name);
+                            write(&file, &translation.result.code);
+                            let label = format!("{} ({})", case.name, target.as_str());
+                            match target {
+                                TargetLanguage::Node => {
+                                    if let Some(node) = &node {
+                                        check(
+                                            Command::new(node).arg("--check").arg(&file),
+                                            &label,
+                                            &mut failures,
+                                        );
+                                        counts[1] += 1;
+                                    }
+                                }
+                                TargetLanguage::Python => {
+                                    if let Some(python) = &python {
+                                        check(
+                                            Command::new(python)
+                                                .args(["-m", "py_compile"])
+                                                .arg(&file),
+                                            &label,
+                                            &mut failures,
+                                        );
+                                        counts[2] += 1;
+                                    }
+                                }
+                                TargetLanguage::Java => {
+                                    if let Some(javac) = &javac {
+                                        check(
+                                            Command::new(javac)
+                                                .args([
+                                                    "-J-XX:TieredStopAtLevel=1",
+                                                    "-J-XX:+UseSerialGC",
+                                                ])
+                                                .arg("-d")
+                                                .arg(dir.join("classes"))
+                                                .arg("-sourcepath")
+                                                .arg(&stubs)
+                                                .arg(&file),
+                                            &label,
+                                            &mut failures,
+                                        );
+                                        counts[0] += 1;
+                                    }
+                                }
+                                TargetLanguage::Go => {
+                                    if let Some(go) = &go {
+                                        let module = file.parent().expect("parent");
+                                        write(
+                                            &module.join("go.mod"),
+                                            "module migrated\n\ngo 1.22\n",
+                                        );
+                                        check(
+                                            Command::new(go)
+                                                .arg("vet")
+                                                .arg("./...")
+                                                .current_dir(module),
+                                            &label,
+                                            &mut failures,
+                                        );
+                                        gofmt(module, &label, &mut failures);
+                                        counts[3] += 1;
+                                    }
+                                }
+                                TargetLanguage::Rust => {
+                                    if let Some(rustc) = &rustc {
+                                        let crate_type =
+                                            if translation.result.file_name == "main.rs" {
+                                                "bin"
+                                            } else {
+                                                "lib"
+                                            };
+                                        let output = file.with_extension("out");
+                                        check(
+                                            Command::new(rustc)
+                                                .args([
+                                                    "--edition",
+                                                    "2024",
+                                                    "--crate-type",
+                                                    crate_type,
+                                                ])
+                                                .args(["-D", "warnings", "-o"])
+                                                .arg(&output)
+                                                .arg(&file),
+                                            &label,
+                                            &mut failures,
+                                        );
+                                        counts[4] += 1;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    (failures, counts)
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().expect("hilo de compilación"))
+            .collect()
+    });
     let mut failures = Vec::new();
     let mut counts = [0usize; 5];
-    for case in cases() {
-        let dir = root.join(&case.name);
-        for target in TargetLanguage::ALL {
-            let translation = translate(&case, target);
-            let file = dir
-                .join(target.as_str())
-                .join(&translation.result.file_name);
-            write(&file, &translation.result.code);
-            let label = format!("{} ({})", case.name, target.as_str());
-            match target {
-                TargetLanguage::Node => {
-                    if let Some(node) = &node {
-                        check(
-                            Command::new(node).arg("--check").arg(&file),
-                            &label,
-                            &mut failures,
-                        );
-                        counts[1] += 1;
-                    }
-                }
-                TargetLanguage::Python => {
-                    if let Some(python) = &python {
-                        check(
-                            Command::new(python).args(["-m", "py_compile"]).arg(&file),
-                            &label,
-                            &mut failures,
-                        );
-                        counts[2] += 1;
-                    }
-                }
-                TargetLanguage::Java => {
-                    if let Some(javac) = &javac {
-                        check(
-                            Command::new(javac)
-                                .arg("-d")
-                                .arg(dir.join("classes"))
-                                .arg("-sourcepath")
-                                .arg(&stubs)
-                                .arg(&file),
-                            &label,
-                            &mut failures,
-                        );
-                        counts[0] += 1;
-                    }
-                }
-                TargetLanguage::Go => {
-                    if let Some(go) = &go {
-                        let module = file.parent().expect("parent");
-                        write(&module.join("go.mod"), "module migrated\n\ngo 1.22\n");
-                        check(
-                            Command::new(go).arg("vet").arg("./...").current_dir(module),
-                            &label,
-                            &mut failures,
-                        );
-                        gofmt(module, &label, &mut failures);
-                        counts[3] += 1;
-                    }
-                }
-                TargetLanguage::Rust => {
-                    if let Some(rustc) = &rustc {
-                        let crate_type = if translation.result.file_name == "main.rs" {
-                            "bin"
-                        } else {
-                            "lib"
-                        };
-                        let output = file.with_extension("out");
-                        check(
-                            Command::new(rustc)
-                                .args(["--edition", "2024", "--crate-type", crate_type])
-                                .args(["-D", "warnings", "-o"])
-                                .arg(&output)
-                                .arg(&file),
-                            &label,
-                            &mut failures,
-                        );
-                        counts[4] += 1;
-                    }
-                }
-            }
+    for (found, partial) in results {
+        failures.extend(found);
+        for (total, part) in counts.iter_mut().zip(partial) {
+            *total += part;
         }
     }
+    failures.sort();
     eprintln!(
         "compilados: java={} node={} python={} go={} rust={}{}",
         counts[0],
