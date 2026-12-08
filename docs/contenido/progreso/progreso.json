@@ -2356,6 +2356,70 @@
         "DMARC p=quarantine más certificado VMC/CMC"
       ],
       "razon": "Gmail solo muestra el logo con BIMI y un certificado pago; endurecer DMARC dos días antes de la defensa arriesga rebotes"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Backlog antes de la release",
+      "eleccion": "Revisar cada issue abierta contra el código: si la funcionalidad existe, se cierra con la evidencia; si no, se implementa",
+      "alternativas": [
+        "Mover las issues pendientes a la siguiente versión"
+      ],
+      "razon": "Mover el backlog sin revisarlo esconde trabajo pendiente; revisarlo deja claro qué está hecho y qué falta"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Orden de la medición del corpus",
+      "eleccion": "Correr el corpus al final, después de fusionar las correcciones del motor",
+      "alternativas": [
+        "Medir antes y después de cada corrección"
+      ],
+      "razon": "La cifra publicada debe corresponder al motor que se despliega; medir antes da un número que ya no es verdad"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Cobertura migrable",
+      "eleccion": "Reportar, junto a la cobertura global, una cobertura que excluye interfaz gráfica, código generado y pruebas, y ordenar las brechas por los puntos que subiría cada una",
+      "alternativas": [
+        "Solo la cobertura global"
+      ],
+      "razon": "El motor no se debe castigar por código que nadie migraría; el ranking de brechas convierte la cifra en un plan priorizado"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Release 1.2.0 sin desplegar el candidato",
+      "eleccion": "Publicar la 1.2.0 final directamente, tras validar el rc.1 en CI",
+      "alternativas": [
+        "Cambiar el canal del CD a candidatos para probar el rc en producción"
+      ],
+      "razon": "El CD sigue el canal estable y no despliega rc; cambiar el canal en la VM dos días antes de la defensa era más riesgo que beneficio"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Sitio para la presentación de la defensa",
+      "eleccion": "Bloque estático en el Caddy de la VM (presentacion.juferoga.pro), contenido fuera del repo, sin indexar y con el guion del expositor bloqueado con 404",
+      "alternativas": [
+        "GitHub Pages",
+        "Subdominio de la documentación"
+      ],
+      "razon": "Reusa TLS y cabeceras del edge sin servicios nuevos; las diapositivas son material privado y el guion no se publica aunque llegue al directorio"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Subredes privadas en la documentación pública",
+      "eleccion": "Aceptar el riesgo hasta después de la defensa y rotular \"subred privada\" en la v1.3.0 (#184)",
+      "alternativas": [
+        "Limpiar de inmediato y reescribir el historial"
+      ],
+      "razon": "Son rangos RFC 1918 no alcanzables desde internet y la IP pública ya la publica el DNS; reescribir el historial rompería los tags firmados"
+    },
+    {
+      "fecha": "2026-12-07",
+      "tema": "Prioridad de la v1.3.0",
+      "eleccion": "Ordenar el backlog del motor por la ganancia medida en el corpus: métodos de clase de Delphi (+34,4 pp), grupos completos (+10,5), GO TO (+5,4), REDEFINES (+4,6)",
+      "alternativas": [
+        "Ordenar por percepción o por facilidad"
+      ],
+      "razon": "La medición dice dónde está el mayor retorno; las issues llevan la cifra para comprobarla después"
     }
   ]
 }
