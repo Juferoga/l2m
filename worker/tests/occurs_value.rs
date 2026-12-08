@@ -149,10 +149,10 @@ fn initialize_of_the_table_does_not_restore_value() {
         assert!(
             notes
                 .iter()
-                .any(|message| message.contains("INITIALIZE del arreglo")),
+                .all(|message| !message.contains("INITIALIZE del arreglo")),
             "{target:?}: {notes:?}"
         );
-        assert!(result.code.contains("TODO"), "{}", result.code);
+        assert!(!result.code.contains("TODO"), "{}", result.code);
     }
 }
 
