@@ -2,10 +2,6 @@ import { pathToFileURL } from "node:url";
 
 const logger = console;
 
-// TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N : Integer);
-// TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N, M : Integer);
-// TODO(legacy2modern): DELPHI-CLASS class function TContador.Nuevo : TContador;
-
 let c = null;
 
 class IFigura {
@@ -25,14 +21,26 @@ class Contador {
     return this;
   }
 
+  sumar(n) {
+    this.valor = this.valor + n;
+  }
+
+  sumar2(n, m) {
+    this.valor = this.valor + n + m;
+  }
+
   valor2() {
     return this.valor;
   }
 }
 
+function contadorNuevo() {
+  return new Contador().create(0);
+}
+
 export function main() {
   c = new Contador().create(10);
-  // TODO(legacy2modern): DELPHI-UNKNOWN C.Sumar(5)
+  c.sumar(5);
   logger.info(c.valor2());
 }
 
