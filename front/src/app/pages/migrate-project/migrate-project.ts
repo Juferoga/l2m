@@ -6,6 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { type Subscription, of, switchMap } from 'rxjs';
 import { Analytics } from '../../core/analytics';
@@ -27,6 +28,7 @@ import {
 } from '../../core/models';
 import { pollJob } from '../../core/polling';
 import { RunState } from '../../core/run-state';
+import { isSubmitShortcut, submitShortcut } from '../../core/shortcut';
 import { Telemetry } from '../../core/telemetry';
 import { acceptedExtensions, defaultProjectName, validateProject, validateZip } from '../../core/validation';
 import { DropZone } from '../../shared/drop-zone';
@@ -44,10 +46,11 @@ function counted(value: number, one: string, many: string): string {
 
 @Component({
   selector: 'mg-migrate-project',
-  imports: [FormsModule, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatProgressBarModule, DropZone, FileBrowser, ModeSwitch, ProjectStats],
+  imports: [FormsModule, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatProgressBarModule, MatTooltipModule, DropZone, FileBrowser, ModeSwitch, ProjectStats],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './migrate-project.html',
   styleUrls: ['../migrate/migrate.scss', './migrate-project.scss'],
+  host: { '(keydown)': 'onKeydown($event)' },
 })
 export class MigrateProject {
   private readonly api = inject(Api);
@@ -63,6 +66,7 @@ export class MigrateProject {
   protected readonly targets = TARGET_LANGUAGES;
   protected readonly label = languageLabel;
   protected readonly statusLabel = statusLabel;
+  protected readonly shortcut = submitShortcut();
 
   readonly source = this.draft.source;
   readonly target = this.draft.target;
@@ -210,5 +214,11 @@ export class MigrateProject {
           this.phase.set('failed');
         },
       });
+  }
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if (!isSubmitShortcut(event)) return;
+    event.preventDefault();
+    this.submit();
   }
 }

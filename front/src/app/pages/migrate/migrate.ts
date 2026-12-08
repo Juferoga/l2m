@@ -28,6 +28,7 @@ import {
 } from '../../core/models';
 import { pollJob } from '../../core/polling';
 import { RunState } from '../../core/run-state';
+import { isSubmitShortcut, submitShortcut } from '../../core/shortcut';
 import { Telemetry } from '../../core/telemetry';
 import { MAX_CODE_BYTES, MAX_CODE_LINES, codeStats, formatBytes, validateRequest } from '../../core/validation';
 import { CodeEditor } from '../../shared/code-editor';
@@ -78,6 +79,7 @@ export class Migrate {
   protected readonly label = languageLabel;
   protected readonly statusLabel = statusLabel;
   protected readonly formatBytes = formatBytes;
+  protected readonly shortcut = submitShortcut();
 
   readonly source = this.draft.source;
   readonly target = this.draft.target;
@@ -288,7 +290,7 @@ export class Migrate {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+    if (!isSubmitShortcut(event)) return;
     event.preventDefault();
     this.submit();
   }
