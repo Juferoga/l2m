@@ -3,7 +3,7 @@ use migrador_worker::{catalog, cli, samples};
 #[test]
 fn catalog_lists_every_rule_with_five_examples() {
     let value = catalog::catalog();
-    assert_eq!(value["engineVersion"], "3.3.0");
+    assert_eq!(value["engineVersion"], "3.3.1");
     let rules = value["rules"].as_array().expect("rules");
     assert_eq!(rules.len(), 25);
     for rule in rules {
