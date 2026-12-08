@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Auth, type Me, initials, shortHash, signInUrl } from './auth';
+import { MigrationDraft } from './migration-draft';
 
 describe('Auth', () => {
   let auth: Auth;
@@ -65,11 +66,16 @@ describe('Auth', () => {
 
   it('signs out through the proxy and forgets the tour kept in this browser', async () => {
     await signIn({ user: 'ana@ejemplo.test', role: 'admin', authenticated: true });
+    const draft = TestBed.inject(MigrationDraft);
+    draft.file.code.set('DISPLAY "X".');
+    draft.project.projectName.set('cooperativa');
     localStorage.setItem('mg.tour.principal.abc', '1:completed');
     localStorage.setItem('mg.sidebar.collapsed', '1');
     auth.signOut();
     expect(assign).toHaveBeenCalledWith('/oauth2/sign_out?rd=/');
     expect(auth.profile()).toBeNull();
+    expect(draft.file.code()).toBe('');
+    expect(draft.project.projectName()).toBe('');
     expect(localStorage.getItem('mg.tour.principal.abc')).toBeNull();
     expect(localStorage.getItem('mg.sidebar.collapsed')).toBe('1');
     localStorage.removeItem('mg.sidebar.collapsed');

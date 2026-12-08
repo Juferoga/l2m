@@ -40,6 +40,31 @@ describe('MigrateProject', () => {
     expect(run().disabled).toBe(false);
   });
 
+  it('keeps the draft when the page is left and opened again', async () => {
+    const file = new File(['PK'], 'coop.zip', { type: 'application/zip' });
+    component.source.set('delphi');
+    component.target.set('go');
+    component.file.set(file);
+    component.projectName.set('cooperativa');
+    fixture.destroy();
+
+    const again = TestBed.createComponent(MigrateProject);
+    again.detectChanges();
+    http.expectOne('/api/samples/projects').flush([]);
+    await again.whenStable();
+    const page = again.componentInstance;
+    expect([page.source(), page.target(), page.file(), page.projectName()]).toEqual(['delphi', 'go', file, 'cooperativa']);
+    const element: HTMLElement = again.nativeElement;
+    expect(element.querySelector<HTMLButtonElement>('.setup button.run')?.disabled).toBe(false);
+  });
+
+  it('keeps a chosen sample as the draft', () => {
+    const sample: ProjectSample = { id: 'cooperativa-cobol', sourceLanguage: 'cobol', title: 'Cooperativa', files: [] };
+    component.selectSample(sample);
+    fixture.destroy();
+    expect(TestBed.createComponent(MigrateProject).componentInstance.sample()).toBe(sample);
+  });
+
   it('offers the zip download next to Ver proyecto when the migration ends', async () => {
     const element: HTMLElement = fixture.nativeElement;
     component.file.set(new File(['PK'], 'coop.zip', { type: 'application/zip' }));

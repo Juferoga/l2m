@@ -120,6 +120,22 @@ describe('Migrate', () => {
     expect(element.querySelector<HTMLButtonElement>('button.clear')?.disabled).toBe(true);
   });
 
+  it('keeps the draft when the page is left and opened again', async () => {
+    component.source.set('delphi');
+    component.target.set('python');
+    component.code.set('begin end.');
+    component.fileName.set('VALIDA.pas');
+    fixture.destroy();
+
+    const again = TestBed.createComponent(Migrate);
+    again.detectChanges();
+    http.expectOne('/api/samples').flush([]);
+    await again.whenStable();
+    const page = again.componentInstance;
+    expect([page.source(), page.target(), page.code(), page.fileName()]).toEqual(['delphi', 'python', 'begin end.', 'VALIDA.pas']);
+    expect(again.nativeElement.querySelector('input[name="fileName"]').value).toBe('VALIDA.pas');
+  });
+
   it('submits with Ctrl+Enter', () => {
     component.code.set('DISPLAY "X".');
     element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));

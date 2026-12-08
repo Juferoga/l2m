@@ -12,6 +12,7 @@ import { Analytics } from '../../core/analytics';
 import { Api, newIdempotencyKey } from '../../core/api';
 import { type UiError, describeError } from '../../core/errors';
 import { Favicon } from '../../core/favicon';
+import { MigrationDraft } from '../../core/migration-draft';
 import { PendingZip } from '../../core/pending-zip';
 import {
   type ProjectJob,
@@ -54,6 +55,7 @@ export class MigrateProject {
   private readonly analytics = inject(Analytics);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
+  private readonly draft = inject(MigrationDraft).project;
   private run?: Subscription;
 
   protected readonly modes = MIGRATE_MODES;
@@ -62,11 +64,11 @@ export class MigrateProject {
   protected readonly label = languageLabel;
   protected readonly statusLabel = statusLabel;
 
-  readonly source = signal<SourceLanguage>('cobol');
-  readonly target = signal<TargetLanguage>('java');
-  readonly projectName = signal('');
-  readonly file = signal<File | null>(null);
-  readonly sample = signal<ProjectSample | null>(null);
+  readonly source = this.draft.source;
+  readonly target = this.draft.target;
+  readonly projectName = this.draft.projectName;
+  readonly file = this.draft.file;
+  readonly sample = this.draft.sample;
   readonly attempted = signal(false);
   readonly project = signal<ProjectJob | null>(null);
   readonly phase = signal<RunPhase>('idle');
