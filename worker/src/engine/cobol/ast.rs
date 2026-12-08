@@ -211,7 +211,10 @@ pub enum StmtKind {
         corresponding: bool,
     },
     Accept(Ref),
-    Display(Vec<Expr>),
+    Display {
+        items: Vec<Expr>,
+        newline: bool,
+    },
     DisplayScreen,
     If {
         cond: Expr,

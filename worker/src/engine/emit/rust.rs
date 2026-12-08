@@ -1873,14 +1873,32 @@ impl Rust<'_> {
                 value,
                 round,
             } => self.assign(place, value, *round),
-            Stmt::Log(parts) => {
+            Stmt::Log { parts, newline } => {
                 let pieces = log_pieces(program, parts);
-                if program.storage.is_empty() {
+                if !program.storage.is_empty() {
+                    let text = self.format_string(&pieces).print();
+                    if *newline {
+                        self.w.line(format!("_cobol_print(&{text});"));
+                    } else {
+                        self.w.line(format!(
+                            "std::io::Write::write_all(&mut std::io::stdout().lock(), &_cobol_bytes(&{text})).unwrap();"
+                        ));
+                        self.w
+                            .line("std::io::Write::flush(&mut std::io::stdout()).unwrap();");
+                    }
+                } else if *newline {
                     let line = self.format_call("println!", &pieces);
                     self.w.line(format!("{line};"));
                 } else {
-                    let text = self.format_string(&pieces).print();
-                    self.w.line(format!("_cobol_print(&{text});"));
+                    let line = self.format_call("print!", &pieces);
+                    let line = if line == "print!()" {
+                        "print!(\"\")".to_string()
+                    } else {
+                        line
+                    };
+                    self.w.line(format!("{line};"));
+                    self.w
+                        .line("std::io::Write::flush(&mut std::io::stdout()).unwrap();");
                 }
             }
             Stmt::If {

@@ -1695,14 +1695,16 @@ impl<'a> Parser<'a> {
             self.pos += 1;
         }
         self.eat_word("WITH");
+        let mut newline = true;
         if self.eat_word("NO") {
             self.eat_word("ADVANCING");
+            newline = false;
         }
         if self.at_display_screen() {
             return self.display_screen();
         }
         self.eat_word("END-DISPLAY");
-        Ok(StmtKind::Display(items))
+        Ok(StmtKind::Display { items, newline })
     }
 
     fn at_display_screen(&self) -> bool {
@@ -3079,7 +3081,10 @@ mod tests {
         let upon_crt = program("DISPLAY 'A' UPON CRT").expect("parse");
         assert!(matches!(upon_crt.leading[0].kind, StmtKind::DisplayScreen));
         let upon_sysout = program("DISPLAY 'A' UPON SYSOUT").expect("parse");
-        assert!(matches!(upon_sysout.leading[0].kind, StmtKind::Display(_)));
+        assert!(matches!(
+            upon_sysout.leading[0].kind,
+            StmtKind::Display { .. }
+        ));
         let advancing = program("DISPLAY 'A' WITH NO ADVANCING LINE 3").expect("parse");
         assert!(matches!(advancing.leading[0].kind, StmtKind::DisplayScreen));
     }

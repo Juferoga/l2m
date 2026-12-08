@@ -115,7 +115,7 @@ fn resolve(program: &ast::Program, all: &[&Stmt], name: &str) -> Option<BTreeSet
                     return None;
                 }
             }
-            StmtKind::If { .. } | StmtKind::Evaluate { .. } | StmtKind::Display(_) => {}
+            StmtKind::If { .. } | StmtKind::Evaluate { .. } | StmtKind::Display { .. } => {}
             _ => {
                 if !words(&stmt.text).is_disjoint(&watched) {
                     return None;

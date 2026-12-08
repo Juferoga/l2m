@@ -11,7 +11,7 @@ use crate::engine::cobol::lower::{Callee, Env, dynamic, lower_with};
 use crate::engine::cobol::parser::parse;
 use crate::engine::ir::Program;
 use crate::engine::{Budget, EngineError, Phase, transform};
-use crate::model::{GraphEdge, ProjectFile, SourceLanguage};
+use crate::model::{DisplayMode, GraphEdge, ProjectFile, SourceLanguage};
 
 const MAX_EXPANDED_TOKENS: usize = 400_000;
 const MAX_COPY_EXPANSIONS: usize = 5_000;
@@ -248,6 +248,7 @@ pub(crate) fn build(
     budget: &Budget,
     clock: &mut Clock,
     workers: usize,
+    display: DisplayMode,
 ) -> Result<Built, EngineError> {
     let mut sources = Vec::new();
     let mut lexed: Vec<Option<Vec<Token>>> = Vec::new();
@@ -536,6 +537,7 @@ pub(crate) fn build(
         }
         let env = Env {
             project: true,
+            display,
             copybook_groups: copybook_groups.clone(),
             callees,
             copies: item.expansion.copies.clone(),

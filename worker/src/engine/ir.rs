@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::model::SourceLanguage;
+use crate::model::{DisplayMode, SourceLanguage};
 
 pub const UNBOUNDED_SCALE: u32 = 99;
 
@@ -169,6 +169,7 @@ pub struct Program {
     pub link: Link,
     pub classes: Vec<Class>,
     pub methods: BTreeMap<RoutineId, Method>,
+    pub display: DisplayMode,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -272,6 +273,7 @@ impl Program {
             link: Link::default(),
             classes: Vec::new(),
             methods: BTreeMap::new(),
+            display: DisplayMode::default(),
         }
     }
 
@@ -422,7 +424,10 @@ pub enum Stmt {
         routine: RoutineId,
         args: Vec<Expr>,
     },
-    Log(Vec<Expr>),
+    Log {
+        parts: Vec<Expr>,
+        newline: bool,
+    },
     If {
         cond: Expr,
         then_body: Vec<Stmt>,
@@ -1057,7 +1062,7 @@ impl Stmt {
                 out
             }
             Self::CallSuper { args, .. } => args.iter().collect(),
-            Self::Log(parts) => parts.iter().collect(),
+            Self::Log { parts, .. } => parts.iter().collect(),
             Self::If { cond, .. } | Self::While { cond, .. } => vec![cond],
             Self::DoUntil { until, .. } => vec![until],
             Self::Switch { subject, arms, .. } => {

@@ -11,7 +11,7 @@ use crate::engine::delphi::lower::{Env, ExportedRoutine, UnitExport, lower_with}
 use crate::engine::delphi::parser::parse_mode;
 use crate::engine::ir::{Program, RoutineId, Type, VarKind};
 use crate::engine::{Budget, EngineError, Phase, transform};
-use crate::model::{GraphEdge, ProjectFile, SourceLanguage};
+use crate::model::{DisplayMode, GraphEdge, ProjectFile, SourceLanguage};
 
 pub const STANDARD_UNITS: &[&str] = &[
     "System",
@@ -110,6 +110,7 @@ pub(crate) fn build(
     budget: &Budget,
     clock: &mut Clock,
     workers: usize,
+    display: DisplayMode,
 ) -> Result<Built, EngineError> {
     let mut sources = Vec::new();
     let mut parsed: Vec<Parsed> = Vec::new();
@@ -232,6 +233,7 @@ pub(crate) fn build(
         let item = &parsed[index];
         let env = Env {
             project: true,
+            display,
             units: exports.clone(),
             standard: STANDARD_UNITS.iter().map(|name| name.to_string()).collect(),
         };

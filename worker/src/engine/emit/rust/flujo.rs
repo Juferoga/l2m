@@ -209,7 +209,7 @@ impl Flow<'_> {
                 self.read_args(*routine, args, state);
                 state
             }
-            Stmt::Log(_) => {
+            Stmt::Log { .. } => {
                 for expr in stmt.exprs() {
                     self.read(state, expr);
                 }

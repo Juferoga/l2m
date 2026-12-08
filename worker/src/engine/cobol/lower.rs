@@ -12,7 +12,7 @@ use crate::engine::ir::{
 };
 use crate::engine::rules::{Code, Rule, Tracker};
 use crate::engine::{Budget, EngineError};
-use crate::model::SourceLanguage;
+use crate::model::{DisplayMode, SourceLanguage};
 
 mod blocking;
 pub(crate) mod dynamic;
@@ -85,6 +85,7 @@ enum Hint {
 #[derive(Debug, Clone, Default)]
 pub struct Env {
     pub project: bool,
+    pub display: DisplayMode,
     pub copybook_groups: HashSet<String>,
     pub callees: HashMap<String, Callee>,
     pub copies: Vec<(String, usize)>,
@@ -193,6 +194,7 @@ pub fn lower_with(
         current_section: None,
         flow: None,
     };
+    lower.program.display = env.display;
     lower.program.name = name
         .map(str::to_string)
         .or_else(|| ast.program_id.clone())
@@ -2293,7 +2295,7 @@ impl Lower<'_> {
                         self.hint_numeric(hints, order, &[subscript], line);
                     }
                 }
-                StmtKind::Display(items) => {
+                StmtKind::Display { items, .. } => {
                     for item in items {
                         let mut refs = Vec::new();
                         collect_refs(item, &mut refs);
@@ -2546,14 +2548,17 @@ impl Lower<'_> {
                 self.tracker.translated(Rule::CobolMove, line);
                 Ok(vec![self.move_to(place, value)])
             }
-            StmtKind::Display(items) => {
+            StmtKind::Display { items, newline } => {
                 let mut parts = Vec::new();
                 for item in items {
                     let value = self.expr(item, Ctx::Display)?;
                     parts.push(self.displayed(value));
                 }
                 self.tracker.translated(Rule::CobolDisplay, line);
-                Ok(vec![Stmt::Log(parts)])
+                Ok(vec![Stmt::Log {
+                    parts,
+                    newline: *newline || self.env.display == DisplayMode::Logger,
+                }])
             }
             StmtKind::DisplayScreen => skip(
                 Code::CobolScreen,

@@ -254,6 +254,7 @@ impl Kind for FileKind {
                     Options {
                         fragment: false,
                         deadline: Some(deadline),
+                        ..Options::default()
                     },
                 )
             }),
@@ -390,7 +391,11 @@ impl Kind for ProjectKind {
             ),
             timeout: project::TIMEOUT,
             work: Box::new(move |deadline| {
-                project::translate_project_isolated(request, Some(deadline))
+                project::translate_project_isolated(
+                    request,
+                    Some(deadline),
+                    project::ProjectOptions::default(),
+                )
             }),
         })
     }

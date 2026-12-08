@@ -15,6 +15,7 @@ use crate::engine::ir::{
     RoutineId, Spec, Sql, SqlAction, Stmt, StorageView, Type, UnOp, Var, VarId, has_cursor,
     has_files, has_sql, negate, reads_stdin,
 };
+use crate::model::DisplayMode;
 
 mod archivos;
 mod sql;
@@ -900,17 +901,23 @@ impl Node<'_> {
                     self.w.line(format!("{target} = {value};"));
                 }
             }
-            Stmt::Log(parts) => {
+            Stmt::Log { parts, newline } => {
                 let program = self.program;
                 let pieces = log_pieces(program, parts);
                 let message = self.template(&pieces);
-                if program.storage.is_empty() {
-                    self.w.line(format!("logger.info({message});"));
+                let line = if !program.storage.is_empty() {
+                    let tail = if *newline { r#" + "\n""# } else { "" };
+                    format!("process.stdout.write(_cobolBytes(String({message}){tail}));")
+                } else if program.display == DisplayMode::Stdout {
+                    if *newline {
+                        format!("console.log({message});")
+                    } else {
+                        format!("process.stdout.write(String({message}));")
+                    }
                 } else {
-                    self.w.line(format!(
-                        r#"process.stdout.write(_cobolBytes(String({message}) + "\n"));"#
-                    ));
-                }
+                    format!("logger.info({message});")
+                };
+                self.w.line(line);
             }
             Stmt::If {
                 cond,
