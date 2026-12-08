@@ -26,7 +26,7 @@ FETCH_SANDBOX := --rm --read-only --user 10001:10001 \
 MOUNTS := --mount type=bind,src=$(CORPUS_DIR),dst=/corpus,readonly \
 	--mount type=bind,src=$(HERE),dst=/work/corpus,readonly
 
-.PHONY: corpus image fetch-image fetch run exec reduce clean-repos catalogo
+.PHONY: corpus image fetch-image fetch run exec reduce clean-repos catalogo ejemplos
 
 corpus: image fetch run
 
@@ -77,3 +77,6 @@ clean-repos:
 
 catalogo:
 	python3 -I $(ROOT)/worker/catalogo/catalogo.py bloquear --manifest $(HERE)/manifest.json --lock $(ROOT)/worker/catalogo/catalogo.lock.json
+
+ejemplos:
+	python3 -I $(HERE)/ejemplos.py --corpus $(OUT)/corpus.json --equivalence $(OUT)/equivalence.json

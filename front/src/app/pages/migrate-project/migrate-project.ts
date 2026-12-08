@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
@@ -41,15 +40,13 @@ import { MIGRATE_MODES, ModeSwitch } from '../../shared/mode-switch';
 import { injectProjectDownload } from '../../shared/project-download';
 import { openProjectNameDialog } from '../../shared/project-name-dialog';
 import { ProjectStats } from '../../shared/project-stats';
+import { THIRD_PARTY_NOTE, sampleSize } from '../../shared/sample-catalog';
 import type { RunPhase } from '../migrate/migrate';
-
-function counted(value: number, one: string, many: string): string {
-  return `${formatCount(value)} ${value === 1 ? one : many}`;
-}
+import { openSampleDialog } from './sample-dialog';
 
 @Component({
   selector: 'mg-migrate-project',
-  imports: [FormsModule, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatProgressBarModule, MatTooltipModule, DropZone, FileBrowser, ModeSwitch, ProjectStats],
+  imports: [FormsModule, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule, DropZone, FileBrowser, ModeSwitch, ProjectStats],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './migrate-project.html',
   styleUrls: ['../migrate/migrate.scss', './migrate-project.scss'],
@@ -84,13 +81,9 @@ export class MigrateProject {
   readonly error = signal<UiError | null>(null);
 
   protected readonly samples = this.api.projectSamples();
-  protected readonly sampleList = computed(() => (this.samples.hasValue() ? this.samples.value() : []).filter((sample) => sample.sourceLanguage === this.source()));
-  protected readonly ownSamples = computed(() => this.sampleList().filter((sample) => !sample.origen));
-  protected readonly repoSamples = computed(() => this.sampleList().filter((sample) => sample.origen));
-  protected readonly thirdPartyNote = 'Código de terceros bajo su licencia original; se descarga al construir la imagen, nunca en tiempo de ejecución.';
+  protected readonly thirdPartyNote = THIRD_PARTY_NOTE;
   protected readonly shortCommit = (commit: string) => commit.slice(0, 7);
-  protected readonly countLabel = (sample: ProjectSample) =>
-    `${counted(sample.archivos ?? sample.files.length, 'archivo', 'archivos')}${sample.lineas === undefined ? '' : ' · ' + counted(sample.lineas, 'línea', 'líneas')}`;
+  protected readonly countLabel = sampleSize;
   protected readonly hint = computed(() => `Máximo 5 MiB · ${acceptedExtensions(this.source())}`);
   protected readonly namePlaceholder = computed(() => {
     const file = this.file();
@@ -172,6 +165,15 @@ export class MigrateProject {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((name) => {
         if (this.file() === file) this.projectName.set(name ?? '');
+      });
+  }
+
+  openSamples(): void {
+    if (!this.samples.hasValue()) return;
+    openSampleDialog(this.dialog, { samples: this.samples.value(), language: this.source(), target: this.target() })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((sample) => {
+        if (sample) this.selectSample(sample);
       });
   }
 
