@@ -55,7 +55,7 @@ describe('ProjectHistory', () => {
     http.expectOne('/api/projects?limit=200').flush([newer, older], total);
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
-    http.expectOne('/api/projects?limit=20&offset=0').flush([newer, older], total);
+    http.expectOne('/api/projects?limit=10&offset=0').flush([newer, older], total);
     await fixture.whenStable();
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
@@ -66,7 +66,7 @@ describe('ProjectHistory', () => {
 
     paginator.nextPage();
     fixture.detectChanges();
-    http.expectOne('/api/projects?limit=20&offset=20').flush([older], total);
+    http.expectOne('/api/projects?limit=10&offset=10').flush([older], total);
     await fixture.whenStable();
     fixture.detectChanges();
     expect(element.querySelectorAll('tr.row').length).toBe(1);
