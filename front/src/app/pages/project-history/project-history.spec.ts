@@ -106,9 +106,9 @@ describe('ProjectHistory', () => {
 
     fixture.debugElement.query(By.css('.scope')).triggerEventHandler('change', { value: 'all' });
     fixture.detectChanges();
-    http.expectOne('/api/projects?limit=200&scope=all').flush([{ ...older, owner: 'luis@ejemplo.test' }]);
+    http.expectOne('/api/projects?limit=200&scope=all').flush([{ ...older, owner: 'lu•••@ej•••.test', ownerName: 'Luis Gómez' }]);
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(element.querySelector('td.mat-column-owner')?.textContent?.trim()).toBe('luis@ejemplo.test');
+    expect(element.querySelector('td.mat-column-owner')?.textContent?.trim()).toBe('Luis Gómez');
   });
 });

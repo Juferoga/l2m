@@ -54,4 +54,12 @@ describe('Privacy', () => {
     const { element } = render(null);
     expect(element.querySelector('.state')?.textContent).toContain('desarrollo');
   });
+
+  it('explains the guided tour and what an admin sees, with stable anchors', () => {
+    const { element } = render();
+    expect([...element.querySelectorAll('h2[id]')].map((heading) => heading.id)).toEqual(['estado', 'goatcounter', 'telemetria', 'accesos', 'recorrido', 'administracion', 'nunca']);
+    expect(element.querySelector('#recorrido')?.closest('section')?.textContent).toContain('sin tu correo');
+    expect(element.querySelector('#administracion')?.closest('section')?.textContent).toContain('queda registrado');
+    for (const id of ['recorrido', 'administracion']) expect(element.querySelector(`#${id}`)?.closest('section')?.textContent).not.toMatch(/anónim/i);
+  });
 });

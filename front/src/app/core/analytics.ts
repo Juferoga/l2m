@@ -25,6 +25,7 @@ export const API_ERROR_CODES = [
   'idempotency_key_reused',
   'last_admin',
   'admin_pinned',
+  'reveal_forbidden',
   'invalid_archive',
   'invalid_multipart',
   'payload_too_large',

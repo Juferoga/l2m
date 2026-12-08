@@ -1,13 +1,13 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Auth } from './auth';
+import { Auth, type Me } from './auth';
 import type { Job, JobStatus, ProjectJob, Role } from './models';
 
-export async function signInAs(role: Role, user = `${role}@ejemplo.test`, displayName?: string): Promise<void> {
+export async function signInAs(role: Role, user = `${role}@ejemplo.test`, displayName?: string, extra: Partial<Me> = {}): Promise<void> {
   const loading = TestBed.inject(Auth).load();
   TestBed.inject(HttpTestingController)
     .expectOne('/api/me')
-    .flush({ user, role, authenticated: true, ...(displayName ? { displayName } : {}) });
+    .flush({ user, role, authenticated: true, ...(displayName ? { displayName } : {}), ...extra });
   await loading;
 }
 

@@ -1,0 +1,85 @@
+:host {
+  display: block;
+}
+
+.card {
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  padding: 14px 18px 16px;
+  border: 1px solid var(--mg-ink);
+  border-radius: 2px;
+  background: var(--mat-sys-surface);
+  box-shadow: 8px 8px 0 color-mix(in srgb, var(--mg-ink) 12%, transparent);
+  color: var(--mat-sys-on-surface);
+  animation: enter 160ms ease-out;
+}
+
+.card.centered {
+  width: 380px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-right: -10px;
+}
+
+.count {
+  color: var(--mat-sys-on-surface-variant);
+  font: 500 12px/1.4 var(--mg-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+h2 {
+  margin: 6px 0 6px;
+  font: 600 17px/1.3 var(--mat-sys-body-medium-font);
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: 400 14px/1.5 var(--mat-sys-body-medium-font);
+}
+
+.progress {
+  display: flex;
+  gap: 4px;
+  margin: 14px 0 12px;
+}
+
+.progress span {
+  flex: 1;
+  height: 2px;
+  background: var(--mat-sys-outline-variant);
+}
+
+.progress span.on {
+  background: var(--mg-ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.back {
+  margin-right: auto;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+}

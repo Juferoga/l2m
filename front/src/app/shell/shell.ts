@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -8,6 +8,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { Auth, ROLE_LABELS, initials } from '../core/auth';
 import { SystemStatus } from '../core/system-status';
+import { Tour } from '../core/tour';
 import { Brand } from '../shared/brand';
 import { ShaderBackdrop } from '../shared/shader-backdrop';
 import { StatusDialog } from './status-dialog';
@@ -30,11 +31,11 @@ export class Shell {
 
   protected readonly links = computed(() =>
     [
-      { path: '/migrar', label: 'Migrar', icon: 'swap_horiz', show: this.auth.canMigrate() },
-      { path: '/historial', label: 'Historial', icon: 'history', show: true },
-      { path: '/reglas', label: 'Reglas', icon: 'rule', show: true },
-      { path: '/metricas', label: 'Métricas', icon: 'bar_chart', show: true },
-      { path: '/admin/usuarios', label: 'Usuarios', icon: 'manage_accounts', show: this.auth.isAdmin() },
+      { path: '/migrar', label: 'Migrar', icon: 'swap_horiz', tour: null, show: this.auth.canMigrate() },
+      { path: '/historial', label: 'Historial', icon: 'history', tour: 'historial', show: true },
+      { path: '/reglas', label: 'Reglas', icon: 'rule', tour: 'reglas', show: true },
+      { path: '/metricas', label: 'Métricas', icon: 'bar_chart', tour: 'metricas', show: true },
+      { path: '/admin/usuarios', label: 'Usuarios', icon: 'manage_accounts', tour: null, show: this.auth.isAdmin() },
     ].filter((link) => link.show),
   );
 
@@ -53,9 +54,18 @@ export class Shell {
 
   private readonly status = inject(SystemStatus);
   private readonly dialog = inject(MatDialog);
+  private readonly tour = inject(Tour);
 
   protected readonly state = this.status.state;
   protected readonly stateLabel = this.status.label;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(this.tour.arm());
+  }
+
+  protected replayTour(): void {
+    this.tour.replay();
+  }
 
   protected openStatus(): void {
     this.dialog.open(StatusDialog, { autoFocus: 'dialog', panelClass: 'mg-dialog', width: '420px', maxWidth: 'calc(100vw - 32px)' });

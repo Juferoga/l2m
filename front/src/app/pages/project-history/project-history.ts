@@ -10,7 +10,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
 import { Auth } from '../../core/auth';
 import { describeError } from '../../core/errors';
-import { JOB_STATUSES, blockingSummary, type JobStatus, type ProjectJob, type Scope, shortLanguageLabel, statusLabel } from '../../core/models';
+import { JOB_STATUSES, blockingSummary, type JobStatus, type ProjectJob, type Scope, shortLanguageLabel, ownerLabel, statusLabel } from '../../core/models';
 import { formatCount, formatMs, formatPercent, formatShortDate } from '../../shared/format';
 import { HISTORY_MODES, ModeSwitch } from '../../shared/mode-switch';
 
@@ -27,7 +27,7 @@ function sortValue(project: ProjectJob, column: string): string | number {
     case 'status':
       return project.status;
     case 'owner':
-      return project.owner ?? '';
+      return project.ownerName ?? project.owner ?? '';
     case 'files':
       return project.metrics?.files ?? project.request.files ?? 0;
     case 'lines':
@@ -71,6 +71,7 @@ export class ProjectHistory {
   protected readonly statuses = JOB_STATUSES;
   protected readonly label = shortLanguageLabel;
   protected readonly statusLabel = statusLabel;
+  protected readonly ownerLabel = ownerLabel;
   protected readonly pageSizes = [10, 20, 50];
   protected readonly formatDate = formatShortDate;
   protected readonly formatMs = formatMs;

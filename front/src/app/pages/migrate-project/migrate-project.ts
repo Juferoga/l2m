@@ -25,6 +25,7 @@ import {
   statusLabel,
 } from '../../core/models';
 import { pollJob } from '../../core/polling';
+import { RunState } from '../../core/run-state';
 import { Telemetry } from '../../core/telemetry';
 import { acceptedExtensions, defaultProjectName, validateProject, validateZip } from '../../core/validation';
 import { DropZone } from '../../shared/drop-zone';
@@ -119,6 +120,7 @@ export class MigrateProject {
       this.run?.unsubscribe();
       favicon.set('idle');
     });
+    this.destroyRef.onDestroy(inject(RunState).attach(this.busy));
     const pending = inject(PendingZip).take();
     if (pending) {
       this.source.set(pending.sourceLanguage);

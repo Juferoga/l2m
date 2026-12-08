@@ -29,7 +29,7 @@
   <section class="channels" aria-label="Canales de medición">
     <article>
       <span class="tag">canal 1 · uso del producto</span>
-      <h2>GoatCounter</h2>
+      <h2 id="goatcounter">GoatCounter</h2>
       <p>Servicio externo de analítica sin cookies. Recibe:</p>
       <ul>
         <li>La pantalla visitada, con una ruta genérica: <code>/historial/:id</code>, nunca el id real.</li>
@@ -42,7 +42,7 @@
     </article>
     <article>
       <span class="tag">canal 2 · salud técnica</span>
-      <h2>Telemetría propia</h2>
+      <h2 id="telemetria">Telemetría propia</h2>
       <p>Va a nuestros servidores y alimenta los tableros de operación. Recibe:</p>
       <ul>
         <li>Tiempos de carga de la página y de respuesta de la API.</li>
@@ -63,6 +63,26 @@
       <li>Nunca cookies, tokens de sesión, cabeceras de autorización ni parámetros de la URL.</li>
     </ul>
     <p class="foot-note">Estas líneas se conservan 14 días en Grafana Cloud y después se borran solas. No se usan para identificarte. "No medirme" no las afecta, porque son parte de operar el servicio.</p>
+  </section>
+
+  <section class="journey" aria-labelledby="recorrido">
+    <h2 id="recorrido">Recorrido guiado</h2>
+    <p>La primera vez que entras te mostramos un recorrido corto por la herramienta. Para no repetírtelo:</p>
+    <ul>
+      <li>Guardamos, ligado a tu cuenta, si lo viste, lo saltaste o lo completaste y hasta qué paso llegaste.</li>
+      <li>Si el servidor no alcanza a recibirlo, este navegador lo recuerda con una clave que no contiene tu correo, y la borra al confirmarse o al cerrar sesión.</li>
+      <li>Aparte contamos cuántas personas llegan a cada paso, solo con el número de paso y el rol, sin tu correo.</li>
+    </ul>
+    <p class="foot-note">Lo vuelves a ver cuando quieras desde el botón de ayuda del menú. No depende de GoatCounter ni de "No medirme".</p>
+  </section>
+
+  <section class="admin-view" aria-labelledby="administracion">
+    <h2 id="administracion">Qué ve un administrador</h2>
+    <ul>
+      <li>Tu actividad en cifras: número de migraciones y proyectos, cuántas fallaron y cuándo fue la última.</li>
+      <li>El estado de tu recorrido guiado. Nunca el código que migraste ni respuestas a encuestas por persona.</li>
+      <li>Tu correo aparece ofuscado (<code>an•••@ej•••.com</code>). Solo el administrador fijado por configuración puede verlo completo, y cada vez que lo hace queda registrado.</li>
+    </ul>
   </section>
 
   <section class="never" aria-labelledby="nunca">

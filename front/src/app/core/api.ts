@@ -5,6 +5,7 @@ import { backoffDelay } from './polling';
 import type {
   Health,
   Job,
+  JourneyEvents,
   JobStatus,
   MetricsSummary,
   MigrationRequest,
@@ -12,10 +13,12 @@ import type {
   ProjectRequest,
   ProjectSample,
   Role,
+  RevealedEmail,
   RuleCatalog,
   Sample,
   Scope,
   TargetLanguage,
+  TourSummary,
   User,
 } from './models';
 
@@ -30,6 +33,7 @@ export const API = {
   telemetry: '/api/telemetry',
   me: '/api/me',
   users: '/api/users',
+  journeys: '/api/journeys',
 } as const;
 
 export const HISTORY_LIMIT = 200;
@@ -214,8 +218,20 @@ export class Api {
     return { resource, total: total.asReadonly() };
   }
 
-  setRole(email: string, role: Role): Observable<User | null> {
-    return this.http.put<User | null>(`${API.users}/${encodeURIComponent(email)}/role`, { role });
+  setRole(id: string, role: Role): Observable<User | null> {
+    return this.http.put<User | null>(`${API.users}/${encodeURIComponent(id)}/role`, { role });
+  }
+
+  revealEmail(id: string): Observable<RevealedEmail> {
+    return this.http.post<RevealedEmail>(`${API.users}/${encodeURIComponent(id)}/reveal`, null);
+  }
+
+  tourEvents(key: string, body: JourneyEvents): Observable<void> {
+    return this.http.post<void>(`${API.journeys}/tour/${encodeURIComponent(key)}/events`, body);
+  }
+
+  tourSummary(key: string) {
+    return httpResource<TourSummary>(() => `${API.journeys}/tour/${encodeURIComponent(key)}/summary`);
   }
 
   private list<T>(url: string, status: () => JobStatus | null, page: () => Page, scope: () => Scope): PagedList<T> {

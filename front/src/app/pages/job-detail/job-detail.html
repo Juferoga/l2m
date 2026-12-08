@@ -43,7 +43,7 @@
       @if (current.owner) {
         <div class="fact">
           <dt>Dueño</dt>
-          <dd [title]="current.owner">{{ current.owner }}</dd>
+          <dd [title]="ownerLabel(current)">{{ ownerLabel(current) }}</dd>
         </div>
       }
       <div class="fact">

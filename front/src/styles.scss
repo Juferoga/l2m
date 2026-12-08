@@ -82,6 +82,8 @@ html {
     )
   );
 
+  --mg-ink: #0e0e0e;
+  --mg-paper: #ffffff;
   --mg-mono: 'JetBrains Mono', ui-monospace, monospace;
   --mg-gutter: clamp(20px, 4vw, 56px);
   --mg-bar: 64px;
@@ -155,6 +157,18 @@ h1 {
 
 .muted {
   color: var(--mat-sys-on-surface-variant);
+}
+
+.mg-tour-target {
+  outline: 2px solid var(--mat-sys-tertiary);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 8px rgb(138 90 18 / 12%);
+}
+
+.side .mg-tour-target {
+  outline-color: var(--mg-paper);
+  outline-offset: -3px;
+  box-shadow: none;
 }
 
 .sr-only {
