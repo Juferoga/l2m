@@ -40,6 +40,14 @@ imagen() {
   fi
 }
 
+esquema() {
+  cat "${FALSO_DIR}/esquema" 2>/dev/null || echo 9
+}
+
+limite() {
+  grep "^${1} " "${FALSO_DIR}/${2}" 2>/dev/null | tail -n 1 | cut -d' ' -f2 || true
+}
+
 case "$subcomando" in
   pull)
     if [ -f "${FALSO_DIR}/pull_falla" ]; then
@@ -56,6 +64,13 @@ case "$subcomando" in
         printf '%s=%s\n' "$variable" "${!variable}" >> "${FALSO_DIR}/corriendo.env"
       fi
     done
+    migra="$(limite "$(imagen api)" migraciones)"
+    if [ -n "$migra" ] && [ "$migra" -gt "$(esquema)" ]; then
+      echo "$migra" > "${FALSO_DIR}/esquema"
+    fi
+    ;;
+  stop)
+    printf 'stop %s\n' "$*" >> "${FALSO_DIR}/compose.log"
     ;;
   ps)
     for servicio in api worker front; do
@@ -63,7 +78,22 @@ case "$subcomando" in
     done
     ;;
   exec)
-    if grep -qxF "$(imagen api)" "${FALSO_DIR}/enfermas" 2>/dev/null; then
+    [ "$1" = "-T" ] && shift
+    if [ "$1" = "mysql" ]; then
+      [ -f "${FALSO_DIR}/sin_mysql" ] && exit 1
+      case "$*" in
+        *mysqldump*) printf 'respaldo esquema=%s\n' "$(esquema)" ;;
+        *SELECT*) esquema ;;
+        *)
+          cat > "${FALSO_DIR}/restaurado"
+          sed -n 's/^respaldo esquema=//p' "${FALSO_DIR}/restaurado" > "${FALSO_DIR}/esquema"
+          ;;
+      esac
+      exit 0
+    fi
+    maximo="$(limite "$(imagen api)" intolerantes)"
+    if grep -qxF "$(imagen api)" "${FALSO_DIR}/enfermas" 2>/dev/null \
+      || { [ -n "$maximo" ] && [ "$(esquema)" -gt "$maximo" ]; }; then
       echo '{"status":"degraded","db":false,"cache":true,"workers":0}'
     else
       echo '{"status":"ok","db":true,"cache":true,"workers":1}'
