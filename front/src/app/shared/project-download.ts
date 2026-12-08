@@ -2,6 +2,7 @@ import { inject, signal } from '@angular/core';
 import { Analytics } from '../core/analytics';
 import { Api } from '../core/api';
 import { type UiError, describeError } from '../core/errors';
+import { Loading } from '../core/loading';
 import type { ProjectJob } from '../core/models';
 import { Telemetry } from '../core/telemetry';
 import { downloadBlob } from './format';
@@ -14,6 +15,7 @@ export function injectProjectDownload() {
   const api = inject(Api);
   const telemetry = inject(Telemetry);
   const analytics = inject(Analytics);
+  const loading = inject(Loading);
   const downloading = signal(false);
   const error = signal<UiError | null>(null);
 
@@ -26,7 +28,7 @@ export function injectProjectDownload() {
       error.set(null);
       telemetry.track('project_download');
       analytics.event('descargar/proyecto');
-      api.downloadProject(project.id, projectZipName(project), scope).subscribe({
+      loading.track(api.downloadProject(project.id, projectZipName(project), scope)).subscribe({
         next: ({ blob, fileName }) => {
           downloadBlob(fileName, blob);
           downloading.set(false);

@@ -89,7 +89,7 @@ export class ProjectHistory {
   protected readonly detailParams = computed(() => (this.scope() === 'all' ? { scope: 'all' } : {}));
   readonly sort = signal<Sort>({ active: 'createdAt', direction: 'desc' });
   readonly pageIndex = signal(0);
-  readonly pageSize = signal(20);
+  readonly pageSize = signal(10);
 
   private readonly list = inject(Api).projects(
     () => this.status(),

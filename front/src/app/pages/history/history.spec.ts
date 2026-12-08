@@ -62,7 +62,7 @@ describe('History', () => {
       http.expectOne('/api/migrations?limit=200').flush([older, newer], total);
       await new Promise((resolve) => setTimeout(resolve));
       fixture.detectChanges();
-      http.expectOne('/api/migrations?limit=20&offset=0').flush([newer, older], total);
+      http.expectOne('/api/migrations?limit=10&offset=0').flush([newer, older], total);
       await fixture.whenStable();
       fixture.detectChanges();
       return { http, fixture, element: fixture.nativeElement as HTMLElement };
@@ -77,7 +77,7 @@ describe('History', () => {
 
       paginator.nextPage();
       fixture.detectChanges();
-      http.expectOne('/api/migrations?limit=20&offset=20').flush([older], total);
+      http.expectOne('/api/migrations?limit=10&offset=10').flush([older], total);
       await fixture.whenStable();
       fixture.detectChanges();
       expect(element.querySelectorAll('tr.row').length).toBe(1);
@@ -88,13 +88,13 @@ describe('History', () => {
       const { http, fixture, element } = await setup();
       fixture.componentInstance.pageIndex.set(2);
       fixture.detectChanges();
-      http.expectOne('/api/migrations?limit=20&offset=40').flush([older], total);
+      http.expectOne('/api/migrations?limit=10&offset=20').flush([older], total);
       await fixture.whenStable();
 
       fixture.debugElement.query(By.css('mat-button-toggle-group')).triggerEventHandler('change', { value: 'failed' });
       fixture.detectChanges();
       expect(fixture.componentInstance.pageIndex()).toBe(0);
-      http.expectOne('/api/migrations?limit=20&offset=0&status=failed').flush([newer], { headers: { 'X-Total-Count': '1' } });
+      http.expectOne('/api/migrations?limit=10&offset=0&status=failed').flush([newer], { headers: { 'X-Total-Count': '1' } });
       await fixture.whenStable();
       fixture.detectChanges();
       expect(element.querySelector('.board-head')?.textContent).toContain('1 migraciones');
@@ -134,7 +134,7 @@ describe('History', () => {
       http.expectOne('/api/migrations?limit=200').flush([newer], { headers: { 'X-Total-Count': '1' } });
       await new Promise((resolve) => setTimeout(resolve));
       fixture.detectChanges();
-      http.expectOne('/api/migrations?limit=20&offset=0').flush([newer], { headers: { 'X-Total-Count': '1' } });
+      http.expectOne('/api/migrations?limit=10&offset=0').flush([newer], { headers: { 'X-Total-Count': '1' } });
       await fixture.whenStable();
       fixture.detectChanges();
       const element: HTMLElement = fixture.nativeElement;
@@ -145,7 +145,7 @@ describe('History', () => {
       fixture.debugElement.query(By.css('.scope')).triggerEventHandler('change', { value: 'all' });
       fixture.detectChanges();
       expect(fixture.componentInstance.pageIndex()).toBe(0);
-      http.expectOne('/api/migrations?limit=20&offset=0&scope=all').flush([{ ...newer, owner: 'an•••@ej•••.test', ownerName: 'Ana Pérez', ownerSelf: false }, { ...older, owner: 'lu•••@ej•••.test', ownerSelf: false }], { headers: { 'X-Total-Count': '2' } });
+      http.expectOne('/api/migrations?limit=10&offset=0&scope=all').flush([{ ...newer, owner: 'an•••@ej•••.test', ownerName: 'Ana Pérez', ownerSelf: false }, { ...older, owner: 'lu•••@ej•••.test', ownerSelf: false }], { headers: { 'X-Total-Count': '2' } });
       await fixture.whenStable();
       fixture.detectChanges();
       expect(element.querySelector('th.mat-column-owner')?.textContent).toContain('Dueño');
@@ -153,7 +153,7 @@ describe('History', () => {
 
       fixture.debugElement.query(By.css('.status-filter')).triggerEventHandler('change', { value: 'failed' });
       fixture.detectChanges();
-      http.expectOne('/api/migrations?limit=20&offset=0&status=failed&scope=all').flush([], { headers: { 'X-Total-Count': '0' } });
+      http.expectOne('/api/migrations?limit=10&offset=0&status=failed&scope=all').flush([], { headers: { 'X-Total-Count': '0' } });
     });
 
     it('hides the toggle from migradores', async () => {

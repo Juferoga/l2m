@@ -10,7 +10,7 @@ import { Analytics } from './analytics';
 import { Auth } from './auth';
 import { RunState } from './run-state';
 import { signInAs } from './testing';
-import { TOUR_COMPACT_QUERY, TOUR_DELAY_MS, TOUR_FLUSH_MS, TOUR_STEPS, TOUR_TARGET_CLASS, Tour, storedTourVersion, tourStorageKey } from './tour';
+import { TOUR_COMPACT_QUERY, TOUR_DELAY_MS, TOUR_FLUSH_MS, TOUR_HOLE_PADDING, TOUR_STEPS, TOUR_TARGET_CLASS, TOUR_VEIL_CLASS, Tour, storedTourVersion, tourStorageKey } from './tour';
 
 @Component({
   template: `
@@ -67,6 +67,8 @@ describe('Tour', () => {
 
   const popover = () => document.querySelector<HTMLElement>('mg-tour-popover');
   const button = (label: string) => [...(popover()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find((item) => item.textContent?.trim() === label);
+  const veil = () => document.querySelector<HTMLElement>(`.${TOUR_VEIL_CLASS}`);
+  const hole = () => ['top', 'right', 'bottom', 'left'].map((edge) => veil()?.style.getPropertyValue(`--mg-tour-${edge}`) ?? '');
   const anchor = (name: string) => document.querySelector<HTMLElement>(`[data-tour="${name}"]`);
   const sent = (): JourneyEvent[] =>
     http.match('/api/journeys/tour/principal/events').flatMap((request) => {
@@ -195,7 +197,7 @@ describe('Tour', () => {
     expect(TestBed.inject(Auth).profile()?.journeys?.tour).toEqual({ key: 'principal', version: 1, status: 'started', step: 0 });
     expect(tour.seen()).toBe(true);
     const dialog = popover()?.querySelector('[role="dialog"]');
-    expect(dialog?.getAttribute('aria-modal')).toBe('false');
+    expect(dialog?.getAttribute('aria-modal')).toBe('true');
     expect(document.getElementById(dialog?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Te damos la bienvenida');
     expect(button('Atrás')).toBeUndefined();
     expect(document.activeElement?.textContent?.trim()).toBe('Siguiente');
@@ -371,15 +373,59 @@ describe('Tour', () => {
     expect(sent().at(-1)).toEqual({ step: 1, action: 'skipped' });
   });
 
-  it('does not take the focus from someone typing', async () => {
+  it('does not interrupt someone typing, and takes the focus when opened by hand', async () => {
     await setup();
-    await router.navigateByUrl('/migrar');
-    await fixture.whenStable();
     const field = document.querySelector<HTMLInputElement>('form input')!;
     field.focus();
+    expect(tour.canAutoStart()).toBe(false);
+    field.blur();
+    expect(tour.canAutoStart()).toBe(true);
+    field.focus();
     await tour.start('first');
-    expect(document.activeElement).toBe(field);
+    expect(popover()?.contains(document.activeElement)).toBe(true);
     tour.skip();
+    expect(document.activeElement).toBe(field);
+  });
+
+  describe('veil', () => {
+    const rect = (left: number, top: number, width: number, height: number) => new DOMRect(left, top, width, height);
+    const pad = TOUR_HOLE_PADDING;
+
+    it('blurs the whole page on the welcome step, behind a modal popover that keeps the focus', async () => {
+      await setup();
+      await tour.start('first');
+      expect(veil()).not.toBeNull();
+      expect(hole()).toEqual(['', '', '', '']);
+      expect(popover()?.querySelector('[role="dialog"]')?.getAttribute('aria-modal')).toBe('true');
+      expect(popover()?.querySelectorAll('.cdk-focus-trap-anchor')).toHaveLength(2);
+      tour.skip();
+    });
+
+    it('leaves a sharp hole around the anchor that follows it on scroll and resize', async () => {
+      await setup();
+      await tour.start('first');
+      const box = vi.spyOn(anchor('modo')!, 'getBoundingClientRect').mockReturnValue(rect(100, 40, 200, 30));
+      await tour.next();
+      expect(hole()).toEqual([`${40 - pad}px`, `${300 + pad}px`, `${70 + pad}px`, `${100 - pad}px`]);
+      box.mockReturnValue(rect(100, 10, 200, 30));
+      document.body.dispatchEvent(new Event('scroll'));
+      await vi.waitFor(() => expect(hole()[0]).toBe(`${10 - pad}px`));
+      box.mockReturnValue(rect(60, 10, 200, 30));
+      dispatchEvent(new Event('resize'));
+      await vi.waitFor(() => expect(hole()[3]).toBe(`${60 - pad}px`));
+      await tour.back();
+      expect(hole()).toEqual(['', '', '', '']);
+      tour.skip();
+    });
+
+    it('ignores clicks and goes away with the tour', async () => {
+      await setup();
+      await tour.start('first');
+      veil()?.click();
+      expect(tour.active()).toBe(true);
+      tour.skip();
+      expect(veil()).toBeNull();
+    });
   });
 
   it('replays from the help button without touching the saved state', async () => {

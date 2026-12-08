@@ -1,3 +1,4 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 
@@ -5,10 +6,10 @@ let nextId = 0;
 
 @Component({
   selector: 'mg-tour-popover',
-  imports: [MatButtonModule],
+  imports: [CdkTrapFocus, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="card" role="dialog" aria-modal="false" [attr.aria-labelledby]="titleId" [attr.aria-describedby]="textId" [class.centered]="centered()">
+    <section class="card" role="dialog" aria-modal="true" cdkTrapFocus [attr.aria-labelledby]="titleId" [attr.aria-describedby]="textId" [class.centered]="centered()">
       <header class="top">
         <span class="count">Paso {{ position() + 1 }} de {{ total() }}</span>
         <button matButton type="button" class="skip" (click)="skip.emit()">Saltar</button>

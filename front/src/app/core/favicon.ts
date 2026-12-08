@@ -5,10 +5,11 @@ export type FaviconState = 'idle' | 'busy' | 'done' | 'failed';
 
 const SIZE = 64;
 const TICK_MS = 120;
-const CYCLE_MS = 6000;
+export const CYCLE_MS = 6000;
+export const SPIN_MS = 1000;
 const RESULT_MS = 5000;
-const LEFT = [18, 10, 34];
-const RIGHT = [22, 32, 42];
+export const LEFT = [18, 10, 34];
+export const RIGHT = [22, 32, 42];
 const BADGE: Partial<Record<FaviconState, string>> = { done: '#3fb37f', failed: '#e5534b' };
 
 @Injectable({ providedIn: 'root' })
@@ -74,7 +75,7 @@ export class Favicon {
     }
 
     if (this.state === 'busy') {
-      const angle = ((now % 1000) / 1000) * Math.PI * 2;
+      const angle = ((now % SPIN_MS) / SPIN_MS) * Math.PI * 2;
       ctx.strokeStyle = '#6ea8dc';
       ctx.lineWidth = 5;
       ctx.beginPath();

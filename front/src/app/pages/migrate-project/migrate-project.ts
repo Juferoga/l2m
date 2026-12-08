@@ -13,6 +13,7 @@ import { Analytics } from '../../core/analytics';
 import { Api, newIdempotencyKey } from '../../core/api';
 import { type UiError, describeError } from '../../core/errors';
 import { Favicon } from '../../core/favicon';
+import { Loading } from '../../core/loading';
 import { MigrationDraft } from '../../core/migration-draft';
 import { PendingZip } from '../../core/pending-zip';
 import {
@@ -58,6 +59,7 @@ export class MigrateProject {
   private readonly analytics = inject(Analytics);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
+  private readonly loading = inject(Loading);
   private readonly draft = inject(MigrationDraft).project;
   private run?: Subscription;
 
@@ -181,15 +183,17 @@ export class MigrateProject {
     this.telemetry.track('project_submit');
     this.analytics.event(`proyecto/enviar/${this.source()}-${this.target()}`);
     const finish = this.telemetry.stopwatch('project');
-    this.run = this.api
-      .createProject(
-        {
-          sourceLanguage: this.source(),
-          targetLanguage: this.target(),
-          projectName: this.projectName(),
-          ...(sample ? { sampleId: sample.id } : { file: file ?? undefined }),
-        },
-        newIdempotencyKey(),
+    this.run = this.loading
+      .track(
+        this.api.createProject(
+          {
+            sourceLanguage: this.source(),
+            targetLanguage: this.target(),
+            projectName: this.projectName(),
+            ...(sample ? { sampleId: sample.id } : { file: file ?? undefined }),
+          },
+          newIdempotencyKey(),
+        ),
       )
       .pipe(
         switchMap((created) => {

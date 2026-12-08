@@ -101,6 +101,10 @@ describe('Users', () => {
     expect(tour?.querySelector('#tour-title')?.textContent).toContain('versión 1 · 12 usuarios');
     const tiles = [...(tour?.querySelectorAll('.tile') ?? [])].map((tile) => `${tile.querySelector('.label')?.textContent} ${tile.querySelector('strong')?.textContent}`);
     expect(tiles).toEqual(['Completaron 6', 'Saltaron 2', 'En curso 1', 'Sin empezar 3']);
+    const detail = tour?.querySelector<HTMLDetailsElement>('details.tour-more');
+    expect(detail?.open).toBe(false);
+    expect(detail?.querySelector('summary')?.textContent).toContain('Detalle');
+    expect(detail?.querySelectorAll('.tour-block').length).toBe(2);
     const bars = [...(tour?.querySelectorAll('.bars li') ?? [])].map((bar) => [...bar.children].map((part) => part.textContent?.trim()).filter(Boolean).join(' '));
     expect(bars).toEqual(['Completaron 5 de 6 · 83%', 'Saltaron 1 de 2 · 50%', 'En curso 0 de 0 · —', 'Sin empezar 0 de 3 · 0%', 'Paso 1 9 de 9', 'Paso 2 8 de 9']);
     const table = tour?.querySelector('.sr-only > table');
