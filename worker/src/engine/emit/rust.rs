@@ -54,7 +54,8 @@ const RESERVED: &str = "
     atoi atof is_numeric round_div narrow dec_add dec_sub dec_mul dec_div dec_rem
     format_scaled format_float fmt_pic same_object CobFile COB_FILES file_path file_status
     file_failure file_open file_close file_read file_record file_write rec_num rec_digits group_overpunch group_raw group_compare
-    delphi_raise delphi_catch DelphiThrown DELPHI_THROWN
+    delphi_raise delphi_catch DelphiThrown DELPHI_THROWN RunUnit run_unit shared_program
+    with_run_unit
 ";
 
 const P_OR: u8 = 1;
@@ -117,6 +118,8 @@ enum Helper {
     FormatPicture,
     FormatFloat,
     SameObject,
+    RunUnit,
+    SharedProgram,
     Sql,
     Files,
     Records,
@@ -246,6 +249,22 @@ const SAME_OBJECT: &str =
         (None, None) => true,
         _ => false,
     }
+}";
+
+const RUN_UNIT: &str =
+    "type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;";
+
+const SHARED_PROGRAM: &str = "fn shared_program<T: 'static>(
+    run_unit: &mut RunUnit,
+    create: fn(&mut RunUnit) -> T,
+) -> std::rc::Rc<std::cell::RefCell<T>> {
+    let key = std::any::TypeId::of::<T>();
+    if let Some(found) = run_unit.get(&key) {
+        return found.clone().downcast().expect(\"programa de la unidad de ejecución\");
+    }
+    let created = std::rc::Rc::new(std::cell::RefCell::new(create(run_unit)));
+    run_unit.insert(key, created.clone());
+    created
 }";
 
 const ATOI: &str = "fn atoi(text: &str) -> i64 {
@@ -746,7 +765,12 @@ impl Rust<'_> {
         }
         for dep in &program.link.deps {
             let ty = format!("{}::{}", dep.import, dep.class);
-            members.push((dep.instance.clone(), ty.clone(), format!("{ty}::new()")));
+            self.helpers.insert(Helper::SharedProgram);
+            members.push((
+                dep.instance.clone(),
+                format!("std::rc::Rc<std::cell::RefCell<{ty}>>"),
+                format!("shared_program(run_unit, {ty}::with_run_unit)"),
+            ));
         }
         let sql = has_sql(program);
         if sql {
@@ -796,9 +820,28 @@ impl Rust<'_> {
             }
             self.w.close("}");
         }
+        let entry = program
+            .link
+            .module
+            .as_ref()
+            .is_none_or(|module| !module.called && module.package == "main");
+        let main = program.kind == ProgramKind::Program && entry;
+        let deps = !program.link.deps.is_empty();
         self.w.blank();
         self.w.open(format!("impl {type_name} {{"));
         self.w.open(format!("{visibility}fn new() -> Self {{"));
+        if deps {
+            self.helpers.insert(Helper::RunUnit);
+            if !main {
+                self.allows.insert("dead_code");
+            }
+            self.w.line("Self::with_run_unit(&mut RunUnit::new())");
+            self.w.close("}");
+            self.w.blank();
+            self.w.open(format!(
+                "{visibility}fn with_run_unit(run_unit: &mut RunUnit) -> Self {{"
+            ));
+        }
         if fields.is_empty() && members.is_empty() {
             self.w.line("Self");
         } else {
@@ -815,6 +858,15 @@ impl Rust<'_> {
             self.w.close("}");
         }
         self.w.close("}");
+        if linked && !deps && !main {
+            self.helpers.insert(Helper::RunUnit);
+            self.w.blank();
+            self.w.open(format!(
+                "{visibility}fn with_run_unit(_run_unit: &mut RunUnit) -> Self {{"
+            ));
+            self.w.line("Self::new()");
+            self.w.close("}");
+        }
         if sql {
             self.w.blank();
             self.w.open(format!(
@@ -842,12 +894,7 @@ impl Rust<'_> {
         }
         self.routines(fragment);
         self.w.close("}");
-        let entry = program
-            .link
-            .module
-            .as_ref()
-            .is_none_or(|module| !module.called && module.package == "main");
-        if program.kind == ProgramKind::Program && entry {
+        if main {
             self.w.blank();
             self.w.open("fn main() {");
             self.w.line(format!("{type_name}::new().run();"));
@@ -1700,6 +1747,10 @@ impl Rust<'_> {
         if prelude.is_empty() && postlude.is_empty() {
             return code;
         }
+        Self::scoped(prelude, code, postlude)
+    }
+
+    fn scoped(prelude: Vec<String>, code: Code, postlude: Vec<String>) -> Code {
         let mut text = String::from("{ ");
         for line in prelude {
             text.push_str(&line);
@@ -1844,6 +1895,8 @@ impl Rust<'_> {
                 Helper::FormatPicture => FORMAT_PICTURE,
                 Helper::FormatFloat => FORMAT_FLOAT,
                 Helper::SameObject => SAME_OBJECT,
+                Helper::RunUnit => RUN_UNIT,
+                Helper::SharedProgram => SHARED_PROGRAM,
                 Helper::Sql => SQL_HELPERS,
                 Helper::Files => FILE_HELPERS,
                 Helper::GroupRaw => GROUP_RAW,
@@ -2412,16 +2465,32 @@ impl Rust<'_> {
             .is_some_and(|param| self.program.by_ref.contains(param))
     }
 
-    fn calls_mut(&self, expr: &Expr) -> bool {
+    fn calls_where(&self, expr: &Expr, test: impl Fn(RoutineId) -> bool) -> bool {
         let mut found = false;
         expr.walk(&mut |inner| {
             if let Expr::Call(routine, _) = inner
-                && self.access[routine.0] == Access::Mut
+                && test(*routine)
             {
                 found = true;
             }
         });
         found
+    }
+
+    fn calls_mut(&self, expr: &Expr) -> bool {
+        self.calls_where(expr, |routine| self.access[routine.0] == Access::Mut)
+    }
+
+    fn shared_program(&self, routine: RoutineId) -> bool {
+        self.program.link.active() && self.program.link.is_extern(routine)
+    }
+
+    fn routine_call_name(&self, routine: RoutineId) -> String {
+        let name = self.names.routine(routine).to_string();
+        if self.shared_program(routine) {
+            return name.replacen('.', ".borrow_mut().", 1);
+        }
+        name
     }
 
     fn call_parts(
@@ -2445,7 +2514,7 @@ impl Rust<'_> {
                 };
                 codes.push(un("&mut ", P_UNARY, code));
             }
-            let name = self.names.routine(routine).to_string();
+            let name = self.routine_call_name(routine);
             return (prelude, method(atom("self"), name, codes), postlude);
         }
         for (position, arg) in args.iter().enumerate() {
@@ -2514,7 +2583,9 @@ impl Rust<'_> {
                 Some(ty) => self.store(arg, ty, Round::Truncate),
                 None => self.expr(arg),
             };
-            if access != Access::None && self.calls_mut(arg) {
+            let nested = self.shared_program(routine)
+                && self.calls_where(arg, |inner| self.shared_program(inner));
+            if nested || (access != Access::None && self.calls_mut(arg)) {
                 let temp = self.names.fresh(&format!("{param_name}_arg"), 0);
                 prelude.push(format!("let {temp} = {};", code.print()));
                 codes.push(atom(temp));
@@ -2522,7 +2593,7 @@ impl Rust<'_> {
                 codes.push(code);
             }
         }
-        let name = self.names.routine(routine).to_string();
+        let name = self.routine_call_name(routine);
         let code = match access {
             Access::None if self.current.is_some() => {
                 call(format!("{}::{name}", self.type_name), codes)
@@ -2539,6 +2610,9 @@ impl Rust<'_> {
 
     fn call(&mut self, routine: RoutineId, args: &[Expr]) -> Code {
         let (prelude, code, postlude) = self.call_parts(routine, args);
+        if self.shared_program(routine) {
+            return Self::scoped(prelude, code, postlude);
+        }
         Self::wrapped(prelude, code, postlude)
     }
 

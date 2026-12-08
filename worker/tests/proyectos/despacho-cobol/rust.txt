@@ -63,6 +63,10 @@ impl Doblar {
         }
     }
 
+    pub fn with_run_unit(_run_unit: &mut RunUnit) -> Self {
+        Self::new()
+    }
+
     fn run(&mut self) {
         self.doblar();
     }
@@ -78,6 +82,8 @@ impl Doblar {
     }
 }
 
+type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;
+
 ==== src/main.rs ====
 mod operandos;
 mod doblar;
@@ -91,13 +97,17 @@ pub struct Despacho {
     ws_i: i64,
     ws_r_ed: String,
     calculo: crate::operandos::Calculo,
-    doblar: crate::doblar::Doblar,
-    restar: crate::restar::Restar,
-    sumar: crate::sumar::Sumar,
+    doblar: std::rc::Rc<std::cell::RefCell<crate::doblar::Doblar>>,
+    restar: std::rc::Rc<std::cell::RefCell<crate::restar::Restar>>,
+    sumar: std::rc::Rc<std::cell::RefCell<crate::sumar::Sumar>>,
 }
 
 impl Despacho {
     pub fn new() -> Self {
+        Self::with_run_unit(&mut RunUnit::new())
+    }
+
+    pub fn with_run_unit(run_unit: &mut RunUnit) -> Self {
         Self {
             ws_operacion: String::from("SUMAR   "),
             ws_rutina: String::from("        "),
@@ -105,9 +115,9 @@ impl Despacho {
             ws_i: 0,
             ws_r_ed: String::new(),
             calculo: crate::operandos::Calculo::new(),
-            doblar: crate::doblar::Doblar::new(),
-            restar: crate::restar::Restar::new(),
-            sumar: crate::sumar::Sumar::new(),
+            doblar: shared_program(run_unit, crate::doblar::Doblar::with_run_unit),
+            restar: shared_program(run_unit, crate::restar::Restar::with_run_unit),
+            sumar: shared_program(run_unit, crate::sumar::Sumar::with_run_unit),
         }
     }
 
@@ -162,9 +172,9 @@ impl Despacho {
         self.calculo.cal_a = 120;
         self.calculo.cal_b = 45;
         if self.ws_operacion == "RESTAR  " {
-            self.restar.call(&mut self.calculo);
+            self.restar.borrow_mut().call(&mut self.calculo);
         } else if self.ws_operacion == "SUMAR   " {
-            self.sumar.call(&mut self.calculo);
+            self.sumar.borrow_mut().call(&mut self.calculo);
         } else {
             panic!("CALL a través de WS-OPERACION: el programa pedido no está en el proyecto");
         }
@@ -172,9 +182,9 @@ impl Despacho {
         println!("{}{}", self.ws_operacion, self.ws_r_ed);
         self.ws_operacion = String::from("RESTAR  ");
         if self.ws_operacion == "RESTAR  " {
-            self.restar.call(&mut self.calculo);
+            self.restar.borrow_mut().call(&mut self.calculo);
         } else if self.ws_operacion == "SUMAR   " {
-            self.sumar.call(&mut self.calculo);
+            self.sumar.borrow_mut().call(&mut self.calculo);
         } else {
             panic!("CALL a través de WS-OPERACION: el programa pedido no está en el proyecto");
         }
@@ -188,11 +198,11 @@ impl Despacho {
             self.ws_rutina = format!("{:<8.8}", self.ws_nombre[(self.ws_i - 1) as usize]);
             self.calculo.cal_a = fit_pic(i128::from(self.calculo.cal_r), 5, false);
             if self.ws_rutina == "DOBLAR  " {
-                self.doblar.call(&mut self.calculo);
+                self.doblar.borrow_mut().call(&mut self.calculo);
             } else if self.ws_rutina == "RESTAR  " {
-                self.restar.call(&mut self.calculo);
+                self.restar.borrow_mut().call(&mut self.calculo);
             } else if self.ws_rutina == "SUMAR   " {
-                self.sumar.call(&mut self.calculo);
+                self.sumar.borrow_mut().call(&mut self.calculo);
             } else {
                 panic!("CALL a través de WS-RUTINA: el programa pedido no está en el proyecto");
             }
@@ -233,6 +243,21 @@ fn fmt_pic(value: i128, digits: usize, scale: usize, signed: bool) -> String {
     }
 }
 
+type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;
+
+fn shared_program<T: 'static>(
+    run_unit: &mut RunUnit,
+    create: fn(&mut RunUnit) -> T,
+) -> std::rc::Rc<std::cell::RefCell<T>> {
+    let key = std::any::TypeId::of::<T>();
+    if let Some(found) = run_unit.get(&key) {
+        return found.clone().downcast().expect("programa de la unidad de ejecución");
+    }
+    let created = std::rc::Rc::new(std::cell::RefCell::new(create(run_unit)));
+    run_unit.insert(key, created.clone());
+    created
+}
+
 ==== src/operandos.rs ====
 #![allow(dead_code)]
 
@@ -265,6 +290,10 @@ impl Restar {
         }
     }
 
+    pub fn with_run_unit(_run_unit: &mut RunUnit) -> Self {
+        Self::new()
+    }
+
     fn run(&mut self) {
         self.restar();
     }
@@ -280,6 +309,8 @@ impl Restar {
     }
 }
 
+type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;
+
 ==== src/sumar.rs ====
 pub struct Sumar {
     calculo: crate::operandos::Calculo,
@@ -290,6 +321,10 @@ impl Sumar {
         Self {
             calculo: crate::operandos::Calculo::new(),
         }
+    }
+
+    pub fn with_run_unit(_run_unit: &mut RunUnit) -> Self {
+        Self::new()
     }
 
     fn run(&mut self) {
@@ -306,3 +341,5 @@ impl Sumar {
         self.calculo.cal_r = self.calculo.cal_a + self.calculo.cal_b;
     }
 }
+
+type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;
