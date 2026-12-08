@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop, "release/**"]
+    branches: [main, develop]
   pull_request:
     branches: [main, develop, "release/**"]
   workflow_dispatch:
@@ -28,13 +28,17 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
-      api: ${{ steps.filtro.outputs.api == 'true' || steps.filtro.outputs.ci == 'true' || github.event_name != 'pull_request' }}
-      worker: ${{ steps.filtro.outputs.worker == 'true' || steps.filtro.outputs.ci == 'true' || github.event_name != 'pull_request' }}
-      front: ${{ steps.filtro.outputs.front == 'true' || steps.filtro.outputs.ci == 'true' || github.event_name != 'pull_request' }}
-      equivalence: ${{ steps.filtro.outputs.equivalence == 'true' || steps.filtro.outputs.ci == 'true' || github.event_name != 'pull_request' }}
-      infra: ${{ steps.filtro.outputs.infra == 'true' || steps.filtro.outputs.ci == 'true' || github.event_name != 'pull_request' }}
-      compose: ${{ steps.filtro.outputs.compose == 'true' || steps.filtro.outputs.ci == 'true' || github.event_name != 'pull_request' }}
+      api: ${{ steps.verificado.outputs.verificado != 'true' && (steps.filtro.outputs.api == 'true' || steps.filtro.outputs.ci == 'true' || github.event_name != 'pull_request') }}
+      worker: ${{ steps.verificado.outputs.verificado != 'true' && (steps.filtro.outputs.worker == 'true' || steps.filtro.outputs.ci == 'true' || github.event_name != 'pull_request') }}
+      front: ${{ steps.verificado.outputs.verificado != 'true' && (steps.filtro.outputs.front == 'true' || steps.filtro.outputs.ci == 'true' || github.event_name != 'pull_request') }}
+      equivalence: ${{ steps.verificado.outputs.verificado != 'true' && (steps.filtro.outputs.equivalence == 'true' || steps.filtro.outputs.ci == 'true' || github.event_name != 'pull_request') }}
+      infra: ${{ steps.verificado.outputs.verificado != 'true' && (steps.filtro.outputs.infra == 'true' || steps.filtro.outputs.ci == 'true' || github.event_name != 'pull_request') }}
+      compose: ${{ steps.verificado.outputs.verificado != 'true' && (steps.filtro.outputs.compose == 'true' || steps.filtro.outputs.ci == 'true' || github.event_name != 'pull_request') }}
+      completo: ${{ github.event_name != 'pull_request' || steps.filtro.outputs.ci == 'true' || (steps.filtro.outputs.api == 'true' && steps.filtro.outputs.worker == 'true' && steps.filtro.outputs.front == 'true' && steps.filtro.outputs.equivalence == 'true' && steps.filtro.outputs.infra == 'true' && steps.filtro.outputs.compose == 'true') }}
+      arbol: ${{ steps.verificado.outputs.arbol }}
+      verificado: ${{ steps.verificado.outputs.verificado }}
       api_existe: ${{ steps.existe.outputs.api }}
       worker_existe: ${{ steps.existe.outputs.worker }}
       front_existe: ${{ steps.existe.outputs.front }}
@@ -45,6 +49,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Árbol ya verificado
+        id: verificado
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO_ID: ${{ github.repository_id }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          arbol=$(git rev-parse 'HEAD^{tree}')
+          echo "arbol=$arbol" >> "$GITHUB_OUTPUT"
+          n=0
+          if [ "$EVENTO" != workflow_dispatch ]; then
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=arbol-$arbol&per_page=20" \
+              --jq "[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $REPO_ID)] | length")
+          fi
+          if [ "$n" -gt 0 ]; then
+            echo "verificado=true" >> "$GITHUB_OUTPUT"
+            echo "### El árbol $arbol ya pasó el CI completo; solo corre security" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "verificado=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Filtro de rutas
         id: filtro
         if: ${{ github.event_name == 'pull_request' }}
@@ -575,3 +599,15 @@ jobs:
       - name: Falla si algún job falló
         if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: exit 1
+      - name: Marca del árbol verificado
+        if: ${{ needs.cambios.outputs.completo == 'true' && needs.cambios.outputs.verificado != 'true' }}
+        env:
+          ARBOL: ${{ needs.cambios.outputs.arbol }}
+        run: echo "$ARBOL" > "$RUNNER_TEMP/arbol.txt"
+      - name: Subir la marca
+        if: ${{ needs.cambios.outputs.completo == 'true' && needs.cambios.outputs.verificado != 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arbol-${{ needs.cambios.outputs.arbol }}
+          path: ${{ runner.temp }}/arbol.txt
+          retention-days: 30

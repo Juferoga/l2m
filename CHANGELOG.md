@@ -2,9 +2,19 @@
 
 Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/). La versión del motor (`worker/Cargo.toml`) es aparte y va en cada entrada.
 
+## [1.4.1] - 2026-12-08
+
+Motor 3.3.1. Versión de corrección: la documentación, los diagramas y la descripción de las reglas quedan al día con lo que hace la 1.4.0. El motor solo cambia el texto de una regla; la versión sube para que la caché no devuelva reportes con el texto viejo.
+
+### Corregido
+
+- La descripción de `DELPHI-CLASS` en la página Reglas ya no dice que los métodos de clase, la sobrecarga y los records se quedan sin traducir ([#270](https://github.com/Juferoga/l2m/pull/270)).
+- Documentación al día con la 1.4.0: cifras del corpus con el motor 3.3.0, pruebas (API 416, worker 338 y 39 ignoradas, front 431), costos del despliegue en Google Cloud, migraciones V12 y V13, clave de caché con `|stdout`, paso 15 de «Cómo se construyó» y el corpus COBOL en 82,0 % de archivos ok ([#269](https://github.com/Juferoga/l2m/pull/269)).
+- Diagramas de contexto, del motor y de componentes con el motor 3.3.1 y Flyway V1–V13 ([#270](https://github.com/Juferoga/l2m/pull/270)).
+
 ## [1.4.0] - 2026-12-08
 
-Motor 3.3.0. Versión enfocada en Delphi de negocio: tipos que el motor no reconoce, herencia, RTL, records, arreglos dinámicos y excepciones. El corpus suma un tier de negocio (facturación, banca y ERP) además de los repos difíciles. Equivalencia 120/120 por archivo y 25/25 por proyecto. Pruebas del worker: 328 y 38 ignoradas contra GnuCOBOL y Free Pascal reales. Front: 431.
+Motor 3.3.0. Versión enfocada en Delphi de negocio: tipos que el motor no reconoce, herencia, RTL, records, arreglos dinámicos y excepciones. El corpus suma un tier de negocio (facturación, banca y ERP) además de los repos difíciles. Equivalencia 120/120 por archivo y 25/25 por proyecto. Pruebas: API 416, worker 338 y 39 ignoradas contra GnuCOBOL y Free Pascal reales, front 431.
 
 ### Añadido
 
@@ -170,6 +180,7 @@ Primera versión pública. Motor 3.0.5. Pruebas: API 294, worker 126, front 183.
 - Observabilidad con Alloy hacia Grafana Cloud, dashboards y alertas como código.
 - Imágenes `ghcr.io/juferoga/l2m-api`, `l2m-worker` y `l2m-front` para `linux/amd64` y `linux/arm64`.
 
+[1.4.1]: https://github.com/Juferoga/l2m/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/Juferoga/l2m/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Juferoga/l2m/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Juferoga/l2m/compare/v1.1.1...v1.2.0

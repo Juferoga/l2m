@@ -1,6 +1,6 @@
 # Despliegue en Google Cloud
 
-La misma pila de [Oracle](despliegue-oracle.md) en una VM amd64 de Compute Engine: Docker Compose, Caddy, oauth2-proxy, Alloy y MySQL en contenedor. El Terraform está en `infra/gcp/` y el despliegue usa los scripts de `deploy/vm/`. Costos: [Costos](costos.md#google-cloud-estimación).
+La misma pila de [Oracle](despliegue-oracle.md) en una VM amd64 de Compute Engine: Docker Compose, Caddy, oauth2-proxy, Alloy y MySQL en contenedor. El Terraform está en `infra/gcp/` y el despliegue usa los scripts de `deploy/vm/`. Costos: [Costos](costos.md#despliegue-actual-google-cloud).
 
 [![Despliegue en Google Cloud: VM e2-standard-2 de Compute Engine con Caddy, oauth2-proxy, front, API, Valkey, worker, MySQL en contenedor y Alloy hacia Grafana Cloud; SSH solo por túnel de IAP](diagramas/despliegue-gcp.svg)](diagramas/despliegue-gcp.svg)
 

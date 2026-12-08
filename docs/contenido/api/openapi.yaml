@@ -844,7 +844,7 @@ paths:
                       warnings: 0
                       coverage: 1.0
                     result:
-                      engineVersion: 3.2.0
+                      engineVersion: 3.3.0
                       fileName: Valida.java
                       code: |-
                         if (amount > 0) {
@@ -1013,7 +1013,7 @@ paths:
                       warnings: 0
                       coverage: 1.0
                     result:
-                      engineVersion: 3.2.0
+                      engineVersion: 3.3.0
                       fileName: Valida.java
                       code: |-
                         if (amount > 0) {
@@ -1470,7 +1470,7 @@ paths:
               examples:
                 catalogo:
                   value:
-                    engineVersion: 3.2.0
+                    engineVersion: 3.3.0
                     rules:
                     - id: COBOL-IF
                       sourceLanguage: cobol
