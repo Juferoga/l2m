@@ -7,18 +7,20 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { Auth, ROLE_LABELS, initials } from '../core/auth';
+import { Survey } from '../core/survey';
 import { SystemStatus } from '../core/system-status';
 import { pageName } from '../core/telemetry';
 import { SCREEN_TOURS, Tour } from '../core/tour';
 import { Brand } from '../shared/brand';
 import { ShaderBackdrop } from '../shared/shader-backdrop';
+import { SurveyCard } from '../shared/survey-card';
 import { StatusDialog } from './status-dialog';
 
 const COLLAPSED_KEY = 'mg.sidebar.collapsed';
 
 @Component({
   selector: 'mg-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Brand, ShaderBackdrop, MatIconModule, MatTooltipModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Brand, ShaderBackdrop, SurveyCard, MatIconModule, MatTooltipModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
@@ -29,6 +31,7 @@ export class Shell {
 
   protected readonly profile = this.auth.profile;
   protected readonly roles = ROLE_LABELS;
+  protected readonly survey = inject(Survey);
 
   protected readonly links = computed(() =>
     [

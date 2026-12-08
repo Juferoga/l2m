@@ -5,8 +5,8 @@ import { firstValueFrom } from 'rxjs';
 import type { Me } from '../app/core/auth';
 import type { User } from '../app/core/models';
 import { DEV_PROFILES, chooseDevProfile, forgetDevProfile, withDevProfile } from './dev-identity';
-import { changeRole, describeMe, withOwner, identityMock, listUsers, obfuscateEmail, recordTourEvents, resetIdentityMock, revealEmail, tourSummary } from './identity-mock';
-import type { MockError } from './project-mock';
+import { changeRole, describeMe, withOwner, identityMock, listUsers, obfuscateEmail, recordSurveyResponse, recordTourEvents, resetIdentityMock, revealEmail, surveySummary, tourSummary } from './identity-mock';
+import { type MockError, listProjects } from './project-mock';
 
 function rejection(run: () => unknown): MockError {
   try {
@@ -141,6 +141,51 @@ describe('identity mock', () => {
   });
 });
 
+describe('CES survey mock', () => {
+  beforeEach(() => resetIdentityMock());
+
+  const doneProject = () => listProjects('done', 50).find((project) => project.request.sourceLanguage === 'cobol' && project.request.targetLanguage === 'java')!.id;
+  const failedProject = () => listProjects('failed', 50)[0].id;
+
+  it('offers the survey once to migrators and admins, never to auditors', () => {
+    expect(describeMe(DEV_PROFILES[0]).surveys).toEqual({ ces: { due: true } });
+    expect(describeMe(DEV_PROFILES[1]).surveys).toEqual({ ces: { due: true } });
+    expect(describeMe(DEV_PROFILES[2]).surveys).toEqual({ ces: { due: false } });
+    recordSurveyResponse('ces', { version: 1, outcome: 'dismissed', jobId: 'J1', projectId: null }, andres);
+    expect(describeMe(DEV_PROFILES[1]).surveys).toEqual({ ces: { due: false } });
+    expect(rejection(() => recordSurveyResponse('ces', { version: 1, outcome: 'answered', score: 5, jobId: 'J1', projectId: null }, andres)).code).toBe('survey_not_due');
+    expect(rejection(() => recordSurveyResponse('ces', { version: 1, outcome: 'dismissed', jobId: 'J1', projectId: null }, carolina)).code).toBe('forbidden');
+    expect(rejection(() => recordSurveyResponse('nps', {}, carolina)).code).toBe('forbidden');
+    expect(rejection(() => recordSurveyResponse('nps', {}, laura)).code).toBe('not_found');
+    expect(rejection(() => recordSurveyResponse('ces', { version: 1, outcome: 'answered', score: 4, projectId: listProjects('failed', 50)[0].id }, andres)).code).toBe('survey_target_not_done');
+  });
+
+  it('validates the body like the contract', () => {
+    const invalid = rejection(() => recordSurveyResponse('ces', { version: 2, outcome: 'answered', score: 9, comment: 'x'.repeat(501), jobId: 'J1', projectId: 'P1' }, laura));
+    expect(invalid.code).toBe('validation_error');
+    expect(invalid.details).toHaveLength(4);
+    expect(rejection(() => recordSurveyResponse('ces', { version: 1, outcome: 'dismissed', score: 3, jobId: 'J1' }, laura)).details).toEqual(['score: no va con dismissed']);
+    expect(rejection(() => recordSurveyResponse('ces', { version: 1, outcome: 'maybe' }, laura)).details).toContain('outcome: debe ser answered | dismissed');
+    expect(rejection(() => recordSurveyResponse('ces', { version: 1, outcome: 'answered', jobId: 'J1' }, laura)).details).toEqual(['score: es obligatorio con answered']);
+    expect(rejection(() => recordSurveyResponse('ces', { version: 1, outcome: 'answered', score: 4, projectId: 'nope' }, laura)).code).toBe('survey_target_not_found');
+    expect(rejection(() => recordSurveyResponse('ces', { version: 1, outcome: 'answered', score: 4, projectId: failedProject() }, laura)).code).toBe('survey_target_not_done');
+    expect(describeMe(DEV_PROFILES[0]).surveys?.ces.due).toBe(true);
+  });
+
+  it('holds figures back under five answers, then shows them, by pair and with comments', () => {
+    expect(rejection(() => surveySummary('ces', andres)).code).toBe('forbidden');
+    expect(rejection(() => surveySummary('nps', laura)).status).toBe(404);
+    expect(surveySummary('ces', laura)).toEqual({ version: 1, responses: 4, dismissed: 1, score: null, easy: null, distribution: null, pairs: [], comments: [] });
+    recordSurveyResponse('ces', { version: 1, outcome: 'answered', score: 4, comment: '  Fácil con el ejemplo  ', jobId: null, projectId: doneProject() }, laura);
+    const summary = surveySummary('ces', laura);
+    expect(summary).toMatchObject({ responses: 5, dismissed: 1, score: 5, easy: 0.6, distribution: [0, 0, 1, 1, 1, 1, 1] });
+    expect(summary.pairs).toEqual([{ source: 'cobol', target: 'java', responses: 5, score: 5 }]);
+    expect(summary.comments?.[0]).toMatchObject({ score: 4, text: 'Fácil con el ejemplo' });
+    expect(summary.comments).toHaveLength(3);
+    expect(JSON.stringify(summary)).not.toContain('@');
+  });
+});
+
 describe('identity mock interceptor', () => {
   let http: HttpClient;
   let backend: HttpTestingController;
@@ -193,6 +238,13 @@ describe('identity mock interceptor', () => {
     const summary = firstValueFrom(http.get('/api/journeys/tour/principal/summary'));
     backend.expectOne('/api/journeys/tour/principal/summary').flush(null, missing);
     expect(await summary).toMatchObject({ started: 5 });
+
+    const answer = firstValueFrom(http.post('/api/surveys/ces/responses', { version: 1, outcome: 'dismissed', jobId: 'J1', projectId: null }, { observe: 'response' }));
+    backend.expectOne('/api/surveys/ces/responses').flush(null, missing);
+    expect((await answer).status).toBe(204);
+    const ces = firstValueFrom(http.get('/api/surveys/ces/summary'));
+    backend.expectOne('/api/surveys/ces/summary').flush(null, missing);
+    expect(await ces).toMatchObject({ responses: 4, dismissed: 2 });
   });
 
   it('turns simulated rejections into API errors and lets real ones through', async () => {

@@ -59,6 +59,11 @@ public final class H2Database {
         "CREATE TABLE journey_event (id BIGINT AUTO_INCREMENT PRIMARY KEY, kind VARCHAR(16) NOT NULL, "
                 + "journey_key VARCHAR(32) NOT NULL, version SMALLINT NOT NULL, step SMALLINT NOT NULL, "
                 + "action VARCHAR(16) NOT NULL, role VARCHAR(16) NOT NULL, created_at TIMESTAMP(3) NOT NULL)",
+        "CREATE TABLE survey_response (id BIGINT AUTO_INCREMENT PRIMARY KEY, survey_key VARCHAR(16) NOT NULL, "
+                + "version SMALLINT NOT NULL, score TINYINT NOT NULL, comment VARCHAR(500), "
+                + "source_language VARCHAR(32) NOT NULL, target_language VARCHAR(32) NOT NULL, kind VARCHAR(8) NOT NULL, "
+                + "cached BOOLEAN NOT NULL, duration_bucket VARCHAR(8) NOT NULL, engine_version VARCHAR(32), "
+                + "created_on DATE NOT NULL)",
         "CREATE TABLE email_reveal (id BIGINT AUTO_INCREMENT PRIMARY KEY, actor VARCHAR(100) NOT NULL, "
                 + "target_public_id CHAR(36) NOT NULL, revealed_at TIMESTAMP(3) NOT NULL)",
         "CREATE TABLE mail_outbox (id BIGINT AUTO_INCREMENT PRIMARY KEY, event_key VARCHAR(160) NOT NULL, "

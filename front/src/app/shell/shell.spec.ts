@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { SURVEY_DELAY_MS, Survey } from '../core/survey';
 import { signInAs } from '../core/testing';
 import { Tour } from '../core/tour';
 import { Shell } from './shell';
@@ -87,6 +88,27 @@ describe('Shell', () => {
     const help$ = vi.spyOn(TestBed.inject(Tour), 'help');
     help().click();
     expect(help$).toHaveBeenCalledOnce();
+  });
+
+  it('floats the survey card over the content after a done migration and answers through the service', async () => {
+    await signInAs('migrador', 'laura.mendez@ejemplo.test', undefined, { journeys: { tour: { key: 'principal', version: 1, status: 'completed', step: 6 } }, surveys: { ces: { due: true } } });
+    const { element } = await render();
+    const survey = TestBed.inject(Survey);
+    vi.useFakeTimers();
+    survey.done({ jobId: 'J1' });
+    vi.advanceTimersByTime(SURVEY_DELAY_MS);
+    vi.useRealTimers();
+    TestBed.tick();
+    const card = element.querySelector('mg-survey-card.survey');
+    expect(card?.querySelector('[role="region"]')).not.toBeNull();
+    const dismiss = vi.spyOn(survey, 'dismiss').mockReturnValue(undefined);
+    card!.querySelector<HTMLButtonElement>('.later')!.click();
+    expect(dismiss).toHaveBeenCalledOnce();
+    const answer = vi.spyOn(survey, 'answer').mockReturnValue(undefined);
+    card!.querySelector<HTMLButtonElement>('[role="radio"]')!.click();
+    TestBed.tick();
+    card!.querySelector<HTMLButtonElement>('.send')!.click();
+    expect(answer).toHaveBeenCalledWith({ score: 1, comment: '' });
   });
 
   it('shows a friendly state when the API is down', async () => {

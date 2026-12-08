@@ -345,3 +345,17 @@ main {
     overflow: hidden;
   }
 }
+
+.survey {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 20;
+}
+
+@media (max-width: 600px) {
+  .survey {
+    right: 16px;
+    bottom: 16px;
+  }
+}

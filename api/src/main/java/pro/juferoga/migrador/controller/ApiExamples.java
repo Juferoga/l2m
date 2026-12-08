@@ -70,7 +70,8 @@ final class ApiExamples {
 
     static final String ME = "{\"user\":\"ana@ejemplo.test\",\"role\":\"migrador\",\"authenticated\":true,"
             + "\"displayName\":\"Ana\",\"revealEmails\":false,"
-            + "\"journeys\":{\"tour\":{\"key\":\"principal\",\"version\":1,\"status\":\"completed\",\"step\":4}}}";
+            + "\"journeys\":{\"tour\":{\"key\":\"principal\",\"version\":1,\"status\":\"completed\",\"step\":4}},"
+            + "\"surveys\":{\"ces\":{\"due\":true}}}";
 
     static final String USER = "{\"id\":\"0b8f6c1e-3d2a-4f5b-9c7e-1a2b3c4d5e6f\",\"email\":\"an•••@ej•••.test\","
             + "\"role\":\"migrador\",\"displayName\":\"Ana\",\"createdAt\":\"2026-12-05T10:00:00Z\","
@@ -109,6 +110,32 @@ final class ApiExamples {
             + "{\"group\":\"skipped\",\"users\":2,\"withSuccess\":1},"
             + "{\"group\":\"started\",\"users\":1,\"withSuccess\":0},"
             + "{\"group\":\"none\",\"users\":3,\"withSuccess\":0}]}";
+
+    static final String SURVEY_ANSWER = "{\"version\":1,\"outcome\":\"answered\",\"score\":6,"
+            + "\"comment\":\"El reporte me dijo qué revisar\",\"jobId\":\"20261204-1a2b3c4d5e6f7a8b\"}";
+
+    static final String SURVEY_DISMISS = "{\"version\":1,\"outcome\":\"dismissed\","
+            + "\"projectId\":\"P20261205-1a2b3c4d5e6f7a8b\"}";
+
+    static final String SURVEY_VALIDATION = "{\"error\":\"validation_error\","
+            + "\"message\":\"La solicitud no es valida\",\"details\":[\"score: es obligatorio con answered\"]}";
+
+    static final String SURVEY_TARGET_NOT_FOUND = "{\"error\":\"survey_target_not_found\","
+            + "\"message\":\"No existe la migracion o el proyecto\",\"details\":[]}";
+
+    static final String SURVEY_NOT_DUE = "{\"error\":\"survey_not_due\","
+            + "\"message\":\"La encuesta ya se ofrecio en los ultimos 30 dias\",\"details\":[]}";
+
+    static final String SURVEY_TARGET_NOT_DONE = "{\"error\":\"survey_target_not_done\","
+            + "\"message\":\"La migracion aun no termina con exito\",\"details\":[]}";
+
+    static final String SURVEY_SUMMARY = "{\"version\":1,\"responses\":12,\"dismissed\":4,\"score\":5.6,"
+            + "\"easy\":0.75,\"distribution\":[0,1,0,2,1,4,4],"
+            + "\"pairs\":[{\"source\":\"cobol\",\"target\":\"java\",\"responses\":7,\"score\":5.9}],"
+            + "\"comments\":[{\"on\":\"2026-12-08\",\"score\":3,\"text\":\"Me costó encontrar el reporte\"}]}";
+
+    static final String SURVEY_FEW = "{\"version\":1,\"responses\":3,\"dismissed\":1,\"score\":null,"
+            + "\"easy\":null,\"distribution\":null,\"pairs\":[],\"comments\":[]}";
 
     static final String RULES = "{\"engineVersion\":\"3.2.0\","
             + "\"rules\":[{\"id\":\"COBOL-IF\",\"sourceLanguage\":\"cobol\","

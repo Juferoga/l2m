@@ -73,6 +73,8 @@ El montaje de `/var/lib/docker/containers` sigue: lo necesitan Caddy, MySQL, Val
 
 El front no habla con Grafana Cloud. Manda sus eventos a `POST /api/telemetry` y el API los convierte en métricas de cardinalidad acotada (listas cerradas, máximo 512 combinaciones). El navegador no necesita token y no salen URLs ni IPs.
 
+`migrador_survey_responses_total{survey,outcome}` cuenta las ofertas de la [encuesta CES](contrato.md#encuesta-ces) que el API registra, con `outcome` `answered` o `dismissed`: dos series por encuesta. El puntaje, el contexto y los comentarios se quedan en MySQL y no salen a Grafana Cloud; se leen agregados en `GET /api/surveys/ces/summary`.
+
 `service.name` lo fija `OTEL_SERVICE_NAME` en el Compose y, en métricas, el `job_name` del scrape. `deployment.environment` lo pone Alloy desde `L2M_ENVIRONMENT` (`local`, `pruebas`, `gcp`; `oracle` es el valor por omisión de `deploy/vm`), y en métricas también como etiqueta `deployment_environment` en cada serie, porque Grafana Cloud deja casi todos los atributos de recurso en `target_info`.
 
 Las métricas llegan sin tipo: `prometheus.relabel` de Alloy 1.22 no pasa los `# TYPE` al receptor OTLP, ni con `honor_metadata`. Todas son gauges `unknown` con su nombre de Prometheus (`migrador_jobs_total`, `http_server_requests_seconds_bucket`). `rate()`, `increase()` y `histogram_quantile()` funcionan igual; solo se pierde el tipo en el explorador. Sin `relabel` se conservarían los tipos, pero no se podrían recortar cubetas y los web vitals solos pasarían de 10 000 series.

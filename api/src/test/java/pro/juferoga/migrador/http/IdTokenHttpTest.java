@@ -24,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import pro.juferoga.migrador.repository.H2Database;
 import pro.juferoga.migrador.repository.JourneyRepository;
+import pro.juferoga.migrador.repository.SurveyRepository;
 import pro.juferoga.migrador.repository.UserRepository;
 import pro.juferoga.migrador.service.IdTokens;
 import pro.juferoga.migrador.service.TokenFixtures;
@@ -57,6 +58,8 @@ class IdTokenHttpTest {
         QuarkusMock.installMockForType(new InMemoryUsers(), UserRepository.class);
         QuarkusMock.installMockForType(new JourneyRepository(H2Database.create().dataSource()),
                 JourneyRepository.class);
+        QuarkusMock.installMockForType(new SurveyRepository(H2Database.create().dataSource()),
+                SurveyRepository.class);
         for (int i = 0; i < 50 && me(null, FIXTURES.token("ana@ejemplo.test")).statusCode() != 200; i++) {
             Thread.sleep(100);
         }

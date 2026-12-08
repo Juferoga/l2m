@@ -57,9 +57,11 @@ describe('Privacy', () => {
 
   it('explains the guided tour and what an admin sees, with stable anchors', () => {
     const { element } = render();
-    expect([...element.querySelectorAll('h2[id]')].map((heading) => heading.id)).toEqual(['estado', 'goatcounter', 'telemetria', 'accesos', 'recorrido', 'administracion', 'nunca']);
+    expect([...element.querySelectorAll('h2[id]')].map((heading) => heading.id)).toEqual(['estado', 'goatcounter', 'telemetria', 'accesos', 'recorrido', 'encuesta', 'administracion', 'nunca']);
     expect(element.querySelector('#recorrido')?.closest('section')?.textContent).toContain('sin tu correo');
     expect(element.querySelector('#administracion')?.closest('section')?.textContent).toContain('queda registrado');
-    for (const id of ['recorrido', 'administracion']) expect(element.querySelector(`#${id}`)?.closest('section')?.textContent).not.toMatch(/anónim/i);
+    expect(element.querySelector('#encuesta')?.closest('section')?.textContent).toContain('sin el id del trabajo');
+    expect(element.querySelector('#encuesta')?.closest('section')?.textContent).toContain('al menos 5 respuestas');
+    for (const id of ['recorrido', 'encuesta', 'administracion']) expect(element.querySelector(`#${id}`)?.closest('section')?.textContent).not.toMatch(/anónim/i);
   });
 });

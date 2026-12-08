@@ -316,3 +316,64 @@
     transition: none;
   }
 }
+
+.ces .tour-detail {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ces .wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 720px) {
+  .ces .tour-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ces .bars li {
+  grid-template-columns: 128px minmax(40px, 1fr) 112px;
+}
+
+.ces-note {
+  margin: 0;
+  padding: 0 16px 16px;
+  font-size: 14px;
+}
+
+.tour-block .ces-note {
+  padding: 0;
+}
+
+.ces-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.ces-comments li {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.ces-comments li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.ces-meta {
+  color: var(--mat-sys-on-surface-variant);
+  font: 500 12px/1.4 var(--mg-mono);
+}
+
+.ces-comments p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

@@ -6,7 +6,7 @@ import { Analytics, ONCE_KEY } from './analytics';
 import { API } from './api';
 import { devIdentity } from './dev-interceptors';
 import { MigrationDraft } from './migration-draft';
-import type { JourneyState, Role } from './models';
+import type { JourneyState, Role, SurveyState } from './models';
 
 export type { Role } from './models';
 
@@ -17,6 +17,7 @@ export interface Me {
   displayName?: string;
   revealEmails?: boolean;
   journeys?: { tour: JourneyState | null };
+  surveys?: { ces: SurveyState };
 }
 
 export interface DevIdentity {
@@ -113,6 +114,10 @@ export class Auth {
 
   markJourney(tour: JourneyState): void {
     this.me.update((me) => (me ? { ...me, journeys: { ...me.journeys, tour } } : me));
+  }
+
+  markSurveyOffered(): void {
+    this.me.update((me) => (me ? { ...me, surveys: { ...me.surveys, ces: { due: false } } } : me));
   }
 
   expire(): void {

@@ -31,6 +31,7 @@ import {
 import { pollJob } from '../../core/polling';
 import { RunState } from '../../core/run-state';
 import { isSubmitShortcut, submitShortcut } from '../../core/shortcut';
+import { Survey } from '../../core/survey';
 import { Telemetry } from '../../core/telemetry';
 import { acceptedExtensions, defaultProjectName, validateProject, validateZip } from '../../core/validation';
 import { DropZone } from '../../shared/drop-zone';
@@ -58,6 +59,7 @@ export class MigrateProject {
   private readonly api = inject(Api);
   private readonly telemetry = inject(Telemetry);
   private readonly analytics = inject(Analytics);
+  private readonly survey = inject(Survey);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
   private readonly loading = inject(Loading);
@@ -229,6 +231,7 @@ export class MigrateProject {
           finish(project.status);
           this.analytics.event(`proyecto/terminado/${project.status === 'done' ? 'done' : 'failed'}`);
           if (project.cacheHit) this.analytics.event('proyecto/cache');
+          if (project.status === 'done') this.survey.done({ projectId: project.id });
         },
         error: (error: unknown) => {
           this.error.set(describeError(error));

@@ -29,6 +29,7 @@ import {
 import { pollJob } from '../../core/polling';
 import { RunState } from '../../core/run-state';
 import { isSubmitShortcut, submitShortcut } from '../../core/shortcut';
+import { Survey } from '../../core/survey';
 import { Telemetry } from '../../core/telemetry';
 import { MAX_CODE_BYTES, MAX_CODE_LINES, codeStats, formatBytes, validateRequest } from '../../core/validation';
 import { CodeEditor } from '../../shared/code-editor';
@@ -64,6 +65,7 @@ export class Migrate {
   private readonly api = inject(Api);
   private readonly telemetry = inject(Telemetry);
   private readonly analytics = inject(Analytics);
+  private readonly survey = inject(Survey);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
@@ -235,6 +237,7 @@ export class Migrate {
           finish(job.status);
           this.analytics.event(`migrar/terminado/${job.status === 'done' ? 'done' : 'failed'}`);
           if (job.cacheHit) this.analytics.event('migrar/cache');
+          if (job.status === 'done') this.survey.done({ jobId: job.id });
         },
         error: (error: unknown) => {
           this.error.set(describeError(error));

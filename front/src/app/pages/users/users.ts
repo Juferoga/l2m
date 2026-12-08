@@ -12,9 +12,11 @@ import { debounceTime, filter, finalize, map, tap } from 'rxjs';
 import { Api } from '../../core/api';
 import { Auth, ROLES, ROLE_LABELS } from '../../core/auth';
 import { USER_NOT_FOUND_MESSAGE, type UiError, describeError } from '../../core/errors';
-import type { ActivationGroup, Role, User, UserActivity, UserTour } from '../../core/models';
+import { type ActivationGroup, type Role, type User, type UserActivity, type UserTour, shortLanguageLabel } from '../../core/models';
+import { CES_KEY, CES_MIN_RESPONSES } from '../../core/survey';
 import { TOUR_KEY } from '../../core/tour';
 import { formatCount, formatPercent, formatShortDate } from '../../shared/format';
+import { CES_HIGH, CES_LOW } from '../../shared/survey-card';
 
 export const SEARCH_DEBOUNCE_MS = 300;
 
@@ -35,6 +37,21 @@ export function activityLabel(activity: UserActivity | undefined): string {
 
 export function failedLabel(failed: number): string {
   return failed === 1 ? '1 fallo' : `${formatCount(failed)} fallos`;
+}
+
+export function formatScore(value: number): string {
+  return value.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+export function formatDay(day: string): string {
+  const date = new Date(`${day}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? day : date.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function scoreLabel(score: number): string {
+  if (score === 1) return `1 · ${CES_LOW}`;
+  if (score === 7) return `7 · ${CES_HIGH}`;
+  return String(score);
 }
 
 export function tourLabel(tour: UserTour | null | undefined): string {
@@ -125,6 +142,35 @@ export class Users {
         return { group, label, users, success, share: users ? success / users : 0, percent: users ? formatPercent(success / users) : '—' };
       }),
       funnel: summary.steps.map(({ step, reached }) => ({ step: step + 1, reached, share: summary.started ? Math.min(1, reached / summary.started) : 0 })),
+    };
+  });
+
+  protected readonly survey = this.api.surveySummary(CES_KEY);
+  readonly cesFigures = computed(() => {
+    const summary = this.survey.hasValue() ? this.survey.value() : null;
+    if (!summary) return null;
+    const { responses, dismissed, score, easy, distribution } = summary;
+    const base = { version: summary.version, responses, dismissed, minimum: CES_MIN_RESPONSES };
+    if (responses < CES_MIN_RESPONSES || score === null || easy === null || !distribution) return { ...base, enough: false as const };
+    const top = Math.max(1, ...distribution);
+    return {
+      ...base,
+      enough: true as const,
+      figures: [
+        { label: 'Puntaje medio', value: `${formatScore(score)} / 7` },
+        { label: 'Fácil (5 a 7)', value: formatPercent(easy) },
+        { label: 'Respuestas', value: formatCount(responses) },
+        { label: 'Ahora no', value: formatCount(dismissed) },
+      ],
+      distribution: distribution.map((count, index) => ({ score: index + 1, label: scoreLabel(index + 1), count, share: count / top })),
+      pairs: (summary.pairs ?? []).map((pair) => ({
+        key: `${pair.source}-${pair.target}`,
+        label: `${shortLanguageLabel(pair.source)} → ${shortLanguageLabel(pair.target)}`,
+        responses: pair.responses,
+        score: formatScore(pair.score),
+        share: pair.score / 7,
+      })),
+      comments: (summary.comments ?? []).map((comment, index) => ({ ...comment, id: index, day: formatDay(comment.on) })),
     };
   });
 

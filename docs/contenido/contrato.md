@@ -1,16 +1,16 @@
 # Contrato entre componentes
 
-El front solo habla con `/api/*` y `/health`. El API es dueño del esquema (Flyway V1 a V11) y nunca ejecuta el motor. El worker consume la cola, ejecuta el motor y guarda el resultado. MySQL es la fuente de verdad; Valkey es cola y caché.
+El front solo habla con `/api/*` y `/health`. El API es dueño del esquema (Flyway V1 a V12) y nunca ejecuta el motor. El worker consume la cola, ejecuta el motor y guarda el resultado. MySQL es la fuente de verdad; Valkey es cola y caché.
 
 ## Convenciones
 
-- JSON en camelCase. Fechas en UTC, ISO 8601 con milisegundos. Los campos `null` se omiten, salvo `journeys.tour` en `/api/me` y `tour` y `activity.lastActivityAt` en `/api/users`, que siempre vienen y pueden ser `null`.
+- JSON en camelCase. Fechas en UTC, ISO 8601 con milisegundos. Los campos `null` se omiten, salvo `journeys.tour` en `/api/me`, `tour` y `activity.lastActivityAt` en `/api/users` y `score`, `easy` y `distribution` en el resumen de la encuesta, que siempre vienen y pueden ser `null`.
 - `sourceLanguage`: `cobol` | `delphi`. `targetLanguage`: `java` | `node` | `python` | `go` | `rust`.
 - `status`: `queued` | `running` | `done` | `failed`. `severity`: `info` | `warning` | `error` | `blocking`.
 - `blocking` (desde el motor 3.0.9) marca un pendiente que cambia el flujo de control: un `GO TO` sin traducir; un IF, EVALUATE o bloque sin traducir que contiene `GO TO`, `EXIT PARAGRAPH`/`SECTION`/`PERFORM`/`PROGRAM`, `STOP RUN` o `GOBACK`; el TODO que era el único avance de un `PERFORM UNTIL`, y una división, declaración o `DECLARATIVES` que no se reconoció. El mensaje termina con "Bloqueante: …" y el motivo. `metrics.blocking` los cuenta y `report.summary` termina en "(N bloqueantes)". Los reportes anteriores no traen `metrics.blocking`; se lee como 0.
 - Ids de migración: `YYYYMMDD-<16 hex>` (64 bits de `SecureRandom`). Proyectos: `P` + el mismo formato. Al leer se acepta también el formato viejo de 8 hex. Un id que no cumple `^P?\d{8}-(?:[0-9a-f]{8}|[0-9a-f]{16})$` es 404 sin consultar la base.
 - Cuerpo HTTP máximo: 6 MiB (`HTTP_MAX_BODY_SIZE`; nginx del front con `client_max_body_size 6m` en `/api/`).
-- Rate limit: 30 creaciones por minuto por IP (IPv6 agrupado por /64) y otras 30 por dueño, de modo que rotar IPs no sirve para una misma cuenta. Se aplica por anotación al método, así que cubre variantes de ruta como `/api/projects/` o `//api/projects`. Telemetría: 120 por minuto por IP. Eventos del recorrido guiado: 30 por minuto por usuario (`JOURNEY_RATE_LIMIT_PER_MINUTE`). Revelado de correos: 20 por hora por admin (`REVEAL_RATE_LIMIT_PER_HOUR`).
+- Rate limit: 30 creaciones por minuto por IP (IPv6 agrupado por /64) y otras 30 por dueño, de modo que rotar IPs no sirve para una misma cuenta. Se aplica por anotación al método, así que cubre variantes de ruta como `/api/projects/` o `//api/projects`. Telemetría: 120 por minuto por IP. Eventos del recorrido guiado: 30 por minuto por usuario (`JOURNEY_RATE_LIMIT_PER_MINUTE`). Revelado de correos: 20 por hora por admin (`REVEAL_RATE_LIMIT_PER_HOUR`). Respuestas de encuestas: 10 por hora por usuario (`SURVEY_RATE_LIMIT_PER_HOUR`).
 
 ### Cabeceras
 
@@ -31,7 +31,7 @@ CORS permite `GET`, `POST`, `PUT` y `OPTIONS`, acepta `Idempotency-Key` y expone
 | Detalle terminado, propio | `private, max-age=86400, immutable` |
 | Detalle terminado con `scope=all` | `private, no-cache` (revalida con `ETag`, así una bajada de rol corta el acceso en la siguiente petición) |
 | Detalle en curso, listas, creación | `no-store` |
-| `GET /api/me`, `GET /api/users`, `POST /api/users/{id}/reveal`, `GET /api/journeys/tour/{key}/summary` | `private, no-store` |
+| `GET /api/me`, `GET /api/users`, `POST /api/users/{id}/reveal`, `GET /api/journeys/tour/{key}/summary`, `GET /api/surveys/{key}/summary` | `private, no-store` |
 | `GET /api/metrics/summary` | `private, no-cache` |
 | `GET /api/rules`, `GET /api/samples*` | `public, max-age=60` |
 
@@ -48,12 +48,15 @@ Siempre `ErrorResponse { error, message, details[] }`, sin eco del código recib
 | 403 | `forbidden` | El rol no permite la acción |
 | 403 | `reveal_forbidden` | Un admin que no está en `ADMIN_EMAILS` pide ver un correo completo |
 | 404 | `not_found` | No existe o es de otro dueño; ambos casos son indistinguibles |
+| 404 | `survey_target_not_found` | La migración o el proyecto de una respuesta de encuesta no existe o es de otro dueño |
 | 409 | `idempotency_in_progress` | Otra solicitud con la misma llave no se pudo resolver; reintentar con la misma llave |
 | 409 | `last_admin`, `admin_pinned` | Cambio de rol no permitido (ver [Usuarios](#usuarios-identidad-y-roles)) |
 | 409 | (descarga) | Proyecto que aún no está `done` |
+| 409 | `survey_target_not_done` | Respuesta de encuesta sobre un trabajo que no terminó en `done` |
+| 409 | `survey_not_due` | La encuesta ya se ofreció a ese usuario en los últimos `SURVEY_CES_INTERVAL_DAYS` días |
 | 413 | `payload_too_large`, `zip_too_large` | Código de más de 64 KiB o zip de más de 5 MiB |
 | 422 | `idempotency_key_reused` | Misma llave con otra solicitud |
-| 429 | `rate_limited` | Cupo agotado (creaciones, telemetría, eventos del recorrido o revelado de correos); trae `Retry-After` |
+| 429 | `rate_limited` | Cupo agotado (creaciones, telemetría, eventos del recorrido, revelado de correos o respuestas de encuestas); trae `Retry-After` |
 | 503 | `busy` | Más de 4 subidas de proyecto simultáneas (`PROJECT_UPLOAD_CONCURRENCY`); `Retry-After` de 5 s |
 | 503 | `unavailable` | MySQL caído. Con Valkey caído la creación sigue respondiendo 202: el outbox publica cuando vuelve |
 
@@ -226,6 +229,8 @@ Sin identidad de confianza el usuario es `anonymous`, con el rol de `MIGRADOR_AN
 | `POST /api/users/{id}/reveal` | 403 | 403 | 200 si está en `ADMIN_EMAILS`; si no, 403 `reveal_forbidden` |
 | `POST /api/journeys/tour/{key}/events` | 204 | 204 | 204 |
 | `GET /api/journeys/tour/{key}/summary` | 403 | 403 | 200 |
+| `POST /api/surveys/{key}/responses` | 204 | 403 | 204 |
+| `GET /api/surveys/{key}/summary` | 403 | 403 | 200 |
 | `GET /api/rules`, `GET /api/samples*`, `POST /api/telemetry` | 200 / 204 | 200 / 204 | 200 / 204 |
 
 `anonymous` se comporta según su rol efectivo, o recibe 401 en todo con `MIGRADOR_AUTH_REQUIRED=true`.
@@ -238,15 +243,17 @@ Registro automático: la primera petición con identidad inserta el usuario con 
 {
   "user": "ana@ejemplo.test", "role": "migrador", "authenticated": true, "displayName": "Ana",
   "revealEmails": false,
-  "journeys": { "tour": { "key": "principal", "version": 1, "status": "completed", "step": 4 } }
+  "journeys": { "tour": { "key": "principal", "version": 1, "status": "completed", "step": 4 } },
+  "surveys": { "ces": { "due": true } }
 }
 ```
 
-En local: `{"user":"anonymous","role":"migrador","authenticated":false,"revealEmails":false}`.
+En local: `{"user":"anonymous","role":"migrador","authenticated":false,"revealEmails":false,"journeys":{"tour":null},"surveys":{"ces":{"due":false}}}`.
 
 - `revealEmails` es `true` solo para un `admin` que además está en `ADMIN_EMAILS`. El front lo usa para mostrar el botón de revelar correo.
 - `journeys.tour` es el estado del [recorrido guiado](#recorrido-guiado) `principal`: `status` `started` \| `completed` \| `skipped` y `step`, el paso más alto alcanzado. Siempre viene; es `null` si el usuario nunca lo empezó.
-- Sin sesión, o si falla la lectura del estado, `journeys.tour` es `null` y `revealEmails` es `false`. `/api/me` no falla por eso.
+- `surveys.ces.due` dice si toca ofrecer la [encuesta CES](#encuesta-ces): `true` para un `migrador` o `admin` sin oferta en los últimos `SURVEY_CES_INTERVAL_DAYS` días. Siempre viene.
+- Sin sesión, o si falla la lectura del estado, `journeys.tour` es `null`, `surveys.ces.due` es `false` y `revealEmails` es `false`. `/api/me` no falla por eso.
 - Los campos nuevos son aditivos: un cliente que no los conoce sigue funcionando.
 
 ### `GET /api/users`
@@ -353,6 +360,48 @@ Cupo de 30 peticiones por minuto por usuario (`JOURNEY_RATE_LIMIT_PER_MINUTE`); 
 - `users` es la suma de los cuatro grupos.
 - Solo cifras: ni correos ni ids. Un rol distinto de `admin` recibe 403. `Cache-Control: private, no-store`.
 
+## Encuesta CES
+
+Una sola pregunta tras una migración terminada con éxito: «¿Qué tan fácil fue migrar tu código?», de 1 (muy difícil) a 7 (muy fácil), con un comentario opcional. Producto y reglas de cuándo se ofrece en [Encuesta](encuesta.md). Por ahora solo existe la llave `ces`; otra da 404 `not_found`.
+
+| Ruta | Quién | Respuesta |
+| --- | --- | --- |
+| `POST /api/surveys/{key}/responses` | `migrador` o `admin` | 204 |
+| `GET /api/surveys/{key}/summary` | `admin` | 200 con cifras agregadas |
+
+### `POST /api/surveys/{key}/responses`
+
+```json
+{ "version": 1, "outcome": "answered", "score": 6, "comment": "opcional", "jobId": "20261208-1a2b3c4d5e6f7a8b" }
+```
+
+- `version` debe ser 1. `outcome`: `answered` \| `dismissed` («Ahora no»). `score` de 1 a 7, obligatorio con `answered` y prohibido con `dismissed`. `comment` hasta 500 caracteres; se le quitan los caracteres de control y en blanco queda sin comentario; con `dismissed` se ignora. Exactamente uno de `jobId` o `projectId` (1 a 40 caracteres). Fuera de eso, 400 `validation_error` con cada problema en `details`; un campo desconocido, 400 `invalid_json`.
+- Sin sesión, 401; un `auditor`, 403.
+- El trabajo tiene que ser de quien llama: si no existe o es de otro, 404 `survey_target_not_found`; si no está `done`, 409 `survey_target_not_done`.
+- Fatiga: una oferta por usuario cada `SURVEY_CES_INTERVAL_DAYS` días (30). Responder y «Ahora no» cuentan igual. Si no toca, 409 `survey_not_due`, sin guardar nada; el front lo trata como hecho. La comprobación y la escritura van en la misma transacción, así que dos envíos a la vez no cuentan doble.
+- La oferta queda en `user_journey` con `kind = 'survey'`, `journey_key = 'ces'`, `status` `answered` \| `dismissed` y `updated_at` en el momento de la oferta.
+- Con `answered` se inserta además una fila en `survey_response` con el puntaje, el comentario y un contexto que el API saca del trabajo, no del cliente: lenguajes de origen y destino, `kind` (`file` \| `project`), si vino de caché, la duración en cuatro tramos (`<5s`, `5-30s`, `30s-2m`, `>2m`; de `createdAt` a `finishedAt`, o `metrics.totalMs` si falta la fecha de fin), la versión del motor de `result.engineVersion` y solo el día (`created_on`). Sin correo, sin `public_id` y sin id del trabajo.
+
+Cupo de 10 peticiones por hora por usuario (`SURVEY_RATE_LIMIT_PER_HOUR`); al pasarlo, 429 `rate_limited` con `Retry-After`. Cada oferta registrada suma a `migrador_survey_responses_total{survey,outcome}`.
+
+### `GET /api/surveys/{key}/summary`
+
+```json
+{
+  "version": 1, "responses": 12, "dismissed": 4, "score": 5.6, "easy": 0.75,
+  "distribution": [0, 1, 0, 2, 1, 4, 4],
+  "pairs": [ { "source": "cobol", "target": "java", "responses": 7, "score": 5.9 } ],
+  "comments": [ { "on": "2026-12-08", "score": 3, "text": "Me costó encontrar el reporte" } ]
+}
+```
+
+- `responses` cuenta las respuestas de la versión; `dismissed`, los usuarios cuya última oferta fue «Ahora no».
+- Con menos de 5 respuestas solo vienen los contadores: `score`, `easy` y `distribution` en `null`, `pairs` y `comments` vacíos.
+- `score` es el promedio con un decimal; `easy`, la proporción de 5 a 7 con dos decimales; `distribution`, cuántas respuestas hubo de cada puntaje, del 1 al 7.
+- `pairs` trae solo los pares de lenguajes con al menos 5 respuestas propias, de más a menos respuestas.
+- `comments` son los últimos 20 con texto, solo con el día y el puntaje.
+- Un rol distinto de `admin` recibe 403. `Cache-Control: private, no-store`.
+
 ## Telemetría
 
 `POST /api/telemetry` recibe `{ events: [...] }` con hasta 100 eventos y responde 204. Cada evento es `{ type, name?, page?, route?, value? }`:
@@ -427,7 +476,8 @@ Fuente editable: [`modelo-datos.drawio`](diagramas/modelo-datos.drawio).
 | `job_outbox` | `job_id` único, `kind` (`file` \| `project`), `traceparent`, `available_at`, `attempts`, `publications`, `sent_at`, `stream_id`, `last_error` |
 | `idempotency_key` | PK `(owner, idem_key)`, `request_sha256`, `job_id`, `kind`, `expires_at`. Índice `(job_id)` |
 | `app_user` | PK `email` (minúsculas, collation binaria), `public_id` UUID único (V11; NULL en filas que escribió la 1.2.x hasta que el API lo rellena), `display_name`, `role`, `last_seen_at`, `updated_by` (`registro`, `ADMIN_EMAILS` o el admin) |
-| `user_journey` | PK `(email, kind, journey_key)`, `version`, `status` (`started`, `completed`, `skipped`), `step_reached`, `started_at`, `updated_at`, `finished_at`. `kind`: `tour` \| `survey` |
+| `user_journey` | PK `(email, kind, journey_key)`, `version`, `status` (`started`, `completed`, `skipped`; en encuestas `answered`, `dismissed`), `step_reached`, `started_at`, `updated_at`, `finished_at`. `kind`: `tour` \| `survey`. En una encuesta, `updated_at` es la última oferta |
+| `survey_response` | `survey_key`, `version`, `score` (1 a 7), `comment` (500, NULL), `source_language`, `target_language`, `kind`, `cached`, `duration_bucket`, `engine_version` (NULL), `created_on` (solo el día). Sin correo ni id del trabajo. Índice `(survey_key, version, created_on)` (V12) |
 | `journey_event` | `kind`, `journey_key`, `version`, `step`, `action`, `role`, `created_at`. Sin correo. Índices `(kind, journey_key, version, action, step)` y `(created_at)` |
 | `email_reveal` | `actor` (correo del admin), `target_public_id`, `revealed_at`. Índices `(target_public_id, revealed_at)` y `(revealed_at)` |
 | `mail_outbox` | `event_key` único, `kind` (`user_registered` \| `project_result`), `ref_id`, `recipient`, `status` (`pending`, `sent`, `skipped`, `dropped`, `failed`), `attempts`, `message_id`, `last_error` |
@@ -441,7 +491,7 @@ Prefijo `migrador_`.
 
 | Origen | Métricas |
 | --- | --- |
-| API (`/q/metrics`) | `jobs_submitted_total{source,target}`, `cache_requests_total{cache,result}`, `request_rejected_total{reason}`, `outbox_pending`, `outbox_oldest_seconds`, `outbox_published_total`, `outbox_errors_total{cause}`, `outbox_cleaned_total`, `outbox_redriven_total`, `idempotency_expired_total`, `role_changes_total{from,to}`, `users_registered_total{role}`, `users_revealed_total`, `journey_events_total{kind,key,action}`, `mail_sent_total{kind}`, `mail_failed_total{kind,outcome}`, `mail_dropped_total{reason}`, `mail_enqueued_total{kind}`, `mail_pending`, `retention_purged_total{kind}`, `retention_errors_total`, las de telemetría del front y las HTTP de Quarkus |
+| API (`/q/metrics`) | `jobs_submitted_total{source,target}`, `cache_requests_total{cache,result}`, `request_rejected_total{reason}`, `outbox_pending`, `outbox_oldest_seconds`, `outbox_published_total`, `outbox_errors_total{cause}`, `outbox_cleaned_total`, `outbox_redriven_total`, `idempotency_expired_total`, `role_changes_total{from,to}`, `users_registered_total{role}`, `users_revealed_total`, `journey_events_total{kind,key,action}`, `survey_responses_total{survey,outcome}`, `mail_sent_total{kind}`, `mail_failed_total{kind,outcome}`, `mail_dropped_total{reason}`, `mail_enqueued_total{kind}`, `mail_pending`, `retention_purged_total{kind}`, `retention_errors_total`, las de telemetría del front y las HTTP de Quarkus |
 | Worker (`:9091/metrics`) | `jobs_total{status,source,target}`, `jobs_in_flight`, `queue_depth`, `dlq_depth`, `job_duration_seconds{status}`, `phase_duration_seconds{phase}`, `rules_applied_total{rule}`, `warnings_total{code}`, `lines_processed_total{direction}`, `coverage_ratio`, `cache_requests_total{cache="result",result}`, `db_operation_duration_seconds{operation}`, `jobs_skipped_total{reason}` |
 
 ## Variables del API
@@ -458,6 +508,7 @@ Prefijo `migrador_`.
 | `HTTP_TRUSTED_PROXIES` | | Origen aceptado para `Remote-User` |
 | `RATE_LIMIT_PER_MINUTE`, `TELEMETRY_RATE_LIMIT_PER_MINUTE` | `30`, `120` | Cupos |
 | `JOURNEY_RATE_LIMIT_PER_MINUTE`, `REVEAL_RATE_LIMIT_PER_HOUR` | `30`, `20` | Eventos del recorrido por usuario y revelados de correo por admin |
+| `SURVEY_RATE_LIMIT_PER_HOUR`, `SURVEY_CES_INTERVAL_DAYS` | `10`, `30` | Respuestas de encuesta por usuario y días entre dos ofertas de la encuesta CES |
 | `PROJECT_UPLOAD_CONCURRENCY`, `PROJECT_UPLOAD_RETRY_AFTER` | `4`, `5` | Subidas simultáneas |
 | `OUTBOX_REDRIVE_AFTER_MS`, `OUTBOX_RETENTION_HOURS` | `120000`, `24` | Reconciliador y limpieza |
 | `MIGRADOR_RETENCION_ACTIVA`, `MIGRADOR_RETENCION_DIAS` | `true`, `30` | Purga de jobs terminados; `false` o `0` la apagan. Ver [retención](seguridad.md#retención-de-jobs) |

@@ -17,6 +17,8 @@ import type {
   RuleCatalog,
   Sample,
   Scope,
+  SurveyAnswer,
+  SurveySummary,
   TargetLanguage,
   TourSummary,
   User,
@@ -34,6 +36,7 @@ export const API = {
   me: '/api/me',
   users: '/api/users',
   journeys: '/api/journeys',
+  surveys: '/api/surveys',
 } as const;
 
 export const HISTORY_LIMIT = 200;
@@ -232,6 +235,14 @@ export class Api {
 
   tourSummary(key: string) {
     return httpResource<TourSummary>(() => `${API.journeys}/tour/${encodeURIComponent(key)}/summary`);
+  }
+
+  surveyResponse(key: string, body: SurveyAnswer): Observable<void> {
+    return this.http.post<void>(`${API.surveys}/${encodeURIComponent(key)}/responses`, body);
+  }
+
+  surveySummary(key: string) {
+    return httpResource<SurveySummary>(() => `${API.surveys}/${encodeURIComponent(key)}/summary`);
   }
 
   private list<T>(url: string, status: () => JobStatus | null, page: () => Page, scope: () => Scope): PagedList<T> {
