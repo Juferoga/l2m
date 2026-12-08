@@ -37,7 +37,7 @@ describe('BrandLoader', () => {
     const morph = paths[0].querySelector('animate')!;
     expect(morph.getAttribute('values')).toBe('M12 18H24L33 22H52;M12 22H24L33 22H52;M12 18H24L33 22H52');
     expect(morph.getAttribute('dur')).toBe('6000ms');
-    expect(element.style.getPropertyValue('--spin')).toBe('1000ms');
+    expect(element.querySelector<HTMLElement>('mg-brand-mark')!.style.getPropertyValue('--spin')).toBe('1000ms');
   });
 
   it('keeps the mark still when the user prefers reduced motion', () => {

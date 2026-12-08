@@ -12,6 +12,7 @@ import { Analytics } from '../../core/analytics';
 import { Api, newIdempotencyKey } from '../../core/api';
 import { Auth } from '../../core/auth';
 import { type UiError, describeError } from '../../core/errors';
+import { Loading } from '../../core/loading';
 import { type ProjectFileReport, SOURCE_EXTENSIONS, TARGET_LANGUAGES, type TargetLanguage, blockingCount, blockingSummary, isTerminal, languageLabel, ownerLabel, phaseLabel, statusLabel } from '../../core/models';
 import { poll } from '../../core/polling';
 import { DependencyGraph } from '../../shared/dependency-graph';
@@ -43,6 +44,7 @@ export class ProjectDetail {
   private readonly location = inject(Location);
   private readonly analytics = inject(Analytics);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly loading = inject(Loading);
   protected readonly canMigrate = inject(Auth).canMigrate;
   protected readonly resource = this.api.project(() => this.id(), () => this.scope());
   protected readonly project = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
@@ -119,8 +121,8 @@ export class ProjectDetail {
     this.remigrating.set(true);
     this.remigrateError.set(null);
     this.analytics.event(`proyecto/enviar/${project.request.sourceLanguage}-${target}`);
-    this.api
-      .remigrateProject(project.id, target, newIdempotencyKey(), this.scope())
+    this.loading
+      .track(this.api.remigrateProject(project.id, target, newIdempotencyKey(), this.scope()), { label: `Migrando ${project.request.projectName} a ${languageLabel(target)}…` })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (created) => {

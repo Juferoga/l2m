@@ -25,6 +25,7 @@ import {
   type TargetLanguage,
   isTerminal,
   languageLabel,
+  phaseLabel,
   statusLabel,
 } from '../../core/models';
 import { pollJob } from '../../core/polling';
@@ -118,6 +119,20 @@ export class MigrateProject {
     return parts.join(' · ');
   });
 
+  readonly coverLabel = computed(() => {
+    const project = this.project();
+    if (!project) {
+      const file = this.file();
+      const sample = this.sample();
+      if (file) return `Subiendo ${file.name}…`;
+      return sample ? `Enviando el ejemplo ${sample.id}…` : 'Enviando…';
+    }
+    const phase = project.events?.at(-1)?.phase;
+    const parts = [`Migrando ${project.request.projectName}…`, statusLabel(project.status), `${formatCount(project.metrics?.files ?? project.request.files)} archivos`];
+    if (phase) parts.push(phaseLabel(phase));
+    return parts.join(' · ');
+  });
+
   constructor() {
     const favicon = inject(Favicon);
     effect(() => {
@@ -185,25 +200,27 @@ export class MigrateProject {
     const finish = this.telemetry.stopwatch('project');
     this.run = this.loading
       .track(
-        this.api.createProject(
-          {
-            sourceLanguage: this.source(),
-            targetLanguage: this.target(),
-            projectName: this.projectName(),
-            ...(sample ? { sampleId: sample.id } : { file: file ?? undefined }),
-          },
-          newIdempotencyKey(),
-        ),
+        this.api
+          .createProject(
+            {
+              sourceLanguage: this.source(),
+              targetLanguage: this.target(),
+              projectName: this.projectName(),
+              ...(sample ? { sampleId: sample.id } : { file: file ?? undefined }),
+            },
+            newIdempotencyKey(),
+          )
+          .pipe(
+            switchMap((created) => {
+              this.project.set(created);
+              if (isTerminal(created.status)) return of(created);
+              this.phase.set('polling');
+              return pollJob(() => this.api.getProject(created.id));
+            }),
+          ),
+        { label: this.coverLabel, detachable: true },
       )
-      .pipe(
-        switchMap((created) => {
-          this.project.set(created);
-          if (isTerminal(created.status)) return of(created);
-          this.phase.set('polling');
-          return pollJob(() => this.api.getProject(created.id));
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (project) => {
           this.project.set(project);

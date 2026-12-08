@@ -4,6 +4,7 @@ import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type Navigation, Router, provideRouter } from '@angular/router';
+import { Loading } from '../../core/loading';
 import { makeProject, signInAs } from '../../core/testing';
 import { ProjectDetail } from './project-detail';
 
@@ -119,7 +120,9 @@ describe('ProjectDetail', () => {
       await fixture.whenStable();
       const run = element.querySelector<HTMLButtonElement>('.remigrate-run')!;
       expect(run.getAttribute('aria-label')).toBe('Migrar cooperativa a Python');
+      const track = vi.spyOn(TestBed.inject(Loading), 'track');
       run.click();
+      expect(track).toHaveBeenCalledWith(expect.anything(), { label: 'Migrando cooperativa a Python…' });
       const post = http.expectOne(`/api/projects/${original}/remigrate`);
       expect(post.request.body).toEqual({ targetLanguage: 'python' });
       expect(post.request.headers.get('Idempotency-Key')).toMatch(/^[A-Za-z0-9._:-]{1,128}$/);

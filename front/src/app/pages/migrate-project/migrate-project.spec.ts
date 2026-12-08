@@ -7,6 +7,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import type { ProjectSample } from '../../core/models';
+import { COVER_DELAY_MS, Loading } from '../../core/loading';
 import { PendingZip } from '../../core/pending-zip';
 import { submitShortcut } from '../../core/shortcut';
 import { makeProject } from '../../core/testing';
@@ -96,7 +97,9 @@ describe('MigrateProject', () => {
     expect(actions.querySelector('a')?.textContent).toContain('Ver proyecto');
     const created = vi.fn(() => 'blob:zip');
     Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() });
+    const track = vi.spyOn(TestBed.inject(Loading), 'track');
     actions.querySelector<HTMLButtonElement>('button.status-action')!.click();
+    expect(track).toHaveBeenCalledWith(expect.anything(), { label: 'Descargando cooperativa-java.zip…', detachable: true });
     http.expectOne(`/api/projects/${makeProject().id}/download`).flush(new Blob(['PK']));
     expect(created).toHaveBeenCalledOnce();
   });
@@ -115,6 +118,63 @@ describe('MigrateProject', () => {
     expect(second.request.headers.get('Idempotency-Key')).not.toBe(key);
     second.flush(makeProject(), { status: 202, statusText: 'Accepted' });
     expect(component.phase()).toBe('done');
+  });
+
+  describe('when it takes long', () => {
+    let loading: Loading;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      loading = TestBed.inject(Loading);
+      component.file.set(new File(['PK'], 'coop.zip', { type: 'application/zip' }));
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it('covers the upload and the processing, with the progress in the status line', () => {
+      const running = makeProject({ events: [{ jobId: 'P1', ts: '2026-12-05T10:00:01Z', phase: 'parse', level: 'info', message: 'x' }] }, 'running');
+      component.submit();
+      vi.advanceTimersByTime(COVER_DELAY_MS - 1);
+      expect(loading.cover()).toBeNull();
+      vi.advanceTimersByTime(1);
+      const cover = loading.cover()!;
+      expect(cover.detachable).toBe(true);
+      const label = () => (typeof cover.label === 'function' ? cover.label() : cover.label);
+      expect(label()).toBe('Subiendo coop.zip…');
+
+      http.expectOne('/api/projects').flush(running, { status: 202, statusText: 'Accepted' });
+      expect(loading.cover()).not.toBeNull();
+      expect(label()).toBe('Migrando cooperativa… · En curso · 3 archivos · Parseo');
+
+      vi.advanceTimersByTime(5000);
+      http.expectOne(`/api/projects/${running.id}`).flush(makeProject());
+      expect(component.phase()).toBe('done');
+      expect(loading.cover()).toBeNull();
+    });
+
+    it('keeps migrating in the background once the screen is dismissed', () => {
+      const running = makeProject({}, 'running');
+      component.submit();
+      http.expectOne('/api/projects').flush(running, { status: 202, statusText: 'Accepted' });
+      vi.advanceTimersByTime(COVER_DELAY_MS);
+      expect(loading.cover()).not.toBeNull();
+
+      loading.release();
+      expect(loading.cover()).toBeNull();
+      vi.advanceTimersByTime(5000);
+      expect(loading.visible()).toBe(false);
+      expect(component.phase()).toBe('polling');
+      http.match(`/api/projects/${running.id}`).forEach((request) => request.flush(makeProject()));
+      expect(component.phase()).toBe('done');
+    });
+
+    it('lets go of the screen when the upload fails', () => {
+      component.submit();
+      vi.advanceTimersByTime(COVER_DELAY_MS);
+      http.expectOne('/api/projects').flush({ error: 'invalid', message: 'x', details: [] }, { status: 400, statusText: 'Bad Request' });
+      expect(component.phase()).toBe('failed');
+      expect(loading.cover()).toBeNull();
+    });
   });
 });
 
