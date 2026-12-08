@@ -73,7 +73,7 @@ public class ExceptionMappers {
 
     @ServerExceptionMapper
     public Response notFound(NotFoundException exception) {
-        return respond(404, ErrorResponse.of("not_found", exception.getMessage()));
+        return respond(404, ErrorResponse.of(exception.code(), exception.getMessage()));
     }
 
     @ServerExceptionMapper

@@ -45,7 +45,8 @@ class AuthRequiredHttpTest {
     @Test
     void withoutATrustedIdentityEveryApiRouteIs401() throws Exception {
         for (String path : List.of("/api/me", "/api/migrations", "/api/projects", "/api/rules", "/api/samples",
-                "/api/users", "/api/metrics/summary", "/api/journeys/tour/principal/summary")) {
+                "/api/users", "/api/metrics/summary", "/api/journeys/tour/principal/summary",
+                "/api/surveys/ces/summary")) {
             HttpResponse<String> response = get(path, null);
             assertEquals(401, response.statusCode(), path);
             assertTrue(response.body().contains("\"error\":\"unauthenticated\""), response.body());

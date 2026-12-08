@@ -12,18 +12,22 @@ import pro.juferoga.migrador.model.RateLimitDecision;
 import pro.juferoga.migrador.service.JourneyLimiter;
 import pro.juferoga.migrador.service.Owners;
 import pro.juferoga.migrador.service.RevealLimiter;
+import pro.juferoga.migrador.service.SurveyLimiter;
 import pro.juferoga.migrador.service.UserDirectory;
 
 public class OwnerRateLimitFilter {
 
     private final JourneyLimiter journeys;
     private final RevealLimiter reveals;
+    private final SurveyLimiter surveys;
     private final MeterRegistry registry;
     private final Owners owners;
 
-    public OwnerRateLimitFilter(JourneyLimiter journeys, RevealLimiter reveals, MeterRegistry registry, Owners owners) {
+    public OwnerRateLimitFilter(JourneyLimiter journeys, RevealLimiter reveals, SurveyLimiter surveys,
+            MeterRegistry registry, Owners owners) {
         this.journeys = journeys;
         this.reveals = reveals;
+        this.surveys = surveys;
         this.registry = registry;
         this.owners = owners;
     }
@@ -38,6 +42,12 @@ public class OwnerRateLimitFilter {
     @RevealRateLimited
     public Optional<Response> reveal(ContainerRequestContext context, HttpServerRequest request) {
         return limit(context, request, reveals::tryAcquire);
+    }
+
+    @ServerRequestFilter
+    @SurveyRateLimited
+    public Optional<Response> survey(ContainerRequestContext context, HttpServerRequest request) {
+        return limit(context, request, surveys::tryAcquire);
     }
 
     private Optional<Response> limit(ContainerRequestContext context, HttpServerRequest request,

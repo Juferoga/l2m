@@ -28,6 +28,7 @@ class OpenApiHttpTest {
         for (String fragment : new String[] {"/api/migrations:", "/api/projects:", "/api/projects/{id}/remigrate:", "/api/me:", "/api/rules:",
                 "/api/journeys/tour/{key}/events:", "/api/journeys/tour/{key}/summary:", "/api/users/{id}/reveal:",
                 "/api/users/{id}/role:", "reveal_forbidden",
+                "/api/surveys/{key}/responses:", "/api/surveys/{key}/summary:", "survey_not_due",
                 "Encolar una migración", "20261204-1a2b3c4d5e6f7a8b", "Idempotency-Key"}) {
             assertTrue(spec.contains(fragment), fragment);
         }

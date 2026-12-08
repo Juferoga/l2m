@@ -3,6 +3,8 @@ openapi: 3.1.0
 tags:
 - name: Catálogo
   description: "Reglas, warnings y ejemplos que publica el worker"
+- name: Encuestas
+  description: "Encuesta CES tras una migración exitosa: respuestas solo agregadas"
 - name: Identidad
   description: Quién llama y con qué rol
 - name: Migraciones
@@ -282,6 +284,11 @@ components:
       - OBJECT
       - POJO
       - STRING
+    LocalDate:
+      type: string
+      format: date
+      examples:
+      - 2022-03-10
     Me:
       type: object
       properties:
@@ -297,6 +304,8 @@ components:
           type: boolean
         journeys:
           $ref: "#/components/schemas/Journeys"
+        surveys:
+          $ref: "#/components/schemas/Surveys"
     MigrationRequest:
       type: object
       properties:
@@ -398,6 +407,100 @@ components:
       properties:
         role:
           type: string
+    SurveyAnswer:
+      type: object
+      required:
+      - version
+      - outcome
+      properties:
+        version:
+          type: integer
+          format: int32
+          maximum: 999
+          minimum: 1
+        outcome:
+          type: string
+          pattern: answered|dismissed
+        score:
+          type: integer
+          format: int32
+          maximum: 7
+          minimum: 1
+        comment:
+          type: string
+          maxLength: 500
+        jobId:
+          type: string
+          minLength: 1
+          maxLength: 40
+        projectId:
+          type: string
+          minLength: 1
+          maxLength: 40
+    SurveyComment:
+      type: object
+      properties:
+        "on":
+          $ref: "#/components/schemas/LocalDate"
+        score:
+          type: integer
+          format: int32
+        text:
+          type: string
+    SurveyPair:
+      type: object
+      properties:
+        source:
+          type: string
+        target:
+          type: string
+        responses:
+          type: integer
+          format: int64
+        score:
+          type: number
+          format: double
+    SurveyState:
+      type: object
+      properties:
+        due:
+          type: boolean
+    SurveySummary:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int32
+        responses:
+          type: integer
+          format: int64
+        dismissed:
+          type: integer
+          format: int64
+        score:
+          type: number
+          format: double
+        easy:
+          type: number
+          format: double
+        distribution:
+          type: array
+          items:
+            type: integer
+            format: int64
+        pairs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SurveyPair"
+        comments:
+          type: array
+          items:
+            $ref: "#/components/schemas/SurveyComment"
+    Surveys:
+      type: object
+      properties:
+        ces:
+          $ref: "#/components/schemas/SurveyState"
     TelemetryBatch:
       type: object
       required:
@@ -607,8 +710,8 @@ paths:
     get:
       summary: Identidad actual
       description: "Correo, rol y nombre que el API tomó del header Remote-User puesto\
-        \ por el proxy de login, si puede ver correos completos y el estado del recorrido\
-        \ guiado (null si nunca lo empezó)."
+        \ por el proxy de login, si puede ver correos completos, el estado del recorrido\
+        \ guiado (null si nunca lo empezó) y si toca ofrecer la encuesta CES (surveys.ces.due)."
       tags:
       - Identidad
       responses:
@@ -630,6 +733,9 @@ paths:
                         version: 1
                         status: completed
                         step: 4
+                    surveys:
+                      ces:
+                        due: true
               schema:
                 $ref: "#/components/schemas/Me"
         "401":
@@ -1380,6 +1486,165 @@ paths:
           content:
             application/json:
               schema: {}
+  /api/surveys/{key}/responses:
+    post:
+      summary: Responder o descartar la encuesta
+      description: "Registra la oferta de la encuesta para quien llama. Con answered\
+        \ guarda el puntaje sin correo ni id del trabajo, con el contexto que el API\
+        \ deriva de la migración o el proyecto."
+      tags:
+      - Encuestas
+      parameters:
+      - description: Encuesta
+        example: ces
+        name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              respondida:
+                value:
+                  version: 1
+                  outcome: answered
+                  score: 6
+                  comment: El reporte me dijo qué revisar
+                  jobId: 20261204-1a2b3c4d5e6f7a8b
+              ahora-no:
+                value:
+                  version: 1
+                  outcome: dismissed
+                  projectId: P20261205-1a2b3c4d5e6f7a8b
+            schema:
+              $ref: "#/components/schemas/SurveyAnswer"
+        required: true
+      responses:
+        "204":
+          description: Oferta registrada
+        "400":
+          description: "version, outcome, score, comment o destino inválidos"
+          content:
+            application/json:
+              examples:
+                validacion:
+                  value:
+                    error: validation_error
+                    message: La solicitud no es valida
+                    details:
+                    - "score: es obligatorio con answered"
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Sin sesión
+          content:
+            application/json:
+              examples:
+                sin-sesion:
+                  value:
+                    error: unauthenticated
+                    message: Inicia sesion para usar el API
+                    details: []
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Un auditor no responde encuestas
+        "404":
+          description: "No existe la encuesta, o la migración o el proyecto no es\
+            \ tuyo"
+          content:
+            application/json:
+              examples:
+                sin-destino:
+                  value:
+                    error: survey_target_not_found
+                    message: No existe la migracion o el proyecto
+                    details: []
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: La encuesta no toca todavía o el trabajo no terminó en done
+          content:
+            application/json:
+              examples:
+                no-toca:
+                  value:
+                    error: survey_not_due
+                    message: La encuesta ya se ofrecio en los ultimos 30 dias
+                    details: []
+                sin-terminar:
+                  value:
+                    error: survey_target_not_done
+                    message: La migracion aun no termina con exito
+                    details: []
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Límite de peticiones por hora superado
+  /api/surveys/{key}/summary:
+    get:
+      summary: Resumen de la encuesta
+      description: Solo cifras agregadas. Con menos de 5 respuestas trae solo los
+        contadores; un par de lenguajes aparece con al menos 5 respuestas propias.
+        Nunca correos ni ids de trabajos.
+      tags:
+      - Encuestas
+      parameters:
+      - description: Encuesta
+        example: ces
+        name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Resumen
+          content:
+            application/json:
+              examples:
+                con-cifras:
+                  value:
+                    version: 1
+                    responses: 12
+                    dismissed: 4
+                    score: 5.6
+                    easy: 0.75
+                    distribution:
+                    - 0
+                    - 1
+                    - 0
+                    - 2
+                    - 1
+                    - 4
+                    - 4
+                    pairs:
+                    - source: cobol
+                      target: java
+                      responses: 7
+                      score: 5.9
+                    comments:
+                    - "on": 2026-12-08
+                      score: 3
+                      text: Me costó encontrar el reporte
+                pocas-respuestas:
+                  value:
+                    version: 1
+                    responses: 3
+                    dismissed: 1
+                    score: null
+                    easy: null
+                    distribution: null
+                    pairs: []
+                    comments: []
+              schema:
+                $ref: "#/components/schemas/SurveySummary"
+        "403":
+          description: Solo un admin puede ver el resumen
+        "404":
+          description: No existe la encuesta
   /api/telemetry:
     post:
       summary: Registrar eventos de telemetría del front
@@ -1585,7 +1850,7 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 info:
   title: Legacy2Modern API
-  version: 1.2.0
+  version: 1.3.0
   description: "API de Legacy2Modern: recibe código COBOL o Delphi, encola la traducció\
     n al worker y devuelve el resultado con su reporte. La identidad llega en el header\
     \ Remote-User que pone el proxy de login."

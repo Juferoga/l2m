@@ -45,6 +45,14 @@ public interface MigradorConfig {
     @WithDefault("20")
     int revealRateLimitPerHour();
 
+    @WithName("rate-limit.survey-per-hour")
+    @WithDefault("10")
+    int surveyRateLimitPerHour();
+
+    @WithName("survey.ces.interval-days")
+    @WithDefault("30")
+    int surveyIntervalDays();
+
     @WithName("projects.max-concurrent-uploads")
     @WithDefault("4")
     int projectUploadConcurrency();
