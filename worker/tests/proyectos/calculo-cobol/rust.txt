@@ -74,6 +74,10 @@ impl Descuento {
         }
     }
 
+    pub fn with_run_unit(_run_unit: &mut RunUnit) -> Self {
+        Self::new()
+    }
+
     fn run(&mut self) {
         self.descuento();
     }
@@ -106,6 +110,8 @@ fn fit_pic(value: i128, width: u32, signed: bool) -> i64 {
     narrow(if signed { kept } else { kept.abs() })
 }
 
+type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;
+
 ==== src/interes.rs ====
 pub struct Interes {
     calculo: crate::calculo::Calculo,
@@ -116,6 +122,10 @@ impl Interes {
         Self {
             calculo: crate::calculo::Calculo::new(),
         }
+    }
+
+    pub fn with_run_unit(_run_unit: &mut RunUnit) -> Self {
+        Self::new()
     }
 
     fn run(&mut self) {
@@ -142,6 +152,8 @@ fn fit_pic(value: i128, width: u32, signed: bool) -> i64 {
     narrow(if signed { kept } else { kept.abs() })
 }
 
+type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;
+
 ==== src/main.rs ====
 mod calculo;
 mod descuento;
@@ -151,18 +163,22 @@ pub struct Calcular {
     ws_i: i64,
     ws_res_ed: String,
     calculo: crate::calculo::Calculo,
-    descuento: crate::descuento::Descuento,
-    interes: crate::interes::Interes,
+    descuento: std::rc::Rc<std::cell::RefCell<crate::descuento::Descuento>>,
+    interes: std::rc::Rc<std::cell::RefCell<crate::interes::Interes>>,
 }
 
 impl Calcular {
     pub fn new() -> Self {
+        Self::with_run_unit(&mut RunUnit::new())
+    }
+
+    pub fn with_run_unit(run_unit: &mut RunUnit) -> Self {
         Self {
             ws_i: 0,
             ws_res_ed: String::new(),
             calculo: crate::calculo::Calculo::new(),
-            descuento: crate::descuento::Descuento::new(),
-            interes: crate::interes::Interes::new(),
+            descuento: shared_program(run_unit, crate::descuento::Descuento::with_run_unit),
+            interes: shared_program(run_unit, crate::interes::Interes::with_run_unit),
         }
     }
 
@@ -228,10 +244,10 @@ impl Calcular {
         self.ws_i = 1;
         while self.ws_i <= 3 {
             self.calculo.cal_base = self.ws_i * 1500;
-            self.interes.call(&mut self.calculo);
+            self.interes.borrow_mut().call(&mut self.calculo);
             self.ws_res_ed = Self::editar_ws_res_ed(self.calculo.cal_resultado);
             println!("INTERES   {}{}", fmt_pic(i128::from(self.ws_i), 1, 0, false), self.ws_res_ed);
-            self.descuento.call(&mut self.calculo);
+            self.descuento.borrow_mut().call(&mut self.calculo);
             self.ws_res_ed = Self::editar_ws_res_ed(self.calculo.cal_resultado);
             println!("DESCUENTO {}{}", fmt_pic(i128::from(self.ws_i), 1, 0, false), self.ws_res_ed);
             self.ws_i += 1;
@@ -258,4 +274,19 @@ fn fmt_pic(value: i128, digits: usize, scale: usize, signed: bool) -> String {
         (true, true) => format!("-{body}"),
         (true, false) => format!("+{body}"),
     }
+}
+
+type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;
+
+fn shared_program<T: 'static>(
+    run_unit: &mut RunUnit,
+    create: fn(&mut RunUnit) -> T,
+) -> std::rc::Rc<std::cell::RefCell<T>> {
+    let key = std::any::TypeId::of::<T>();
+    if let Some(found) = run_unit.get(&key) {
+        return found.clone().downcast().expect("programa de la unidad de ejecución");
+    }
+    let created = std::rc::Rc::new(std::cell::RefCell::new(create(run_unit)));
+    run_unit.insert(key, created.clone());
+    created
 }

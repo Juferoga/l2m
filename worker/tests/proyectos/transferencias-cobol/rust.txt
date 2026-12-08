@@ -62,6 +62,10 @@ impl Aplicar {
         }
     }
 
+    pub fn with_run_unit(_run_unit: &mut RunUnit) -> Self {
+        Self::new()
+    }
+
     fn run(&mut self) {
         self.aplicar();
     }
@@ -163,6 +167,8 @@ fn fmt_pic(value: i128, digits: usize, scale: usize, signed: bool) -> String {
     }
 }
 
+type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;
+
 ==== src/main.rs ====
 mod movto;
 mod aplicar;
@@ -176,11 +182,15 @@ pub struct Transfer {
     des_saldo: i64,
     ws_saldo_ed: String,
     movimiento: crate::movto::Movimiento,
-    aplicar: crate::aplicar::Aplicar,
+    aplicar: std::rc::Rc<std::cell::RefCell<crate::aplicar::Aplicar>>,
 }
 
 impl Transfer {
     pub fn new() -> Self {
+        Self::with_run_unit(&mut RunUnit::new())
+    }
+
+    pub fn with_run_unit(run_unit: &mut RunUnit) -> Self {
         Self {
             ori_id: 0,
             ori_titular: String::from("                    "),
@@ -190,7 +200,7 @@ impl Transfer {
             des_saldo: 0,
             ws_saldo_ed: String::new(),
             movimiento: crate::movto::Movimiento::new(),
-            aplicar: crate::aplicar::Aplicar::new(),
+            aplicar: shared_program(run_unit, crate::aplicar::Aplicar::with_run_unit),
         }
     }
 
@@ -262,7 +272,7 @@ impl Transfer {
         self.ws_saldo_ed = Self::editar_ws_saldo_ed(self.des_saldo);
         println!("DESTINO {}: {}", fmt_pic(i128::from(self.des_id), 4, 0, false), self.ws_saldo_ed);
         self.movimiento.mov_monto = 300000_00;
-        self.aplicar.call(&mut self.movimiento);
+        self.aplicar.borrow_mut().call(&mut self.movimiento);
         if self.movimiento.mov_estado == "APROBADO  " {
             self.ori_saldo = fit_pic(dec_sub(i128::from(self.ori_saldo), dec_add(i128::from(self.movimiento.mov_monto), i128::from(self.movimiento.mov_comision))), 9, false);
             self.des_saldo = fit_pic(dec_add(i128::from(self.des_saldo), i128::from(self.movimiento.mov_monto)), 9, false);
@@ -310,6 +320,21 @@ fn fmt_pic(value: i128, digits: usize, scale: usize, signed: bool) -> String {
         (true, true) => format!("-{body}"),
         (true, false) => format!("+{body}"),
     }
+}
+
+type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;
+
+fn shared_program<T: 'static>(
+    run_unit: &mut RunUnit,
+    create: fn(&mut RunUnit) -> T,
+) -> std::rc::Rc<std::cell::RefCell<T>> {
+    let key = std::any::TypeId::of::<T>();
+    if let Some(found) = run_unit.get(&key) {
+        return found.clone().downcast().expect("programa de la unidad de ejecución");
+    }
+    let created = std::rc::Rc::new(std::cell::RefCell::new(create(run_unit)));
+    run_unit.insert(key, created.clone());
+    created
 }
 
 ==== src/movto.rs ====
