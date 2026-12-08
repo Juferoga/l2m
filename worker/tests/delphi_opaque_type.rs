@@ -274,11 +274,11 @@ type
   end;
   TCaja = class
   public
-    procedure Mezclar(S: TStrings; R: TPunto);
+    procedure Mezclar(S: TStrings; R: PInteger);
     procedure Mirar(S: TStrings);
   end;
 
-procedure TCaja.Mezclar(S: TStrings; R: TPunto);
+procedure TCaja.Mezclar(S: TStrings; R: PInteger);
 begin
   WriteLn('mezclar');
 end;
@@ -288,7 +288,7 @@ begin
   WriteLn('mirar');
 end;
 
-procedure Primera(S: TStrings; R: TPunto);
+procedure Primera(S: TStrings; R: PInteger);
 begin
   WriteLn('primera');
 end;
@@ -558,7 +558,7 @@ fn opaque_return_types_keep_nil_and_reject_other_values() {
 }
 
 #[test]
-fn pointers_and_records_are_still_untranslated_in_signatures() {
+fn pointers_stay_untranslated_while_records_translate_in_signatures() {
     for target in TargetLanguage::ALL {
         let translation = translate(POINTER_AND_RECORD, target);
         let warnings = messages(&translation);
@@ -572,7 +572,7 @@ fn pointers_and_records_are_still_untranslated_in_signatures() {
         assert!(
             warnings
                 .iter()
-                .any(|warning| warning.contains("UsaRecord: TPunto es un record")),
+                .all(|warning| !warning.contains("UsaRecord: TPunto es un record")),
             "{label}: {warnings:?}"
         );
         assert_eq!(
@@ -589,7 +589,7 @@ fn pointers_and_records_are_still_untranslated_in_signatures() {
             "{label}: {code}"
         );
         assert!(
-            code.contains("DELPHI-CLASS procedure UsaRecord"),
+            !code.contains("DELPHI-CLASS procedure UsaRecord"),
             "{label}: {code}"
         );
         assert!(

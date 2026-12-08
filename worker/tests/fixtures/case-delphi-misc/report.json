@@ -74,7 +74,7 @@
         {
           "id": "DELPHI-WRITELN",
           "title": "WriteLn / Write / ShowMessage a logger",
-          "count": 10,
+          "count": 11,
           "lines": [
             46,
             48,
@@ -84,6 +84,7 @@
             62,
             63,
             64,
+            70,
             73,
             75
           ]
@@ -99,7 +100,7 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 8,
+          "count": 9,
           "lines": [
             9,
             18,
@@ -107,6 +108,7 @@
             30,
             34,
             60,
+            66,
             72,
             78
           ]
@@ -140,35 +142,23 @@
           "message": "Write sin salto de línea se tradujo como una línea completa de log"
         },
         {
-          "line": 66,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "El bloque except no se traduce; el cuerpo del try sí"
-        },
-        {
-          "line": 72,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "try..finally se tradujo como ejecución secuencial sin manejo de excepciones"
-        },
-        {
           "line": 77,
           "code": "DELPHI-GOTO",
           "severity": "blocking",
           "message": "goto rompe el flujo estructurado; se dejó como TODO"
         }
       ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias (1 bloqueante)"
+      "summary": "51 de 52 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.9423,
+      "coverage": 0.9808,
       "blocking": 1,
       "linesIn": 79,
-      "linesOut": 96,
+      "linesOut": 113,
       "statements": 52,
-      "statementsTranslated": 49,
+      "statementsTranslated": 51,
       "rulesApplied": 9,
-      "warnings": 5
+      "warnings": 3
     }
   },
   "node": {
@@ -246,7 +236,7 @@
         {
           "id": "DELPHI-WRITELN",
           "title": "WriteLn / Write / ShowMessage a logger",
-          "count": 10,
+          "count": 11,
           "lines": [
             46,
             48,
@@ -256,6 +246,7 @@
             62,
             63,
             64,
+            70,
             73,
             75
           ]
@@ -271,7 +262,7 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 8,
+          "count": 9,
           "lines": [
             9,
             18,
@@ -279,6 +270,7 @@
             30,
             34,
             60,
+            66,
             72,
             78
           ]
@@ -312,35 +304,23 @@
           "message": "Write sin salto de línea se tradujo como una línea completa de log"
         },
         {
-          "line": 66,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "El bloque except no se traduce; el cuerpo del try sí"
-        },
-        {
-          "line": 72,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "try..finally se tradujo como ejecución secuencial sin manejo de excepciones"
-        },
-        {
           "line": 77,
           "code": "DELPHI-GOTO",
           "severity": "blocking",
           "message": "goto rompe el flujo estructurado; se dejó como TODO"
         }
       ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias (1 bloqueante)"
+      "summary": "51 de 52 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.9423,
+      "coverage": 0.9808,
       "blocking": 1,
       "linesIn": 79,
-      "linesOut": 88,
+      "linesOut": 112,
       "statements": 52,
-      "statementsTranslated": 49,
+      "statementsTranslated": 51,
       "rulesApplied": 9,
-      "warnings": 5
+      "warnings": 3
     }
   },
   "python": {
@@ -418,7 +398,7 @@
         {
           "id": "DELPHI-WRITELN",
           "title": "WriteLn / Write / ShowMessage a logger",
-          "count": 10,
+          "count": 11,
           "lines": [
             46,
             48,
@@ -428,6 +408,7 @@
             62,
             63,
             64,
+            70,
             73,
             75
           ]
@@ -443,7 +424,7 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 8,
+          "count": 9,
           "lines": [
             9,
             18,
@@ -451,6 +432,7 @@
             30,
             34,
             60,
+            66,
             72,
             78
           ]
@@ -484,35 +466,23 @@
           "message": "Write sin salto de línea se tradujo como una línea completa de log"
         },
         {
-          "line": 66,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "El bloque except no se traduce; el cuerpo del try sí"
-        },
-        {
-          "line": 72,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "try..finally se tradujo como ejecución secuencial sin manejo de excepciones"
-        },
-        {
           "line": 77,
           "code": "DELPHI-GOTO",
           "severity": "blocking",
           "message": "goto rompe el flujo estructurado; se dejó como TODO"
         }
       ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias (1 bloqueante)"
+      "summary": "51 de 52 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.9423,
+      "coverage": 0.9808,
       "blocking": 1,
       "linesIn": 79,
-      "linesOut": 89,
+      "linesOut": 105,
       "statements": 52,
-      "statementsTranslated": 49,
+      "statementsTranslated": 51,
       "rulesApplied": 9,
-      "warnings": 5
+      "warnings": 3
     }
   },
   "go": {
@@ -590,7 +560,7 @@
         {
           "id": "DELPHI-WRITELN",
           "title": "WriteLn / Write / ShowMessage a logger",
-          "count": 10,
+          "count": 11,
           "lines": [
             46,
             48,
@@ -600,6 +570,7 @@
             62,
             63,
             64,
+            70,
             73,
             75
           ]
@@ -615,7 +586,7 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 8,
+          "count": 9,
           "lines": [
             9,
             18,
@@ -623,6 +594,7 @@
             30,
             34,
             60,
+            66,
             72,
             78
           ]
@@ -656,35 +628,23 @@
           "message": "Write sin salto de línea se tradujo como una línea completa de log"
         },
         {
-          "line": 66,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "El bloque except no se traduce; el cuerpo del try sí"
-        },
-        {
-          "line": 72,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "try..finally se tradujo como ejecución secuencial sin manejo de excepciones"
-        },
-        {
           "line": 77,
           "code": "DELPHI-GOTO",
           "severity": "blocking",
           "message": "goto rompe el flujo estructurado; se dejó como TODO"
         }
       ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 5 advertencias (1 bloqueante)"
+      "summary": "51 de 52 sentencias traducidas, 9 reglas, 3 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.9423,
+      "coverage": 0.9808,
       "blocking": 1,
       "linesIn": 79,
-      "linesOut": 95,
+      "linesOut": 136,
       "statements": 52,
-      "statementsTranslated": 49,
+      "statementsTranslated": 51,
       "rulesApplied": 9,
-      "warnings": 5
+      "warnings": 3
     }
   },
   "rust": {
@@ -762,7 +722,7 @@
         {
           "id": "DELPHI-WRITELN",
           "title": "WriteLn / Write / ShowMessage a logger",
-          "count": 10,
+          "count": 11,
           "lines": [
             46,
             48,
@@ -772,6 +732,7 @@
             62,
             63,
             64,
+            70,
             73,
             75
           ]
@@ -787,7 +748,7 @@
         {
           "id": "DELPHI-ROUTINE",
           "title": "procedure / function a métodos",
-          "count": 8,
+          "count": 9,
           "lines": [
             9,
             18,
@@ -795,6 +756,7 @@
             30,
             34,
             60,
+            66,
             72,
             78
           ]
@@ -822,35 +784,23 @@
           "message": "Write sin salto de línea se tradujo como una línea completa de log"
         },
         {
-          "line": 66,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "El bloque except no se traduce; el cuerpo del try sí"
-        },
-        {
-          "line": 72,
-          "code": "DELPHI-UNKNOWN",
-          "severity": "warning",
-          "message": "try..finally se tradujo como ejecución secuencial sin manejo de excepciones"
-        },
-        {
           "line": 77,
           "code": "DELPHI-GOTO",
           "severity": "blocking",
           "message": "goto rompe el flujo estructurado; se dejó como TODO"
         }
       ],
-      "summary": "49 de 52 sentencias traducidas, 9 reglas, 4 advertencias (1 bloqueante)"
+      "summary": "51 de 52 sentencias traducidas, 9 reglas, 2 advertencias (1 bloqueante)"
     },
     "metrics": {
-      "coverage": 0.9423,
+      "coverage": 0.9808,
       "blocking": 1,
       "linesIn": 79,
-      "linesOut": 112,
+      "linesOut": 178,
       "statements": 52,
-      "statementsTranslated": 49,
+      "statementsTranslated": 51,
       "rulesApplied": 9,
-      "warnings": 4
+      "warnings": 2
     }
   }
 }

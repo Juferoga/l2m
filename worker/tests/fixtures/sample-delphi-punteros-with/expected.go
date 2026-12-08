@@ -3,11 +3,15 @@ package main
 import "log"
 
 // TODO(legacy2modern): DELPHI-POINTER PNode = ^TNode;
-// TODO(legacy2modern): DELPHI-CLASS TNode = record Value : Integer; Next : PNode; end;
+// TODO(legacy2modern): DELPHI-POINTER Next : PNode;
 // TODO(legacy2modern): DELPHI-POINTER Head : PNode;
 
 var counter *Counter
 var total int
+
+type Node struct {
+	value int
+}
 
 type Counter struct {
 	count int

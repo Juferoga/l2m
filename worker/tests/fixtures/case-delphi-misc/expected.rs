@@ -1,3 +1,24 @@
+#![allow(dead_code, unreachable_code, unused_assignments, unused_mut, unused_variables)]
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+#[derive(Clone, Copy)]
+enum DelphiExceptionKind {
+    DelphiException,
+}
+
+struct DelphiException {
+    class_kind: DelphiExceptionKind,
+    message: String,
+}
+
+impl DelphiException {
+    fn delphi_exception_create(this: &Rc<RefCell<DelphiException>>, msg: String) {
+        this.borrow_mut().message = msg.clone();
+    }
+}
+
 struct Misc {
     s: String,
     t: String,
@@ -6,6 +27,7 @@ struct Misc {
     x: f64,
     ok: bool,
     c: String,
+    e: Option<Rc<RefCell<DelphiException>>>,
 }
 
 impl Misc {
@@ -18,6 +40,7 @@ impl Misc {
             x: 0.0,
             ok: false,
             c: String::new(),
+            e: None,
         }
     }
 
@@ -61,10 +84,27 @@ impl Misc {
             }
             _ => {}
         }
-        self.k = self.k / self.n;
-        // TODO(legacy2modern): DELPHI-UNKNOWN except on E : Exception do WriteLn('Error') end
-        println!("cuerpo");
-        println!("fin");
+        {
+            let resultado2 = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> () {
+                self.k = self.k / self.n;
+            }));
+            if let Err(carga3) = resultado2 {
+                let capturada4 = delphi_catch(carga3);
+                {
+                    self.e = capturada4.clone();
+                    println!("Error");
+                }
+            }
+        }
+        {
+            let resultado5 = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> () {
+                println!("cuerpo");
+            }));
+            println!("fin");
+            if let Err(carga6) = resultado5 {
+                std::panic::resume_unwind(carga6);
+            }
+        }
         // TODO(legacy2modern): DELPHI-GOTO goto Fin
     }
 
@@ -109,4 +149,30 @@ fn format_float(value: f64) -> String {
     let text = format!("{value:.14e}");
     let rounded: f64 = text.parse().unwrap_or(value);
     rounded.to_string()
+}
+
+struct DelphiThrown(u64);
+
+thread_local! {
+    static DELPHI_THROWN: std::cell::RefCell<(u64, std::collections::HashMap<u64, Option<std::rc::Rc<std::cell::RefCell<DelphiException>>>>)> = std::cell::RefCell::new((0, std::collections::HashMap::new()));
+}
+
+fn delphi_raise(object: Option<std::rc::Rc<std::cell::RefCell<DelphiException>>>) -> ! {
+    let id = DELPHI_THROWN.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        slot.0 += 1;
+        let id = slot.0;
+        slot.1.insert(id, object);
+        id
+    });
+    std::panic::resume_unwind(Box::new(DelphiThrown(id)))
+}
+
+fn delphi_catch(payload: Box<dyn std::any::Any + Send>) -> Option<std::rc::Rc<std::cell::RefCell<DelphiException>>> {
+    match payload.downcast::<DelphiThrown>() {
+        Ok(mark) => DELPHI_THROWN
+            .with(|slot| slot.borrow_mut().1.remove(&mark.0))
+            .flatten(),
+        Err(other) => std::panic::resume_unwind(other),
+    }
 }

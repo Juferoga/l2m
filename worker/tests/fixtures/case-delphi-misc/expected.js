@@ -9,6 +9,19 @@ let k = 0;
 let x = 0;
 let ok = false;
 let c = "";
+let e = null;
+
+class DelphiException extends Error {
+  constructor() {
+    super();
+    this.message = "";
+  }
+
+  create(msg) {
+    this.message = msg;
+    return this;
+  }
+}
 
 export function swap(a, b) {
   let tmp = 0;
@@ -76,10 +89,21 @@ export function main() {
       logger.info("pos");
       break;
   }
-  k = Math.trunc(k / n);
-  // TODO(legacy2modern): DELPHI-UNKNOWN except on E : Exception do WriteLn('Error') end
-  logger.info("cuerpo");
-  logger.info("fin");
+  try {
+    k = Math.trunc(k / n);
+  } catch (caught) {
+    if (caught instanceof DelphiException) {
+      e = caught;
+      logger.info("Error");
+    } else {
+      throw caught;
+    }
+  }
+  try {
+    logger.info("cuerpo");
+  } finally {
+    logger.info("fin");
+  }
   // TODO(legacy2modern): DELPHI-GOTO goto Fin
 }
 

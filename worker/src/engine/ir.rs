@@ -14,6 +14,7 @@ pub enum Type {
     Str,
     Bool,
     Array(Box<Type>, usize),
+    Dynamic(Box<Type>),
     Object(ClassId),
     Opaque(String),
     Unknown,
@@ -23,8 +24,15 @@ impl Type {
     pub fn has_object(&self) -> bool {
         match self {
             Self::Object(_) => true,
-            Self::Array(inner, _) => inner.has_object(),
+            Self::Array(inner, _) | Self::Dynamic(inner) => inner.has_object(),
             _ => false,
+        }
+    }
+
+    pub fn dynamic_element(&self) -> Option<&Type> {
+        match self {
+            Self::Dynamic(inner) => Some(inner),
+            _ => None,
         }
     }
 
@@ -141,6 +149,8 @@ pub struct Class {
     pub display: String,
     pub base: Option<ClassId>,
     pub interface: bool,
+    pub record: bool,
+    pub exception: bool,
     pub fields: Vec<VarId>,
     pub field_visibility: Vec<Visibility>,
     pub methods: Vec<RoutineId>,
@@ -291,6 +301,53 @@ impl Program {
         self.methods.contains_key(&id)
     }
 
+    pub fn record_class(&self, ty: &Type) -> Option<ClassId> {
+        match ty {
+            Type::Object(id) if self.class(*id).record => Some(*id),
+            _ => None,
+        }
+    }
+
+    pub fn is_record(&self, ty: &Type) -> bool {
+        self.record_class(ty).is_some()
+    }
+
+    pub fn record_elements(&self, ty: &Type) -> Option<ClassId> {
+        match ty {
+            Type::Array(inner, _) => self.record_class(inner),
+            _ => None,
+        }
+    }
+
+    pub fn dynamic_records(&self, ty: &Type) -> Option<ClassId> {
+        match ty {
+            Type::Dynamic(inner) => self.record_class(inner),
+            _ => None,
+        }
+    }
+
+    pub fn is_exception(&self, id: ClassId) -> bool {
+        self.class(self.root_class(id)).exception
+    }
+
+    pub fn exception_root(&self) -> Option<ClassId> {
+        self.classes
+            .iter()
+            .position(|class| class.exception)
+            .map(ClassId)
+    }
+
+    pub fn has_exceptions(&self) -> bool {
+        self.classes.iter().any(|class| class.exception)
+    }
+
+    pub fn exception_family(&self, id: ClassId) -> Vec<ClassId> {
+        (0..self.classes.len())
+            .map(ClassId)
+            .filter(|candidate| self.is_subclass(*candidate, id))
+            .collect()
+    }
+
     pub fn root_class(&self, mut id: ClassId) -> ClassId {
         while let Some(base) = self.class(id).base {
             id = base;
@@ -405,7 +462,23 @@ pub struct Arm {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct Handler {
+    pub class: Option<ClassId>,
+    pub body: Vec<Stmt>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum Stmt {
+    TryExcept {
+        body: Vec<Stmt>,
+        handlers: Vec<Handler>,
+    },
+    TryFinally {
+        body: Vec<Stmt>,
+        finally: Vec<Stmt>,
+    },
+    Raise(Expr),
+    Reraise,
     Assign {
         place: Place,
         value: Expr,
@@ -414,6 +487,12 @@ pub enum Stmt {
     SetField {
         object: Expr,
         field: VarId,
+        value: Expr,
+        round: Round,
+    },
+    SetElem {
+        array: Expr,
+        index: Expr,
         value: Expr,
         round: Round,
     },
@@ -677,6 +756,7 @@ pub enum Builtin {
     RecordDigits(Picture),
     StorageDisplay,
     StorageNumeric,
+    ArrayLength,
     GroupRaw,
     GroupCompare,
     GroupOverpunch(bool),
@@ -769,8 +849,14 @@ pub enum Expr {
     Builtin(Builtin, Vec<Expr>),
     Format(Vec<Part>),
     SelfRef(ClassId),
+    Caught(ClassId),
     Nil,
     Field(Box<Expr>, VarId),
+    Elem(Box<Expr>, Box<Expr>),
+    NewArray {
+        elem: Type,
+        len: Box<Expr>,
+    },
     New {
         class: ClassId,
         ctor: Option<RoutineId>,
@@ -860,9 +946,16 @@ impl Expr {
             Self::Bool(_) => Type::Bool,
             Self::Var(id) => program.var(*id).ty.clone(),
             Self::Index(id, _) => program.var(*id).ty.element().clone(),
-            Self::SelfRef(class) | Self::New { class, .. } => Type::Object(*class),
+            Self::SelfRef(class) | Self::Caught(class) | Self::New { class, .. } => {
+                Type::Object(*class)
+            }
             Self::Nil => Type::Unknown,
             Self::Field(_, field) => program.var(*field).ty.clone(),
+            Self::Elem(array, _) => match array.ty(program) {
+                Type::Dynamic(inner) => *inner,
+                _ => Type::Unknown,
+            },
+            Self::NewArray { elem, .. } => Type::Dynamic(Box::new(elem.clone())),
             Self::Method { routine, .. } | Self::Super { routine, .. } => program
                 .routine(*routine)
                 .returns
@@ -956,6 +1049,7 @@ impl Expr {
                     .unwrap_or(Type::Unknown),
                 Builtin::ToInt
                 | Builtin::Length
+                | Builtin::ArrayLength
                 | Builtin::Pos
                 | Builtin::Round
                 | Builtin::Trunc
@@ -977,7 +1071,8 @@ impl Expr {
             Self::Index(_, inner) | Self::Unary(_, inner) | Self::Field(inner, _) => {
                 inner.walk(visit)
             }
-            Self::Binary(_, left, right) => {
+            Self::NewArray { len, .. } => len.walk(visit),
+            Self::Binary(_, left, right) | Self::Elem(left, right) => {
                 left.walk(visit);
                 right.walk(visit);
             }
@@ -1048,6 +1143,12 @@ impl Stmt {
             | Self::DoUntil { body, .. }
             | Self::For { body, .. }
             | Self::Times { body, .. } => vec![body],
+            Self::TryExcept { body, handlers } => {
+                let mut out = vec![body];
+                out.extend(handlers.iter().map(|handler| &handler.body));
+                out
+            }
+            Self::TryFinally { body, finally } => vec![body, finally],
             _ => Vec::new(),
         }
     }
@@ -1071,6 +1172,12 @@ impl Stmt {
             | Self::DoUntil { body, .. }
             | Self::For { body, .. }
             | Self::Times { body, .. } => vec![body],
+            Self::TryExcept { body, handlers } => {
+                let mut out = vec![body];
+                out.extend(handlers.iter_mut().map(|handler| &mut handler.body));
+                out
+            }
+            Self::TryFinally { body, finally } => vec![body, finally],
             _ => Vec::new(),
         }
     }
@@ -1085,6 +1192,12 @@ impl Stmt {
                 out
             }
             Self::SetField { object, value, .. } => vec![object, value],
+            Self::SetElem {
+                array,
+                index,
+                value,
+                ..
+            } => vec![array, index, value],
             Self::CallMethod { object, args, .. } => {
                 let mut out = vec![object];
                 out.extend(args.iter());
@@ -1112,7 +1225,7 @@ impl Stmt {
             Self::For { from, to, .. } => vec![from, to],
             Self::Times { count, .. } => vec![count],
             Self::Call { args, .. } => args.iter().collect(),
-            Self::Return(Some(value)) => vec![value],
+            Self::Return(Some(value)) | Self::Raise(value) => vec![value],
             Self::Sql(sql) => {
                 let mut out: Vec<&Expr> = sql.params.iter().collect();
                 for place in sql.places() {

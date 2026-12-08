@@ -3,11 +3,17 @@ import { pathToFileURL } from "node:url";
 const logger = console;
 
 // TODO(legacy2modern): DELPHI-POINTER PNode = ^TNode;
-// TODO(legacy2modern): DELPHI-CLASS TNode = record Value : Integer; Next : PNode; end;
+// TODO(legacy2modern): DELPHI-POINTER Next : PNode;
 // TODO(legacy2modern): DELPHI-POINTER Head : PNode;
 
 let counter = null;
 let total = 0;
+
+class Node {
+  constructor() {
+    this.value = 0;
+  }
+}
 
 class Counter {
   constructor() {
