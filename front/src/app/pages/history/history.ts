@@ -14,6 +14,8 @@ import { JOB_STATUSES, blockingSummary, type Job, type JobStatus, type Scope, la
 import { formatMs, formatPercent, formatShortDate } from '../../shared/format';
 import { HISTORY_MODES, ModeSwitch } from '../../shared/mode-switch';
 
+export type EmptyState = 'loading' | 'error' | 'filtered' | 'none' | 'start' | 'own';
+
 export type HistoryColumn = 'id' | 'owner' | 'createdAt' | 'languages' | 'status' | 'lines' | 'coverage' | 'warnings' | 'totalMs';
 
 function sortValue(job: Job, column: string): string | number {
@@ -70,7 +72,8 @@ export class History {
   protected readonly formatPercent = formatPercent;
   protected readonly blockingSummary = blockingSummary;
 
-  protected readonly canSeeAll = inject(Auth).canSeeAll;
+  private readonly auth = inject(Auth);
+  protected readonly canSeeAll = this.auth.canSeeAll;
 
   readonly status = signal<JobStatus | null>(null);
   readonly scope = signal<Scope>('mine');
@@ -94,6 +97,14 @@ export class History {
   private readonly loaded = computed(() => (this.jobs.hasValue() ? this.jobs.value() : []));
   readonly rows = computed(() => (this.server() ? this.loaded() : sortJobs(this.loaded(), this.sort())));
   readonly total = computed(() => (this.server() ? this.list.total() : this.rows().length));
+  readonly empty = computed<EmptyState>(() => {
+    if (this.jobs.isLoading()) return 'loading';
+    if (this.error()) return 'error';
+    if (this.status()) return 'filtered';
+    if (this.scope() === 'all') return 'none';
+    if (this.auth.canMigrate()) return 'start';
+    return this.canSeeAll() ? 'own' : 'none';
+  });
   readonly columns = computed<HistoryColumn[]>(() => [
     'id',
     ...(this.loaded().some((job) => job.owner) ? ['owner' as const] : []),

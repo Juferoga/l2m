@@ -21,6 +21,17 @@
     <div class="alert" [class.offline]="current.kind === 'offline'" role="alert"><mat-icon aria-hidden="true">cloud_off</mat-icon>{{ current.message }}</div>
   }
 
+  @if (empty()) {
+    <section class="panel empty" role="status" aria-live="polite">
+      <mat-icon aria-hidden="true">insights</mat-icon>
+      <h2>Todavía no hay migraciones registradas</h2>
+      <p class="muted">Las métricas aparecen con la primera migración: volumen por día, duración, lenguajes y reglas aplicadas.</p>
+      @if (canMigrate()) {
+        <a matButton="outlined" routerLink="/migrar"><mat-icon>arrow_forward</mat-icon>Migrar un archivo</a>
+      }
+    </section>
+  }
+
   @if (charts(); as chart) {
     <ul class="tiles" aria-label="Totales" [style.--count]="tiles().length">
       @for (tile of tiles(); track tile.label) {

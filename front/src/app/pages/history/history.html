@@ -86,7 +86,33 @@
         <tr mat-row *matRowDef="let job; columns: columns()" class="row clickable-row" (click)="open(job)"></tr>
         <tr class="mat-row" *matNoDataRow>
           <td class="mat-cell empty" [attr.colspan]="columns().length">
-            {{ jobs.isLoading() ? 'Cargando…' : error() ? 'Sin datos' : 'No hay migraciones con ese filtro.' }}
+            <div class="empty-state" role="status" aria-live="polite">
+              @switch (empty()) {
+                @case ('loading') {
+                  Cargando…
+                }
+                @case ('error') {
+                  Sin datos
+                }
+                @case ('filtered') {
+                  No hay migraciones con ese filtro.
+                }
+                @case ('none') {
+                  <p class="empty-title">Todavía no hay migraciones registradas</p>
+                  <p class="muted">Cuando alguien migre un archivo, aparecerá aquí.</p>
+                }
+                @case ('start') {
+                  <p class="empty-title">Aún no has migrado nada</p>
+                  <p class="muted">Pega un programa COBOL o Delphi y obtén su versión moderna con el reporte de reglas aplicadas.</p>
+                  <a matButton="outlined" routerLink="/migrar"><mat-icon>arrow_forward</mat-icon>Migrar un archivo</a>
+                }
+                @case ('own') {
+                  <p class="empty-title">No hay migraciones a tu nombre</p>
+                  <p class="muted">Tu rol es de consulta: elige «Todas» para revisar las del equipo.</p>
+                  <button matButton="outlined" type="button" (click)="changeScope('all')">Ver todas</button>
+                }
+              }
+            </div>
           </td>
         </tr>
       </table>

@@ -17,8 +17,8 @@
   grid-template-columns: repeat(var(--count), minmax(0, 1fr));
   margin: 0;
   padding: 0;
-  border-top: 1px solid #0e0e0e;
-  border-left: 1px solid #0e0e0e;
+  border-top: 1px solid var(--mg-ink);
+  border-left: 1px solid var(--mg-ink);
   list-style: none;
 }
 
@@ -28,8 +28,8 @@
   gap: 8px;
   min-width: 0;
   padding: 14px 16px 16px;
-  border-right: 1px solid #0e0e0e;
-  border-bottom: 1px solid #0e0e0e;
+  border-right: 1px solid var(--mg-ink);
+  border-bottom: 1px solid var(--mg-ink);
   background: var(--mat-sys-surface);
 }
 
@@ -59,7 +59,7 @@
 
 .panel {
   min-width: 0;
-  border: 1px solid #0e0e0e;
+  border: 1px solid var(--mg-ink);
   background: var(--mat-sys-surface);
 }
 
@@ -85,6 +85,31 @@
 .panel app-plot {
   display: block;
   padding: 8px 12px 12px;
+}
+
+.panel.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 48px;
+}
+
+.empty h2 {
+  margin: 0;
+  font: 600 22px/1.3 var(--mat-sys-body-medium-font);
+  letter-spacing: -0.01em;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.empty mat-icon:first-child {
+  width: 32px;
+  height: 32px;
+  font-size: 32px;
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .wide {

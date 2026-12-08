@@ -13,6 +13,7 @@ import { describeError } from '../../core/errors';
 import { JOB_STATUSES, blockingSummary, type JobStatus, type ProjectJob, type Scope, shortLanguageLabel, ownerLabel, statusLabel } from '../../core/models';
 import { formatCount, formatMs, formatPercent, formatShortDate } from '../../shared/format';
 import { HISTORY_MODES, ModeSwitch } from '../../shared/mode-switch';
+import type { EmptyState } from '../history/history';
 
 export type ProjectColumn = 'id' | 'owner' | 'createdAt' | 'name' | 'languages' | 'status' | 'files' | 'lines' | 'coverage' | 'warnings' | 'totalMs';
 
@@ -80,7 +81,8 @@ export class ProjectHistory {
   protected readonly formatCount = formatCount;
   protected readonly shortId = shortId;
 
-  protected readonly canSeeAll = inject(Auth).canSeeAll;
+  private readonly auth = inject(Auth);
+  protected readonly canSeeAll = this.auth.canSeeAll;
 
   readonly status = signal<JobStatus | null>(null);
   readonly scope = signal<Scope>('mine');
@@ -104,6 +106,14 @@ export class ProjectHistory {
   private readonly loaded = computed(() => (this.projects.hasValue() ? this.projects.value() : []));
   readonly rows = computed(() => (this.server() ? this.loaded() : sortProjects(this.loaded(), this.sort())));
   readonly total = computed(() => (this.server() ? this.list.total() : this.rows().length));
+  readonly empty = computed<EmptyState>(() => {
+    if (this.projects.isLoading()) return 'loading';
+    if (this.error()) return 'error';
+    if (this.status()) return 'filtered';
+    if (this.scope() === 'all') return 'none';
+    if (this.auth.canMigrate()) return 'start';
+    return this.canSeeAll() ? 'own' : 'none';
+  });
   readonly columns = computed<ProjectColumn[]>(() => [
     'id',
     ...(this.loaded().some((project) => project.owner) ? ['owner' as const] : []),
