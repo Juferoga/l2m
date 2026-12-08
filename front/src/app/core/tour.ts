@@ -13,7 +13,7 @@ import { DOCUMENT } from '@angular/common';
 import { ApplicationRef, type ComponentRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { NavigationEnd, Router } from '@angular/router';
-import { type Subscription, filter } from 'rxjs';
+import { type Subscription, animationFrameScheduler, auditTime, filter, fromEvent, merge } from 'rxjs';
 import { TourPopover } from '../shared/tour-popover';
 import { Analytics } from './analytics';
 import { API, Api } from './api';
@@ -29,6 +29,8 @@ export const TOUR_FLUSH_MS = 4000;
 export const TOUR_BATCH_SIZE = 20;
 export const TOUR_COMPACT_QUERY = '(max-width: 900px)';
 export const TOUR_TARGET_CLASS = 'mg-tour-target';
+export const TOUR_VEIL_CLASS = 'mg-tour-veil';
+export const TOUR_HOLE_PADDING = 12;
 export const TOUR_SAMPLE_LABEL = 'Cargar un ejemplo';
 
 export type TourMode = 'first' | 'replay';
@@ -49,6 +51,8 @@ const BELOW_END: ConnectedPosition = { originX: 'end', originY: 'bottom', overla
 const ABOVE: ConnectedPosition = { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -12 };
 const RIGHT: ConnectedPosition = { originX: 'end', originY: 'center', overlayX: 'start', overlayY: 'center', offsetX: 12 };
 const LEFT: ConnectedPosition = { originX: 'start', originY: 'center', overlayX: 'end', overlayY: 'center', offsetX: -12 };
+
+const HOLE_EDGES = ['top', 'right', 'bottom', 'left'] as const;
 
 const POSITIONS: Readonly<Record<TourPlacement, ConnectedPosition[]>> = {
   below: [BELOW, BELOW_END, ABOVE, RIGHT, LEFT],
@@ -143,7 +147,7 @@ export class Tour {
   private readonly buffer: JourneyEvent[] = [];
   private overlay: OverlayRef | null = null;
   private popover: ComponentRef<TourPopover> | null = null;
-  private keys: Subscription | null = null;
+  private watchers: Subscription | null = null;
   private target: HTMLElement | null = null;
   private returnFocus: HTMLElement | null = null;
   private flushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -195,6 +199,7 @@ export class Tour {
       !this.seen() &&
       this.router.url.split(/[?#]/)[0] === this.auth.home() &&
       !this.run.busy() &&
+      !editing(this.document.activeElement) &&
       this.dialog.openDialogs.length === 0 &&
       !this.media.matchMedia(TOUR_COMPACT_QUERY).matches
     );
@@ -294,7 +299,10 @@ export class Tour {
     void this.appRef.whenStable().then(() => {
       if (!this.active() || this.moving) return;
       if (target && !target.isConnected) this.skip();
-      else this.overlay?.updatePosition();
+      else {
+        this.overlay?.updatePosition();
+        this.place();
+      }
     });
   }
 
@@ -322,7 +330,6 @@ export class Tour {
   }
 
   private render(step: TourStep, index: number, target: HTMLElement | null): void {
-    const focused = this.document.activeElement;
     if (target) {
       target.scrollIntoView?.({ block: 'nearest', behavior: this.reducedMotion() ? 'auto' : 'smooth' });
       target.classList.add(TOUR_TARGET_CLASS);
@@ -343,7 +350,24 @@ export class Tour {
     popover.setInput('action', step.action === 'sample' && this.run.canSample() ? TOUR_SAMPLE_LABEL : null);
     popover.changeDetectorRef.detectChanges();
     this.overlay?.updatePosition();
-    if (!editing(focused)) popover.instance.focus();
+    this.place();
+    popover.instance.focus();
+  }
+
+  private place(): void {
+    const veil = this.overlay?.backdropElement;
+    if (!veil) return;
+    const rect = this.target?.getBoundingClientRect();
+    const edges = rect && {
+      top: rect.top - TOUR_HOLE_PADDING,
+      right: rect.right + TOUR_HOLE_PADDING,
+      bottom: rect.bottom + TOUR_HOLE_PADDING,
+      left: rect.left - TOUR_HOLE_PADDING,
+    };
+    for (const edge of HOLE_EDGES) {
+      if (edges) veil.style.setProperty(`--mg-tour-${edge}`, `${edges[edge]}px`);
+      else veil.style.removeProperty(`--mg-tour-${edge}`);
+    }
   }
 
   private iconsOnly(target: HTMLElement): boolean {
@@ -359,17 +383,24 @@ export class Tour {
       positionStrategy: strategy,
       scrollStrategy: createRepositionScrollStrategy(this.injector),
       panelClass: 'mg-tour-panel',
+      hasBackdrop: true,
+      backdropClass: TOUR_VEIL_CLASS,
     });
     const popover = overlay.attach(new ComponentPortal(TourPopover));
     popover.instance.next.subscribe(() => void this.next());
     popover.instance.back.subscribe(() => void this.back());
     popover.instance.act.subscribe(() => void this.act());
     popover.instance.skip.subscribe(() => this.skip());
-    this.keys = overlay.keydownEvents().subscribe((event) => {
+    this.watchers = overlay.keydownEvents().subscribe((event) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
       this.skip();
     });
+    this.watchers.add(
+      merge(fromEvent(this.document, 'scroll', { capture: true, passive: true }), fromEvent(window, 'resize', { passive: true }))
+        .pipe(auditTime(0, animationFrameScheduler))
+        .subscribe(() => this.place()),
+    );
     this.overlay = overlay;
     this.popover = popover;
     return popover;
@@ -390,8 +421,8 @@ export class Tour {
     this.moves++;
     this.mode.set(null);
     this.unmark();
-    this.keys?.unsubscribe();
-    this.keys = null;
+    this.watchers?.unsubscribe();
+    this.watchers = null;
     this.overlay?.dispose();
     this.overlay = null;
     this.popover = null;
@@ -402,6 +433,7 @@ export class Tour {
   private unmark(): void {
     this.target?.classList.remove(TOUR_TARGET_CLASS);
     this.target = null;
+    this.place();
   }
 
   private reducedMotion(): boolean {

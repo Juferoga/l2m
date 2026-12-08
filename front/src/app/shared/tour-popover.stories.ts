@@ -44,3 +44,32 @@ export const UltimoPaso = meta.story({
   name: 'Último paso',
   args: { heading: help.title, text: help.text, position: 6, centered: false },
 });
+
+export const SobreElVelo = meta.story({
+  name: 'Sobre el velo',
+  args: { heading: mode.title, text: mode.text, position: 1, centered: false },
+  render: (args) => ({
+    props: args,
+    template: `
+      <div style="position: relative; min-height: 380px; padding: 24px; overflow: hidden">
+        <p class="eyebrow">Migrar</p>
+        <h1>Del código heredado al moderno</h1>
+        <p class="muted" style="max-width: 480px">Pega un archivo o sube un proyecto; el motor lo traduce y deja un reporte con cada advertencia.</p>
+        <div class="cdk-overlay-backdrop mg-tour-veil" style="position: absolute; inset: 0; opacity: 1; --mg-tour-top: 12px; --mg-tour-right: 130px; --mg-tour-bottom: 50px; --mg-tour-left: 12px"></div>
+        <mg-tour-popover
+          style="position: absolute; top: 64px; left: 24px"
+          [heading]="heading"
+          [text]="text"
+          [position]="position"
+          [total]="total"
+          [centered]="centered"
+          [action]="action"
+          (next)="next()"
+          (back)="back()"
+          (skip)="skip()"
+          (act)="act()"
+        />
+      </div>
+    `,
+  }),
+});

@@ -8,7 +8,8 @@
   padding: 14px 18px 16px;
   border: 1px solid var(--mg-ink);
   border-radius: 2px;
-  background: var(--mat-sys-surface);
+  background: color-mix(in srgb, var(--mg-paper) 86%, transparent);
+  backdrop-filter: blur(14px);
   box-shadow: 8px 8px 0 color-mix(in srgb, var(--mg-ink) 12%, transparent);
   color: var(--mat-sys-on-surface);
   animation: enter 160ms ease-out;
@@ -80,6 +81,19 @@ p {
   from {
     opacity: 0;
     transform: translateY(4px);
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .card {
+    background: var(--mg-paper);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .card {
+    background: var(--mg-paper);
+    backdrop-filter: none;
   }
 }
 

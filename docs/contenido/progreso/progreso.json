@@ -2563,6 +2563,16 @@
         "Apagar también el estado"
       ],
       "razon": "El estado es funcional (no repetir el recorrido); el conteo por paso es medición de uso y debe respetar la misma elección que GoatCounter"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Recorrido con fondo desenfocado",
+      "eleccion": "Actualiza «Recorrido no invasivo»: mientras el recorrido está abierto, un velo translúcido desenfoca la página y deja nítido solo el elemento del paso; el popover es modal, translúcido y atrapa el foco. Se mantiene una sola vez por usuario, Esc o Saltar en cualquier paso y sin arranque automático en pantallas pequeñas",
+      "alternativas": [
+        "Página nítida detrás del popover, sin modal",
+        "Velo opaco sin hueco"
+      ],
+      "razon": "Pedido del dueño del producto: con la página nítida el popover se perdía y no se distinguía qué era lo principal. El hueco conserva el contexto del elemento señalado; con prefers-reduced-transparency o sin backdrop-filter el velo es un tinte sólido"
     }
   ]
 }

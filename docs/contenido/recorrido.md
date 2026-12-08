@@ -4,10 +4,13 @@ La primera vez que alguien entra a la app, un recorrido corto le señala dónde 
 
 ## Cómo se comporta
 
-El recorrido no debe estorbar a quien ya sabe usar la app.
+El recorrido no debe estorbar a quien ya sabe usar la app, pero mientras está abierto es lo principal de la pantalla.
 
 - Aparece una sola vez por usuario. Se cierra con Esc o con "Saltar" en cualquier paso.
-- No oscurece la pantalla con un modal opaco: un popover junto al elemento y un realce sutil. `role="dialog"` con `aria-modal="false"`, foco gestionado y respeta `prefers-reduced-motion`.
+- Un velo translúcido desenfoca la página y deja nítido solo el elemento del paso, con un margen de 12 px; en la bienvenida, que no tiene ancla, desenfoca todo. El hueco sigue al elemento al hacer scroll o cambiar el tamaño de la ventana. Los clics sobre el velo no hacen nada: no saltan el recorrido ni llegan a la página.
+- El popover también es translúcido, con su propio desenfoque y borde, y el texto conserva contraste AA. Con `prefers-reduced-transparency` o en navegadores sin `backdrop-filter`, el velo pasa a un tinte sólido semitransparente y el popover a fondo opaco.
+- Es un diálogo modal: `role="dialog"` con `aria-modal="true"`, el foco queda atrapado en el popover mientras está abierto y vuelve a donde estaba al cerrarlo. Respeta `prefers-reduced-motion`.
+- No arranca solo mientras el usuario escribe en un campo; abierto a mano desde el botón de ayuda, toma el foco.
 - Arranca solo si el usuario está en su pantalla de inicio (Migrar, o Historial para el auditor), nunca lo empezó (o lo vio en una versión anterior), no hay una migración en curso ni un diálogo abierto, y pasaron unos 600 ms desde que la página quedó lista.
 - En pantallas de 900 px o menos no arranca solo.
 - Se repite desde el botón de ayuda del pie del sidebar ("Ver recorrido").
