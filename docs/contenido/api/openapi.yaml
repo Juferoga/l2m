@@ -1506,6 +1506,9 @@ paths:
   /api/samples/projects:
     get:
       summary: Proyectos de ejemplo
+      description: "Catálogo del worker con los metadatos de samples/project-meta.json\
+        \ por id: nivel, cobertura por destino, estado, motor, fecha y, en los del\
+        \ corpus, github. descargable es true solo en los de la casa."
       tags:
       - Catálogo
       responses:
@@ -1514,6 +1517,37 @@ paths:
           content:
             application/json:
               schema: {}
+  /api/samples/projects/{id}/zip:
+    get:
+      summary: Descargar un proyecto de ejemplo de la casa
+      description: "Zip armado en memoria con los archivos del ejemplo y un README.txt,\
+        \ hasta 1 MiB. Los del corpus no se redistribuyen: se enlazan a GitHub fijados\
+        \ al commit."
+      tags:
+      - Catálogo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Zip
+          headers:
+            Content-Disposition:
+              description: attachment; filename="<id>.zip"
+          content:
+            application/zip:
+              schema:
+                format: binary
+                type: string
+        "404":
+          description: No existe o es del corpus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/surveys/{key}/responses:
     post:
       summary: Responder o descartar la encuesta

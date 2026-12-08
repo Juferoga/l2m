@@ -152,7 +152,15 @@ export class Api {
   }
 
   downloadProject(id: string, fallback = 'proyecto.zip', scope?: string): Observable<Download> {
-    return this.http.get(`${API.projects}/${encodeURIComponent(id)}/download`, { params: scopeParams(scope), observe: 'response', responseType: 'blob' }).pipe(
+    return this.downloadZip(`${API.projects}/${encodeURIComponent(id)}/download`, fallback, scopeParams(scope));
+  }
+
+  downloadProjectSample(id: string): Observable<Download> {
+    return this.downloadZip(`${API.projectSamples}/${encodeURIComponent(id)}/zip`, `${id}.zip`);
+  }
+
+  private downloadZip(url: string, fallback: string, params: Record<string, string> = {}): Observable<Download> {
+    return this.http.get(url, { params, observe: 'response', responseType: 'blob' }).pipe(
       map((response: HttpResponse<Blob>) => ({
         blob: response.body ?? new Blob([], { type: 'application/zip' }),
         fileName: attachmentName(response.headers.get('Content-Disposition'), fallback),
