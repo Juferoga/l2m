@@ -103,6 +103,16 @@ impl RtlLowered for Python<'_> {
 
     fn special(&mut self, op: Rtl, args: &[Expr]) -> Code {
         match op {
+            Rtl::Now => {
+                self.imports.insert("datetime");
+                atom(
+                    "((datetime.datetime.now() - datetime.datetime(1899, 12, 30)).total_seconds() / 86400)",
+                )
+            }
+            Rtl::NewGuid => {
+                self.imports.insert("uuid");
+                atom("(\"{\" + str(uuid.uuid4()).upper() + \"}\")")
+            }
             Rtl::StringOfChar => {
                 let text = self.expr(&args[0]);
                 let count = call("max", vec![atom("0"), self.rtl_int(&args[1])]);

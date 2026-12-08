@@ -1294,6 +1294,9 @@ impl Lower<'_> {
                 "El acceso a través de un puntero no se traduce",
             );
         }
+        if let Some(found) = self.guid_member(inner, name, args) {
+            return found;
+        }
         if let Some(class) = self.class_of_name(inner) {
             return self.new_expr(class, name, args);
         }

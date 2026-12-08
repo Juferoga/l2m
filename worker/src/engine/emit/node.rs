@@ -1485,12 +1485,14 @@ impl Node<'_> {
             self.helpers.insert(Helper::CurrentDate);
             return call("currentDate", vec![]);
         }
+        if let Builtin::Rtl(op) = builtin {
+            return super::comun::rtl_call(self, &rtl::STYLE, op, args);
+        }
         let Some(first) = args.first() else {
             return atom("undefined");
         };
         match builtin {
-            Builtin::CurrentDate | Builtin::ReadLine => atom("undefined"),
-            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
+            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Rtl(_) => atom("undefined"),
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 let max = builtin == Builtin::Max;

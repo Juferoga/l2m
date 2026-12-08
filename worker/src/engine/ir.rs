@@ -888,7 +888,8 @@ fn rtl_type(op: Rtl, args: &[Expr], program: &Program) -> Type {
         | Rtl::StringOfChar
         | Rtl::ReplaceAll
         | Rtl::ReplaceFirst
-        | Rtl::IntToHex => Type::Str,
+        | Rtl::IntToHex
+        | Rtl::NewGuid => Type::Str,
         Rtl::PosEx | Rtl::StrToIntDef => Type::Int,
         Rtl::StrToFloatDef
         | Rtl::Sin
@@ -896,7 +897,8 @@ fn rtl_type(op: Rtl, args: &[Expr], program: &Program) -> Type {
         | Rtl::ArcTan
         | Rtl::Ln
         | Rtl::Exp
-        | Rtl::Power => Type::Float,
+        | Rtl::Power
+        | Rtl::Now => Type::Float,
         Rtl::IfThen => args
             .get(1)
             .map(|arg| arg.ty(program))

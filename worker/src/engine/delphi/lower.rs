@@ -18,6 +18,7 @@ use crate::model::{DisplayMode, SourceLanguage};
 mod classes;
 mod dynamic;
 mod exceptions;
+mod fechas;
 mod herencia;
 mod opaque;
 mod records;
@@ -107,6 +108,7 @@ struct Lower<'a> {
     records: records::RecordState,
     dynamic: dynamic::DynamicState,
     exceptions: exceptions::ExceptionState,
+    date: fechas::DateState,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -165,6 +167,7 @@ pub fn lower_with(
         records: records::RecordState::default(),
         dynamic: dynamic::DynamicState::default(),
         exceptions: exceptions::ExceptionState::default(),
+        date: fechas::DateState::default(),
     };
     lower.program.name = name
         .map(str::to_string)
@@ -421,6 +424,9 @@ impl Lower<'_> {
                 if let Some(resolved) = self.types.get(&key) {
                     return resolved.clone();
                 }
+                if let Some(ty) = rtl::rtl_type(&key) {
+                    return Ok(ty);
+                }
                 if key.starts_with('p') && key.len() > 1 {
                     return Err((
                         Code::DelphiPointer,
@@ -472,6 +478,7 @@ impl Lower<'_> {
     fn is_opaque_name(&self, name: &str) -> bool {
         let key = name.to_ascii_lowercase();
         base_type(&key).is_none()
+            && rtl::rtl_type(&key).is_none()
             && !self.types.contains_key(&key)
             && !self.class_keys.contains_key(&key)
             && !(key.starts_with('p') && key.len() > 1)
@@ -1070,6 +1077,7 @@ impl Lower<'_> {
         !is_reserved(&key)
             && !matches!(key.as_str(), "true" | "false" | "nil" | "result" | "pi")
             && !rtl::is_constant(&key)
+            && !fechas::is_date_name(&key)
             && self.lookup(name).is_none()
     }
 
@@ -1080,10 +1088,10 @@ impl Lower<'_> {
         hint: Hint,
         line: usize,
     ) {
-        if !self.unknown_name(name) {
+        let key = name.to_ascii_lowercase();
+        if !hints.contains_key(&key) && !self.unknown_name(name) {
             return;
         }
-        let key = name.to_ascii_lowercase();
         let order = hints.len();
         let entry = hints
             .entry(key)
@@ -1229,6 +1237,15 @@ impl Lower<'_> {
                 StmtKind::Assign { target, value } => {
                     let target_hint = self.guess(target);
                     let value_hint = self.guess(value);
+                    if let ast::Expr::Name(name) = target
+                        && fechas::is_date_name(&name.to_ascii_lowercase())
+                        && self.lookup(name).is_none()
+                    {
+                        let order = hints.len();
+                        hints
+                            .entry(name.to_ascii_lowercase())
+                            .or_insert_with(|| (name.clone(), Hint::Display, line, order));
+                    }
                     self.hint_expr(hints, target, value_hint.or(Some(Hint::Int)), line);
                     self.hint_expr(hints, value, target_hint, line);
                 }
@@ -1652,6 +1669,9 @@ impl Lower<'_> {
             _ if rtl::is_statement(&key) && self.lookup(name).is_none() => {
                 self.rtl_stmt(&key, name, args, line)
             }
+            _ if fechas::is_date_statement(&key) && self.lookup(name).is_none() => {
+                self.date_stmt(&key, name, args, line)
+            }
             _ => match self.lookup(name) {
                 Some(Sym::Member(MemberSym::Method(_) | MemberSym::Static(_))) => {
                     let (object, class) = self.implicit_self()?;
@@ -1912,6 +1932,11 @@ impl Lower<'_> {
         }
         if let Some(value) = rtl::constant(&key)
             && self.lookup(name).is_none()
+        {
+            return Ok(value);
+        }
+        if self.lookup(name).is_none()
+            && let Some(value) = self.date_name(&key)?
         {
             return Ok(value);
         }
@@ -2195,6 +2220,11 @@ impl Lower<'_> {
         }
         if let Some(Sym::Broken(code, reason)) = self.lookup(name) {
             return skip(code, reason);
+        }
+        if self.lookup(name).is_none()
+            && let Some(found) = self.date_call(&key, name, args)?
+        {
+            return Ok(found);
         }
         let mut lowered = Vec::new();
         let format_args = key == "format";

@@ -85,6 +85,20 @@ const IF_THEN: &str = r#"func _rtlIfThen[T any](condition bool, yes T, no T) T {
     return no
 }"#;
 
+const NOW: &str = r#"func _rtlNow() float64 {
+    now := time.Now()
+    _, offset := now.Zone()
+    return float64(now.UnixMilli()+int64(offset)*1000)/86400000 + 25569
+}"#;
+
+const NEW_GUID: &str = r#"func _rtlNewGuid() string {
+    var raw [16]byte
+    _, _ = rand.Read(raw[:])
+    raw[6] = raw[6]&0x0f | 0x40
+    raw[8] = raw[8]&0x3f | 0x80
+    return fmt.Sprintf("{%X-%X-%X-%X-%X}", raw[0:4], raw[4:6], raw[6:8], raw[8:10], raw[10:])
+}"#;
+
 type Source = (&'static str, &'static [&'static str]);
 
 const SOURCES: &[(Rtl, Source)] = &[
@@ -97,6 +111,8 @@ const SOURCES: &[(Rtl, Source)] = &[
     (Rtl::StrToIntDef, (TO_INT_DEF, &["strconv", "strings"])),
     (Rtl::StrToFloatDef, (TO_FLOAT_DEF, &["strconv", "strings"])),
     (Rtl::IfThen, (IF_THEN, &[])),
+    (Rtl::Now, (NOW, &["time"])),
+    (Rtl::NewGuid, (NEW_GUID, &["crypto/rand", "fmt"])),
 ];
 
 pub(super) const STYLE: RtlStyle = RtlStyle {
@@ -135,6 +151,14 @@ impl RtlLowered for Go<'_> {
 
     fn special(&mut self, op: Rtl, args: &[Expr]) -> Code {
         match op {
+            Rtl::Now => {
+                self.use_helper(Helper::Rtl(op));
+                call("_rtlNow", Vec::new())
+            }
+            Rtl::NewGuid => {
+                self.use_helper(Helper::Rtl(op));
+                call("_rtlNewGuid", Vec::new())
+            }
             Rtl::StringOfChar => {
                 self.imports.insert("strings");
                 let text = self.expr(&args[0]);
