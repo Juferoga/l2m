@@ -122,6 +122,23 @@ class IdempotencyTest {
     }
 
     @Test
+    void sameKeyWithAnotherDisplayIsRejectedAndTheModeIsStored() {
+        migrations.submit(request(CODE), "ana", "pedido-1");
+
+        UploadRejectedException error = assertThrows(UploadRejectedException.class,
+                () -> migrations.submit(new MigrationRequest("cobol", "java", CODE, "VALIDA.cbl", null, "stdout"),
+                        "ana", "pedido-1"));
+        Submission<Job> stdout = migrations.submit(
+                new MigrationRequest("cobol", "java", CODE, "VALIDA.cbl", null, "stdout"), "ana", "pedido-2");
+
+        assertEquals("idempotency_key_reused", error.error());
+        assertEquals("stdout", stdout.job().request().display());
+        assertEquals("stdout", database.text("SELECT display_mode FROM migration_job WHERE id = '"
+                + stdout.job().id() + "'"));
+        assertEquals(1, database.count("SELECT COUNT(*) FROM migration_job WHERE display_mode = 'logger'"));
+    }
+
+    @Test
     void keysAreScopedPerOwner() {
         Submission<Job> ana = migrations.submit(request(CODE), "ana", "pedido-1");
         Submission<Job> luis = migrations.submit(request(CODE), "luis", "pedido-1");
@@ -217,6 +234,23 @@ class IdempotencyTest {
         UploadRejectedException renamed = assertThrows(UploadRejectedException.class,
                 () -> projects.submit(new ProjectUpload("cobol", "java", "otro", "demo.zip", archive), "ana", "zip-1"));
         assertEquals(422, renamed.status());
+    }
+
+    @Test
+    void projectsRejectTheSameKeyWithAnotherDisplay() {
+        byte[] archive = archive("      DISPLAY 'A'.");
+        projects.submit(upload(archive), "ana", "zip-1");
+
+        UploadRejectedException error = assertThrows(UploadRejectedException.class,
+                () -> projects.submit(new ProjectUpload("cobol", "java", null, "demo.zip", archive, null, null,
+                        "stdout"), "ana", "zip-1"));
+        Submission<ProjectJob> stdout = projects.submit(new ProjectUpload("cobol", "java", null, "demo.zip", archive,
+                null, null, "stdout"), "ana", "zip-2");
+
+        assertEquals(422, error.status());
+        assertEquals("stdout", stdout.job().request().display());
+        assertEquals("stdout", database.text("SELECT display_mode FROM project_job WHERE id = '"
+                + stdout.job().id() + "'"));
     }
 
     @Test

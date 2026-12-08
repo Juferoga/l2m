@@ -33,6 +33,23 @@ class MigrationRequestValidatorTest {
     }
 
     @Test
+    void displayDefaultsToLoggerAndAcceptsStdout() {
+        assertEquals("logger", validator.validate(new MigrationRequest("cobol", "java", "DISPLAY A.", null)).display());
+        assertEquals("logger", validator.validate(
+                new MigrationRequest("cobol", "java", "DISPLAY A.", null, null, " ")).display());
+        assertEquals("stdout", validator.validate(
+                new MigrationRequest("cobol", "java", "DISPLAY A.", null, null, "stdout")).display());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"STDOUT", "log", "stderr", "printf"})
+    void unknownDisplayIsRejected(String display) {
+        InvalidRequestException error = assertThrows(InvalidRequestException.class,
+                () -> validator.validate(new MigrationRequest("cobol", "java", "DISPLAY A.", null, null, display)));
+        assertEquals("invalid_display", error.code());
+    }
+
+    @Test
     void blankFileNameBecomesNull() {
         assertNull(validator.validate(new MigrationRequest("delphi", "go", "begin end.", "   ")).fileName());
     }

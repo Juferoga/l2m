@@ -39,6 +39,14 @@ describe('ProjectDetail', () => {
     expect(element.querySelector('.pane-head .file-name')?.textContent).toContain('src/main/java/app/migrated/Coopmain.java');
   });
 
+  it('shows the DISPLAY output chosen for the project', async () => {
+    const fixture = await render();
+    const project = makeProject();
+    http.expectOne('/api/projects/P20261205-1a2b3c4d5e6f7a8b').flush({ ...project, request: { ...project.request, display: 'stdout' } });
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.facts')?.textContent).toContain('salida stdout');
+  });
+
   it('opens the generated file of a source path', async () => {
     const fixture = await render();
     http.expectOne('/api/projects/P20261205-1a2b3c4d5e6f7a8b').flush(makeProject());
