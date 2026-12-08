@@ -14,7 +14,8 @@ Esta es la única página con cifras. El resto de la documentación enlaza aquí
 | Casos golden | 47 casos por 5 destinos, más 2 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
 | Equivalencia por archivo | 95/95 (19 programas por 5 destinos) | clave `equivalenciaArchivos` |
 | Equivalencia por proyecto | 20/20 (4 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
-| Corpus, archivo suelto | 1305 de 1568 archivos sin error (83,2 %), 0 pánicos, 0 timeouts | clave `corpus` |
+| Corpus, archivo suelto | 1342 de 1568 archivos sin error (85,6 %), 0 pánicos, 0 timeouts | clave `corpus` |
+| Corpus ampliado (14 repos nuevos) | 699 de 1018 archivos sin error (68,7 %), proyectos 15 de 21, 0 pánicos, 0 timeouts | clave `corpus`, campo `reposAmpliados` |
 | Corpus, proyectos | 47 de 52; los otros 5 superan los límites de tamaño | clave `corpus` |
 | Caos | 200 jobs, 0 perdidos, 0 procesados dos veces | clave `robustez` |
 | Carga con caché fría | 278 trabajos/s con 96 usuarios virtuales y concurrencia 16, 0 % de 5xx | clave `carga` |
