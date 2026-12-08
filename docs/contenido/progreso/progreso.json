@@ -3078,6 +3078,17 @@
     },
     {
       "fecha": "2026-12-08",
+      "tema": "Tier de negocio en el corpus",
+      "eleccion": "Se agregan cuatro repos Delphi de código de negocio (ACBr boletos y PagFor, T2TiERP nómina y contabilidad, ZUGFeRD-for-Delphi, eInvoice4D) marcados con tier negocio, sin quitar los repos difíciles, que quedan como tier dificil. Los criterios (licencia OSI, sobre todo lógica, unos 20 archivos .pas o más, señal de uso real, dominio de negocio en el README, no frameworks de interfaz) se fijaron antes de medir, y run.py reporta la cobertura de cada tier por separado",
+      "alternativas": [
+        "Reemplazar los repos difíciles por repos de negocio",
+        "Mezclar todo en una sola cifra de cobertura Delphi",
+        "Elegir los repos después de ver cuánto cubre el motor"
+      ],
+      "razon": "Los repos Delphi del corpus son frameworks, clientes de escritorio, un juego y un emulador, que no se parecen a lo que una empresa migra. Quitarlos borraría la serie histórica y escondería lo difícil; mezclar todo no deja decir cuánto se cubre del código de negocio. Fijar los criterios antes evita escoger repos que favorezcan al motor"
+    },
+    {
+      "fecha": "2026-12-08",
       "tema": "Ejemplos de proyecto: nivel, cobertura y descarga",
       "eleccion": "Cada ejemplo muestra lenguaje, nivel (básico, medio o difícil), origen y cobertura, con filtros por lenguaje y nivel. Los de la casa se descargan en .zip desde GET /api/samples/projects/{id}/zip, con sesión, armado en memoria hasta 1 MiB y con un README.txt; los del corpus enlazan a GitHub fijado al commit y a la carpeta, sin redistribuir su código. Nivel, cobertura, archivos y líneas salen de api/src/main/resources/samples/project-meta.json, que regenera tools/corpus/ejemplos.py desde out/corpus.json y out/equivalence.json con una regla fija de puntos por líneas, archivos y cobertura en Java",
       "alternativas": [
