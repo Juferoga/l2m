@@ -465,6 +465,37 @@ def fit_limits(text):
     return "\n".join(lines)
 
 
+GENERATED_RX = re.compile(r"auto-?generated|generated\s+(by|with|from)|do\s+not\s+(edit|modify)|generado\s+(por|con|autom)", re.I)
+FORM_RX = re.compile(r"\{\$R\s+\*\.(dfm|lfm|fmx|xfm)\s*\}", re.I)
+DELPHI_TEST_RX = re.compile(r"\buses\b[^;]*?\b(DUnitX\.TestFramework|TestFramework|fpcunit|testregistry|TestInsight\.[\w.]+)\s*[,;]", re.I | re.S)
+DESIGN_RX = re.compile(r"\buses\b[^;]*?\b(DesignIntf|DesignEditors|ToolsAPI|PropEdits|ComponentEditors|LazIDEIntf)\s*[,;]|\bRegisterComponents\s*\(", re.I | re.S)
+TEST_DIRS = {"test", "tests", "unittests", "unittest"}
+
+
+def exclusion(language, rel, text):
+    head = "\n".join(text.split("\n")[:40])
+    if GENERATED_RX.search(head):
+        return "generado"
+    if language == "delphi" and FORM_RX.search(text):
+        return "interfaz"
+    if language == "delphi" and DESIGN_RX.search(text):
+        return "diseño"
+    parts = [p.lower() for p in rel.replace("\\", "/").split("/")[:-1]]
+    if any(p in TEST_DIRS for p in parts) and "resources" not in parts:
+        return "pruebas"
+    if language == "delphi" and DELPHI_TEST_RX.search(text):
+        return "pruebas"
+    return None
+
+
+GAP_PREFIX_RX = re.compile(r"^[\w$.<>-]+(?:\s*,\s*[\w$.<>-]+)*:\s+")
+
+
+def gap_construct(message):
+    message = (message or "").split(". Bloqueante:")[0]
+    return template(GAP_PREFIX_RX.sub("", message))
+
+
 def single_task(repo, rel, path, target, timeout, language, mode="single"):
     raw = open(path, "rb").read()
     text, encoding = decode(raw)
@@ -485,6 +516,7 @@ def single_task(repo, rel, path, target, timeout, language, mode="single"):
         "lines": lines,
         "bytes": len(data),
         "encoding": encoding,
+        "exclusion": exclusion(language, rel, text),
     }
     record.update(detail)
     if status == "ok":
@@ -504,6 +536,10 @@ def single_task(repo, rel, path, target, timeout, language, mode="single"):
                 samples.setdefault(w.get("code", "?"), w.get("message", "")[:160])
             record["warningMessages"] = samples
             record["warningTemplates"] = dict(collections.Counter(f"{w.get('code', '?')}: {template(w.get('message', ''))}" for w in report.get("warnings", [])))
+            record["gaps"] = dict(collections.Counter(
+                f"{w.get('code', '?')}\t{gap_construct(w.get('message', ''))}"
+                for w in report.get("warnings", []) if w.get("severity") != "info"
+            ))
         except (ValueError, AttributeError):
             record["status"] = "panic"
             record["panicAt"] = "salida JSON inválida"
@@ -598,11 +634,26 @@ def aggregate(records, sources, manifest, reference):
         statements = sum(r.get("statements", 0) for r in ok)
         translated = sum(r.get("statementsTranslated", 0) for r in ok)
         all_targets = [r for r in records if r["repo"] == name]
+        migrable = [r for r in ok if not r.get("exclusion")]
+        migrable_statements = sum(r.get("statements", 0) for r in migrable)
+        excluded = {}
+        for r in single:
+            if r.get("exclusion"):
+                entry = excluded.setdefault(r["exclusion"], {"files": 0, "okFiles": 0, "statements": 0})
+                entry["files"] += 1
+                if r["status"] == "ok":
+                    entry["okFiles"] += 1
+                    entry["statements"] += r.get("statements", 0)
         by_repo[name] = {
             "repo": repo["repo"],
             "commit": repo["commit"],
             "license": repo["license"],
             "language": repo["language"],
+            "nivel": repo.get("nivel"),
+            "migrableFiles": len(migrable),
+            "migrableCoverage": round(sum(r.get("coverage") or 0 for r in migrable) / len(migrable), 3) if migrable else None,
+            "migrableGlobalCoverage": round(sum(r.get("statementsTranslated", 0) for r in migrable) / migrable_statements, 3) if migrable_statements else None,
+            "excluded": excluded,
             "files": len(single),
             "lines": sum(r["lines"] for r in single),
             "statuses": dict(statuses),
@@ -708,6 +759,28 @@ def aggregate(records, sources, manifest, reference):
             for t, n in r.get("warningTemplates", {}).items():
                 project_templates[(language_of[r["repo"]], t)] += n
 
+    gaps = {}
+    lang_statements = collections.Counter()
+    for r in reference_single:
+        if r["status"] != "ok":
+            continue
+        lang = language_of[r["repo"]]
+        lang_statements[lang] += r.get("statements", 0)
+        for key, n in r.get("gaps", {}).items():
+            code, construct = key.split("\t", 1)
+            entry = gaps.setdefault((lang, code, construct), {"language": lang, "code": code, "construct": construct, "occurrences": 0, "files": 0, "repos": set()})
+            entry["occurrences"] += n
+            entry["files"] += 1
+            entry["repos"].add(r["repo"])
+    gap_table = []
+    for entry in sorted(gaps.values(), key=lambda e: (-e["occurrences"], -e["files"])):
+        total = lang_statements[entry["language"]]
+        gap_table.append({
+            **entry,
+            "repos": sorted(entry["repos"]),
+            "gainPct": round(100.0 * entry["occurrences"] / total, 2) if total else 0.0,
+        })
+
     error_table = []
     for (lang, bucket), count in error_buckets.most_common():
         lines = sum(error_bucket_files[(lang, bucket)])
@@ -734,6 +807,10 @@ def aggregate(records, sources, manifest, reference):
         "parseErrorBuckets": error_table,
         "warnings": sorted(warning_table.values(), key=lambda e: (-e["files"], -e["occurrences"])),
         "failures": failures,
+        "gaps": {
+            "statements": dict(lang_statements),
+            "ranking": gap_table,
+        },
         "warningTemplates": [
             {"language": lang, "template": t, "files": template_files[(lang, t)], "occurrences": n}
             for (lang, t), n in sorted(templates.items(), key=lambda item: -template_files[item[0]])[:60]
@@ -792,6 +869,31 @@ def render_report(summary, meta):
         ])
     out.append(md_table(["repo", "lenguaje", "archivos", "líneas", "ok", "ok (líneas)", "cobertura media", "cobertura global", "parse_error", "limit_exceeded", "panics (todos los destinos)", "timeouts (todos los destinos)", "top warnings"], rows))
     out.append("")
+    out.append("## Cobertura migrable (modo archivo suelto)")
+    out.append("")
+    out.append("Misma cobertura, sin los archivos excluidos por las reglas de `exclusion` (generado, interfaz, diseño, pruebas). La cobertura media de arriba no cambia.")
+    out.append("")
+    rows = []
+    for name, data in summary["byRepo"].items():
+        excluded = ", ".join(f"{k} {v['files']} ({v['statements']} sent.)" for k, v in sorted(data["excluded"].items()))
+        rows.append([
+            name, data.get("nivel") or "-", data["avgCoverage"] if data["avgCoverage"] is not None else "-",
+            data["migrableCoverage"] if data["migrableCoverage"] is not None else "-",
+            data["migrableGlobalCoverage"] if data["migrableGlobalCoverage"] is not None else "-",
+            data["migrableFiles"], excluded or "-",
+        ])
+    out.append(md_table(["repo", "nivel", "cobertura media", "cobertura migrable", "migrable global", "archivos ok migrables", "excluidos (archivos y sentencias de los ok)"], rows))
+    out.append("")
+    out.append("## Brechas: lo que no se traduce, por código y construcción")
+    out.append("")
+    out.append("Advertencias de los archivos ok (sin las de severidad info). Ganancia: apariciones sobre las sentencias del lenguaje, en puntos de cobertura global; es una estimación, una advertencia vale una sentencia.")
+    out.append("")
+    for lang in sorted(summary["gaps"]["statements"]):
+        out.append(f"### {lang} ({summary['gaps']['statements'][lang]} sentencias)")
+        out.append("")
+        rows = [[g["code"], g["construct"], g["occurrences"], g["files"], len(g["repos"]), g["gainPct"]] for g in summary["gaps"]["ranking"] if g["language"] == lang][:30]
+        out.append(md_table(["código", "construcción", "apariciones", "archivos", "repos", "ganancia (pp)"], rows))
+        out.append("")
     out.append("## Por repositorio (modo proyecto)")
     out.append("")
     rows = []
@@ -938,7 +1040,7 @@ def command_run(args):
         "reference": reference,
         "timeoutSeconds": timeout,
         "inventory": inventory,
-        "repos": [{k: r[k] for k in ("name", "repo", "url", "commit", "license", "language")} for r in manifest["repos"]],
+        "repos": [{k: r.get(k) for k in ("name", "repo", "url", "commit", "license", "language", "nivel")} for r in manifest["repos"]],
     }
     for r in records:
         r.pop("warningMessages", None)
