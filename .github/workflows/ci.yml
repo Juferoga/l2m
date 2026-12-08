@@ -255,6 +255,33 @@ jobs:
           projectBaseDir: front
           args: -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600
 
+  storybook:
+    name: storybook
+    needs: cambios
+    if: ${{ needs.cambios.outputs.front == 'true' && needs.cambios.outputs.front_existe == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      STORYBOOK_DISABLE_TELEMETRY: "1"
+    defaults:
+      run:
+        working-directory: front
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm # zizmor: ignore[cache-poisoning] CI no publica artefactos; images.yml no usa esta caché
+          cache-dependency-path: front/package-lock.json
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Tipos de las historias
+        run: npm run typecheck:storybook
+      - name: Build Storybook
+        run: npm run build-storybook
+
   equivalence:
     name: equivalence
     needs: cambios
@@ -535,7 +562,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    needs: [cambios, api, worker, front, equivalence, ignoradas, infra, compose, imagen, security]
+    needs: [cambios, api, worker, front, storybook, equivalence, ignoradas, infra, compose, imagen, security]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2

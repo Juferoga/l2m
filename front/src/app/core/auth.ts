@@ -6,6 +6,7 @@ import { Analytics, ONCE_KEY } from './analytics';
 import { API } from './api';
 import { devIdentity } from './dev-interceptors';
 import { MigrationDraft } from './migration-draft';
+import { Telemetry } from './telemetry';
 import type { JourneyState, Role, SurveyState } from './models';
 
 export type { Role } from './models';
@@ -77,6 +78,7 @@ export class Auth {
   private readonly document = inject(DOCUMENT);
   private readonly analytics = inject(Analytics);
   private readonly draft = inject(MigrationDraft);
+  private readonly telemetry = inject(Telemetry);
   private readonly me = signal<Me | null>(null);
   private pending: Promise<Me | null> | null = null;
 
@@ -94,6 +96,7 @@ export class Auth {
   load(): Promise<Me | null> {
     this.pending ??= firstValueFrom(this.http.get<Me>(API.me).pipe(catchError(() => of(null)))).then((me) => {
       this.me.set(me);
+      this.telemetry.authorize(me?.authenticated === true);
       if (me?.authenticated) {
         this.analytics.once('login');
         this.analytics.once(`rol/${me.role}`);
@@ -123,6 +126,7 @@ export class Auth {
   expire(): void {
     this.pending = null;
     this.me.set(null);
+    this.telemetry.authorize(false);
   }
 
   signOut(): void {

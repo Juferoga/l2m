@@ -3061,6 +3061,13 @@
     },
     {
       "fecha": "2026-12-08",
+      "tema": "Telemetría del front sin sesión",
+      "eleccion": "El front no envía telemetría sin sesión: espera a que /api/me confirme la sesión y, si no la hay, descarta lo medido. POST /api/telemetry sigue detrás de forward_auth.",
+      "alternativas": "Abrir POST /api/telemetry sin sesión, con su validación y el cupo de 120 por minuto por IP, para medir también la landing.",
+      "razon": "Abrirlo permitiría ensuciar las métricas de operación desde fuera. Con el filtro desaparecen los 401 (36 de 69 peticiones en 6 horas) y la landing la sigue contando GoatCounter."
+    },
+    {
+      "fecha": "2026-12-08",
       "tema": "Ejemplos de proyecto: nivel, cobertura y descarga",
       "eleccion": "Cada ejemplo muestra lenguaje, nivel (básico, medio o difícil), origen y cobertura, con filtros por lenguaje y nivel. Los de la casa se descargan en .zip desde GET /api/samples/projects/{id}/zip, con sesión, armado en memoria hasta 1 MiB y con un README.txt; los del corpus enlazan a GitHub fijado al commit y a la carpeta, sin redistribuir su código. Nivel, cobertura, archivos y líneas salen de api/src/main/resources/samples/project-meta.json, que regenera tools/corpus/ejemplos.py desde out/corpus.json y out/equivalence.json con una regla fija de puntos por líneas, archivos y cobertura en Java",
       "alternativas": [

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use super::rtl::Rtl;
 use crate::model::{DisplayMode, SourceLanguage};
 
 pub const UNBOUNDED_SCALE: u32 = 99;
@@ -679,6 +680,7 @@ pub enum Builtin {
     GroupRaw,
     GroupCompare,
     GroupOverpunch(bool),
+    Rtl(Rtl),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -789,6 +791,31 @@ fn literal_scale(text: &str) -> u32 {
     text.split_once('.')
         .map(|(_, fraction)| fraction.len() as u32)
         .unwrap_or(0)
+}
+
+fn rtl_type(op: Rtl, args: &[Expr], program: &Program) -> Type {
+    match op {
+        Rtl::Slice
+        | Rtl::Delete
+        | Rtl::Insert
+        | Rtl::SetLength
+        | Rtl::StringOfChar
+        | Rtl::ReplaceAll
+        | Rtl::ReplaceFirst
+        | Rtl::IntToHex => Type::Str,
+        Rtl::PosEx | Rtl::StrToIntDef => Type::Int,
+        Rtl::StrToFloatDef
+        | Rtl::Sin
+        | Rtl::Cos
+        | Rtl::ArcTan
+        | Rtl::Ln
+        | Rtl::Exp
+        | Rtl::Power => Type::Float,
+        Rtl::IfThen => args
+            .get(1)
+            .map(|arg| arg.ty(program))
+            .unwrap_or(Type::Unknown),
+    }
 }
 
 fn join_numeric(left: Type, right: Type) -> Type {
@@ -918,6 +945,7 @@ impl Expr {
                 | Builtin::GroupOverpunch(_)
                 | Builtin::GroupRaw => Type::Str,
                 Builtin::GroupCompare => Type::Int,
+                Builtin::Rtl(op) => rtl_type(*op, args, program),
                 Builtin::RecordNum(picture) => Type::Decimal(picture.scale),
                 Builtin::StorageNumeric => Type::Bool,
                 Builtin::Ord | Builtin::Floor => Type::Int,
