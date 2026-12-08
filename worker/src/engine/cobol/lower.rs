@@ -23,8 +23,8 @@ mod picture;
 mod storage;
 
 use picture::{
-    EditMask, MAX_PICTURE_LENGTH, Pic, display_size, edit_mask, fit_text, picture_info,
-    picture_length, picture_type,
+    EditMask, MAX_PICTURE_LENGTH, Pic, display_size, edit_mask, edited_blank, edited_width,
+    fit_text, picture_info, picture_length, picture_type,
 };
 
 enum Sym {
@@ -437,7 +437,12 @@ fn decimal_scale(expr: &ast::Expr) -> u32 {
 impl Lower<'_> {
     fn data(&mut self, ast: &ast::Program) -> Result<(), EngineError> {
         let items = &ast.items;
-        let layout = storage::layout(items, self.budget)?;
+        let mut words = HashSet::new();
+        let units = ast.units.iter().map(|unit| &unit.body);
+        for body in std::iter::once(&ast.leading).chain(units) {
+            storage::words(body, &mut words);
+        }
+        let layout = storage::layout(items, &words, self.budget)?;
         self.storage = layout.areas.iter().map(|area| area.len() as u64).sum();
         self.program.storage = layout.areas;
         let mut stack: Vec<Frame> = Vec::new();
@@ -642,7 +647,11 @@ impl Lower<'_> {
                 continue;
             }
             if let Some(view) = view {
-                self.shared_field(&name, view, item.line);
+                let var = self.shared_field(&name, view, item.line);
+                if let Some(mask) = item.picture.as_deref().and_then(edit_mask) {
+                    let routine = self.edit_routine(&name, &mask, item.line);
+                    self.edits.insert(var, routine);
+                }
                 self.add_group_field(&stack, &name);
                 continue;
             }
@@ -760,7 +769,7 @@ impl Lower<'_> {
         }
     }
 
-    fn shared_field(&mut self, name: &str, view: StorageView, line: usize) {
+    fn shared_field(&mut self, name: &str, view: StorageView, line: usize) -> VarId {
         let ty = match view.picture {
             None => Type::Str,
             Some(picture) if picture.scale != 0 || picture.digits > 15 => {
@@ -793,6 +802,7 @@ impl Lower<'_> {
         self.syms
             .insert(name.to_string(), Sym::Field { var, array: false });
         self.tracker.translated(Rule::CobolData, line);
+        var
     }
 
     fn edit_routine(&mut self, field: &str, mask: &EditMask, line: usize) -> RoutineId {
@@ -918,6 +928,22 @@ impl Lower<'_> {
                 cond: negative,
                 then_body: vec![append(Expr::Str("-".into()))],
                 else_body: vec![append(Expr::Str(" ".into()))],
+            });
+        }
+        if edited_blank(mask) {
+            let mut zero = "0".repeat(mask.integer as usize);
+            if mask.scale > 0 {
+                zero.push('.');
+                zero.push_str(&"0".repeat(mask.scale as usize));
+            }
+            body.push(Stmt::If {
+                cond: Expr::binary(BinOp::Eq, Expr::Var(digits), Expr::Str(zero)),
+                then_body: vec![Stmt::Assign {
+                    place: Place::scalar(result),
+                    value: Expr::Str(" ".repeat(edited_width(mask))),
+                    round: Round::Truncate,
+                }],
+                else_body: Vec::new(),
             });
         }
         let id = RoutineId(self.program.routines.len());
@@ -1981,7 +2007,11 @@ impl Lower<'_> {
         for host in hosts {
             let value = self.reference(&self.host_ref(&host.name))?;
             match value.ty(&self.program) {
-                Type::Int | Type::Long | Type::Decimal(_) | Type::Str => out.push(value),
+                Type::Int | Type::Long | Type::Decimal(_) | Type::Str
+                    if !self.groups.contains_key(&host.name) =>
+                {
+                    out.push(value)
+                }
                 _ => {
                     return skip(
                         Code::CobolExecSql,
@@ -2004,6 +2034,7 @@ impl Lower<'_> {
                 place.ty(&self.program),
                 Type::Int | Type::Long | Type::Decimal(_) | Type::Str
             ) || self.edits.contains_key(&place.var)
+                || self.groups.contains_key(&host.name)
             {
                 return skip(
                     Code::CobolExecSql,
@@ -2523,7 +2554,9 @@ impl Lower<'_> {
                     let place = self.place(reference)?;
                     let literal = match (self.program.views.get(&place.var), from) {
                         (Some(view), ast::Expr::Lit(literal))
-                            if view.format == StorageFormat::Text =>
+                            if view.format == StorageFormat::Text
+                                && !(self.edits.contains_key(&place.var)
+                                    && *literal == Literal::Fig(Fig::Zero)) =>
                         {
                             storage::repeated_literal(literal, view.width).map(Expr::Str)
                         }
@@ -2538,6 +2571,15 @@ impl Lower<'_> {
                             translated.as_ref().unwrap().clone()
                         }
                     };
+                    if self.edited_view(place.var) && self.alphanumeric(&value) {
+                        return skip(
+                            Code::CobolRedefines,
+                            format!(
+                                "MOVE de un valor no numérico a {}, campo editado con almacenamiento compartido, no se traduce",
+                                reference.name
+                            ),
+                        );
+                    }
                     out.push(self.move_to(place, value));
                 }
                 self.tracker.translated(Rule::CobolMove, line);
@@ -2982,7 +3024,19 @@ impl Lower<'_> {
 
     fn target_place(&mut self, target: &Target) -> R<Place> {
         match &target.operand {
-            ast::Expr::Ref(reference) => self.place(reference),
+            ast::Expr::Ref(reference) => {
+                let place = self.place(reference)?;
+                if target.rounded && self.edited_view(place.var) {
+                    return skip(
+                        Code::CobolRedefines,
+                        format!(
+                            "ROUNDED sobre {}, campo editado con almacenamiento compartido, no se traduce",
+                            reference.name
+                        ),
+                    );
+                }
+                Ok(place)
+            }
             _ => skip(
                 Code::CobolUnknown,
                 "El destino de la operación debe ser un campo",
@@ -2991,8 +3045,11 @@ impl Lower<'_> {
     }
 
     fn move_to(&self, place: Place, value: Expr) -> Stmt {
-        let value = if self.program.views.contains_key(&place.var) {
-            match (
+        let value = match self.edits.get(&place.var) {
+            Some(routine) if value.ty(&self.program).is_numeric() => {
+                Expr::Call(*routine, vec![value])
+            }
+            _ if self.program.views.contains_key(&place.var) => match (
                 place.ty(&self.program),
                 field_of(&value).and_then(|var| self.pictures.get(&var)),
             ) {
@@ -3004,16 +3061,10 @@ impl Lower<'_> {
                     vec![value],
                 ),
                 _ => self.adapt(value, &place.ty(&self.program)),
-            }
-        } else {
-            match self.edits.get(&place.var) {
-                Some(routine) if value.ty(&self.program).is_numeric() => {
-                    Expr::Call(*routine, vec![value])
-                }
-                _ => {
-                    let value = self.adapt(value, &place.ty(&self.program));
-                    self.fit(place.var, value)
-                }
+            },
+            _ => {
+                let value = self.adapt(value, &place.ty(&self.program));
+                self.fit(place.var, value)
             }
         };
         Stmt::Assign {
@@ -3023,7 +3074,20 @@ impl Lower<'_> {
         }
     }
 
+    fn alphanumeric(&self, value: &Expr) -> bool {
+        matches!(value, Expr::Str(_))
+            || field_of(value)
+                .is_some_and(|var| matches!(self.pictures.get(&var), Some(Pic::Alpha(_))))
+    }
+
+    fn edited_view(&self, var: VarId) -> bool {
+        self.edits.contains_key(&var) && self.program.views.contains_key(&var)
+    }
+
     fn assign(&self, place: Place, value: Expr, rounded: bool) -> Stmt {
+        if self.edited_view(place.var) {
+            return self.move_to(place, value);
+        }
         let ty = place.ty(&self.program);
         let value = match value {
             Expr::Binary(BinOp::Div, left, right)
@@ -4020,6 +4084,10 @@ impl Lower<'_> {
         for var in fields {
             let ty = self.program.var(var).ty.clone();
             let Type::Array(_, count) = ty else {
+                if self.edited_view(var) {
+                    out.push(self.move_to(Place::scalar(var), Expr::Int(0)));
+                    continue;
+                }
                 let value = self.fit(var, default_value(&ty));
                 out.push(Stmt::Assign {
                     place: Place::scalar(var),
