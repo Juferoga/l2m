@@ -180,18 +180,21 @@ impl Pass {
         }
         for member in &mut def.members {
             match member {
-                Member::Field(field) => self.ty(&mut field.ty, field.line),
+                Member::Field(field) | Member::ClassVar(field) => {
+                    self.ty(&mut field.ty, field.line)
+                }
                 Member::Method(method) => {
                     self.params(&mut method.params, method.line);
                     if let Some(ty) = &mut method.returns {
                         self.ty(ty, method.line);
                     }
                 }
-                Member::Property(prop) => {
+                Member::Property(prop) | Member::ClassProperty(prop) => {
                     if let Some(ty) = &mut prop.ty {
                         self.ty(ty, prop.line);
                     }
                 }
+                Member::Nested(_) => {}
             }
         }
     }
@@ -417,18 +420,19 @@ fn substitute_class(def: &mut ClassDef, map: &HashMap<String, TypeRef>) {
     }
     for member in &mut def.members {
         match member {
-            Member::Field(field) => substitute(&mut field.ty, map),
+            Member::Field(field) | Member::ClassVar(field) => substitute(&mut field.ty, map),
             Member::Method(method) => {
                 substitute_params(&mut method.params, map);
                 if let Some(ty) = &mut method.returns {
                     substitute(ty, map);
                 }
             }
-            Member::Property(prop) => {
+            Member::Property(prop) | Member::ClassProperty(prop) => {
                 if let Some(ty) = &mut prop.ty {
                     substitute(ty, map);
                 }
             }
+            Member::Nested(_) => {}
         }
     }
 }

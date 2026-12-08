@@ -3,10 +3,6 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N : Integer);
-# TODO(legacy2modern): DELPHI-UNKNOWN procedure TContador.Sumar(N, M : Integer);
-# TODO(legacy2modern): DELPHI-CLASS class function TContador.Nuevo : TContador;
-
 c = None
 
 
@@ -25,14 +21,24 @@ class Contador:
         self.valor = inicial
         return self
 
+    def sumar(self, n: int):
+        self.valor = self.valor + n
+
+    def sumar2(self, n: int, m: int):
+        self.valor = self.valor + n + m
+
     def valor2(self) -> int:
         return self.valor
+
+
+def contador_nuevo() -> "Contador":
+    return Contador().create(0)
 
 
 def main():
     global c
     c = Contador().create(10)
-    # TODO(legacy2modern): DELPHI-UNKNOWN C.Sumar(5)
+    c.sumar(5)
     logger.info("%s", c.valor2())
 
 

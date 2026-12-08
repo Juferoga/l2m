@@ -15,6 +15,7 @@ use crate::engine::{Budget, EngineError};
 use crate::model::{DisplayMode, SourceLanguage};
 
 mod classes;
+mod herencia;
 mod opaque;
 
 #[derive(Clone)]
@@ -34,6 +35,8 @@ enum MemberSym {
     Field(VarId),
     Method(RoutineId),
     Prop(Prop),
+    Static(RoutineId),
+    Const(VarId),
     Broken(Code, String),
 }
 
@@ -96,6 +99,7 @@ struct Lower<'a> {
     opaque: HashMap<String, String>,
     opaque_noted: HashSet<String>,
     opaque_pending: Vec<String>,
+    herencia: herencia::Herencia,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -150,6 +154,7 @@ pub fn lower_with(
         opaque: HashMap::new(),
         opaque_noted: HashSet::new(),
         opaque_pending: Vec::new(),
+        herencia: herencia::Herencia::default(),
     };
     lower.program.name = name
         .map(str::to_string)
@@ -368,6 +373,9 @@ impl Lower<'_> {
             if let Some(class) = frame.class
                 && let Some((_, member)) = self.member(class, &key)
             {
+                if let MemberSym::Const(id) = member {
+                    return Some(Sym::Var(id));
+                }
                 return Some(Sym::Member(member));
             }
         }
@@ -951,7 +959,11 @@ impl Lower<'_> {
             let var = self.program.var(*param);
             names.insert(var.display.to_ascii_lowercase(), Sym::Var(*param));
         }
-        let class = self.program.method(id).map(|method| method.class);
+        let class = self
+            .program
+            .method(id)
+            .map(|method| method.class)
+            .or_else(|| self.static_owner(id));
         if class.is_some() {
             let declared: Vec<VarId> = ir.params.clone();
             let written: Vec<&String> = routine
@@ -1657,8 +1669,8 @@ impl Lower<'_> {
             ),
             "freeandnil" => self.free_and_nil(args, line),
             _ => match self.lookup(name) {
-                Some(Sym::Member(MemberSym::Method(_))) => {
-                    let (object, class) = self.self_ref()?;
+                Some(Sym::Member(MemberSym::Method(_) | MemberSym::Static(_))) => {
+                    let (object, class) = self.implicit_self()?;
                     self.member_stmt(object, class, name, args, line)
                 }
                 Some(Sym::Member(MemberSym::Broken(code, reason))) => skip(code, reason),
@@ -1918,12 +1930,12 @@ impl Lower<'_> {
                 if let Some(frame) = &self.frame
                     && frame.own.as_deref() == Some(key.as_str())
                     && frame.function
-                    && matches!(member, MemberSym::Method(_))
+                    && matches!(member, MemberSym::Method(_) | MemberSym::Static(_))
                     && let Some(result) = frame.result
                 {
                     return Ok(Expr::Var(result));
                 }
-                let (object, class) = self.self_ref()?;
+                let (object, class) = self.implicit_self()?;
                 self.member_expr(object, class, name, &[])
             }
             Some(Sym::Var(id)) => {
@@ -2171,7 +2183,7 @@ impl Lower<'_> {
     fn call_expr(&mut self, name: &str, args: &[ast::Expr]) -> R<Expr> {
         let key = name.to_ascii_lowercase();
         if let Some(Sym::Member(_)) = self.lookup(name) {
-            let (object, class) = self.self_ref()?;
+            let (object, class) = self.implicit_self()?;
             return self.member_expr(object, class, name, args);
         }
         if let Some(Sym::Routine(id, arity)) = self.lookup(name) {

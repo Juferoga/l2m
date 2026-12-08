@@ -214,7 +214,7 @@ impl Lower<'_> {
         None
     }
 
-    fn frame_foreign(&self) -> Option<String> {
+    pub(super) fn frame_foreign(&self) -> Option<String> {
         let class = self.frame.as_ref()?.class?;
         self.foreign_class(class)
     }
@@ -334,8 +334,11 @@ impl Lower<'_> {
     ) -> Result<(), EngineError> {
         for member in &def.members {
             self.budget.tick()?;
-            if let Member::Field(field) = member {
-                self.declare_fields(class, field);
+            match member {
+                Member::Field(field) => self.declare_fields(class, field),
+                Member::ClassVar(field) => self.class_var(class, field),
+                Member::Nested(decls) => self.nested_members(class, decls)?,
+                _ => {}
             }
         }
         let wants_destroy = def.members.iter().any(|member| {
@@ -370,8 +373,16 @@ impl Lower<'_> {
             }
         }
         for member in &def.members {
-            if let Member::Property(prop) = member {
-                self.declare_property(class, prop);
+            match member {
+                Member::Property(prop) => self.declare_property(class, prop),
+                Member::ClassProperty(prop) => self.broken_member(
+                    class,
+                    &prop.name,
+                    Code::DelphiClass,
+                    "las propiedades de clase no se traducen".into(),
+                    prop.line,
+                ),
+                _ => {}
             }
         }
         self.tracker.translated(Rule::DelphiVar, line);
@@ -456,25 +467,75 @@ impl Lower<'_> {
         }
     }
 
+    fn method_broken(
+        &mut self,
+        class: ClassId,
+        decl: &ast::MethodDecl,
+        repeated: bool,
+        code: Code,
+        reason: String,
+    ) {
+        let key = decl.name.to_ascii_lowercase();
+        if !repeated {
+            self.broken_member(class, &decl.name, code, reason, decl.line);
+            return;
+        }
+        let arity = decl.params.iter().map(|param| param.names.len()).sum();
+        self.tracker
+            .warn(code, decl.line, format!("{}: {reason}", decl.name));
+        self.register_broken_overload(class, &key, arity, code, reason.clone());
+        self.infos[class.0]
+            .members
+            .entry(key)
+            .or_insert(MemberSym::Broken(code, reason));
+    }
+
     fn declare_method(&mut self, class: ClassId, decl: &ast::MethodDecl, repeated: bool) {
         let key = decl.name.to_ascii_lowercase();
-        if decl.class_method {
-            self.broken_member(
+        if decl.generic {
+            self.method_broken(
                 class,
-                &decl.name,
+                decl,
+                repeated,
                 Code::DelphiClass,
-                "los métodos de clase no se traducen".into(),
-                decl.line,
+                "los métodos genéricos no se traducen".into(),
             );
             return;
         }
-        if repeated {
-            self.broken_member(
+        let is_static = decl.class_method;
+        if is_static
+            && matches!(
+                decl.kind,
+                RoutineKind::Constructor | RoutineKind::Destructor
+            )
+        {
+            if !self.infos[class.0].members.contains_key(&key) {
+                self.method_broken(
+                    class,
+                    decl,
+                    false,
+                    Code::DelphiClass,
+                    "los constructores y destructores de clase no se traducen".into(),
+                );
+            } else {
+                self.tracker.warn(
+                    Code::DelphiClass,
+                    decl.line,
+                    format!(
+                        "{}: los constructores y destructores de clase no se traducen",
+                        decl.name
+                    ),
+                );
+            }
+            return;
+        }
+        if is_static && decl.is_abstract {
+            self.method_broken(
                 class,
-                &decl.name,
-                Code::DelphiUnknown,
-                "la sobrecarga de métodos no se traduce".into(),
-                decl.line,
+                decl,
+                repeated,
+                Code::DelphiClass,
+                "los métodos de clase abstractos no se traducen".into(),
             );
             return;
         }
@@ -529,11 +590,20 @@ impl Lower<'_> {
         };
         self.settle_opaque(broken.is_none(), decl.line);
         if let Some((code, reason)) = broken {
-            self.broken_member(class, &decl.name, code, reason, decl.line);
+            self.method_broken(class, decl, repeated, code, reason);
+            return;
+        }
+        if is_static {
+            self.declare_static(class, decl, params, returns);
             return;
         }
         let base = self.program.class(class).base;
-        let found = base.and_then(|base| self.find_method(base, &key));
+        let types: Vec<Type> = params
+            .iter()
+            .map(|param| self.program.var(*param).ty.clone())
+            .collect();
+        let signature = herencia::signature_of(&decl.params);
+        let found = base.and_then(|base| self.override_target(base, &key, &types, &signature));
         let implements = found.filter(|id| {
             self.program.is_virtual(*id)
                 && self
@@ -614,9 +684,78 @@ impl Lower<'_> {
             },
         );
         self.program.classes[class.0].methods.push(id);
-        self.infos[class.0]
-            .members
-            .insert(key, MemberSym::Method(id));
+        self.register_overload(
+            class,
+            &key,
+            id,
+            &decl.params,
+            decl.is_overload || decl.is_override,
+        );
+        let keep = matches!(
+            self.infos[class.0].members.get(&key),
+            Some(MemberSym::Method(_) | MemberSym::Static(_))
+        );
+        if !keep {
+            self.infos[class.0]
+                .members
+                .insert(key, MemberSym::Method(id));
+        }
+        self.tracker.apply(Rule::DelphiRoutine, decl.line);
+    }
+
+    fn declare_static(
+        &mut self,
+        class: ClassId,
+        decl: &ast::MethodDecl,
+        params: Vec<VarId>,
+        returns: Option<Type>,
+    ) {
+        let key = decl.name.to_ascii_lowercase();
+        let result = returns.as_ref().map(|ty| {
+            self.program.add_var(Var {
+                display: "Result".into(),
+                ty: ty.clone(),
+                kind: VarKind::Result,
+                init: None,
+                line: decl.line,
+            })
+        });
+        let owner = &self.program.class(class).display;
+        let mut chars = owner.chars();
+        let owner = match (chars.next(), chars.next()) {
+            (Some('T'), Some(next)) if next.is_ascii_uppercase() => &owner[1..],
+            _ => owner.as_str(),
+        };
+        let display = format!("{owner}_{}", decl.name);
+        let id = RoutineId(self.program.routines.len());
+        self.program.routines.push(Routine {
+            display,
+            params,
+            locals: result.into_iter().collect(),
+            returns,
+            result,
+            body: Vec::new(),
+            public: false,
+            ends_program: false,
+            line: decl.line,
+        });
+        self.register_static(class, id, decl.is_virtual || decl.is_override);
+        self.register_overload(
+            class,
+            &key,
+            id,
+            &decl.params,
+            decl.is_overload || decl.is_override,
+        );
+        let keep = matches!(
+            self.infos[class.0].members.get(&key),
+            Some(MemberSym::Method(_) | MemberSym::Static(_))
+        );
+        if !keep {
+            self.infos[class.0]
+                .members
+                .insert(key, MemberSym::Static(id));
+        }
         self.tracker.apply(Rule::DelphiRoutine, decl.line);
     }
 
@@ -703,19 +842,45 @@ impl Lower<'_> {
         routine: &ast::Routine,
     ) -> Option<Result<RoutineId, (Code, String)>> {
         let owner = routine.owner.as_ref()?;
-        let class = self.class_keys.get(&owner.to_ascii_lowercase())?;
+        let class = *self.class_keys.get(&owner.to_ascii_lowercase())?;
         let key = routine.name.to_ascii_lowercase();
-        Some(match self.infos[class.0].members.get(&key) {
-            Some(MemberSym::Method(id)) => Ok(*id),
-            Some(MemberSym::Broken(code, reason)) => Err((*code, reason.clone())),
-            _ => Err((
+        let found = match self.impl_target(class, routine) {
+            Some(found) => found,
+            None => match self.infos[class.0].members.get(&key) {
+                Some(MemberSym::Method(id) | MemberSym::Static(id)) => Ok(*id),
+                Some(MemberSym::Broken(code, reason)) => Err((*code, reason.clone())),
+                _ => Err((
+                    Code::DelphiClass,
+                    format!("{} no está declarado en la clase {owner}", routine.name),
+                )),
+            },
+        };
+        Some(match found {
+            Ok(id) if self.is_static(id) != routine.class_method => Err((
                 Code::DelphiClass,
-                format!("{} no está declarado en la clase {owner}", routine.name),
+                if routine.class_method {
+                    format!(
+                        "{}: los constructores y destructores de clase no se traducen",
+                        routine.name
+                    )
+                } else {
+                    format!(
+                        "{} no coincide con su declaración en la clase {owner}",
+                        routine.name
+                    )
+                },
             )),
+            other => other,
         })
     }
 
     pub(super) fn self_ref(&self) -> R<(Expr, ClassId)> {
+        if self.in_static() {
+            return skip(
+                Code::DelphiClass,
+                "Self en un método de clase se refiere a la clase y no se traduce",
+            );
+        }
         match self.frame.as_ref().and_then(|frame| frame.class) {
             Some(class) => Ok((Expr::SelfRef(class), class)),
             None => skip(Code::DelphiClass, "Self solo existe dentro de un método"),
@@ -776,6 +941,21 @@ impl Lower<'_> {
             return Err(self.not_member(class, name));
         };
         match member {
+            MemberSym::Static(id) => {
+                return self.static_expr(Some(&object), class, id, name, args);
+            }
+            MemberSym::Const(id) if args.is_empty() => return Ok(Expr::Var(id)),
+            MemberSym::Const(_) => {
+                return skip(
+                    Code::DelphiClass,
+                    format!("{name} es una constante, no una rutina"),
+                );
+            }
+            MemberSym::Broken(code, reason) => return skip(code, reason),
+            _ => {}
+        }
+        self.instance_member(&object, name)?;
+        match member {
             MemberSym::Field(id) => {
                 if !args.is_empty() {
                     return skip(
@@ -786,6 +966,8 @@ impl Lower<'_> {
                 Ok(Expr::Field(Box::new(object), id))
             }
             MemberSym::Method(id) => {
+                let (id, args) = self.resolve_member_call(class, id, name, args)?;
+                self.same_kind(id, false, name)?;
                 let routine = self.program.routine(id);
                 if routine.returns.is_none()
                     || self
@@ -798,8 +980,6 @@ impl Lower<'_> {
                         format!("{name} es un procedimiento y no devuelve valor"),
                     );
                 }
-                let arity = routine.params.len();
-                let args = self.call_args(id, arity, args, name)?;
                 Ok(Expr::Method {
                     object: Box::new(object),
                     routine: id,
@@ -827,6 +1007,10 @@ impl Lower<'_> {
                 }
             }
             MemberSym::Broken(code, reason) => skip(code, reason),
+            MemberSym::Static(_) | MemberSym::Const(_) => skip(
+                Code::DelphiClass,
+                format!("{name} no es un miembro de instancia"),
+            ),
         }
     }
 
@@ -846,7 +1030,11 @@ impl Lower<'_> {
             return Err(self.not_member(class, name));
         };
         match member {
+            MemberSym::Static(id) => self.static_stmt(Some(&object), class, id, name, args, line),
             MemberSym::Method(id) => {
+                self.instance_member(&object, name)?;
+                let (id, args) = self.resolve_member_call(class, id, name, args)?;
+                self.same_kind(id, false, name)?;
                 if self
                     .program
                     .method(id)
@@ -857,8 +1045,6 @@ impl Lower<'_> {
                         "Llamar a un constructor sobre una instancia no se traduce",
                     );
                 }
-                let arity = self.program.routine(id).params.len();
-                let args = self.call_args(id, arity, args, name)?;
                 self.done(Rule::DelphiRoutine, line);
                 Ok(vec![Stmt::CallMethod {
                     object,
@@ -947,6 +1133,11 @@ impl Lower<'_> {
         line: usize,
     ) -> R<Option<Vec<Stmt>>> {
         let (object, class, name) = match target {
+            ast::Expr::Inherited(Some(inner)) => {
+                return self
+                    .inherited_assign(inner, lowered, source, line)
+                    .map(Some);
+            }
             ast::Expr::Name(name) => {
                 let in_class = matches!(self.lookup(name), Some(Sym::Member(_)));
                 if !in_class {
@@ -983,14 +1174,21 @@ impl Lower<'_> {
                     );
                 }
             },
-            MemberSym::Method(_) => {
+            MemberSym::Method(_) | MemberSym::Static(_) => {
                 return skip(
                     Code::DelphiClass,
                     format!("{name} es un método y no se asigna"),
                 );
             }
+            MemberSym::Const(_) => {
+                return skip(
+                    Code::DelphiClass,
+                    format!("{name} es una constante y no se asigna"),
+                );
+            }
             MemberSym::Broken(code, reason) => return skip(code, reason),
         };
+        self.instance_member(&object, &name)?;
         let ty = match &access {
             Access::Field(id) => self.program.var(*id).ty.clone(),
             Access::Method(id) => {
@@ -1024,14 +1222,33 @@ impl Lower<'_> {
     pub(super) fn new_expr(&mut self, class: ClassId, name: &str, args: &[ast::Expr]) -> R<Expr> {
         let key = name.to_ascii_lowercase();
         match self.member(class, &key) {
+            Some((_, MemberSym::Static(id))) => self.static_expr(None, class, id, name, args),
+            Some((_, MemberSym::Const(id))) if args.is_empty() => Ok(Expr::Var(id)),
             Some((_, MemberSym::Method(id)))
                 if self
                     .program
                     .method(id)
                     .is_some_and(|method| method.kind == MethodKind::Constructor) =>
             {
-                let arity = self.program.routine(id).params.len();
-                let args = self.call_args(id, arity, args, name)?;
+                let cands: Vec<RoutineId> = self
+                    .candidates(class, &key)
+                    .into_iter()
+                    .filter(|routine| {
+                        self.program
+                            .method(*routine)
+                            .is_some_and(|method| method.kind == MethodKind::Constructor)
+                    })
+                    .collect();
+                let (id, args) = self.pick_overload(id, cands, name, args, Some(class))?;
+                if self.hidden_constructor(class, id) {
+                    return skip(
+                        Code::DelphiClass,
+                        format!(
+                            "{name} de una clase base queda oculto por un constructor homónimo de {}; no se traduce",
+                            self.program.class(class).display
+                        ),
+                    );
+                }
                 Ok(Expr::New {
                     class,
                     ctor: Some(id),
@@ -1087,7 +1304,11 @@ impl Lower<'_> {
                 "El acceso a través de un puntero no se traduce",
             );
         }
-        if self.class_of_name(inner).is_some() {
+        if let Some(class) = self.class_of_name(inner) {
+            if let Some((_, MemberSym::Static(id))) = self.member(class, &name.to_ascii_lowercase())
+            {
+                return self.static_stmt(None, class, id, name, args, line);
+            }
             return skip(
                 Code::DelphiClass,
                 "Un constructor llamado como sentencia descarta el objeto; no se traduce",
@@ -1140,9 +1361,28 @@ impl Lower<'_> {
             },
             Some(_) => return skip(Code::DelphiClass, "inherited con una forma no reconocida"),
         };
+        let name = match (call, self.is_static(method)) {
+            (None, true) => self
+                .frame
+                .as_ref()
+                .and_then(|frame| frame.own.clone())
+                .unwrap_or(name),
+            _ => name,
+        };
         let key = name.to_ascii_lowercase();
         let base = self.program.class(class).base;
-        let Some(found) = base.and_then(|base| self.find_method(base, &key)) else {
+        let mut cands = base
+            .map(|base| self.candidates(base, &key))
+            .unwrap_or_default();
+        if cands.is_empty()
+            && let Some(found) = base.and_then(|base| self.find_method(base, &key))
+        {
+            cands.push(found);
+        }
+        if self.in_static() {
+            cands.retain(|id| self.is_static(*id));
+        }
+        let Some(&first) = cands.first() else {
             let lifecycle = matches!(key.as_str(), "create" | "destroy");
             return match self.foreign_class(class) {
                 Some(parent) => skip(
@@ -1156,23 +1396,48 @@ impl Lower<'_> {
                 ),
             };
         };
-        let arity = self.program.routine(found).params.len();
-        let lowered = match args {
-            Some(args) => self.call_args(found, arity, args, &name)?,
+        match args {
+            Some(args) => {
+                let (found, lowered) = self.pick_overload(first, cands, &name, args, base)?;
+                Ok((Some(found), lowered))
+            }
             None => {
                 let own = self.program.routine(method).params.clone();
-                if own.len() != arity {
-                    return skip(
-                        Code::DelphiClass,
-                        format!(
-                            "inherited sin argumentos requiere los mismos parámetros que {name}"
-                        ),
-                    );
-                }
-                own.into_iter().map(Expr::Var).collect()
+                let types: Vec<Type> = own
+                    .iter()
+                    .map(|param| self.program.var(*param).ty.clone())
+                    .collect();
+                let same = |lower: &Self, id: &RoutineId| {
+                    lower
+                        .program
+                        .routine(*id)
+                        .params
+                        .iter()
+                        .map(|param| lower.program.var(*param).ty.clone())
+                        .collect::<Vec<_>>()
+                        == types
+                };
+                let by_signature = cands
+                    .iter()
+                    .find(|id| self.same_signature(method, **id) == Some(true))
+                    .copied();
+                let typed: Vec<RoutineId> =
+                    cands.iter().copied().filter(|id| same(self, id)).collect();
+                let found = match (by_signature, typed.as_slice()) {
+                    (Some(found), _) => found,
+                    (None, [found]) => *found,
+                    _ => {
+                        return skip(
+                            Code::DelphiClass,
+                            format!(
+                                "inherited sin argumentos requiere los mismos parámetros que {name}"
+                            ),
+                        );
+                    }
+                };
+                Ok((Some(found), own.into_iter().map(Expr::Var).collect()))
             }
-        };
-        Ok((Some(found), lowered))
+        }
     }
 
     pub(super) fn inherited_stmt(&mut self, call: Option<&ast::Expr>, line: usize) -> R<Vec<Stmt>> {
@@ -1183,21 +1448,36 @@ impl Lower<'_> {
         };
         let result = self.frame.as_ref().and_then(|frame| frame.result);
         let returns = self.program.routine(routine).returns.is_some();
+        let fixed = self.is_static(routine);
         match (call.is_none(), result, returns) {
             (true, Some(result), true) => Ok(vec![Stmt::Assign {
                 place: Place::scalar(result),
-                value: Expr::Super { routine, args },
+                value: if fixed {
+                    Expr::Call(routine, args)
+                } else {
+                    Expr::Super { routine, args }
+                },
                 round: Round::Truncate,
             }]),
+            _ if fixed => Ok(vec![Stmt::Call { routine, args }]),
             _ => Ok(vec![Stmt::CallSuper { routine, args }]),
         }
     }
 
     pub(super) fn inherited_expr(&mut self, call: Option<&ast::Expr>) -> R<Expr> {
+        if let Some(ast::Expr::Name(name)) = call
+            && let Some(read) = self.inherited_read(name)?
+        {
+            return Ok(read);
+        }
         let (target, args) = self.inherited_target(call)?;
         match target {
             Some(routine) if self.program.routine(routine).returns.is_some() => {
-                Ok(Expr::Super { routine, args })
+                if self.is_static(routine) {
+                    Ok(Expr::Call(routine, args))
+                } else {
+                    Ok(Expr::Super { routine, args })
+                }
             }
             _ => skip(
                 Code::DelphiClass,
