@@ -66,7 +66,7 @@ fn names(program: &ast::Program, name: &str) -> Option<HashSet<String>> {
 
 fn literal(expr: &Expr) -> Option<&str> {
     match expr {
-        Expr::Lit(Literal::Str(text)) => Some(text),
+        Expr::Lit(Literal::Str(text) | Literal::Hex(text)) => Some(text),
         _ => None,
     }
 }
@@ -80,7 +80,7 @@ fn resolve(program: &ast::Program, all: &[&Stmt], name: &str) -> Option<BTreeSet
         .find(|item| item.name.as_deref() == Some(name))
     {
         match &item.value {
-            Some(Literal::Str(text)) => {
+            Some(Literal::Str(text) | Literal::Hex(text)) => {
                 values.insert(text.trim_end().to_string());
             }
             Some(_) => return None,

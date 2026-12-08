@@ -309,7 +309,7 @@ pub const CODES: &[CodeInfo] = &[
         id: "COBOL-REDEFINES",
         source: Cobol,
         severity: Severity::Warning,
-        message: "REDEFINES comparte memoria entre campos y no tiene equivalente; no se tradujo",
+        message: "No se pudo representar el almacenamiento compartido por REDEFINES",
     },
     CodeInfo {
         code: Code::CobolCopy,

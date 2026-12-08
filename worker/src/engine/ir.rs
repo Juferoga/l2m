@@ -164,6 +164,8 @@ pub struct Program {
     pub note_lines: Vec<usize>,
     pub by_ref: std::collections::BTreeSet<VarId>,
     pub pictures: BTreeMap<VarId, Picture>,
+    pub storage: Vec<Vec<u8>>,
+    pub views: BTreeMap<VarId, StorageView>,
     pub link: Link,
     pub classes: Vec<Class>,
     pub methods: BTreeMap<RoutineId, Method>,
@@ -265,6 +267,8 @@ impl Program {
             note_lines: Vec::new(),
             by_ref: std::collections::BTreeSet::new(),
             pictures: BTreeMap::new(),
+            storage: Vec::new(),
+            views: BTreeMap::new(),
             link: Link::default(),
             classes: Vec::new(),
             methods: BTreeMap::new(),
@@ -664,6 +668,8 @@ pub enum Builtin {
     RecordSlice,
     RecordNum(Picture),
     RecordDigits(Picture),
+    StorageDisplay,
+    StorageNumeric,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -703,6 +709,25 @@ pub struct Picture {
     pub digits: u32,
     pub scale: u32,
     pub signed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StorageFormat {
+    Text,
+    Display,
+    Overpunch { leading: bool },
+    Separate { leading: bool },
+    Binary,
+    Packed,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct StorageView {
+    pub area: usize,
+    pub offset: usize,
+    pub width: usize,
+    pub format: StorageFormat,
+    pub picture: Option<Picture>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -879,8 +904,10 @@ impl Expr {
                 | Builtin::FileRecord
                 | Builtin::FileWrite
                 | Builtin::RecordSlice
-                | Builtin::RecordDigits(_) => Type::Str,
+                | Builtin::RecordDigits(_)
+                | Builtin::StorageDisplay => Type::Str,
                 Builtin::RecordNum(picture) => Type::Decimal(picture.scale),
+                Builtin::StorageNumeric => Type::Bool,
                 Builtin::Ord | Builtin::Floor => Type::Int,
                 Builtin::Max | Builtin::Min => args
                     .iter()

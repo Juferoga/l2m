@@ -12,8 +12,10 @@ pub enum Fig {
 pub enum Literal {
     Num(String),
     Str(String),
+    Hex(String),
     Fig(Fig),
     All(String),
+    AllHex(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,12 +27,20 @@ pub enum Section {
     Other,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct Sign {
+    pub leading: bool,
+    pub separate: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct DataItem {
     pub level: u32,
     pub name: Option<String>,
     pub picture: Option<String>,
     pub usage: Option<String>,
+    pub sign: Option<Sign>,
+    pub synchronized: bool,
     pub value: Option<Literal>,
     pub conditions: Vec<(Literal, Option<Literal>)>,
     pub occurs: Option<u32>,

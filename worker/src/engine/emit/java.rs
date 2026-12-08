@@ -8,13 +8,14 @@ use super::{
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Dispatch, Expr, Label, MethodKind, Part, Picture, Place, Program,
-    ProgramKind, Round, RoutineId, Spec, Sql, Stmt, Type, UNBOUNDED_SCALE, UnOp, Var, VarKind,
-    Visibility, has_cursor, has_sql, negate,
+    ProgramKind, Round, RoutineId, Spec, Sql, Stmt, StorageView, Type, UNBOUNDED_SCALE, UnOp, Var,
+    VarId, VarKind, Visibility, has_cursor, has_sql, negate,
 };
 use crate::engine::names::pascal;
 
 mod archivos;
 mod sql;
+mod storage;
 
 use archivos::{FILE_HELPERS, RECORD_HELPERS};
 use sql::{SQL_CURSORS, SQL_HELPERS};
@@ -301,6 +302,11 @@ impl Java<'_> {
     }
 
     fn helpers(&mut self) {
+        if !self.program.storage.is_empty() {
+            self.w.blank();
+            self.w.source(storage::STORAGE);
+        }
+
         let helpers: Vec<Helper> = self.helpers.iter().copied().collect();
         for helper in helpers {
             self.w.blank();
@@ -469,6 +475,17 @@ impl Java<'_> {
             ));
         }
         self.w.blank();
+        for (area, bytes) in program.storage.iter().enumerate() {
+            let name = super::storage_name(area);
+            let parts = bytes
+                .chunks(2048)
+                .map(|chunk| quote(&hex::encode(chunk), true))
+                .collect::<Vec<_>>();
+            self.w.line(format!(
+                "private final byte[] {name} = _cobolMemory({});",
+                parts.join(", ")
+            ));
+        }
         let mut fills = Vec::new();
         for id in &program.globals {
             let var = program.var(*id);
@@ -769,6 +786,107 @@ impl Java<'_> {
         self.w.close("}");
     }
 
+    fn storage_slice(view: StorageView) -> Code {
+        call(
+            "java.util.Arrays.copyOfRange",
+            vec![
+                atom(super::storage_name(view.area)),
+                atom(view.offset.to_string()),
+                atom((view.offset + view.width).to_string()),
+            ],
+        )
+    }
+
+    fn read_storage(&mut self, id: VarId) -> Code {
+        let view = self.program.views[&id];
+        let data = Self::storage_slice(view);
+        let Some(picture) = view.picture else {
+            return call("_cobolText", vec![data]);
+        };
+        let number = call(
+            "_cobolNumber",
+            vec![
+                data,
+                atom(quote(super::storage_mode(view.format), true)),
+                atom(picture.signed.to_string()),
+            ],
+        );
+        match self.program.var(id).ty {
+            Type::Decimal(scale) => {
+                self.imports.insert("java.math.BigDecimal");
+                call("new BigDecimal", vec![number, atom(scale.to_string())])
+            }
+            Type::Int => method(number, "intValue", vec![]),
+            _ => method(number, "longValue", vec![]),
+        }
+    }
+
+    fn storage_scaled(value: Code, scale: u32) -> Code {
+        let scaled = method(value, "movePointRight", vec![atom(scale.to_string())]);
+        method(scaled, "toBigInteger", vec![])
+    }
+
+    fn write_storage(&mut self, view: StorageView, value: &Expr, round: Round) {
+        let value = if let Some(picture) = view.picture {
+            let value = self.coerce(value, &Type::Decimal(picture.scale), round);
+            Self::storage_scaled(value, picture.scale)
+        } else {
+            self.as_text(value)
+        };
+        self.w.line(Self::storage_write_line(view, value));
+    }
+
+    fn storage_write_line(view: StorageView, value: Code) -> String {
+        let mut args = vec![
+            atom(super::storage_name(view.area)),
+            atom(view.offset.to_string()),
+            atom(view.width.to_string()),
+        ];
+        let name = if let Some(picture) = view.picture {
+            args.extend([
+                atom(quote(super::storage_mode(view.format), false)),
+                atom(super::storage_digits(view).to_string()),
+                atom(picture.signed.to_string()),
+                value,
+            ]);
+            "_cobolWriteNumber"
+        } else {
+            args.push(value);
+            "_cobolWriteText"
+        };
+        format!("{};", call(name, args).print())
+    }
+
+    fn sql_assign(&mut self, place: &Place, value: &str, end: &str) -> String {
+        let Some(&view) = self.program.views.get(&place.var) else {
+            let target = self.place(place).print();
+            return format!("{target} = {value}{end}");
+        };
+        let value = if let Some(picture) = view.picture {
+            if matches!(place.ty(self.program), Type::Decimal(_)) {
+                Self::storage_scaled(atom(value), picture.scale)
+            } else {
+                call("java.math.BigInteger.valueOf", vec![atom(value)])
+            }
+        } else {
+            atom(value)
+        };
+        Self::storage_write_line(view, value)
+    }
+
+    fn storage_builtin(&mut self, builtin: Builtin, expr: &Expr) -> Code {
+        let view = super::storage_view(self.program, expr);
+        let name = if builtin == Builtin::StorageDisplay {
+            "_cobolDisplay"
+        } else {
+            "_cobolNumeric"
+        };
+        call(
+            name,
+            super::storage_args(view, Self::storage_slice(view), builtin),
+        )
+    }
+
     fn place(&mut self, place: &Place) -> Code {
         let name = atom(self.names.var(place.var));
         let idx = place.index.as_ref();
@@ -787,7 +905,9 @@ impl Java<'_> {
             .line(format!("sqlResult = {name}({});", args.join(", ")));
         let program = self.program;
         let syntax = SqlSyntax::new(SQL_SYNTAX);
-        let outcome = sql_outcome(sql, program, &syntax, |place| self.place(place).print());
+        let outcome = sql_outcome(sql, program, &syntax, |place, value| {
+            self.sql_assign(place, value, syntax.end)
+        });
         write_sql_outcome(&mut self.w, outcome, &syntax);
     }
 
@@ -838,6 +958,10 @@ impl Java<'_> {
                 value,
                 round,
             } => {
+                if let Some(view) = program.views.get(&place.var) {
+                    self.write_storage(*view, value, *round);
+                    return;
+                }
                 let target = self.place(place).print();
                 if let Some(picture) = super::store_picture(program, place, value) {
                     let code = self
@@ -1033,6 +1157,18 @@ impl Java<'_> {
     fn log(&mut self, parts: &[Expr]) -> String {
         let program = self.program;
         let pieces = log_pieces(program, parts);
+        if !program.storage.is_empty() {
+            let mut values = vec!["\"\"".to_string()];
+            for piece in pieces {
+                let value = match piece {
+                    Piece::Text(text) => quote(&text, true),
+                    Piece::Value(expr, Spec::Fixed(digits)) => self.fixed(expr, digits).print(),
+                    Piece::Value(expr, _) => self.as_text(expr).print(),
+                };
+                values.push(value);
+            }
+            return format!("_cobolPrint({});", values.join(" + "));
+        }
         let literal = pieces.iter().any(|piece| {
             matches!(piece, Piece::Text(text) if text.contains('\\') || text.contains("{}"))
         });
@@ -1288,6 +1424,7 @@ impl Java<'_> {
             Expr::Real(text) => atom(text.clone()),
             Expr::Str(text) => atom(quote(text, true)),
             Expr::Bool(value) => atom(value.to_string()),
+            Expr::Var(id) if self.program.views.contains_key(id) => self.read_storage(*id),
             Expr::Var(id) => atom(self.names.var(*id)),
             Expr::Index(id, idx) => {
                 let base = atom(self.names.var(*id));
@@ -1455,6 +1592,9 @@ impl Java<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if matches!(builtin, Builtin::StorageDisplay | Builtin::StorageNumeric) {
+            return self.storage_builtin(builtin, &args[0]);
+        }
         if builtin == Builtin::ReadLine {
             self.helpers.insert(Helper::ReadLine);
             return call("acceptLine", vec![]);
@@ -1479,6 +1619,17 @@ impl Java<'_> {
             Builtin::Reverse => {
                 let builder = call("new StringBuilder", vec![self.expr(first)]);
                 method(method(builder, "reverse", vec![]), "toString", vec![])
+            }
+            Builtin::Ord if !self.program.storage.is_empty() => {
+                let bytes = call("_cobolBytes", vec![self.expr(first)]);
+                let value = call("Byte.toUnsignedInt", vec![index(bytes, atom("0"))]);
+                bin("+", P_ADD, Assoc::Left, value, atom("1"))
+            }
+            Builtin::Char if !self.program.storage.is_empty() => {
+                let code = self.coerce(first, &Type::Int, Round::Truncate);
+                let code = bin("-", P_ADD, Assoc::Left, code, atom("1"));
+                let bytes = atom(format!("new byte[] {{ (byte) ({}) }}", code.print()));
+                call("_cobolText", vec![bytes])
             }
             Builtin::Ord => {
                 let code = method(self.expr(first), "charAt", vec![atom("0")]);
@@ -1624,6 +1775,7 @@ impl Java<'_> {
                 let text = self.expr(first);
                 call("recNum", vec![text, atom(picture.scale.to_string())])
             }
+            Builtin::StorageDisplay | Builtin::StorageNumeric => unreachable!(),
             Builtin::RecordDigits(picture) => {
                 self.helpers.insert(Helper::Records);
                 let value = self.dec(first);
