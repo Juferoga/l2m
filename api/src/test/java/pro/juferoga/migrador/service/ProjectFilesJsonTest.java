@@ -69,11 +69,11 @@ class ProjectFilesJsonTest {
                 ProjectFile.accepted("A.cbl", "X")));
         assertEquals("[{\"path\":\"A.cbl\",\"content\":\"X\"},{\"path\":\"README.txt\",\"ignored\":true}]", filesJson);
         assertEquals("migrador:result:project:94c6d26c6752e7c1f176bd85c9bf41cc478c826b505b83579b2f750a4cc65642",
-                CacheKeys.projectResult("3.0.0", "cobol", "java", "demo", filesJson));
-        String base = CacheKeys.projectResult("3.0.0", "cobol", "java", "demo", filesJson);
-        assertNotEquals(base, CacheKeys.projectResult("3.0.0", "cobol", "java", "demo2", filesJson));
-        assertNotEquals(base, CacheKeys.projectResult("3.0.1", "cobol", "java", "demo", filesJson));
-        assertNotEquals(base, CacheKeys.projectResult("3.0.0", "cobol", "go", "demo", filesJson));
+                CacheKeys.projectResult("3.0.0", "cobol", "java", "demo", filesJson, "logger"));
+        String base = CacheKeys.projectResult("3.0.0", "cobol", "java", "demo", filesJson, "logger");
+        assertNotEquals(base, CacheKeys.projectResult("3.0.0", "cobol", "java", "demo2", filesJson, "logger"));
+        assertNotEquals(base, CacheKeys.projectResult("3.0.1", "cobol", "java", "demo", filesJson, "logger"));
+        assertNotEquals(base, CacheKeys.projectResult("3.0.0", "cobol", "go", "demo", filesJson, "logger"));
     }
 
     @Test

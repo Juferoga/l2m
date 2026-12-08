@@ -1,6 +1,7 @@
 package pro.juferoga.migrador.service;
 
 import java.util.Objects;
+import pro.juferoga.migrador.model.DisplayModes;
 
 public final class CacheKeys {
 
@@ -43,22 +44,29 @@ public final class CacheKeys {
     }
 
     public static String projectResultHash(String engineVersion, String sourceLanguage, String targetLanguage,
-            String projectName, String filesJson) {
+            String projectName, String filesJson, String display) {
         return Hashing.sha256Hex(engineVersion + "|" + sourceLanguage + "|" + targetLanguage + "|" + projectName + "|"
-                + filesJson);
+                + filesJson + displaySuffix(display));
     }
 
     public static String projectResult(String engineVersion, String sourceLanguage, String targetLanguage,
-            String projectName, String filesJson) {
+            String projectName, String filesJson, String display) {
         return "migrador:result:project:"
-                + projectResultHash(engineVersion, sourceLanguage, targetLanguage, projectName, filesJson);
+                + projectResultHash(engineVersion, sourceLanguage, targetLanguage, projectName, filesJson, display);
     }
 
-    public static String resultHash(String engineVersion, String sourceLanguage, String targetLanguage, String code) {
-        return Hashing.sha256Hex(engineVersion + "|" + sourceLanguage + "|" + targetLanguage + "|" + code);
+    public static String resultHash(String engineVersion, String sourceLanguage, String targetLanguage, String code,
+            String display) {
+        return Hashing.sha256Hex(engineVersion + "|" + sourceLanguage + "|" + targetLanguage + "|" + code
+                + displaySuffix(display));
     }
 
-    public static String result(String engineVersion, String sourceLanguage, String targetLanguage, String code) {
-        return "migrador:result:" + resultHash(engineVersion, sourceLanguage, targetLanguage, code);
+    public static String result(String engineVersion, String sourceLanguage, String targetLanguage, String code,
+            String display) {
+        return "migrador:result:" + resultHash(engineVersion, sourceLanguage, targetLanguage, code, display);
+    }
+
+    private static String displaySuffix(String display) {
+        return DisplayModes.LOGGER.equals(display) ? "" : "|" + display;
     }
 }

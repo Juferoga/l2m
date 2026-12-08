@@ -45,6 +45,13 @@ class ProjectControllerTest {
     }
 
     @Test
+    void displayFieldIsAccepted() {
+        ProjectUpload upload = ProjectController.upload("multipart/form-data; boundary=" + BOUNDARY,
+                body(new byte[] {'P', 'K'}, "display", "stdout"));
+        assertEquals("stdout", upload.display());
+    }
+
+    @Test
     void missingFileLeavesArchiveNullForValidation() {
         ProjectUpload upload = ProjectController.upload("multipart/form-data; boundary=" + BOUNDARY,
                 body(null, "projectName", "demo"));

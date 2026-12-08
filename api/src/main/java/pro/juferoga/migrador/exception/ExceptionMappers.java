@@ -29,7 +29,7 @@ public class ExceptionMappers {
     @ServerExceptionMapper
     public Response invalidRequest(InvalidRequestException exception) {
         reject("validation");
-        return respond(400, new ErrorResponse("validation_error", exception.getMessage(), exception.details()));
+        return respond(400, new ErrorResponse(exception.code(), exception.getMessage(), exception.details()));
     }
 
     @ServerExceptionMapper

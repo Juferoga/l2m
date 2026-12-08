@@ -78,7 +78,7 @@ public class MigrationService {
         MigrationRequest request = validator.validate(raw);
         Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         String fingerprint = IdempotencyService.fingerprint("migration", request.sourceLanguage(),
-                request.targetLanguage(), request.fileName(), request.code());
+                request.targetLanguage(), request.fileName(), request.code(), request.display());
         return idempotency.create(owner, key, fingerprint, now,
                 id -> repository.findById(id, owner).map(Job::withoutDetail),
                 () -> insertNew(request, owner, now, key, fingerprint));
@@ -89,7 +89,7 @@ public class MigrationService {
         IdempotencyRecord claim = idempotency.record(owner, key, fingerprint, id, OutboxMessage.FILE, now);
         int lines = CodeStats.lines(request.code());
         JobRequest info = new JobRequest(request.sourceLanguage(), request.targetLanguage(), request.fileName(),
-                Hashing.sha256Hex(request.code()), lines);
+                Hashing.sha256Hex(request.code()), lines, request.display());
         String traceId = TraceContext.currentTraceId().orElse(null);
         Optional<CachedResult> cached = cachedResult(request);
         Job job;
@@ -209,7 +209,7 @@ public class MigrationService {
             return Optional.empty();
         }
         String key = CacheKeys.result(engineVersion.get(), request.sourceLanguage(), request.targetLanguage(),
-                request.code());
+                request.code(), request.display());
         return cache.get("result", key).flatMap(this::parseCachedResult);
     }
 
