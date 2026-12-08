@@ -59,6 +59,60 @@ if [ ! -f "${DIR_VM}/.env" ]; then
   terminar sin_configuracion 0
 fi
 
+imagenes() {
+  grep '^L2M_IMAGEN_' "$1" | sort
+}
+
+sincronizar_env() {
+  local fuente="$1" destino="${DIR_VM}/.env" nuevo
+  if [ "$(imagenes "$destino")" = "$(imagenes "$fuente")" ]; then
+    return 0
+  fi
+  if ! nuevo="$(mktemp "${DIR_VM}/.env.XXXXXX" 2>/dev/null)"; then
+    registro warn env_no_escribible archivo="$destino"
+    return 0
+  fi
+  if awk -v fuente="$fuente" '
+    BEGIN {
+      while ((getline linea < fuente) > 0) {
+        if (linea ~ /^L2M_IMAGEN_[A-Z]+=/) {
+          clave = substr(linea, 1, index(linea, "=") - 1)
+          valor[clave] = linea
+          orden[++n] = clave
+        }
+      }
+    }
+    /^L2M_IMAGEN_[A-Z]+=/ {
+      clave = substr($0, 1, index($0, "=") - 1)
+      if ((clave in valor) && !(clave in escrita)) {
+        print valor[clave]
+        escrita[clave] = 1
+      }
+      next
+    }
+    { print }
+    END {
+      for (i = 1; i <= n; i++) {
+        if (!(orden[i] in escrita)) {
+          print valor[orden[i]]
+        }
+      }
+    }
+  ' "$destino" > "$nuevo" \
+    && chmod --reference="$destino" "$nuevo" \
+    && chown --reference="$destino" "$nuevo" \
+    && mv -f "$nuevo" "$destino"; then
+    registro info env_sincronizado archivo="$destino"
+  else
+    rm -f "$nuevo"
+    registro warn env_no_escribible archivo="$destino"
+  fi
+}
+
+if [ -f "$ACTUAL" ]; then
+  sincronizar_env "$ACTUAL"
+fi
+
 consultar() {
   curl -sS --proto '=https' --max-time 20 \
     -H 'Accept: application/vnd.github+json' \
@@ -114,10 +168,6 @@ for componente in "${COMPONENTES[@]}"; do
   fi
   printf 'L2M_IMAGEN_%s=%s/l2m-%s@%s\n' "${componente^^}" "$REGISTRO" "$componente" "$digest" >> "${TEMPORAL}/nuevo.env"
 done
-
-imagenes() {
-  grep '^L2M_IMAGEN_' "$1" | sort
-}
 
 if [ -f "$ACTUAL" ] && [ "$(imagenes "$ACTUAL")" = "$(imagenes "${TEMPORAL}/nuevo.env")" ]; then
   registro info sin_cambios tag="$TAG"
@@ -239,6 +289,7 @@ if ! componer "${TEMPORAL}/nuevo.env" pull --quiet; then
   terminar error 1
 fi
 
+grep '^L2M_IMAGEN_' "${DIR_VM}/.env" > "${TEMPORAL}/env-previo.env" || true
 if [ -f "$ACTUAL" ]; then
   cp "$ACTUAL" "$ANTERIOR"
 else
@@ -246,6 +297,7 @@ else
 fi
 cp "${TEMPORAL}/nuevo.env" "${ACTUAL}.tmp"
 mv "${ACTUAL}.tmp" "$ACTUAL"
+sincronizar_env "$ACTUAL"
 registro info desplegando tag="$TAG"
 
 if componer "$ACTUAL" up -d && esperar_salud "$ACTUAL"; then
@@ -260,9 +312,11 @@ if [ -f "$ANTERIOR" ]; then
   cp "$ANTERIOR" "$ACTUAL"
   restaurar="$ACTUAL"
   previo="$(grep '^L2M_CD_TAG=' "$ANTERIOR" | cut -d= -f2)"
+  sincronizar_env "$ACTUAL"
 else
   restaurar=""
   previo="local"
+  sincronizar_env "${TEMPORAL}/env-previo.env"
 fi
 if componer "$restaurar" up -d && esperar_salud "$restaurar"; then
   registro warn revertido tag="$TAG" restaurado="$previo"

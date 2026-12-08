@@ -25,6 +25,12 @@ done
 subcomando="$1"
 shift
 
+for variable in L2M_IMAGEN_API L2M_IMAGEN_WORKER L2M_IMAGEN_FRONT; do
+  if [ -z "${!variable:-}" ] && [ -f .env ] && grep -q "^${variable}=." .env; then
+    export "${variable}=$(grep "^${variable}=" .env | tail -n 1 | cut -d= -f2-)"
+  fi
+done
+
 imagen() {
   local variable="L2M_IMAGEN_${1^^}"
   if [ -f "${FALSO_DIR}/corriendo.env" ] && grep -q "^${variable}=" "${FALSO_DIR}/corriendo.env"; then
