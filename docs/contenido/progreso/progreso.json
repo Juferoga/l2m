@@ -3058,6 +3058,17 @@
         "Guardar la respuesta ligada al usuario o al trabajo"
       ],
       "razon": "CES mide el esfuerzo de la tarea recién hecha, que es lo que el producto puede mejorar, y no exige antigüedad como NPS o PMF. Una tarjeta que no toma el foco no interrumpe a quien sigue trabajando. Sin correo ni id y con mínimo de 5 respuestas no se puede saber quién respondió qué; el contexto (par de lenguajes, caché, duración, versión del motor) basta para cruzar el puntaje con el motor"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Ejemplos de proyecto: nivel, cobertura y descarga",
+      "eleccion": "Cada ejemplo muestra lenguaje, nivel (básico, medio o difícil), origen y cobertura, con filtros por lenguaje y nivel. Los de la casa se descargan en .zip desde GET /api/samples/projects/{id}/zip, con sesión, armado en memoria hasta 1 MiB y con un README.txt; los del corpus enlazan a GitHub fijado al commit y a la carpeta, sin redistribuir su código. Nivel, cobertura, archivos y líneas salen de api/src/main/resources/samples/project-meta.json, que regenera tools/corpus/ejemplos.py desde out/corpus.json y out/equivalence.json con una regla fija de puntos por líneas, archivos y cobertura en Java",
+      "alternativas": [
+        "Servir también en .zip los ejemplos del corpus",
+        "Asignar el nivel a mano en el catálogo",
+        "Calcular nivel y cobertura en el worker al publicar el catálogo"
+      ],
+      "razon": "Redistribuir código de terceros obliga a cargar con sus licencias y avisos en cada descarga; el enlace fijado al commit da lo mismo sin ese riesgo. Un nivel a mano envejece con cada versión del motor, mientras que el script lo recalcula con el último reporte y falla si falta un dato. Dejarlo fuera del worker evita tocarlo antes de #248 y el API lo une por id sin cambiar el formato del catálogo"
     }
   ]
 }
