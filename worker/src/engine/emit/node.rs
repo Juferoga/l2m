@@ -1,45 +1,28 @@
-use super::code::{Assoc, Code, atom, bin, call, index, method, prop, un};
+use super::code::{Assoc, Code, atom, bin, call, method, prop, un};
+use super::comun::{
+    self, Branch, Group, Grouped, LoopStyle, Looping, Lowered, Scaling, Sink, StorageApi,
+    braced_loop, entry_bindings, entry_parameters, finish_sql, flag_lower, group_builtin, jump,
+    plain_literal, position, rescaled, scaled_expr, storage_builtin, storage_chr, storage_line,
+    storage_ord, storage_read, substring, unary, write_storage_source,
+};
 use std::collections::BTreeSet;
 
 use super::{
     DIVISION_SCALE, FLOAT_SCALE, Names, Piece, SqlSyntax, Style, Writer, assign_names,
-    compound_line, compound_op, concat_parts, constant_literal, counted_for, division_scale,
-    entry_uses_sql, exact_scale, format_pieces, global_lines, has_literal_text, holder_lines,
-    indexed, is_library, literal_labels, literal_number, literal_scale, log_pieces, may_exceed,
-    natural_scale, power_exponent, power_of_ten, quote, scaled_literal, sql_head, sql_outcome,
-    sql_routines, store_picture, substr_bounds, switch_has_break, switch_to_if, write_globals,
-    write_holders, write_sql_outcome,
+    compound_line, compound_op, concat_parts, constant_literal, division_scale, entry_uses_sql,
+    exact_scale, format_pieces, global_lines, has_literal_text, holder_lines, is_library,
+    literal_labels, literal_number, literal_scale, log_pieces, may_exceed, natural_scale,
+    power_exponent, power_of_ten, quote, scaled_literal, sql_head, sql_routines, store_picture,
+    switch_has_break, switch_to_if, write_globals, write_holders,
 };
 use crate::engine::ir::{
     BinOp, Builtin, ClassId, Expr, Label, MethodKind, Picture, Place, Program, ProgramKind, Round,
     RoutineId, Spec, Sql, SqlAction, Stmt, StorageView, Type, UnOp, Var, VarId, has_cursor,
-    has_files, has_sql, negate, reads_stdin,
+    has_files, has_sql, reads_stdin,
 };
 use crate::model::DisplayMode;
 
-mod archivos;
-mod sql;
-mod storage;
-
-use archivos::{FILE_HELPERS, RECORD_HELPERS};
-use sql::{SQL_CURSORS, SQL_HELPERS};
-
-pub(crate) fn reserved() -> &'static [&'static str] {
-    static WORDS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
-    WORDS.get_or_init(|| {
-        super::harvest(
-            concat!(
-                include_str!("node.rs"),
-                include_str!("node/sql.rs"),
-                include_str!("node/archivos.rs")
-            ),
-            RESERVED,
-            &["function "],
-            &[],
-            '/',
-        )
-    })
-}
+emitter_sources!("node", &["function "], &[], '/');
 
 const RESERVED: &str = "
     break case catch class const constructor continue debugger default delete do else export
@@ -376,16 +359,119 @@ pub fn generate(program: &Program, fragment: bool) -> String {
     generator.w.finish()
 }
 
+const STORAGE_API: StorageApi = StorageApi {
+    text: "_cobolText",
+    number: "_cobolNumber",
+    write_text: "_cobolWriteText",
+    write_number: "_cobolWriteNumber",
+    display: "_cobolDisplay",
+    numeric: "_cobolNumeric",
+    flag: flag_lower,
+    slice: Node::storage_slice,
+};
+
+const LOOPS: LoopStyle = LoopStyle {
+    counter_type: "let",
+    relational: P_REL,
+};
+
+impl Sink for Node<'_> {
+    fn writer(&mut self) -> &mut Writer {
+        &mut self.w
+    }
+}
+
+impl Lowered for Node<'_> {
+    fn expr(&mut self, expr: &Expr) -> Code {
+        scaled_expr(self, expr)
+    }
+
+    fn coerce(&mut self, expr: &Expr, to: &Type, round: Round) -> Code {
+        Node::coerce(self, expr, to, round)
+    }
+
+    fn variable(&self, id: VarId) -> String {
+        self.names.var(id).to_string()
+    }
+
+    fn sql_assign(&mut self, place: &Place, value: &str, end: &str) -> String {
+        let Some(&view) = self.program.views.get(&place.var) else {
+            let target = self.place(place).print();
+            return format!("{target} = {value}{end}");
+        };
+        let value = if view.picture.is_some() && !matches!(place.ty(self.program), Type::Decimal(_))
+        {
+            call("BigInt", vec![atom(value)])
+        } else {
+            atom(value)
+        };
+        storage_line(&STORAGE_API, view, value, ";")
+    }
+}
+
+impl Scaling for Node<'_> {
+    fn ty(&self, expr: &Expr) -> Type {
+        Node::ty(self, expr)
+    }
+
+    fn scale_of(&self, expr: &Expr) -> u32 {
+        Node::scale_of(self, expr)
+    }
+
+    fn scaled(&mut self, expr: &Expr) -> Code {
+        Node::scaled(self, expr)
+    }
+
+    fn plain(&mut self, expr: &Expr) -> Code {
+        Node::plain(self, expr)
+    }
+
+    fn numval(&mut self, text: &Expr, scale: u32) -> Code {
+        Node::numval(self, text, scale)
+    }
+
+    fn rescale(&mut self, code: Code, from: u32, to: u32, round: Round) -> Code {
+        Node::rescale(self, code, from, to, round)
+    }
+}
+
+impl Grouped for Node<'_> {
+    fn group_helper(&mut self, group: Group) {
+        self.helpers.insert(match group {
+            Group::Raw => Helper::GroupRaw,
+            Group::Compare => Helper::GroupCompare,
+            Group::Overpunch => Helper::GroupOverpunch,
+        });
+    }
+}
+
+impl Branch<()> for Node<'_> {
+    fn condition(&mut self, expr: &Expr, _first: bool) -> String {
+        self.expr(expr).print()
+    }
+
+    fn branch(&mut self, body: &[Stmt], _ctx: ()) {
+        self.block(body);
+    }
+}
+
+impl Looping<()> for Node<'_> {
+    fn counter(&mut self) -> String {
+        self.names.fresh("i", self.loops)
+    }
+
+    fn repeat(&mut self, body: &[Stmt], _ctx: ()) {
+        self.looped(body);
+    }
+}
+
 impl Node<'_> {
     fn ty(&self, expr: &Expr) -> Type {
         expr.ty(self.program)
     }
 
     fn helpers(&mut self) {
-        if !self.program.storage.is_empty() {
-            self.w.blank();
-            self.w.source(storage::STORAGE);
-        }
+        write_storage_source(&mut self.w, self.program, storage::STORAGE);
 
         let helpers: Vec<Helper> = self.helpers.iter().copied().collect();
         for helper in helpers {
@@ -523,16 +609,7 @@ impl Node<'_> {
             let parsed = call("Number.parseFloat", vec![self.plain(expr)]);
             return self.float_scaled(parsed, target);
         }
-        if let Expr::Builtin(Builtin::NumVal, args) = expr
-            && let [text] = args.as_slice()
-        {
-            let extra = u32::from(round == Round::HalfUp);
-            let code = self.numval(text, target + extra);
-            return self.rescale(code, target + extra, target, round);
-        }
-        let scale = self.scale_of(expr);
-        let code = self.scaled(expr);
-        self.rescale(code, scale, target, round)
+        rescaled(self, expr, target, round)
     }
 
     fn rescale(&mut self, code: Code, from: u32, to: u32, round: Round) -> Code {
@@ -712,22 +789,14 @@ impl Node<'_> {
         if !fragment && program.link.called() {
             self.w.blank();
             let module = program.link.module.clone().unwrap_or_default();
-            let params: Vec<String> = program
-                .link
-                .entry_params
-                .iter()
-                .map(|param| param.name.clone())
-                .collect();
+            let params = entry_parameters(program, |name, _| name.to_string());
             let asynchronous = if self.async_entry { "async " } else { "" };
             self.w.open(format!(
                 "export {asynchronous}function {}({}) {{",
                 module.entry_name,
                 params.join(", ")
             ));
-            for param in &program.link.entry_params {
-                let name = self.names.var(param.holder).to_string();
-                self.w.line(format!("{name} = {};", param.name));
-            }
+            entry_bindings(&mut self.w, program, &self.names, "", ";");
             self.block(&program.entry);
             self.w.close("}");
         } else if !fragment && program.kind == ProgramKind::Program {
@@ -923,7 +992,14 @@ impl Node<'_> {
                 cond,
                 then_body,
                 else_body,
-            } => self.if_chain(cond, then_body, else_body),
+            } => comun::if_chain(
+                self,
+                (),
+                |head| format!("if ({head}) {{"),
+                cond,
+                then_body,
+                else_body,
+            ),
             Stmt::Switch {
                 subject,
                 arms,
@@ -959,41 +1035,8 @@ impl Node<'_> {
                     }
                 }
             }
-            Stmt::While { cond, body } => {
-                let cond = self.expr(cond).print();
-                self.w.open(format!("while ({cond}) {{"));
-                self.looped(body);
-                self.w.close("}");
-            }
-            Stmt::DoUntil { body, until } => {
-                self.w.open("do {");
-                self.looped(body);
-                let cond = self.expr(&negate(until.clone())).print();
-                self.w.close(format!("}} while ({cond});"));
-            }
-            Stmt::For {
-                var,
-                from,
-                to,
-                step,
-                body,
-            } => {
-                let ty = program.var(*var).ty.clone();
-                let name = self.names.var(*var).to_string();
-                let from = self.coerce(from, &ty, Round::Truncate).print();
-                let to = self.coerce(to, &ty, Round::Truncate);
-                self.w.open(counted_for(&name, &from, to, *step, P_REL));
-                self.looped(body);
-                self.w.close("}");
-            }
-            Stmt::Times { count, body } => {
-                let counter = self.names.fresh("i", self.loops);
-                let count = self.coerce(count, &Type::Int, Round::Truncate).print();
-                self.w.open(format!(
-                    "for (let {counter} = 0; {counter} < {count}; {counter}++) {{"
-                ));
-                self.looped(body);
-                self.w.close("}");
+            Stmt::While { .. } | Stmt::DoUntil { .. } | Stmt::For { .. } | Stmt::Times { .. } => {
+                braced_loop(self, program, stmt, (), &LOOPS);
             }
             Stmt::Call { routine, args } => {
                 let code = self.call(*routine, args).print();
@@ -1009,10 +1052,9 @@ impl Node<'_> {
                 self.w.line(format!("return {};", code.print()));
             }
             Stmt::Halt => self.w.line("process.exit(0);"),
-            Stmt::Break => self.w.line("break;"),
-            Stmt::Continue => self.w.line("continue;"),
-            Stmt::Todo(todo) => super::write_todo(&mut self.w, "//", todo, None),
-            Stmt::TodoAt(todo, line) => super::write_todo(&mut self.w, "//", todo, Some(*line)),
+            Stmt::Break | Stmt::Continue | Stmt::Todo(_) | Stmt::TodoAt(..) => {
+                jump(self, stmt, ";", "//");
+            }
             Stmt::Sql(sql) => self.sql(sql),
             Stmt::Fail(text) => self
                 .w
@@ -1027,39 +1069,6 @@ impl Node<'_> {
             self.w.line("break;");
         }
         self.w.dedent();
-    }
-
-    fn if_chain(&mut self, cond: &Expr, then_body: &[Stmt], else_body: &[Stmt]) {
-        let cond = self.expr(cond).print();
-        self.w.open(format!("if ({cond}) {{"));
-        self.block(then_body);
-        let mut rest = else_body;
-        loop {
-            if rest.is_empty() {
-                self.w.close("}");
-                return;
-            }
-            if let [
-                Stmt::If {
-                    cond,
-                    then_body,
-                    else_body,
-                },
-            ] = rest
-            {
-                let cond = self.expr(cond).print();
-                self.w.dedent();
-                self.w.open(format!("}} else if ({cond}) {{"));
-                self.block(then_body);
-                rest = else_body;
-                continue;
-            }
-            self.w.dedent();
-            self.w.open("} else {");
-            self.block(rest);
-            self.w.close("}");
-            return;
-        }
     }
 
     fn template(&mut self, pieces: &[Piece<'_>]) -> String {
@@ -1121,23 +1130,19 @@ impl Node<'_> {
 
     fn read_storage(&mut self, id: VarId) -> Code {
         let view = self.program.views[&id];
-        let data = Self::storage_slice(view);
-        let Some(picture) = view.picture else {
-            return call("_cobolText", vec![data]);
-        };
-        let number = call(
-            "_cobolNumber",
-            vec![
-                data,
-                atom(quote(super::storage_mode(view.format), false)),
-                atom(picture.signed.to_string()),
-            ],
-        );
-        if matches!(self.program.var(id).ty, Type::Decimal(_)) {
-            number
-        } else {
-            call("Number", vec![number])
-        }
+        let decimal = matches!(self.program.var(id).ty, Type::Decimal(_));
+        storage_read(
+            &STORAGE_API,
+            view,
+            Self::storage_slice(view),
+            |number, _| {
+                if decimal {
+                    number
+                } else {
+                    call("Number", vec![number])
+                }
+            },
+        )
     }
 
     fn write_storage(&mut self, view: StorageView, value: &Expr, round: Round) {
@@ -1146,64 +1151,7 @@ impl Node<'_> {
         } else {
             self.coerce(value, &Type::Str, round)
         };
-        self.w.line(Self::storage_write_line(view, value));
-    }
-
-    fn storage_write_line(view: StorageView, value: Code) -> String {
-        let mut args = vec![
-            atom(super::storage_name(view.area)),
-            atom(view.offset.to_string()),
-            atom(view.width.to_string()),
-        ];
-        let name = if let Some(picture) = view.picture {
-            args.extend([
-                atom(quote(super::storage_mode(view.format), false)),
-                atom(super::storage_digits(view).to_string()),
-                atom(picture.signed.to_string()),
-                value,
-            ]);
-            "_cobolWriteNumber"
-        } else {
-            args.push(value);
-            "_cobolWriteText"
-        };
-        format!("{};", call(name, args).print())
-    }
-
-    fn sql_assign(&mut self, place: &Place, value: &str, end: &str) -> String {
-        let Some(&view) = self.program.views.get(&place.var) else {
-            let target = self.place(place).print();
-            return format!("{target} = {value}{end}");
-        };
-        let value = if view.picture.is_some() && !matches!(place.ty(self.program), Type::Decimal(_))
-        {
-            call("BigInt", vec![atom(value)])
-        } else {
-            atom(value)
-        };
-        Self::storage_write_line(view, value)
-    }
-
-    fn storage_builtin(&mut self, builtin: Builtin, expr: &Expr) -> Code {
-        let view = super::storage_view(self.program, expr);
-        let name = if builtin == Builtin::StorageDisplay {
-            "_cobolDisplay"
-        } else {
-            "_cobolNumeric"
-        };
-        call(
-            name,
-            super::storage_args(view, Self::storage_slice(view), builtin),
-        )
-    }
-
-    fn place(&mut self, place: &Place) -> Code {
-        let name = atom(self.names.var(place.var));
-        let idx = place.index.as_ref();
-        indexed(
-            name,
-            idx.map(|idx| self.coerce(idx, &Type::Int, Round::Truncate)),
-        )
+        self.w.line(storage_line(&STORAGE_API, view, value, ";"));
     }
 
     fn sql(&mut self, sql: &Sql) {
@@ -1230,11 +1178,7 @@ impl Node<'_> {
         self.w
             .line(format!("sqlResult = {wait}{name}({});", args.join(", ")));
         let program = self.program;
-        let syntax = SqlSyntax::new(SQL_SYNTAX);
-        let outcome = sql_outcome(sql, program, &syntax, |place, value| {
-            self.sql_assign(place, value, syntax.end)
-        });
-        write_sql_outcome(&mut self.w, outcome, &syntax);
+        finish_sql(self, program, sql, &SqlSyntax::new(SQL_SYNTAX));
     }
 
     fn args(&mut self, routine: RoutineId, args: &[Expr]) -> Vec<Code> {
@@ -1273,18 +1217,12 @@ impl Node<'_> {
         }
     }
 
-    fn expr(&mut self, expr: &Expr) -> Code {
-        if matches!(self.ty(expr), Type::Decimal(_)) {
-            return self.scaled(expr);
-        }
-        self.plain(expr)
-    }
-
     fn plain(&mut self, expr: &Expr) -> Code {
         match expr {
             Expr::SelfRef(_) => atom("this"),
             Expr::Nil => atom("null"),
             Expr::Field(object, field) => prop(self.expr(object), self.names.var(*field)),
+            Expr::Index(id, idx) => self.element(*id, idx),
             Expr::New { class, ctor, args } => {
                 let created = call(format!("new {}", self.names.class(*class)), vec![]);
                 match ctor {
@@ -1308,18 +1246,12 @@ impl Node<'_> {
                 let args = self.args(*routine, args);
                 method(atom("super"), self.names.routine(*routine), args)
             }
-            Expr::Int(value) => atom(value.to_string()),
-            Expr::Dec(text) | Expr::Real(text) => atom(text.clone()),
-            Expr::Str(text) => atom(quote(text, false)),
-            Expr::Bool(value) => atom(value.to_string()),
+            Expr::Int(_) | Expr::Dec(_) | Expr::Real(_) | Expr::Str(_) | Expr::Bool(_) => {
+                plain_literal(expr)
+            }
             Expr::Var(id) if self.program.views.contains_key(id) => self.read_storage(*id),
             Expr::Var(id) => atom(self.names.var(*id)),
-            Expr::Index(id, idx) => {
-                let base = atom(self.names.var(*id));
-                index(base, self.coerce(idx, &Type::Int, Round::Truncate))
-            }
-            Expr::Unary(UnOp::Neg, inner) => un("-", P_UNARY, self.expr(inner)),
-            Expr::Unary(UnOp::Not, inner) => un("!", P_UNARY, self.expr(inner)),
+            Expr::Unary(op, inner) => unary(*op, self.expr(inner), P_UNARY),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
             Expr::Builtin(builtin, args) => self.builtin(*builtin, args),
@@ -1398,9 +1330,6 @@ impl Node<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
-        if matches!(builtin, Builtin::StorageDisplay | Builtin::StorageNumeric) {
-            return self.storage_builtin(builtin, &args[0]);
-        }
         if builtin == Builtin::ReadLine {
             self.helpers.insert(Helper::ReadLine);
             return call("acceptLine", vec![]);
@@ -1446,15 +1375,12 @@ impl Node<'_> {
                 )
             }
             Builtin::Ord if !self.program.storage.is_empty() => {
-                let bytes = call("_cobolBytes", vec![self.expr(first)]);
-                let value = index(bytes, atom("0"));
-                bin("+", P_ADD, Assoc::Left, value, atom("1"))
+                storage_ord(self, first, P_ADD, "_cobolBytes", |byte| byte)
             }
             Builtin::Char if !self.program.storage.is_empty() => {
-                let code = self.coerce(first, &Type::Int, Round::Truncate);
-                let code = bin("-", P_ADD, Assoc::Left, code, atom("1"));
-                let bytes = call("Buffer.from", vec![atom(format!("[{}]", code.print()))]);
-                call("_cobolText", vec![bytes])
+                storage_chr(self, &STORAGE_API, first, P_ADD, |code| {
+                    call("Buffer.from", vec![atom(format!("[{code}]"))])
+                })
             }
             Builtin::Ord => {
                 let code = method(self.expr(first), "charCodeAt", vec![atom("0")]);
@@ -1509,19 +1435,14 @@ impl Node<'_> {
             Builtin::Trunc => self.coerce(first, &Type::Int, Round::Truncate),
             Builtin::Sqrt => call("Math.sqrt", vec![self.as_float(first)]),
             Builtin::Substr | Builtin::RecordSlice => {
-                let (begin, end) = substr_bounds(self.program, args);
-                let begin = self.expr(&begin);
-                let end = self.expr(&end);
-                method(self.expr(first), "slice", vec![begin, end])
+                let program = self.program;
+                substring(self, program, args, |text, begin, end| {
+                    method(text, "slice", vec![begin, end])
+                })
             }
-            Builtin::Pos => {
-                let haystack = args
-                    .get(1)
-                    .map(|arg| self.expr(arg))
-                    .unwrap_or(atom("\"\""));
-                let found = method(haystack, "indexOf", vec![self.expr(first)]);
-                bin("+", P_ADD, Assoc::Left, found, atom("1"))
-            }
+            Builtin::Pos => position(self, args, P_ADD, |haystack, needle| {
+                method(haystack, "indexOf", vec![needle])
+            }),
             Builtin::IsNumeric => method(
                 atom("/^\\d+$/"),
                 "test",
@@ -1577,26 +1498,16 @@ impl Node<'_> {
                 ];
                 call("fileWrite", codes)
             }
-            Builtin::GroupRaw | Builtin::GroupCompare => {
-                let (helper, name) = match builtin {
-                    Builtin::GroupRaw => (Helper::GroupRaw, "groupRaw"),
-                    _ => (Helper::GroupCompare, "groupCompare"),
-                };
-                self.helpers.insert(helper);
-                call(name, vec![self.expr(first), self.expr(&args[1])])
-            }
-            Builtin::GroupOverpunch(leading) => {
-                self.helpers.insert(Helper::GroupOverpunch);
-                call(
-                    "groupOverpunch",
-                    vec![self.expr(first), atom(leading.to_string())],
-                )
+            Builtin::GroupRaw | Builtin::GroupCompare | Builtin::GroupOverpunch(_) => {
+                group_builtin(self, builtin, args)
             }
             Builtin::RecordNum(_) => {
                 self.helpers.insert(Helper::Records);
                 call("recNum", vec![self.plain(first)])
             }
-            Builtin::StorageDisplay | Builtin::StorageNumeric => unreachable!(),
+            Builtin::StorageDisplay | Builtin::StorageNumeric => {
+                storage_builtin(&STORAGE_API, self.program, builtin, first)
+            }
             Builtin::RecordDigits(picture) => {
                 self.helpers.insert(Helper::Records);
                 let value = self.at_scale(first, picture.scale, Round::Truncate);
