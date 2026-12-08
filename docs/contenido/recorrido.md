@@ -8,7 +8,7 @@ El recorrido no debe estorbar a quien ya sabe usar la app.
 
 - Aparece una sola vez por usuario. Se cierra con Esc o con "Saltar" en cualquier paso.
 - No oscurece la pantalla con un modal opaco: un popover junto al elemento y un realce sutil. `role="dialog"` con `aria-modal="false"`, foco gestionado y respeta `prefers-reduced-motion`.
-- Arranca solo si el usuario está en el shell, nunca lo empezó (o lo vio en una versión anterior), no hay una migración en curso ni un diálogo abierto, y pasaron unos 600 ms desde que la página quedó lista.
+- Arranca solo si el usuario está en su pantalla de inicio (Migrar, o Historial para el auditor), nunca lo empezó (o lo vio en una versión anterior), no hay una migración en curso ni un diálogo abierto, y pasaron unos 600 ms desde que la página quedó lista.
 - En pantallas de 900 px o menos no arranca solo.
 - Se repite desde el botón de ayuda del pie del sidebar ("Ver recorrido").
 
@@ -19,7 +19,7 @@ Pasos de la versión 1, anclados con `data-tour` a los elementos reales. Con la 
 | `migrador`, `admin` | Bienvenida, archivo o proyecto, Ejemplos, origen y destino, Migrar, Historial, botón de ayuda |
 | `auditor` | Bienvenida, Historial, Reglas, Métricas, botón de ayuda |
 
-El paso de Ejemplos ofrece "Cargar un ejemplo", que carga el primero disponible, para que el usuario llegue a una migración exitosa sin traer su propio código. El de Migrar avisa que el botón se activa cuando hay código y que también sirve Ctrl/⌘+Enter.
+El paso de Ejemplos ofrece "Cargar un ejemplo" cuando hay ejemplos publicados; carga el primero disponible para que el usuario llegue a una migración exitosa sin traer su propio código. El de Migrar avisa que el botón se activa cuando hay código y que también sirve Ctrl/⌘+Enter.
 
 ## Qué se guarda
 

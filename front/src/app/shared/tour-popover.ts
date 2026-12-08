@@ -20,12 +20,12 @@ let nextId = 0;
           <span [class.on]="dot"></span>
         }
       </div>
+      @if (action(); as label) {
+        <button matButton="outlined" type="button" class="act" (click)="act.emit()">{{ label }}</button>
+      }
       <footer class="actions">
         @if (position() > 0) {
           <button matButton type="button" class="back" (click)="back.emit()">Atrás</button>
-        }
-        @if (action(); as label) {
-          <button matButton="outlined" type="button" (click)="act.emit()">{{ label }}</button>
         }
         <button #primary matButton="filled" type="button" (click)="next.emit()">{{ last() ? 'Listo' : 'Siguiente' }}</button>
       </footer>

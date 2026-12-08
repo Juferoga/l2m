@@ -60,7 +60,7 @@ describe('Tour', () => {
     tour = TestBed.inject(Tour);
     router = TestBed.inject(Router);
     fixture = TestBed.createComponent(Frame);
-    await router.navigateByUrl('/historial');
+    await router.navigateByUrl(role === 'auditor' || !role ? '/historial' : '/migrar');
     await fixture.whenStable();
   }
 
@@ -149,6 +149,14 @@ describe('Tour', () => {
       expect(tour.canAutoStart()).toBe(false);
     });
 
+    it('only on the home screen of the role', async () => {
+      await setup();
+      await router.navigateByUrl('/historial');
+      expect(tour.canAutoStart()).toBe(false);
+      await router.navigateByUrl('/migrar');
+      expect(tour.canAutoStart()).toBe(true);
+    });
+
     it('not on small screens', async () => {
       await setup();
       vi.spyOn(TestBed.inject(MediaMatcher), 'matchMedia').mockImplementation((query) => ({ matches: query === TOUR_COMPACT_QUERY }) as MediaQueryList);
@@ -187,7 +195,7 @@ describe('Tour', () => {
     expect(tour.seen()).toBe(true);
     const dialog = popover()?.querySelector('[role="dialog"]');
     expect(dialog?.getAttribute('aria-modal')).toBe('false');
-    expect(document.getElementById(dialog?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Bienvenido a Legacy2Modern');
+    expect(document.getElementById(dialog?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Te damos la bienvenida');
     expect(button('Atrás')).toBeUndefined();
     expect(document.activeElement?.textContent?.trim()).toBe('Siguiente');
 
@@ -249,13 +257,25 @@ describe('Tour', () => {
     expect(stored()).toBeNull();
   });
 
-  it('loads a sample from the Ejemplos step and moves on', async () => {
+  it('hides the sample action when there are no samples', async () => {
     await setup();
-    const loadSample = vi.fn(() => true);
+    const detach = TestBed.inject(RunState).attach(signal(false), () => false, signal(false));
     await tour.start('first');
     await tour.next();
     await tour.next();
+    expect(anchor('ejemplos')?.classList).toContain(TOUR_TARGET_CLASS);
+    expect(button('Cargar un ejemplo')).toBeUndefined();
+    detach();
+    tour.skip();
+  });
+
+  it('loads a sample from the Ejemplos step and moves on', async () => {
+    await setup();
+    const loadSample = vi.fn(() => true);
     const detach = TestBed.inject(RunState).attach(signal(false), loadSample);
+    await tour.start('first');
+    await tour.next();
+    await tour.next();
     expect(anchor('ejemplos')?.classList).toContain(TOUR_TARGET_CLASS);
     button('Cargar un ejemplo')?.click();
     await vi.waitFor(() => expect(tour.index()).toBe(3));

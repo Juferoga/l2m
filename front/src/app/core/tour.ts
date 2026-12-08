@@ -44,12 +44,13 @@ export interface TourStep {
 }
 
 const BELOW: ConnectedPosition = { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 12 };
+const BELOW_END: ConnectedPosition = { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 12 };
 const ABOVE: ConnectedPosition = { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -12 };
 const RIGHT: ConnectedPosition = { originX: 'end', originY: 'center', overlayX: 'start', overlayY: 'center', offsetX: 12 };
 const LEFT: ConnectedPosition = { originX: 'start', originY: 'center', overlayX: 'end', overlayY: 'center', offsetX: -12 };
 
 const POSITIONS: Readonly<Record<TourPlacement, ConnectedPosition[]>> = {
-  below: [BELOW, ABOVE, RIGHT, LEFT],
+  below: [BELOW, BELOW_END, ABOVE, RIGHT, LEFT],
   right: [RIGHT, BELOW, ABOVE],
 };
 
@@ -69,7 +70,7 @@ const HELP_STEP: TourStep = {
 };
 
 const MIGRATOR_STEPS: readonly TourStep[] = [
-  { title: 'Bienvenido a Legacy2Modern', text: 'En un minuto te mostramos dónde está cada cosa. Puedes saltarlo cuando quieras.' },
+  { title: 'Te damos la bienvenida', text: 'En un minuto te mostramos dónde está cada cosa. Puedes saltarlo cuando quieras.' },
   { anchor: 'modo', route: '/migrar', title: 'Archivo o proyecto', text: 'Migra un archivo suelto o cambia a Proyecto para subir un .zip.' },
   { anchor: 'ejemplos', route: '/migrar', action: 'sample', title: 'Ejemplos', text: '¿Sin código a mano? Carga un ejemplo y pruébalo de una vez.' },
   { anchor: 'origen', route: '/migrar', title: 'Origen y destino', text: 'Elige el lenguaje de tu código y el lenguaje al que lo quieres llevar.' },
@@ -79,7 +80,7 @@ const MIGRATOR_STEPS: readonly TourStep[] = [
 ];
 
 const AUDITOR_STEPS: readonly TourStep[] = [
-  { title: 'Bienvenido a Legacy2Modern', text: 'Tu rol es de consulta. Te mostramos dónde revisar lo que se ha migrado.' },
+  { title: 'Te damos la bienvenida', text: 'Tu rol es de consulta. Te mostramos dónde revisar lo que se ha migrado.' },
   HISTORY_STEP,
   {
     anchor: 'reglas',
@@ -190,6 +191,7 @@ export class Tour {
       !this.active() &&
       this.auth.profile() !== null &&
       !this.seen() &&
+      this.router.url.split(/[?#]/)[0] === this.auth.home() &&
       !this.run.busy() &&
       this.dialog.openDialogs.length === 0 &&
       !this.media.matchMedia(TOUR_COMPACT_QUERY).matches
@@ -320,7 +322,7 @@ export class Tour {
   private render(step: TourStep, index: number, target: HTMLElement | null): void {
     const focused = this.document.activeElement;
     if (target) {
-      target.scrollIntoView?.({ block: 'center', behavior: this.reducedMotion() ? 'auto' : 'smooth' });
+      target.scrollIntoView?.({ block: 'nearest', behavior: this.reducedMotion() ? 'auto' : 'smooth' });
       target.classList.add(TOUR_TARGET_CLASS);
       this.target = target;
     }
@@ -336,7 +338,7 @@ export class Tour {
     popover.setInput('position', index);
     popover.setInput('total', this.steps().length);
     popover.setInput('centered', !target);
-    popover.setInput('action', step.action === 'sample' ? TOUR_SAMPLE_LABEL : null);
+    popover.setInput('action', step.action === 'sample' && this.run.canSample() ? TOUR_SAMPLE_LABEL : null);
     popover.changeDetectorRef.detectChanges();
     this.overlay?.updatePosition();
     if (!editing(focused)) popover.instance.focus();

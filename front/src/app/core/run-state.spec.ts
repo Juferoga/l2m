@@ -24,4 +24,19 @@ describe('RunState', () => {
     detachOther();
     expect(state.busy()).toBe(false);
   });
+
+  it('says whether there are samples to load', () => {
+    const state = TestBed.inject(RunState);
+    expect(state.canSample()).toBe(false);
+    const ready = signal(false);
+    const detach = state.attach(signal(false), () => true, ready);
+    expect(state.canSample()).toBe(false);
+    ready.set(true);
+    expect(state.canSample()).toBe(true);
+    detach();
+    expect(state.canSample()).toBe(false);
+    const detachDefault = state.attach(signal(false), () => true);
+    expect(state.canSample()).toBe(true);
+    detachDefault();
+  });
 });

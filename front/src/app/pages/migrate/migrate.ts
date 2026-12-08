@@ -131,7 +131,7 @@ export class Migrate {
       this.run?.unsubscribe();
       favicon.set('idle');
     });
-    this.destroyRef.onDestroy(inject(RunState).attach(this.busy, () => this.loadFirstSample()));
+    this.destroyRef.onDestroy(inject(RunState).attach(this.busy, () => this.loadFirstSample(), computed(() => this.sampleList().length > 0)));
     const host: HTMLElement = inject(ElementRef).nativeElement;
     const onDrop = (event: Event) => this.onDrop(event);
     host.addEventListener('drop', onDrop, true);
