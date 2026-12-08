@@ -3058,6 +3058,16 @@
         "Guardar la respuesta ligada al usuario o al trabajo"
       ],
       "razon": "CES mide el esfuerzo de la tarea recién hecha, que es lo que el producto puede mejorar, y no exige antigüedad como NPS o PMF. Una tarjeta que no toma el foco no interrumpe a quien sigue trabajando. Sin correo ni id y con mínimo de 5 respuestas no se puede saber quién respondió qué; el contexto (par de lenguajes, caché, duración, versión del motor) basta para cruzar el puntaje con el motor"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Salida de DISPLAY elegible en la web",
+      "eleccion": "Las pantallas Migrar y Migrar proyecto y el API (campo display: logger | stdout) dejan elegir la salida de DISPLAY y WriteLn. El logger sigue por defecto (#178); stdout se guarda con el job, entra en la clave de caché y se mantiene al remigrar un proyecto (#254)",
+      "alternativas": [
+        "Dejar stdout solo en el CLI",
+        "Cambiar el valor por defecto a stdout"
+      ],
+      "razon": "En Python (logging) y Go (log) el logger escribe a stderr: en la prueba con usuarios un programa interactivo migrado mostraba sus mensajes por otro canal y quien lo ejecutaba no entendía qué pasaba, y un proceso que lee la salida estándar no recibía nada. Ofrecer la opción en la web resuelve esos casos sin mover los archivos generados ni la caché existente de quien sigue con el logger"
     }
   ]
 }
