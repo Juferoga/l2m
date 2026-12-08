@@ -54,6 +54,17 @@
     </article>
   </section>
 
+  <section class="access" aria-labelledby="accesos">
+    <h2 id="accesos">Registro de accesos del servidor</h2>
+    <p>Para detectar abusos y entender de dónde llegan las visitas, el servidor web guarda una línea por petición:</p>
+    <ul>
+      <li>Fecha, ruta pedida (sin parámetros de la URL), método, código de respuesta, tamaño, duración y navegador.</li>
+      <li>Tu IP recortada: se borra el último bloque en IPv4 (<code>203.0.113.77</code> queda <code>203.0.113.0</code>) y los últimos 80 bits en IPv6. La IP completa no se escribe.</li>
+      <li>Nunca cookies, tokens de sesión, cabeceras de autorización ni parámetros de la URL.</li>
+    </ul>
+    <p class="foot-note">Estas líneas se conservan 14 días en Grafana Cloud y después se borran solas. No se usan para identificarte. "No medirme" no las afecta, porque son parte de operar el servicio.</p>
+  </section>
+
   <section class="never" aria-labelledby="nunca">
     <h2 id="nunca">Lo que nunca sale de tu sesión</h2>
     <ul>

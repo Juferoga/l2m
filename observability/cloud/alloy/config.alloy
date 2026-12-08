@@ -260,6 +260,16 @@ loki.process "contenedores" {
     }
   }
 
+  stage.match {
+    selector = `{service_name="l2m-caddy"} |= "\"logger\":\"http.log.access"`
+
+    stage.static_labels {
+      values = {
+        tipo = "acceso",
+      }
+    }
+  }
+
   stage.regex {
     expression = `traceId=(?P<trace_id>[0-9a-f]{32}) spanId=(?P<span_id>[0-9a-f]{16})`
   }
