@@ -61,7 +61,7 @@ La VPC necesita un internet gateway aunque nada salga por él (lo exige el VPC o
 
 El Terraform no crea la VPC (subredes, tablas de ruta, internet gateway), el certificado ACM ni el tema SNS.
 
-Costo estimado del entorno `qa`: ver [Costos](costos.md).
+Costo estimado con precios oficiales de us-east-1: unos 313 USD al mes con la configuración por defecto y unos 238 USD en un entorno `qa` reducido. El cálculo por componente está en [Costos](costos.md).
 
 ## Decisiones
 

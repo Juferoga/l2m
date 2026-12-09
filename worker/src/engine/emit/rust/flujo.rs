@@ -6,7 +6,7 @@ use crate::engine::ir::{
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-pub(super) enum Access {
+pub(crate) enum Access {
     None,
     Ref,
     Mut,
@@ -354,7 +354,7 @@ fn direct_access(program: &Program, body: &[Stmt]) -> (Access, BTreeSet<RoutineI
     (access, callees)
 }
 
-pub(super) fn routine_access(program: &Program) -> Vec<Access> {
+pub(crate) fn routine_access(program: &Program) -> Vec<Access> {
     let direct: Vec<(Access, BTreeSet<RoutineId>)> = program
         .routines
         .iter()

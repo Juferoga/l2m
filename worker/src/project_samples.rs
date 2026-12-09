@@ -41,7 +41,7 @@ pub const PROJECT_SAMPLES: &[ProjectSample] = &[
         id: "cuentas-delphi",
         source_language: "delphi",
         title: "Banco ficticio: cuentas Delphi con clase base, dos subclases y métodos virtuales",
-        files: sample_files!("cuentas-delphi": "banco.pas", "informes.pas", "tarifas.pas"),
+        files: sample_files!("cuentas-delphi": "banco.pas", "cuentas.pas", "informes.pas", "tarifas.pas"),
     },
     ProjectSample {
         id: "transferencias-cobol",

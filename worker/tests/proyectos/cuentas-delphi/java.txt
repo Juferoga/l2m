@@ -1,0 +1,394 @@
+entrada: src/main/java/app/migrated/Banco.java
+4 archivos, 89 de 89 sentencias traducidas, 9 reglas, 0 advertencias
+[]
+
+==== README.md ====
+# cuentas-delphi
+
+Proyecto generado por Legacy2Modern desde delphi hacia java.
+
+## Requisitos
+
+Java 21 y Maven 3.9.
+
+## Ejecutar
+
+```bash
+mvn -q spring-boot:run
+```
+
+## Archivos de datos
+
+Los archivos de datos de texto que venían en el zip (`.csv`, `.txt`, `.dat` y `.json`, como los que un programa abre con `ASSIGN TO`) se copian con su ruta original desde la raíz de este proyecto: ejecútelo desde esa carpeta para que los encuentre. Los binarios, los que pasen de 256 KiB y lo que supere 1 MiB entre todos no se copian.
+
+## Módulos de origen
+
+Esta tabla es el mapa del código de origen, no del generado. Los fuentes originales (programas, copybooks o units) vienen en `legacy/`, con las mismas rutas del zip subido, para compararlos con el código traducido.
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `banco.pas` | programa | Cuentas (uses), Informes (uses), Tarifas (uses) |
+| `cuentas.pas` | unit | Informes (uses) |
+| `informes.pas` | unit | - |
+| `tarifas.pas` | unit | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== pom.xml ====
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>app.migrated</groupId>
+    <artifactId>cuentas-delphi</artifactId>
+    <version>0.1.0</version>
+    <name>cuentas-delphi</name>
+
+    <properties>
+        <java.version>21</java.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+
+==== src/main/java/app/migrated/Application.java ====
+package app.migrated;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class Application {
+
+    public static void main(String[] args) {
+        SpringApplication.run(Application.class, args);
+    }
+}
+
+==== src/main/java/app/migrated/Banco.java ====
+package app.migrated;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Component;
+
+@Component
+public class Banco implements CommandLineRunner {
+
+    private static final Logger logger = LoggerFactory.getLogger(Banco.class);
+
+    private final Informes informes;
+    private final Tarifas tarifas;
+
+    public Banco(Informes informes, Tarifas tarifas) {
+        this.informes = informes;
+        this.tarifas = tarifas;
+    }
+
+    @Override
+    public void run(String... args) {
+        new Execution(new java.util.HashMap<>()).run(args);
+    }
+
+    private final class Execution {
+
+        private Cuenta[] lista = new Cuenta[3];
+        private int total;
+        private int i;
+
+        private final java.util.Map<Object, Object> runUnit;
+
+        private Execution(java.util.Map<Object, Object> runUnit) {
+            this.runUnit = runUnit;
+        }
+
+        void run(String... args) {
+            lista[0] = new CuentaAhorros().create("AH-001", "Ana Ruiz", 1500000, 8);
+            lista[1] = new CuentaCorriente().create("CC-002", "Luis Pardo", 200000, 500000, 12000);
+            lista[2] = new Cuenta().create("BA-003", "Marta Gil", 50000);
+            informes.encabezado(runUnit, "Apertura");
+            listar();
+            informes.encabezado(runUnit, "Movimientos");
+            lista[1 - 1].consignar(250000);
+            retiro(lista[0], 2000000);
+            retiro(lista[1], 650000);
+            retiro(lista[1], 100000);
+            lista[2 - 1].consignar(30000);
+            retiro(lista[2], 50000);
+            informes.encabezado(runUnit, "Cierre de mes");
+            total = 0;
+            for (i = 1; i <= 3; i++) {
+                lista[i - 1].cerrarMes();
+                total += lista[i - 1].saldo;
+            }
+            listar();
+            logger.info("Saldo total del banco: {}", total);
+            for (i = 1; i <= 3; i++) {
+            }
+        }
+
+        public void retiro(Cuenta c, int valor) {
+            if (c.retirar(valor)) {
+                logger.info("  Retiro de {} en {} aprobado", valor, c.numero);
+                if (tarifas.exento(runUnit, valor, 100000)) {
+                    logger.info("  Exento de GMF");
+                } else {
+                    logger.info("  GMF: {}", tarifas.gmf(runUnit, valor));
+                }
+            } else {
+                logger.info("  Retiro de {} en {} negado", valor, c.numero);
+            }
+        }
+
+        public void listar() {
+            int j = 0;
+            for (j = 1; j <= 3; j++) {
+                logger.info("{}, {}", lista[j - 1].resumen(), informes.estado(runUnit, lista[j - 1].saldo));
+            }
+        }
+
+        class Cuenta {
+            protected String numero = "";
+            protected String titular = "";
+            protected int saldo = 0;
+            protected int movimientos = 0;
+
+            public Cuenta create(String aNumero, String aTitular, int aSaldo) {
+                this.numero = aNumero;
+                this.titular = aTitular;
+                this.saldo = aSaldo;
+                this.movimientos = 0;
+                return this;
+            }
+
+            public final void consignar(int valor) {
+                this.saldo = this.saldo + valor;
+                this.movimientos = this.movimientos + 1;
+            }
+
+            public boolean retirar(int valor) {
+                boolean result = false;
+                result = valor <= this.disponible();
+                if (result) {
+                    this.saldo = this.saldo - valor;
+                    this.movimientos = this.movimientos + 1;
+                }
+                return result;
+            }
+
+            public int disponible() {
+                return this.saldo;
+            }
+
+            public void cerrarMes() {
+                this.movimientos = 0;
+            }
+
+            public String tipo() {
+                return "Cuenta";
+            }
+
+            public final String resumen() {
+                return informes.tituloCuenta(runUnit, this.tipo(), this.numero, this.titular) + ": saldo " + String.valueOf(this.saldo) + ", disponible " + String.valueOf(this.disponible());
+            }
+        }
+
+        class CuentaAhorros extends Cuenta {
+            protected int tasaPorMil = 0;
+
+            public CuentaAhorros create(String aNumero, String aTitular, int aSaldo, int aTasaPorMil) {
+                super.create(aNumero, aTitular, aSaldo);
+                this.tasaPorMil = aTasaPorMil;
+                return this;
+            }
+
+            @Override
+            public void cerrarMes() {
+                if (this.saldo > 0) {
+                    this.saldo = this.saldo + this.saldo * this.tasaPorMil / 1000;
+                }
+                super.cerrarMes();
+            }
+
+            @Override
+            public String tipo() {
+                return "Ahorros";
+            }
+        }
+
+        class CuentaCorriente extends Cuenta {
+            protected int cupo = 0;
+            protected int cuota = 0;
+
+            public CuentaCorriente create(String aNumero, String aTitular, int aSaldo, int aCupo, int aCuota) {
+                super.create(aNumero, aTitular, aSaldo);
+                this.cupo = aCupo;
+                this.cuota = aCuota;
+                return this;
+            }
+
+            @Override
+            public boolean retirar(int valor) {
+                boolean result = false;
+                result = super.retirar(valor);
+                if (!result) {
+                    logger.info("  Rechazado: {} supera el cupo en {}", this.numero, valor - this.disponible());
+                }
+                return result;
+            }
+
+            @Override
+            public int disponible() {
+                return this.saldo + this.cupo;
+            }
+
+            @Override
+            public void cerrarMes() {
+                this.saldo = this.saldo - this.cuota - this.movimientos * 300;
+                super.cerrarMes();
+            }
+
+            @Override
+            public String tipo() {
+                return "Corriente";
+            }
+        }
+    }
+}
+
+==== src/main/java/app/migrated/Informes.java ====
+package app.migrated;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+@Service
+public class Informes {
+
+    private static final Logger logger = LoggerFactory.getLogger(Informes.class);
+
+    public String tituloCuenta(String tipo, String numero, String titular) {
+        return tituloCuenta(new java.util.HashMap<>(), tipo, numero, titular);
+    }
+
+    public String tituloCuenta(java.util.Map<Object, Object> runUnit, String tipo, String numero, String titular) {
+        return execution(runUnit).tituloCuenta(tipo, numero, titular);
+    }
+
+    public void encabezado(String titulo) {
+        encabezado(new java.util.HashMap<>(), titulo);
+    }
+
+    public void encabezado(java.util.Map<Object, Object> runUnit, String titulo) {
+        execution(runUnit).encabezado(titulo);
+    }
+
+    public String estado(int saldo) {
+        return estado(new java.util.HashMap<>(), saldo);
+    }
+
+    public String estado(java.util.Map<Object, Object> runUnit, int saldo) {
+        return execution(runUnit).estado(saldo);
+    }
+
+    private Execution execution(java.util.Map<Object, Object> runUnit) {
+        return (Execution) runUnit.computeIfAbsent(this, key -> new Execution());
+    }
+
+    private final class Execution {
+
+        public String tituloCuenta(String tipo, String numero, String titular) {
+            return tipo + " " + numero + " de " + titular;
+        }
+
+        public void encabezado(String titulo) {
+            logger.info("== {} ==", titulo);
+        }
+
+        public String estado(int saldo) {
+            String result = "";
+            if (saldo < 0) {
+                result = "sobregirada";
+            } else if (saldo == 0) {
+                result = "en cero";
+            } else {
+                result = "al dia";
+            }
+            return result;
+        }
+    }
+}
+
+==== src/main/java/app/migrated/Tarifas.java ====
+package app.migrated;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+@Service
+public class Tarifas {
+
+    private static final Logger logger = LoggerFactory.getLogger(Tarifas.class);
+
+    public int gmf(int valor) {
+        return gmf(new java.util.HashMap<>(), valor);
+    }
+
+    public int gmf(java.util.Map<Object, Object> runUnit, int valor) {
+        return execution(runUnit).gmf(valor);
+    }
+
+    public boolean exento(int valor, int tope) {
+        return exento(new java.util.HashMap<>(), valor, tope);
+    }
+
+    public boolean exento(java.util.Map<Object, Object> runUnit, int valor, int tope) {
+        return execution(runUnit).exento(valor, tope);
+    }
+
+    private Execution execution(java.util.Map<Object, Object> runUnit) {
+        return (Execution) runUnit.computeIfAbsent(this, key -> new Execution());
+    }
+
+    private final class Execution {
+
+        public int gmf(int valor) {
+            return valor * 4 / 1000;
+        }
+
+        public boolean exento(int valor, int tope) {
+            return valor <= tope;
+        }
+    }
+}
+
+==== src/main/resources/application.properties ====
+spring.main.banner-mode=off
+spring.main.log-startup-info=false
+logging.pattern.console=%msg%n
+logging.level.root=WARN
+logging.level.app.migrated=INFO

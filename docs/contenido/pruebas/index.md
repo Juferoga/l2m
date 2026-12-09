@@ -6,15 +6,16 @@ Esta es la única página con cifras. El resto de la documentación enlaza aquí
 
 | Cifra | Valor | Fuente |
 | --- | --- | --- |
-| Versión del motor | 3.4.0 | `worker/Cargo.toml` |
+| Versión del motor | 3.5.0 | `worker/Cargo.toml` |
 | Reglas de migración | 25 (15 COBOL, 10 Delphi) | `RULES` en `worker/src/engine/rules.rs` |
 | Códigos de warning | 23 | `CODES` en el mismo archivo |
 | Destinos | Java, Node, Python, Go y Rust | `worker/src/engine/emit/` |
-| Pruebas | API 416, worker 378 (más 57 ignoradas que corren en el job `ignoradas`), front 431 | `progreso.json`, clave `pruebas` |
-| Casos golden | 54 casos por 5 destinos, más 3 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
+| Pruebas | API 416, worker 391 (más 61 ignoradas que corren en el job `ignoradas`), front 431 | `progreso.json`, clave `pruebas` |
+| Casos golden | 54 casos por 5 destinos, más 5 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
 | Equivalencia por archivo | 120/120 (24 programas por 5 destinos) | clave `equivalenciaArchivos` |
-| Equivalencia por proyecto | 35/35 (7 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
-| Corpus, archivo suelto | 86,0 % de archivos ok en los 7 repos de siempre; cobertura global de sentencias COBOL 0,879 (0,839 con el motor 3.3.0) y Delphi 0,353 (0,340 con el 3.3.0); 0 pánicos y 0 timeouts | clave `corpus` |
+| Equivalencia por proyecto | 40/40 (8 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
+| Corpus, Delphi en modo proyecto (cifra oficial de Delphi desde la 1.6.0) | Con el motor 3.5.0, cobertura migrable a Java 39,99 % (98464 de 246246 sentencias): 2127 archivos, 140 excluidos por tamaño, 73 fallidos y 1914 evaluados. Total en proyecto 40,15 % y archivo suelto sobre los mismos archivos 33,19 %. Con el motor 3.4.0 (antes de #290) eran 35,47 % migrable sobre 1903 evaluados y 84 fallidos; sobre los 1903 comparables #290 suma 4,52 puntos, recupera 11 archivos y no pierde ninguno. Tier difícil 41,47 % y tier de negocio 35,19 % | clave `corpusProyecto` |
+| Corpus, archivo suelto (serie aparte, otra métrica) | 86,0 % de archivos ok en los 7 repos de siempre; cobertura global de sentencias COBOL 0,879 (0,839 con el motor 3.3.0) y Delphi 0,353 (0,340 con el 3.3.0); 0 pánicos y 0 timeouts | clave `corpus` |
 | Corpus ampliado (14 repos nuevos) | 86,1 % de archivos ok (877 de 1018), igual que con el motor 3.3.0 | clave `corpus`, campo `reposAmpliados` |
 | Corpus, tier de negocio (4 repos Delphi) | 92,5 % de archivos ok (626 de 677); cobertura global 0,264 (0,258 con el motor 3.3.0) | clave `corpus` |
 | Corpus, proyectos | 68 de 80 proyectos ok en los 25 repos (47/52 en los 7 de siempre) | clave `corpus` |
@@ -31,7 +32,7 @@ Las pruebas se cuentan como casos ejecutados, no como anotaciones: un `@Paramete
 | Golden | `worker/tests/golden.rs`, `worker/tests/fixtures/`; proyectos en `project_golden.rs` y `worker/tests/proyectos/` | La salida exacta no cambia sin querer; cada regla tiene su caso |
 | Entradas hostiles y tipo fuzz | `worker/tests/robustness.rs`, `hostile.rs` | 3000 entradas basura y samples mutados sin pánico; un `TODO` no puede inyectar código. Las de `hostile.rs` que ejecutan en los cinco destinos son `#[ignore]` y corren en el job `ignoradas` de CI |
 | Compilación de lo generado | `worker/tests/compile_check.rs` | Lo generado de los 54 casos compila en los cinco destinos. Reparte los casos entre los núcleos disponibles ([#263](https://github.com/Juferoga/l2m/pull/263)). Es `#[ignore]`: corre en el job `ignoradas` de CI con `cargo test -- --ignored` |
-| Equivalencia por construcción | `worker/tests/delphi_*.rs`, `cobol_*.rs`, `archivos_run.rs`, `accept_run.rs`, `display_stdout.rs`, `java_reentrante.rs`, `rust_unidad.rs` | Cada construcción nueva del motor (records, arreglos dinámicos, excepciones, herencia, RTL, colecciones de la RTL, fechas y `TGUID`, tipos opacos, enteros de más de 15 dígitos, `INITIALIZE` con `OCCURS`, `REDEFINES` con `PIC` editada, `CALL` concurrentes y anidados…) se compila con Free Pascal o GnuCOBOL y se compara con los cinco destinos. Son `#[ignore]` y corren en el job `ignoradas` |
+| Equivalencia por construcción | `worker/tests/delphi_*.rs`, `cobol_*.rs`, `archivos_run.rs`, `accept_run.rs`, `display_stdout.rs`, `java_reentrante.rs`, `rust_unidad.rs`, `delphi_units.rs` | Cada construcción nueva del motor (records, arreglos dinámicos, excepciones, herencia, RTL, colecciones de la RTL, fechas y `TGUID`, tipos opacos, enteros de más de 15 dígitos, `INITIALIZE` con `OCCURS`, `REDEFINES` con `PIC` editada, `CALL` concurrentes y anidados, clases y herencia entre units…) se compila con Free Pascal o GnuCOBOL y se compara con los cinco destinos. Son `#[ignore]` y corren en el job `ignoradas` |
 | Idempotencia y lease | `worker/tests/idempotency.rs`, con MySQL y Valkey reales | Un mensaje duplicado se ejecuta una vez |
 | API | `api/src/test/` | Validación, límites, roles, outbox, idempotencia, correos, zip hostiles |
 | Front | `front/` (`npm test`) | Interceptores, guardas, errores HTTP, sondeo y páginas |
@@ -146,7 +147,7 @@ Timeouts de 180 s por compilación y 30 s por ejecución. Como `/work/out` desap
 ```bash
 make equivalence                 # 24 programas por 5 destinos
 make equivalence ONLY=DESAFIO    # un programa
-make equivalence-projects        # cooperativa-cobol, facturacion-delphi, cuentas-delphi, transferencias-cobol, despacho-cobol, calculo-cobol y contador-cobol
+make equivalence-projects        # cooperativa-cobol, facturacion-delphi, cuentas-delphi, herencia-units-delphi, transferencias-cobol, despacho-cobol, calculo-cobol y contador-cobol
 make -C tools/equivalence shell  # bash dentro del sandbox
 ```
 
@@ -186,6 +187,7 @@ Después vinieron Rust como destino, `GRANDES.cbl` (montos de 17 dígitos), `TRU
 | 3.3.0 | 120/120 | 25/25 | Delphi: tipos opacos, herencia, métodos de clase, sobrecarga, RTL, records, arreglos dinámicos y excepciones; COBOL: enteros de más de 15 dígitos en Node e `INITIALIZE` con `OCCURS`. Sin programas nuevos en el arnés: cada construcción tiene su prueba de equivalencia en `worker/tests/` |
 | 3.3.1 | 120/120 | 35/35 | Proyecto Delphi con clase base, dos subclases y métodos virtuales (`cuentas-delphi`) |
 | 3.4.0 | 120/120 | 35/35 | Delphi: colecciones de la RTL, `TBytes`, `TDateTime`, `TGUID` y operaciones de bits; COBOL: `REDEFINES` con `PIC` editada y en `LOCAL-STORAGE`; servicio Java reentrante y `CALL` anidados en Rust (`contador-cobol`). Las construcciones nuevas tienen su prueba de equivalencia en `worker/tests/` |
+| 3.5.0 | 120/120 | 40/40 | Delphi: clases, records, interfaces y rutinas entre units del proyecto, con herencia y métodos redefinidos entre archivos (`herencia-units-delphi`; `cuentas-delphi` reparte sus clases en cuatro units). Las pruebas de equivalencia contra Free Pascal están en `worker/tests/delphi_units.rs` |
 
 ### Decimales
 

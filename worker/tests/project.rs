@@ -351,3 +351,76 @@ fn oversized_files_are_skipped_not_fatal() {
         );
     }
 }
+
+#[test]
+fn delphi_types_cross_units_and_preserve_source_reports() {
+    let request = sample("cuentas-delphi");
+    for target in TARGETS {
+        let mut request = request.clone();
+        request.target = target;
+        let translated = translate_project(&request, None).expect("cuentas");
+        let report = &translated.result.report;
+        assert!(
+            report.warnings.is_empty(),
+            "{target:?}: {:?}",
+            report.warnings
+        );
+        assert_eq!(report.per_file.len(), 4);
+        for file in &report.per_file {
+            assert!(file.statements > 0, "{}", file.path);
+            assert_eq!(file.statements, file.statements_translated, "{}", file.path);
+        }
+        let output = |name: &str| {
+            &report
+                .per_file
+                .iter()
+                .find(|file| file.path == name)
+                .expect(name)
+                .output
+        };
+        for generated in &translated.result.files {
+            assert!(
+                !generated.content.contains("rutina con estado global"),
+                "{target:?}: {}",
+                generated.path
+            );
+        }
+        assert_eq!(output("banco.pas"), output("cuentas.pas"), "{target:?}");
+        assert!(output("banco.pas").contains(&translated.result.entrypoint));
+        for separate in ["informes.pas", "tarifas.pas"] {
+            assert_ne!(output(separate), output("banco.pas"), "{target:?}");
+        }
+    }
+}
+
+#[test]
+fn delphi_implementation_types_stay_private() {
+    let mut request = sample("cuentas-delphi");
+    request.files = vec![
+        file(
+            "A.pas",
+            "unit A; interface type TPublico = class end; implementation type TInterno = class public procedure Oculto; end; procedure TInterno.Oculto; begin end; end.",
+        ),
+        file(
+            "B.pas",
+            "program B; uses A; var V: TInterno; I: TPublico; begin I := nil; V.Oculto; end.",
+        ),
+    ];
+    let output = translate_project(&request, None).expect("project");
+    assert!(
+        output
+            .result
+            .report
+            .warnings
+            .iter()
+            .any(|w| w.path == "B.pas" && w.message.contains("TInterno"))
+    );
+    assert!(
+        output
+            .result
+            .report
+            .warnings
+            .iter()
+            .all(|w| !w.message.contains("TPublico"))
+    );
+}

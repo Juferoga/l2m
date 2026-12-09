@@ -1,0 +1,385 @@
+entrada: src/main.rs
+4 archivos, 89 de 89 sentencias traducidas, 9 reglas, 0 advertencias
+[]
+
+==== Cargo.toml ====
+[package]
+name = "cuentas-delphi"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+==== README.md ====
+# cuentas-delphi
+
+Proyecto generado por Legacy2Modern desde delphi hacia rust.
+
+## Requisitos
+
+Rust 1.85 o superior (edición 2024), sin dependencias.
+
+## Ejecutar
+
+```bash
+cargo run --release
+```
+
+## Archivos de datos
+
+Los archivos de datos de texto que venían en el zip (`.csv`, `.txt`, `.dat` y `.json`, como los que un programa abre con `ASSIGN TO`) se copian con su ruta original desde la raíz de este proyecto: ejecútelo desde esa carpeta para que los encuentre. Los binarios, los que pasen de 256 KiB y lo que supere 1 MiB entre todos no se copian.
+
+## Módulos de origen
+
+Esta tabla es el mapa del código de origen, no del generado. Los fuentes originales (programas, copybooks o units) vienen en `legacy/`, con las mismas rutas del zip subido, para compararlos con el código traducido.
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `banco.pas` | programa | Cuentas (uses), Informes (uses), Tarifas (uses) |
+| `cuentas.pas` | unit | Informes (uses) |
+| `informes.pas` | unit | - |
+| `tarifas.pas` | unit | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== src/informes.rs ====
+pub struct Informes;
+
+impl Informes {
+    pub fn new() -> Self {
+        Self
+    }
+
+    pub fn with_run_unit(_run_unit: &mut RunUnit) -> Self {
+        Self::new()
+    }
+
+    pub fn titulo_cuenta(&mut self, tipo: String, numero: String, titular: String) -> String {
+        format!("{} {} de {}", tipo, numero, titular)
+    }
+
+    pub fn encabezado(&mut self, titulo: String) {
+        println!("== {} ==", titulo);
+    }
+
+    pub fn estado(&mut self, saldo: i64) -> String {
+        let result: String;
+        if saldo < 0 {
+            result = String::from("sobregirada");
+        } else if saldo == 0 {
+            result = String::from("en cero");
+        } else {
+            result = String::from("al dia");
+        }
+        result
+    }
+}
+
+type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;
+
+==== src/main.rs ====
+#![allow(dead_code, unused_braces, unused_variables)]
+
+mod informes;
+mod tarifas;
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+#[derive(Clone, Copy)]
+enum CuentaKind {
+    Cuenta,
+    CuentaAhorros,
+    CuentaCorriente,
+}
+
+struct Cuenta {
+    class_kind: CuentaKind,
+    numero: String,
+    titular: String,
+    saldo: i64,
+    movimientos: i64,
+    tasa_por_mil: i64,
+    cupo: i64,
+    cuota: i64,
+}
+
+impl Cuenta {
+    fn new_cuenta_create(a_numero: String, a_titular: String, a_saldo: i64) -> Option<Rc<RefCell<Cuenta>>> {
+        let this = Rc::new(RefCell::new(Cuenta {
+            class_kind: CuentaKind::Cuenta,
+            numero: String::new(),
+            titular: String::new(),
+            saldo: 0,
+            movimientos: 0,
+            tasa_por_mil: 0,
+            cupo: 0,
+            cuota: 0,
+        }));
+        Cuenta::cuenta_create(&this, a_numero, a_titular, a_saldo);
+        Some(this)
+    }
+
+    fn new_cuenta_ahorros_create(a_numero: String, a_titular: String, a_saldo: i64, a_tasa_por_mil: i64) -> Option<Rc<RefCell<Cuenta>>> {
+        let this = Rc::new(RefCell::new(Cuenta {
+            class_kind: CuentaKind::CuentaAhorros,
+            numero: String::new(),
+            titular: String::new(),
+            saldo: 0,
+            movimientos: 0,
+            tasa_por_mil: 0,
+            cupo: 0,
+            cuota: 0,
+        }));
+        Cuenta::cuenta_ahorros_create(&this, a_numero, a_titular, a_saldo, a_tasa_por_mil);
+        Some(this)
+    }
+
+    fn new_cuenta_corriente_create(a_numero: String, a_titular: String, a_saldo: i64, a_cupo: i64, a_cuota: i64) -> Option<Rc<RefCell<Cuenta>>> {
+        let this = Rc::new(RefCell::new(Cuenta {
+            class_kind: CuentaKind::CuentaCorriente,
+            numero: String::new(),
+            titular: String::new(),
+            saldo: 0,
+            movimientos: 0,
+            tasa_por_mil: 0,
+            cupo: 0,
+            cuota: 0,
+        }));
+        Cuenta::cuenta_corriente_create(&this, a_numero, a_titular, a_saldo, a_cupo, a_cuota);
+        Some(this)
+    }
+
+    fn cuenta_create(this: &Rc<RefCell<Cuenta>>, a_numero: String, a_titular: String, a_saldo: i64) {
+        this.borrow_mut().numero = a_numero.clone();
+        this.borrow_mut().titular = a_titular.clone();
+        this.borrow_mut().saldo = a_saldo;
+        this.borrow_mut().movimientos = 0;
+    }
+
+    fn cuenta_consignar(this: &Rc<RefCell<Cuenta>>, valor: i64) {
+        this.borrow_mut().saldo += valor;
+        this.borrow_mut().movimientos += 1;
+    }
+
+    fn cuenta_retirar(this: &Rc<RefCell<Cuenta>>, valor: i64) -> bool {
+        let result: bool = valor <= Cuenta::disponible(this);
+        if result {
+            this.borrow_mut().saldo -= valor;
+            this.borrow_mut().movimientos += 1;
+        }
+        result
+    }
+
+    fn cuenta_disponible(this: &Rc<RefCell<Cuenta>>) -> i64 {
+        this.borrow().saldo
+    }
+
+    fn cuenta_cerrar_mes(this: &Rc<RefCell<Cuenta>>) {
+        this.borrow_mut().movimientos = 0;
+    }
+
+    fn cuenta_tipo(this: &Rc<RefCell<Cuenta>>) -> String {
+        String::from("Cuenta")
+    }
+
+    fn cuenta_resumen(this: &Rc<RefCell<Cuenta>>) -> String {
+        format!("{}: saldo {}, disponible {}", { let returned = crate::informes::Informes::new().titulo_cuenta(Cuenta::tipo(this), { this.borrow().numero.clone() }, { this.borrow().titular.clone() }); returned }, { this.borrow().saldo }, Cuenta::disponible(this))
+    }
+
+    fn cuenta_ahorros_create(this: &Rc<RefCell<Cuenta>>, a_numero: String, a_titular: String, a_saldo: i64, a_tasa_por_mil: i64) {
+        Cuenta::cuenta_create(this, a_numero.clone(), a_titular.clone(), a_saldo);
+        this.borrow_mut().tasa_por_mil = a_tasa_por_mil;
+    }
+
+    fn cuenta_ahorros_cerrar_mes(this: &Rc<RefCell<Cuenta>>) {
+        if this.borrow().saldo > 0 {
+            let value = this.borrow().saldo + this.borrow().saldo * this.borrow().tasa_por_mil / 1000;
+            this.borrow_mut().saldo = value;
+        }
+        Cuenta::cuenta_cerrar_mes(this);
+    }
+
+    fn cuenta_ahorros_tipo(this: &Rc<RefCell<Cuenta>>) -> String {
+        String::from("Ahorros")
+    }
+
+    fn cuenta_corriente_create(this: &Rc<RefCell<Cuenta>>, a_numero: String, a_titular: String, a_saldo: i64, a_cupo: i64, a_cuota: i64) {
+        Cuenta::cuenta_create(this, a_numero.clone(), a_titular.clone(), a_saldo);
+        this.borrow_mut().cupo = a_cupo;
+        this.borrow_mut().cuota = a_cuota;
+    }
+
+    fn cuenta_corriente_retirar(this: &Rc<RefCell<Cuenta>>, valor: i64) -> bool {
+        let result: bool = Cuenta::cuenta_retirar(this, valor);
+        if !result {
+            println!("  Rechazado: {} supera el cupo en {}", { this.borrow().numero.clone() }, valor - Cuenta::disponible(this));
+        }
+        result
+    }
+
+    fn cuenta_corriente_disponible(this: &Rc<RefCell<Cuenta>>) -> i64 {
+        this.borrow().saldo + this.borrow().cupo
+    }
+
+    fn cuenta_corriente_cerrar_mes(this: &Rc<RefCell<Cuenta>>) {
+        let value = this.borrow().saldo - this.borrow().cuota - this.borrow().movimientos * 300;
+        this.borrow_mut().saldo = value;
+        Cuenta::cuenta_cerrar_mes(this);
+    }
+
+    fn cuenta_corriente_tipo(this: &Rc<RefCell<Cuenta>>) -> String {
+        String::from("Corriente")
+    }
+
+    fn retirar(this: &Rc<RefCell<Cuenta>>, valor: i64) -> bool {
+        let kind = this.borrow().class_kind;
+        match kind {
+            CuentaKind::Cuenta | CuentaKind::CuentaAhorros => Cuenta::cuenta_retirar(this, valor),
+            CuentaKind::CuentaCorriente => Cuenta::cuenta_corriente_retirar(this, valor),
+        }
+    }
+
+    fn disponible(this: &Rc<RefCell<Cuenta>>) -> i64 {
+        let kind = this.borrow().class_kind;
+        match kind {
+            CuentaKind::Cuenta | CuentaKind::CuentaAhorros => Cuenta::cuenta_disponible(this),
+            CuentaKind::CuentaCorriente => Cuenta::cuenta_corriente_disponible(this),
+        }
+    }
+
+    fn cerrar_mes(this: &Rc<RefCell<Cuenta>>) {
+        let kind = this.borrow().class_kind;
+        match kind {
+            CuentaKind::Cuenta => Cuenta::cuenta_cerrar_mes(this),
+            CuentaKind::CuentaAhorros => Cuenta::cuenta_ahorros_cerrar_mes(this),
+            CuentaKind::CuentaCorriente => Cuenta::cuenta_corriente_cerrar_mes(this),
+        }
+    }
+
+    fn tipo(this: &Rc<RefCell<Cuenta>>) -> String {
+        let kind = this.borrow().class_kind;
+        match kind {
+            CuentaKind::Cuenta => Cuenta::cuenta_tipo(this),
+            CuentaKind::CuentaAhorros => Cuenta::cuenta_ahorros_tipo(this),
+            CuentaKind::CuentaCorriente => Cuenta::cuenta_corriente_tipo(this),
+        }
+    }
+}
+
+pub struct Banco {
+    lista: [Option<Rc<RefCell<Cuenta>>>; 3],
+    total: i64,
+    i: i64,
+    informes: std::rc::Rc<std::cell::RefCell<crate::informes::Informes>>,
+    tarifas: std::rc::Rc<std::cell::RefCell<crate::tarifas::Tarifas>>,
+}
+
+impl Banco {
+    pub fn new() -> Self {
+        Self::with_run_unit(&mut RunUnit::new())
+    }
+
+    pub fn with_run_unit(run_unit: &mut RunUnit) -> Self {
+        Self {
+            lista: std::array::from_fn(|_| None),
+            total: 0,
+            i: 0,
+            informes: shared_program(run_unit, crate::informes::Informes::with_run_unit),
+            tarifas: shared_program(run_unit, crate::tarifas::Tarifas::with_run_unit),
+        }
+    }
+
+    fn run(&mut self) {
+        self.lista[0] = Cuenta::new_cuenta_ahorros_create(String::from("AH-001"), String::from("Ana Ruiz"), 1500000, 8);
+        self.lista[1] = Cuenta::new_cuenta_corriente_create(String::from("CC-002"), String::from("Luis Pardo"), 200000, 500000, 12000);
+        self.lista[2] = Cuenta::new_cuenta_create(String::from("BA-003"), String::from("Marta Gil"), 50000);
+        self.informes.borrow_mut().encabezado(String::from("Apertura"));
+        self.listar();
+        self.informes.borrow_mut().encabezado(String::from("Movimientos"));
+        Cuenta::cuenta_consignar(self.lista[(1 - 1) as usize].as_ref().expect("objeto nil"), 250000);
+        self.retiro(self.lista[0].clone(), 2000000);
+        self.retiro(self.lista[1].clone(), 650000);
+        self.retiro(self.lista[1].clone(), 100000);
+        Cuenta::cuenta_consignar(self.lista[(2 - 1) as usize].as_ref().expect("objeto nil"), 30000);
+        self.retiro(self.lista[2].clone(), 50000);
+        self.informes.borrow_mut().encabezado(String::from("Cierre de mes"));
+        self.total = 0;
+        self.i = 1;
+        while self.i <= 3 {
+            Cuenta::cerrar_mes(self.lista[(self.i - 1) as usize].as_ref().expect("objeto nil"));
+            self.total += self.lista[(self.i - 1) as usize].as_ref().expect("objeto nil").borrow().saldo;
+            self.i += 1;
+        }
+        self.listar();
+        println!("Saldo total del banco: {}", self.total);
+        self.i = 1;
+        while self.i <= 3 {
+            self.i += 1;
+        }
+    }
+
+    fn retiro(&mut self, c: Option<Rc<RefCell<Cuenta>>>, valor: i64) {
+        if Cuenta::retirar(c.as_ref().expect("objeto nil"), valor) {
+            println!("  Retiro de {} en {} aprobado", valor, c.as_ref().expect("objeto nil").borrow().numero);
+            if { let returned = self.tarifas.borrow_mut().exento(valor, 100000); returned } {
+                println!("  Exento de GMF");
+            } else {
+                println!("  GMF: {}", { let returned = self.tarifas.borrow_mut().gmf(valor); returned });
+            }
+        } else {
+            println!("  Retiro de {} en {} negado", valor, c.as_ref().expect("objeto nil").borrow().numero);
+        }
+    }
+
+    fn listar(&mut self) {
+        let mut j: i64;
+        j = 1;
+        while j <= 3 {
+            println!("{}, {}", Cuenta::cuenta_resumen(self.lista[(j - 1) as usize].as_ref().expect("objeto nil")), { let returned = self.informes.borrow_mut().estado({ self.lista[(j - 1) as usize].as_ref().expect("objeto nil").borrow().saldo }); returned });
+            j += 1;
+        }
+    }
+}
+
+fn main() {
+    Banco::new().run();
+}
+
+type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;
+
+fn shared_program<T: 'static>(
+    run_unit: &mut RunUnit,
+    create: fn(&mut RunUnit) -> T,
+) -> std::rc::Rc<std::cell::RefCell<T>> {
+    let key = std::any::TypeId::of::<T>();
+    if let Some(found) = run_unit.get(&key) {
+        return found.clone().downcast().expect("programa de la unidad de ejecución");
+    }
+    let created = std::rc::Rc::new(std::cell::RefCell::new(create(run_unit)));
+    run_unit.insert(key, created.clone());
+    created
+}
+
+==== src/tarifas.rs ====
+pub struct Tarifas;
+
+impl Tarifas {
+    pub fn new() -> Self {
+        Self
+    }
+
+    pub fn with_run_unit(_run_unit: &mut RunUnit) -> Self {
+        Self::new()
+    }
+
+    pub fn gmf(&mut self, valor: i64) -> i64 {
+        valor * 4 / 1000
+    }
+
+    pub fn exento(&mut self, valor: i64, tope: i64) -> bool {
+        valor <= tope
+    }
+}
+
+type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;

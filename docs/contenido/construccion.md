@@ -1,10 +1,10 @@
 # Cómo se construyó
 
-<p class="l2m-eyebrow">Dieciséis pasos del motor · 2.0.0 → 3.4.0</p>
+<p class="l2m-eyebrow">Diecisiete pasos del motor · 2.0.0 → 3.5.0</p>
 
-Legacy2Modern creció en dieciséis pasos del motor, y cada uno se midió igual que el anterior. El arnés diferencial compara la salida del programa original con la de su traducción, las suites del API (Java), del worker (Rust) y del front (Angular) cuentan las pruebas, y un corpus de repositorios públicos dice cuánto código real se reconoce.
+Legacy2Modern creció en diecisiete pasos del motor, y cada uno se midió igual que el anterior. El arnés diferencial compara la salida del programa original con la de su traducción, las suites del API (Java), del worker (Rust) y del front (Angular) cuentan las pruebas, y un corpus de repositorios públicos dice cuánto código real se reconoce.
 
-Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 6 de diciembre se organizaron en commits y PR ([Sobre el historial](https://github.com/Juferoga/l2m#sobre-el-historial)). Los pasos 10 a 16 entraron cada uno por su PR.
+Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 6 de diciembre se organizaron en commits y PR ([Sobre el historial](https://github.com/Juferoga/l2m#sobre-el-historial)). Los pasos 10 a 17 entraron cada uno por su PR.
 
 ## Paso a paso
 
@@ -211,6 +211,20 @@ Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 
 <p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Corpus</span>La cobertura global de sentencias COBOL pasa de 0,839 a 0,879 y los avisos <code>COBOL-REDEFINES</code> de 4022 a 175. Delphi sube de 0,340 a 0,353 en los repos difíciles y de 0,258 a 0,264 en el tier de negocio. Archivos y proyectos ok sin cambios; ningún pánico ni timeout en 25 repos.</p>
 </div>
 </li>
+<li class="l2m-paso">
+<div class="l2m-paso__marca"><span class="l2m-paso__n">Paso 17</span><span class="l2m-paso__v">3.5.0</span></div>
+<div class="l2m-paso__cuerpo">
+<p class="l2m-paso__frase">Las clases entre units de Delphi. En modo proyecto, los archivos que comparten clases, records o interfaces se bajan juntos a un solo programa, con herencia y métodos redefinidos entre units, un orden de <code>initialization</code> como el de Free Pascal y la clase <code>Exception</code> creada una sola vez por grupo (<a href="https://github.com/Juferoga/l2m/pull/295">#295</a>). <code>cuentas-delphi</code> reparte ahora sus clases en cuatro units y entra <code>herencia-units-delphi</code> al arnés. El corpus pasa a medir Delphi en modo proyecto, con la cobertura migrable como cifra oficial (<a href="https://github.com/Juferoga/l2m/pull/298">#298</a>).</p>
+<ul class="l2m-paso__cifras">
+<li><span>Archivos</span><strong>120/120</strong><em>=</em></li>
+<li><span>Proyectos</span><strong>40/40</strong><em>+5</em></li>
+<li><span>Java</span><strong>416</strong><em>=</em></li>
+<li><span>Rust</span><strong>391</strong><em>+13</em></li>
+<li><span>Angular</span><strong>431</strong><em>=</em></li>
+</ul>
+<p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Corpus</span>La cobertura migrable de Delphi en modo proyecto pasa de 35,47 % con el motor 3.4.0 a 39,99 % con el 3.5.0 (+4,52 puntos sobre los mismos 1903 archivos), con 11 archivos recuperados y ninguno perdido. En archivo suelto no cambia nada: COBOL 0,879 y Delphi 0,353 y 0,264. Ningún pánico ni timeout en 25 repos.</p>
+</div>
+</li>
 </ol>
 
 Una mejora quedó fuera de un paso concreto: con `PROJECT_FILE_CONCURRENCY=4`, un proyecto sintético de 91 archivos pasa de 287 ms a 142 ms con salida idéntica.
@@ -220,7 +234,7 @@ Una mejora quedó fuera de un paso concreto: con `PROJECT_FILE_CONCURRENCY=4`, u
 Las gráficas leen [`progreso.json`](progreso/progreso.json), el mismo archivo del que salen las cifras de arriba. Pasa el cursor o el foco sobre cada punto para ver el detalle.
 
 <div class="l2m-progreso" data-src="../progreso/progreso.json">
-<p>Las gráficas necesitan JavaScript. Sin él, los datos completos están en <a href="https://docs.l2m.juferoga.pro/progreso/progreso.json">progreso.json</a>: la equivalencia de archivos pasó de 15/44 a 120/120, las pruebas de 107 a 1225 y el corpus COBOL de 48,8 % a 82,0 % de archivos ok.</p>
+<p>Las gráficas necesitan JavaScript. Sin él, los datos completos están en <a href="https://docs.l2m.juferoga.pro/progreso/progreso.json">progreso.json</a>: la equivalencia de archivos pasó de 15/44 a 120/120, las pruebas de 107 a 1238 y el corpus COBOL de 48,8 % a 82,0 % de archivos ok.</p>
 </div>
 
 ## Decisiones
@@ -235,7 +249,7 @@ Las elecciones de arquitectura, con lo que se descartó y por qué.
 | Cola | Valkey Streams | Amazon SQS | Costo cero en Oracle; grupos de consumidores y reintentos suficientes para el volumen |
 | Consistencia | Patrón outbox, lease de 45 s e `Idempotency-Key` | Publicar directo a la cola | Prueba de caos con 0 trabajos perdidos y 0 duplicados |
 | Identidad | oauth2-proxy con Google, registro abierto y roles por admin | Authelia con usuarios en archivo; lista blanca de correos | Los evaluadores no comparten su correo por adelantado |
-| Nube | Una VM en Google Cloud, con Terraform también para Oracle Always Free | AWS con ECS, RDS y ElastiCache | Unos 59 USD al mes, cubiertos por el crédito de prueba, frente a unos 260 USD al mes en AWS; Oracle no tuvo capacidad A1 |
+| Nube | Una VM en Google Cloud, con Terraform también para Oracle Always Free | AWS con ECS, RDS y ElastiCache | Unos 59 USD al mes, cubiertos por el crédito de prueba, frente a unos 313 USD al mes en AWS; Oracle no tuvo capacidad A1 |
 | Acceso a la VM | Túnel de IAP en Google Cloud (OCI Bastion en Oracle), sin puerto 22 público | SSH directo | Sin superficie SSH expuesta a internet |
 | Correo | Mailtrap por outbox; las plantillas no traen píxel de rastreo, pero el *open tracking* de la cuenta sigue activo ([Correos](correos.md#privacidad)) | SMTP propio | Plan gratis con dominio verificado (DKIM y DMARC); entrega al menos una vez |
 | TLS | Intercambio híbrido X25519MLKEM768 | Solo X25519 | Tráfico grabado hoy no se descifra con un computador cuántico |

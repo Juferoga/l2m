@@ -113,6 +113,13 @@
       "equivalentes": 120,
       "total": 120,
       "nota": "Release 1.5.0: 24 programas x 5 destinos, rama chore/release-v1.5.0 (569aae8) en el servidor de pruebas"
+    },
+    {
+      "hora": "2026-12-09T04:47:49Z",
+      "motor": "3.5.0",
+      "equivalentes": 120,
+      "total": 120,
+      "nota": "Release 1.6.0: 24 programas x 5 destinos, rama chore/release-v1.6.0 sobre develop (ca6c22f) en el servidor de pruebas"
     }
   ],
   "equivalenciaProyectos": [
@@ -211,6 +218,13 @@
       "equivalentes": 35,
       "total": 35,
       "nota": "Release 1.5.0: 7 proyectos x 5 destinos, rama chore/release-v1.5.0 (569aae8)"
+    },
+    {
+      "hora": "2026-12-09T04:48:08Z",
+      "motor": "3.5.0",
+      "equivalentes": 40,
+      "total": 40,
+      "nota": "Release 1.6.0: 8 proyectos x 5 destinos, rama chore/release-v1.6.0 sobre develop (ca6c22f); entran herencia-units-delphi y la resolución entre units de #290"
     }
   ],
   "pruebas": [
@@ -320,6 +334,13 @@
       "rust": 378,
       "angular": 431,
       "nota": "Release 1.5.0 (569aae8) en el servidor de pruebas: worker con cargo test y API con mvnw verify contra MySQL y Valkey, como el CI; front del CI de develop (bb81009, ejecución 48191715052), sin cambios desde la 1.4.1. El worker suma además 57 pruebas ignoradas que pasan con cargo test -- --ignored"
+    },
+    {
+      "hora": "2026-12-09T05:02:00Z",
+      "java": 416,
+      "rust": 391,
+      "angular": 431,
+      "nota": "Release 1.6.0 (rama chore/release-v1.6.0 sobre develop, ca6c22f) en el servidor de pruebas: worker con cargo test y API con mvnw verify contra MySQL y Valkey, como el CI; front del CI de develop (bb81009, ejecución 48191715052), sin cambios desde la 1.4.1 (git diff v1.5.0..develop -- front/ vacío). El worker suma además 61 pruebas ignoradas que pasan con cargo test -- --ignored"
     }
   ],
   "seguridad": [
@@ -2792,6 +2813,971 @@
         ]
       },
       "nota": "Motor 3.4.0 (v1.5.0: colecciones de la RTL, TBytes, TDateTime, TGUID y operaciones de bits en Delphi; REDEFINES con PIC editada y en LOCAL-STORAGE en COBOL). Cobertura global de sentencias COBOL: 0,839 → 0,879 (avisos COBOL-REDEFINES 4022 → 175); Delphi en los repos difíciles: 0,340 → 0,353; tier de negocio: 0,258 → 0,264. Archivos ok sin cambios: 86,0 % en los 7 repos de siempre, 86,1 % en el ampliado y 92,5 % en el de negocio. 68 de 80 proyectos ok en 25 repos. Ningún pánico ni timeout."
+    },
+    {
+      "motor": "3.5.0",
+      "hora": "2026-12-09T04:59:56Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 81.8,
+          "coberturaMedia": 0.756,
+          "coberturaMigrable": 0.756
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 93.8,
+          "coberturaMedia": 0.913,
+          "coberturaMigrable": 0.913
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100.0,
+          "coberturaMedia": 0.891,
+          "coberturaMigrable": 0.891
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 94.9,
+          "coberturaMedia": 0.638,
+          "coberturaMigrable": 0.647
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser",
+          "archivos": 759,
+          "okPct": 78.4,
+          "coberturaMedia": 0.778,
+          "coberturaMigrable": 0.777
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 91.7,
+          "coberturaMedia": 0.389,
+          "coberturaMigrable": 0.407
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 94.4,
+          "coberturaMedia": 0.393,
+          "coberturaMigrable": 0.371
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "reposAmpliados": [
+        {
+          "repo": "IBM/Bank-of-Z",
+          "archivos": 45,
+          "okPct": 91.1,
+          "coberturaMedia": 0.726,
+          "coberturaMigrable": 0.726,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "Apache-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 4,
+          "proyectosTotal": 4
+        },
+        {
+          "repo": "IBMStockTrader/cash-account-cobol",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.851,
+          "coberturaMigrable": 0.851,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "Apache-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "fzn0x/core-banking-system",
+          "archivos": 4,
+          "okPct": 100.0,
+          "coberturaMedia": 1.0,
+          "coberturaMigrable": 1.0,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "arctic-stoat/cob-simpleinventory",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.893,
+          "coberturaMigrable": 0.893,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "HeidiSQL/HeidiSQL",
+          "archivos": 240,
+          "okPct": 84.6,
+          "coberturaMedia": 0.313,
+          "coberturaMigrable": 0.32,
+          "nivel": "normal",
+          "lenguaje": "delphi",
+          "licencia": "GPL-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 3
+        },
+        {
+          "repo": "azac/cobol-on-wheelchair",
+          "archivos": 6,
+          "okPct": 83.3,
+          "coberturaMedia": 0.596,
+          "coberturaMigrable": 0.596,
+          "nivel": "raro",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "ShaunLawrie/TicTacTOBOL",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.865,
+          "coberturaMigrable": 0.865,
+          "nivel": "raro",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 0
+        },
+        {
+          "repo": "transmission-remote-gui/transgui",
+          "archivos": 67,
+          "okPct": 85.1,
+          "coberturaMedia": 0.551,
+          "coberturaMigrable": 0.551,
+          "nivel": "raro",
+          "lenguaje": "delphi",
+          "licencia": "GPL-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "lauryndbrown/Cisp",
+          "archivos": 6,
+          "okPct": 100.0,
+          "coberturaMedia": 0.949,
+          "coberturaMigrable": 0.949,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "shamrice/cbi",
+          "archivos": 37,
+          "okPct": 86.5,
+          "coberturaMedia": 0.498,
+          "coberturaMigrable": 0.498,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "GPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "mikebharris/COBOL-brainfuck",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.756,
+          "coberturaMigrable": 0.756,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "GPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 0
+        },
+        {
+          "repo": "shamrice/COBOL-Roguelike",
+          "archivos": 18,
+          "okPct": 72.2,
+          "coberturaMedia": 0.544,
+          "coberturaMigrable": 0.544,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "GPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 3,
+          "proyectosTotal": 3
+        },
+        {
+          "repo": "Kromster80/kam_remake",
+          "archivos": 353,
+          "okPct": 85.6,
+          "coberturaMedia": 0.413,
+          "coberturaMigrable": 0.41,
+          "nivel": "loco",
+          "lenguaje": "delphi",
+          "licencia": "AGPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 2
+        },
+        {
+          "repo": "red-prig/fpPS4",
+          "archivos": 238,
+          "okPct": 88.2,
+          "coberturaMedia": 0.243,
+          "coberturaMigrable": 0.233,
+          "nivel": "loco",
+          "lenguaje": "delphi",
+          "licencia": "LGPL-2.1",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 2,
+          "proyectosTotal": 2
+        }
+      ],
+      "reposNegocio": [
+        {
+          "repo": "frones/ACBr",
+          "archivos": 173,
+          "okPct": 84.4,
+          "coberturaMedia": 0.277,
+          "coberturaGlobal": 0.211,
+          "coberturaMigrable": 0.281,
+          "lenguaje": "delphi",
+          "licencia": "LGPL-2.1",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 2
+        },
+        {
+          "repo": "alberteije/T2TiERP-1-Delphi",
+          "archivos": 360,
+          "okPct": 99.4,
+          "coberturaMedia": 0.323,
+          "coberturaGlobal": 0.306,
+          "coberturaMigrable": 0.324,
+          "lenguaje": "delphi",
+          "licencia": "MIT AND LGPL-2.1",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 2,
+          "proyectosTotal": 2
+        },
+        {
+          "repo": "LandrixSoftware/ZUGFeRD-for-Delphi",
+          "archivos": 84,
+          "okPct": 73.8,
+          "coberturaMedia": 0.724,
+          "coberturaGlobal": 0.313,
+          "coberturaMigrable": 0.724,
+          "lenguaje": "delphi",
+          "licencia": "Apache-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "delphiforce/eInvoice4D",
+          "archivos": 60,
+          "okPct": 100.0,
+          "coberturaMedia": 0.43,
+          "coberturaGlobal": 0.437,
+          "coberturaMigrable": 0.434,
+          "lenguaje": "delphi",
+          "licencia": "LGPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 2,
+          "proyectosTotal": 2
+        }
+      ],
+      "brechas": {
+        "cobol": [
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "Bloque EXEC no SQL",
+            "apariciones": 509,
+            "sentencias": 1456.6,
+            "archivos": 54,
+            "repos": 4,
+            "gananciaPp": 1.41
+          },
+          {
+            "codigo": "COBOL-COPY",
+            "construccion": "COPY incluye un copybook que no está disponible",
+            "apariciones": 892,
+            "sentencias": 1406.6,
+            "archivos": 278,
+            "repos": 8,
+            "gananciaPp": 1.36
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "<id> tiene subíndice pero no es un arreglo",
+            "apariciones": 526,
+            "sentencias": 1069.0,
+            "archivos": 132,
+            "repos": 9,
+            "gananciaPp": 1.03
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "<id> no está declarado",
+            "apariciones": 455,
+            "sentencias": 626.1,
+            "archivos": 170,
+            "repos": 7,
+            "gananciaPp": 0.61
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "Sentencia no reconocida que empieza con N",
+            "apariciones": 433,
+            "sentencias": 597.1,
+            "archivos": 44,
+            "repos": 3,
+            "gananciaPp": 0.58
+          },
+          {
+            "codigo": "COBOL-CALL-MISSING",
+            "construccion": "El programa llamado <id> no está incluido",
+            "apariciones": 853,
+            "sentencias": 535.6,
+            "archivos": 198,
+            "repos": 10,
+            "gananciaPp": 0.52
+          },
+          {
+            "codigo": "COBOL-OCCURS",
+            "construccion": "<id> es un arreglo de varias dimensiones",
+            "apariciones": 290,
+            "sentencias": 425.3,
+            "archivos": 19,
+            "repos": 4,
+            "gananciaPp": 0.41
+          },
+          {
+            "codigo": "COBOL-FILE-IO",
+            "construccion": "WRITE ADVANCING no se traduce en archivos secuenciales de registros fijos",
+            "apariciones": 340,
+            "sentencias": 348.3,
+            "archivos": 250,
+            "repos": 3,
+            "gananciaPp": 0.34
+          },
+          {
+            "codigo": "COBOL-GOTO",
+            "construccion": "GO TO no se tradujo porque salta fuera de la sección actual o a un párrafo inexistente",
+            "apariciones": 324,
+            "sentencias": 330.7,
+            "archivos": 231,
+            "repos": 1,
+            "gananciaPp": 0.32
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "La constante figurativa <id> no tiene equivalente",
+            "apariciones": 80,
+            "sentencias": 298.5,
+            "archivos": 28,
+            "repos": 3,
+            "gananciaPp": 0.29
+          }
+        ],
+        "delphi": [
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "<id> no está declarado; puede ser un miembro heredado de <id>, que no se traduce",
+            "apariciones": 13529,
+            "sentencias": 27411.1,
+            "archivos": 950,
+            "repos": 10,
+            "gananciaPp": 10.15
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "<id> es un miembro de <id>, un tipo que no se reconoce y se trató como opaco",
+            "apariciones": 9430,
+            "sentencias": 15211.9,
+            "archivos": 1136,
+            "repos": 10,
+            "gananciaPp": 5.64
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "El tipo <id> no se reconoce",
+            "apariciones": 8092,
+            "sentencias": 13985.5,
+            "archivos": 1587,
+            "repos": 10,
+            "gananciaPp": 5.18
+          },
+          {
+            "codigo": "DELPHI-UNKNOWN",
+            "construccion": "<id> no está declarado",
+            "apariciones": 6927,
+            "sentencias": 12734.0,
+            "archivos": 824,
+            "repos": 9,
+            "gananciaPp": 4.72
+          },
+          {
+            "codigo": "DELPHI-POINTER",
+            "construccion": "<id> parece un tipo puntero",
+            "apariciones": 3423,
+            "sentencias": 9389.2,
+            "archivos": 294,
+            "repos": 7,
+            "gananciaPp": 3.48
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "redefine un método de <id>, que no se traduce",
+            "apariciones": 2699,
+            "sentencias": 6157.8,
+            "archivos": 444,
+            "repos": 10,
+            "gananciaPp": 2.28
+          },
+          {
+            "codigo": "DELPHI-POINTER",
+            "construccion": "Los tipos puntero no tienen equivalente seguro",
+            "apariciones": 1943,
+            "sentencias": 6012.9,
+            "archivos": 226,
+            "repos": 6,
+            "gananciaPp": 2.23
+          },
+          {
+            "codigo": "DELPHI-POINTER",
+            "construccion": "Pointer parece un tipo puntero",
+            "apariciones": 1336,
+            "sentencias": 3791.8,
+            "archivos": 236,
+            "repos": 6,
+            "gananciaPp": 1.4
+          },
+          {
+            "codigo": "DELPHI-UNKNOWN",
+            "construccion": "El tipo <id> no está soportado",
+            "apariciones": 1741,
+            "sentencias": 2990.6,
+            "archivos": 236,
+            "repos": 7,
+            "gananciaPp": 1.11
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "<id> es un método de una clase que no se traduce",
+            "apariciones": 661,
+            "sentencias": 2759.1,
+            "archivos": 70,
+            "repos": 6,
+            "gananciaPp": 1.02
+          }
+        ]
+      },
+      "nota": "Motor 3.5.0 (v1.6.0: clases, tipos y rutinas entre units de Delphi, #290). En archivo suelto no cambia nada frente al 3.4.0: cobertura global de sentencias COBOL 0,879, Delphi 0,353 en los repos difíciles y 0,264 en el tier de negocio, porque la resolución entre units solo actúa en modo proyecto (ver corpusProyecto). Archivos ok sin cambios: 86,0 % en los 7 repos de siempre, 86,1 % en el ampliado y 92,5 % en el de negocio. 68 de 80 proyectos ok en 25 repos. Ningún pánico ni timeout. Corrida con JOBS=2, el valor por defecto de tools/corpus."
+    }
+  ],
+  "corpusProyecto": [
+    {
+      "motor": "3.4.0",
+      "hora": "2026-12-09T04:13:26Z",
+      "destino": "java",
+      "total": {
+        "archivos": 2127,
+        "excluidosPorTamano": 140,
+        "fallidos": 84,
+        "evaluados": 1903,
+        "sentencias": 276299,
+        "traducidas": 98251,
+        "coberturaTotal": 0.3556,
+        "sentenciasMigrables": 245391,
+        "traducidasMigrables": 87029,
+        "coberturaMigrable": 0.3547,
+        "sueltoTotal": 0.3327,
+        "sueltoMigrable": 0.332,
+        "avisosDeOtraUnit": 32585
+      },
+      "tiers": {
+        "dificil": {
+          "archivos": 1450,
+          "excluidosPorTamano": 111,
+          "fallidos": 62,
+          "evaluados": 1277,
+          "sentencias": 212779,
+          "traducidas": 79664,
+          "coberturaTotal": 0.3744,
+          "sentenciasMigrables": 187489,
+          "traducidasMigrables": 70323,
+          "coberturaMigrable": 0.3751,
+          "sueltoTotal": 0.3529,
+          "sueltoMigrable": 0.3541,
+          "avisosDeOtraUnit": 19213
+        },
+        "negocio": {
+          "archivos": 677,
+          "excluidosPorTamano": 29,
+          "fallidos": 22,
+          "evaluados": 626,
+          "sentencias": 63520,
+          "traducidas": 18587,
+          "coberturaTotal": 0.2926,
+          "sentenciasMigrables": 57902,
+          "traducidasMigrables": 16706,
+          "coberturaMigrable": 0.2885,
+          "sueltoTotal": 0.2636,
+          "sueltoMigrable": 0.2592,
+          "avisosDeOtraUnit": 13372
+        }
+      },
+      "repos": [
+        {
+          "repo": "frones/ACBr",
+          "tier": "negocio",
+          "archivos": 173,
+          "excluidosPorTamano": 23,
+          "fallidos": 4,
+          "evaluados": 146,
+          "sentencias": 32500,
+          "traducidas": 7588,
+          "coberturaTotal": 0.2335,
+          "sentenciasMigrables": 32490,
+          "traducidasMigrables": 7585,
+          "coberturaMigrable": 0.2335,
+          "sueltoTotal": 0.2109,
+          "sueltoMigrable": 0.2109,
+          "avisosDeOtraUnit": 6601
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "tier": "dificil",
+          "archivos": 359,
+          "excluidosPorTamano": 16,
+          "fallidos": 15,
+          "evaluados": 328,
+          "sentencias": 25922,
+          "traducidas": 11609,
+          "coberturaTotal": 0.4478,
+          "sentenciasMigrables": 23512,
+          "traducidasMigrables": 10424,
+          "coberturaMigrable": 0.4433,
+          "sueltoTotal": 0.428,
+          "sueltoMigrable": 0.4257,
+          "avisosDeOtraUnit": 2581
+        },
+        {
+          "repo": "delphiforce/eInvoice4D",
+          "tier": "negocio",
+          "archivos": 60,
+          "excluidosPorTamano": 0,
+          "fallidos": 0,
+          "evaluados": 60,
+          "sentencias": 3064,
+          "traducidas": 1437,
+          "coberturaTotal": 0.469,
+          "sentenciasMigrables": 2911,
+          "traducidasMigrables": 1365,
+          "coberturaMigrable": 0.4689,
+          "sueltoTotal": 0.4365,
+          "sueltoMigrable": 0.4359,
+          "avisosDeOtraUnit": 318
+        },
+        {
+          "repo": "red-prig/fpPS4",
+          "tier": "dificil",
+          "archivos": 238,
+          "excluidosPorTamano": 14,
+          "fallidos": 14,
+          "evaluados": 210,
+          "sentencias": 44202,
+          "traducidas": 10189,
+          "coberturaTotal": 0.2305,
+          "sentenciasMigrables": 43831,
+          "traducidasMigrables": 9976,
+          "coberturaMigrable": 0.2276,
+          "sueltoTotal": 0.2102,
+          "sueltoMigrable": 0.2072,
+          "avisosDeOtraUnit": 1094
+        },
+        {
+          "repo": "HeidiSQL/HeidiSQL",
+          "tier": "dificil",
+          "archivos": 240,
+          "excluidosPorTamano": 33,
+          "fallidos": 4,
+          "evaluados": 203,
+          "sentencias": 54224,
+          "traducidas": 17686,
+          "coberturaTotal": 0.3262,
+          "sentenciasMigrables": 39002,
+          "traducidasMigrables": 13248,
+          "coberturaMigrable": 0.3397,
+          "sueltoTotal": 0.3085,
+          "sueltoMigrable": 0.3228,
+          "avisosDeOtraUnit": 6236
+        },
+        {
+          "repo": "HashLoad/horse",
+          "tier": "dificil",
+          "archivos": 193,
+          "excluidosPorTamano": 4,
+          "fallidos": 12,
+          "evaluados": 177,
+          "sentencias": 13405,
+          "traducidas": 6066,
+          "coberturaTotal": 0.4525,
+          "sentenciasMigrables": 7439,
+          "traducidasMigrables": 3127,
+          "coberturaMigrable": 0.4204,
+          "sueltoTotal": 0.4291,
+          "sueltoMigrable": 0.4052,
+          "avisosDeOtraUnit": 1090
+        },
+        {
+          "repo": "Kromster80/kam_remake",
+          "tier": "dificil",
+          "archivos": 353,
+          "excluidosPorTamano": 37,
+          "fallidos": 14,
+          "evaluados": 302,
+          "sentencias": 59672,
+          "traducidas": 24744,
+          "coberturaTotal": 0.4147,
+          "sentenciasMigrables": 58351,
+          "traducidasMigrables": 24178,
+          "coberturaMigrable": 0.4144,
+          "sueltoTotal": 0.3931,
+          "sueltoMigrable": 0.3923,
+          "avisosDeOtraUnit": 7060
+        },
+        {
+          "repo": "alberteije/T2TiERP-1-Delphi",
+          "tier": "negocio",
+          "archivos": 360,
+          "excluidosPorTamano": 2,
+          "fallidos": 0,
+          "evaluados": 358,
+          "sentencias": 23286,
+          "traducidas": 7936,
+          "coberturaTotal": 0.3408,
+          "sentenciasMigrables": 17831,
+          "traducidasMigrables": 6130,
+          "coberturaMigrable": 0.3438,
+          "sueltoTotal": 0.3065,
+          "sueltoMigrable": 0.3069,
+          "avisosDeOtraUnit": 5681
+        },
+        {
+          "repo": "transmission-remote-gui/transgui",
+          "tier": "dificil",
+          "archivos": 67,
+          "excluidosPorTamano": 7,
+          "fallidos": 3,
+          "evaluados": 57,
+          "sentencias": 15354,
+          "traducidas": 9370,
+          "coberturaTotal": 0.6103,
+          "sentenciasMigrables": 15354,
+          "traducidasMigrables": 9370,
+          "coberturaMigrable": 0.6103,
+          "sueltoTotal": 0.5739,
+          "sueltoMigrable": 0.5739,
+          "avisosDeOtraUnit": 1152
+        },
+        {
+          "repo": "LandrixSoftware/ZUGFeRD-for-Delphi",
+          "tier": "negocio",
+          "archivos": 84,
+          "excluidosPorTamano": 4,
+          "fallidos": 18,
+          "evaluados": 62,
+          "sentencias": 4670,
+          "traducidas": 1626,
+          "coberturaTotal": 0.3482,
+          "sentenciasMigrables": 4670,
+          "traducidasMigrables": 1626,
+          "coberturaMigrable": 0.3482,
+          "sueltoTotal": 0.3133,
+          "sueltoMigrable": 0.3133,
+          "avisosDeOtraUnit": 772
+        }
+      ],
+      "nota": "Motor 3.4.0 (1.5.0), develop antes de #290. Migrable 35,47 % y total 35,56 % sobre 1903 archivos evaluados; el mismo conjunto en archivo suelto da 33,20 % migrable y 33,27 % total. Alcance: 2127 archivos del corpus, 140 excluidos por tamaño (más de 64 KiB o 5000 líneas) y 84 fallidos (el motor no produjo salida).",
+      "metodo": "Delphi en modo proyecto por repo, destino Java: cada archivo del corpus se traduce una vez con los de su carpeta y la clausura de sus uses (hasta 12 archivos y 64 de contexto). Migrable excluye la unit completa si es generada, de interfaz, de diseño o de pruebas. Cobertura = sentencias traducidas / sentencias evaluadas"
+    },
+    {
+      "motor": "3.5.0",
+      "hora": "2026-12-09T04:17:49Z",
+      "destino": "java",
+      "total": {
+        "archivos": 2127,
+        "excluidosPorTamano": 140,
+        "fallidos": 73,
+        "evaluados": 1914,
+        "sentencias": 277213,
+        "traducidas": 111293,
+        "coberturaTotal": 0.4015,
+        "sentenciasMigrables": 246246,
+        "traducidasMigrables": 98464,
+        "coberturaMigrable": 0.3999,
+        "sueltoTotal": 0.3326,
+        "sueltoMigrable": 0.3319,
+        "avisosDeOtraUnit": 13817
+      },
+      "tiers": {
+        "dificil": {
+          "archivos": 1450,
+          "excluidosPorTamano": 111,
+          "fallidos": 51,
+          "evaluados": 1288,
+          "sentencias": 213324,
+          "traducidas": 88241,
+          "coberturaTotal": 0.4136,
+          "sentenciasMigrables": 187980,
+          "traducidasMigrables": 77963,
+          "coberturaMigrable": 0.4147,
+          "sueltoTotal": 0.3528,
+          "sueltoMigrable": 0.354,
+          "avisosDeOtraUnit": 8157
+        },
+        "negocio": {
+          "archivos": 677,
+          "excluidosPorTamano": 29,
+          "fallidos": 22,
+          "evaluados": 626,
+          "sentencias": 63889,
+          "traducidas": 23052,
+          "coberturaTotal": 0.3608,
+          "sentenciasMigrables": 58266,
+          "traducidasMigrables": 20501,
+          "coberturaMigrable": 0.3519,
+          "sueltoTotal": 0.2636,
+          "sueltoMigrable": 0.2592,
+          "avisosDeOtraUnit": 5660
+        }
+      },
+      "repos": [
+        {
+          "repo": "frones/ACBr",
+          "tier": "negocio",
+          "archivos": 173,
+          "excluidosPorTamano": 23,
+          "fallidos": 4,
+          "evaluados": 146,
+          "sentencias": 32550,
+          "traducidas": 10230,
+          "coberturaTotal": 0.3143,
+          "sentenciasMigrables": 32540,
+          "traducidasMigrables": 10227,
+          "coberturaMigrable": 0.3143,
+          "sueltoTotal": 0.2109,
+          "sueltoMigrable": 0.2109,
+          "avisosDeOtraUnit": 3930
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "tier": "dificil",
+          "archivos": 359,
+          "excluidosPorTamano": 16,
+          "fallidos": 4,
+          "evaluados": 339,
+          "sentencias": 26129,
+          "traducidas": 12423,
+          "coberturaTotal": 0.4754,
+          "sentenciasMigrables": 23685,
+          "traducidasMigrables": 11228,
+          "coberturaMigrable": 0.4741,
+          "sueltoTotal": 0.4264,
+          "sueltoMigrable": 0.424,
+          "avisosDeOtraUnit": 1952
+        },
+        {
+          "repo": "delphiforce/eInvoice4D",
+          "tier": "negocio",
+          "archivos": 60,
+          "excluidosPorTamano": 0,
+          "fallidos": 0,
+          "evaluados": 60,
+          "sentencias": 3102,
+          "traducidas": 1714,
+          "coberturaTotal": 0.5525,
+          "sentenciasMigrables": 2947,
+          "traducidasMigrables": 1628,
+          "coberturaMigrable": 0.5524,
+          "sueltoTotal": 0.4365,
+          "sueltoMigrable": 0.4359,
+          "avisosDeOtraUnit": 112
+        },
+        {
+          "repo": "red-prig/fpPS4",
+          "tier": "dificil",
+          "archivos": 238,
+          "excluidosPorTamano": 14,
+          "fallidos": 14,
+          "evaluados": 210,
+          "sentencias": 44216,
+          "traducidas": 10688,
+          "coberturaTotal": 0.2417,
+          "sentenciasMigrables": 43845,
+          "traducidasMigrables": 10473,
+          "coberturaMigrable": 0.2389,
+          "sueltoTotal": 0.2102,
+          "sueltoMigrable": 0.2072,
+          "avisosDeOtraUnit": 323
+        },
+        {
+          "repo": "HeidiSQL/HeidiSQL",
+          "tier": "dificil",
+          "archivos": 240,
+          "excluidosPorTamano": 33,
+          "fallidos": 4,
+          "evaluados": 203,
+          "sentencias": 54239,
+          "traducidas": 21098,
+          "coberturaTotal": 0.389,
+          "sentenciasMigrables": 39015,
+          "traducidasMigrables": 16018,
+          "coberturaMigrable": 0.4106,
+          "sueltoTotal": 0.3085,
+          "sueltoMigrable": 0.3228,
+          "avisosDeOtraUnit": 1100
+        },
+        {
+          "repo": "HashLoad/horse",
+          "tier": "dificil",
+          "archivos": 193,
+          "excluidosPorTamano": 4,
+          "fallidos": 12,
+          "evaluados": 177,
+          "sentencias": 13467,
+          "traducidas": 6664,
+          "coberturaTotal": 0.4948,
+          "sentenciasMigrables": 7483,
+          "traducidasMigrables": 3442,
+          "coberturaMigrable": 0.46,
+          "sueltoTotal": 0.4291,
+          "sueltoMigrable": 0.4052,
+          "avisosDeOtraUnit": 387
+        },
+        {
+          "repo": "Kromster80/kam_remake",
+          "tier": "dificil",
+          "archivos": 353,
+          "excluidosPorTamano": 37,
+          "fallidos": 14,
+          "evaluados": 302,
+          "sentencias": 59919,
+          "traducidas": 27797,
+          "coberturaTotal": 0.4639,
+          "sentenciasMigrables": 58598,
+          "traducidasMigrables": 27231,
+          "coberturaMigrable": 0.4647,
+          "sueltoTotal": 0.3931,
+          "sueltoMigrable": 0.3923,
+          "avisosDeOtraUnit": 3465
+        },
+        {
+          "repo": "alberteije/T2TiERP-1-Delphi",
+          "tier": "negocio",
+          "archivos": 360,
+          "excluidosPorTamano": 2,
+          "fallidos": 0,
+          "evaluados": 358,
+          "sentencias": 23550,
+          "traducidas": 9179,
+          "coberturaTotal": 0.3898,
+          "sentenciasMigrables": 18092,
+          "traducidasMigrables": 6717,
+          "coberturaMigrable": 0.3713,
+          "sueltoTotal": 0.3065,
+          "sueltoMigrable": 0.3069,
+          "avisosDeOtraUnit": 1411
+        },
+        {
+          "repo": "transmission-remote-gui/transgui",
+          "tier": "dificil",
+          "archivos": 67,
+          "excluidosPorTamano": 7,
+          "fallidos": 3,
+          "evaluados": 57,
+          "sentencias": 15354,
+          "traducidas": 9571,
+          "coberturaTotal": 0.6234,
+          "sentenciasMigrables": 15354,
+          "traducidasMigrables": 9571,
+          "coberturaMigrable": 0.6234,
+          "sueltoTotal": 0.5739,
+          "sueltoMigrable": 0.5739,
+          "avisosDeOtraUnit": 930
+        },
+        {
+          "repo": "LandrixSoftware/ZUGFeRD-for-Delphi",
+          "tier": "negocio",
+          "archivos": 84,
+          "excluidosPorTamano": 4,
+          "fallidos": 18,
+          "evaluados": 62,
+          "sentencias": 4687,
+          "traducidas": 1929,
+          "coberturaTotal": 0.4116,
+          "sentenciasMigrables": 4687,
+          "traducidasMigrables": 1929,
+          "coberturaMigrable": 0.4116,
+          "sueltoTotal": 0.3133,
+          "sueltoMigrable": 0.3133,
+          "avisosDeOtraUnit": 207
+        }
+      ],
+      "nota": "Motor 3.5.0 (1.6.0): es el 3.4.0 con #290 (resolución de clases, records, interfaces y rutinas entre units) más el cambio de versión, así que la etiqueta 3.4.0+290 pasa a 3.5.0 sin cambiar el punto. Se volvió a medir con la imagen construida con la 3.5.0 (corrida del 9 de diciembre, JOBS=2) y las cifras coinciden: 98464 de 246246 sentencias migrables, 111293 de 277213 en total, 73 fallidos y 1914 evaluados. Migrable 39,99 % y total 40,15 % sobre 1914 archivos evaluados. Sobre los 1903 archivos comparables con el punto anterior sube 4,52 puntos migrable y 4,58 puntos total; 11 archivos de DMVCFramework que fallaban ahora se traducen (84 fallidos pasan a 73) y ninguno se pierde. En archivo suelto el mismo motor no se mueve (33,19 % migrable). Los avisos de clases declaradas en otra unit del repo bajan de 32 585 a 13 779.",
+      "metodo": "Delphi en modo proyecto por repo, destino Java: cada archivo del corpus se traduce una vez con los de su carpeta y la clausura de sus uses (hasta 12 archivos y 64 de contexto). Migrable excluye la unit completa si es generada, de interfaz, de diseño o de pruebas. Cobertura = sentencias traducidas / sentencias evaluadas",
+      "frenteAlAnterior": {
+        "comparables": 1903,
+        "recuperados": 11,
+        "regresiones": 0,
+        "puntosMigrable": 4.52,
+        "puntosTotal": 4.58,
+        "avisosDeOtraUnitAntes": 32585,
+        "avisosDeOtraUnitAhora": 13779
+      }
     }
   ],
   "robustez": [
@@ -3465,7 +4451,7 @@
       "alternativas": [
         "AWS con ECS, RDS y ElastiCache"
       ],
-      "razon": "0 USD al mes frente a unos 260 USD al mes en AWS"
+      "razon": "0 USD al mes frente a unos 313 USD al mes en AWS"
     },
     {
       "fecha": "2026-12-05",
@@ -4201,6 +5187,41 @@
         "Usar la librería de fechas nativa de cada destino"
       ],
       "razon": "Escritas una vez en Pascal, los cinco emisores las heredan sin código propio y la semántica es la misma en todos. Las librerías nativas difieren de FPC en los bordes que se midieron contra fpc 3.2.2: el redondeo al milisegundo, las fechas anteriores al año 1, el medio día de DaysBetween con signos distintos y el salto de IncDay al cruzar fechas negativas"
+    },
+    {
+      "fecha": "2026-12-09",
+      "tema": "La cifra oficial de Delphi se mide en modo proyecto y sobre la lógica migrable",
+      "eleccion": "make -C tools/corpus traduce cada archivo del corpus Delphi una sola vez, dentro de un lote con los archivos de su carpeta y la clausura de sus uses, y publica la cobertura migrable en proyecto como cifra principal, con la total en proyecto y la de archivo suelto al lado y con el alcance (archivos, excluidos por tamaño, fallidos y evaluados). La serie de archivo suelto sigue en la clave corpus y la nueva va en corpusProyecto (#296)",
+      "alternativas": [
+        "Seguir con la cobertura total en archivo suelto como cifra oficial",
+        "Contar cada unit en todos los proyectos que la usan",
+        "Excluir de lo migrable solo los métodos de eventos de interfaz"
+      ],
+      "razon": "El archivo suelto no ve las clases de otras units y el usuario real sube su proyecto; comparar el 33,2 % de archivo suelto con el 40,0 % de proyecto mezcla método y motor, así que la serie nueva arranca con dos puntos medidos igual (motor 3.4.0 y motor con #290). Una unit cuenta una vez en su propio lote para que una biblioteca no pese según las demos que la usan. El motor reporta sentencias por archivo y no por método, así que la unit atada a un formulario se excluye entera de lo migrable y se queda en la total"
+    },
+    {
+      "fecha": "2026-12-09",
+      "tema": "Las units de Delphi que comparten tipos se bajan juntas a un solo programa",
+      "eleccion": "En modo proyecto, cada program toma la clausura transitiva de su uses y dentro de ella solo se unen los archivos ligados por un uso real de clases, records o interfaces, los que forman un ciclo de uses y los que usan una unit ya agrupada. El grupo se baja en tres pasadas (interfaces en el orden de uses, secciones implementation y cuerpos), con la clase Exception creada una sola vez y la initialization en el orden de Free Pascal. Las units que solo ofrecen rutinas, constantes o alias siguen siendo un módulo propio, y si un grupo falla se bajan los archivos uno por uno como antes (#290, #295)",
+      "alternativas": [
+        "Un módulo por unit que exporta e importa sus tipos",
+        "Unir toda la clausura de uses de cada program en un solo programa",
+        "Resolver solo los tipos de la unit directamente usada"
+      ],
+      "razon": "Un tipo declarado en otra unit llegaba como opaco y sus miembros, herencia y métodos redefinidos quedaban como TODO: era la brecha mayor de Delphi en el corpus. La herencia y los métodos redefinidos entre units no se resuelven sin ver las dos clases a la vez, y una unit que usa una ya agrupada tiene que entrar al mismo grupo porque no se puede importar desde fuera. Unir toda la clausura cambió el layout de proyectos que no comparten tipos; con la agrupación mínima cuentas-delphi conserva Banco, Informes, Tarifas y Application. El orden de initialization sigue el recorrido en profundidad del uses, como fpc"
+    },
+    {
+      "fecha": "2026-12-09",
+      "tema": "Diseño de Google Cloud con servicios gestionados",
+      "eleccion": "Cloud Load Balancing con Cloud Armor, un servicio de Cloud Run con Caddy, oauth2-proxy, front, API y Alloy, un worker pool de Cloud Run con 2 instancias fijas, Cloud SQL para MySQL 8.4 en alta disponibilidad, Memorystore for Valkey y Secret Manager. Terraform en infra/gcp-gestionado/, validado y sin aplicar; la producción sigue en la VM de Compute Engine",
+      "alternativas": [
+        "Worker en GKE Autopilot con KEDA",
+        "Worker como servicio de Cloud Run con instancia mínima",
+        "Identity-Aware Proxy en lugar de oauth2-proxy",
+        "API y proxy en servicios de Cloud Run separados",
+        "Migrar la producción a servicios gestionados ahora"
+      ],
+      "razon": "Un worker procesa 71 trabajos por segundo con concurrencia 2 y gasta el 9 % de un núcleo, y el techo lo pone MySQL; dos instancias fijas bastan y el pool cuesta 49,48 USD al mes frente a 79,37 como servicio y 54,46 más 73 de cuota de clúster en Autopilot. IAP no admite una landing con sesión opcional ni el login abierto a cualquier cuenta de Google, y el API verifica el ID token RS256 de Google, no el ES256 de IAP. Entre servicios de Cloud Run el API no ve la IP de quien llama, así que el proxy y el API van en un mismo servicio por localhost. El diseño cuesta 402,65 USD al mes frente a 58 a 60 de la VM y 313,35 de AWS: se justifica cuando una caída de la VM o la pérdida de la base dejen de ser aceptables, no hoy"
     }
   ]
 }

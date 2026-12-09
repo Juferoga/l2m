@@ -166,6 +166,14 @@ Borde, VPC, secretos, telemetría y escalado del worker por cola. Se explica en 
 
 Fuente: [`despliegue-aws.drawio`](despliegue-aws.drawio).
 
+### Recorrido en Google Cloud gestionado
+
+Recorrido de una petición en servicios administrados de Google Cloud. Se explica en [Google Cloud gestionado](../despliegue-gcp-gestionado.md).
+
+[![Arquitectura de Legacy2Modern en Google Cloud con servicios administrados](../arquitectura-gcp-gestionado.svg)](../arquitectura-gcp-gestionado.svg)
+
+Fuente: [`arquitectura-gcp-gestionado.drawio`](../arquitectura-gcp-gestionado.drawio).
+
 ### Topología on-premise
 
 DMZ, aplicación, datos y gestión con puertos del firewall. Se explica en [On-premise](../despliegue-onpremise.md).

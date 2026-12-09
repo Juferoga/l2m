@@ -6,6 +6,7 @@ use super::ast::{
 };
 use super::parser::is_reserved;
 use super::rtl;
+use crate::engine::emit::rust::flujo::{self, routine_access};
 use crate::engine::ir::{
     Arm, BinOp, Builtin, Class, ClassId, Dispatch, Expr, Extern, Label, Method, MethodKind, Part,
     Place, Program, ProgramKind, Round, Routine, RoutineId, Spec, Stmt, Todo, Type, UnOp, Var,
@@ -21,6 +22,8 @@ mod dynamic;
 mod exceptions;
 mod fechas;
 mod herencia;
+mod units;
+pub(crate) use units::lower_linked;
 mod opaque;
 mod records;
 pub(super) mod rtl_clases;
@@ -113,6 +116,9 @@ struct Lower<'a> {
     dynamic: dynamic::DynamicState,
     exceptions: exceptions::ExceptionState,
     date: fechas::DateState,
+    stateful: HashMap<RoutineId, (String, Vec<String>)>,
+    pending_calls: Vec<(RoutineId, String)>,
+    method_calls: Vec<(RoutineId, String, usize)>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -128,6 +134,7 @@ pub struct UnitExport {
     pub module: String,
     pub routines: Vec<ExportedRoutine>,
     pub consts: Vec<(String, Type, Expr)>,
+    pub globals: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -151,88 +158,135 @@ pub fn lower_with(
     budget: &Budget,
     env: &Env,
 ) -> Result<(Program, Tracker), EngineError> {
-    let mut lower = Lower {
-        budget,
-        program: Program::new(SourceLanguage::Delphi),
-        tracker: Tracker::default(),
-        globals: HashMap::new(),
-        types: HashMap::new(),
-        lows: HashMap::new(),
-        type_lows: HashMap::new(),
-        unsigned: HashMap::new(),
-        typed: HashSet::new(),
-        infos: Vec::new(),
-        class_keys: HashMap::new(),
-        frame: None,
-        snippet: ast.name.is_none(),
-        strings: false,
-        opaque: HashMap::new(),
-        opaque_noted: HashSet::new(),
-        opaque_pending: Vec::new(),
-        herencia: herencia::Herencia::default(),
-        records: records::RecordState::default(),
-        dynamic: dynamic::DynamicState::default(),
-        exceptions: exceptions::ExceptionState::default(),
-        date: fechas::DateState::default(),
-    };
-    lower.program.name = name
-        .map(str::to_string)
-        .or_else(|| ast.name.as_ref().map(|name| name.replace('.', "")))
-        .unwrap_or_else(|| "LegacyProgram".to_string());
-    lower.program.display = env.display;
-    if ast.unit {
-        lower.program.kind = ProgramKind::Library;
-    }
-    if ast.name.is_some() {
-        lower.tracker.apply(Rule::DelphiProgram, ast.header_line);
-    }
+    let mut lower = Lower::new(budget, ast, name, env.display);
     if env.project {
         lower.imports(ast, env);
     }
-    lower.synthesize_exceptions(ast);
-    lower.decls(&ast.decls, true)?;
-    let mut routines = Vec::new();
-    lower.flatten(&ast.routines, &mut routines);
-    let declared = lower.declare_routines(&routines, &ast.interface, ast.unit)?;
-    if lower.snippet {
-        lower.implicit(ast)?;
-    }
-    for (routine, id) in routines.iter().zip(declared) {
-        if let Some(id) = id {
-            lower.routine_body(routine, id)?;
-        }
-    }
-    if let Some(body) = &ast.body {
-        lower.program.entry = lower.block(body)?;
-        let handlers = lower.take_handler_vars();
-        lower.program.globals.extend(handlers);
-    }
-    if let Some(body) = &ast.initialization {
-        let stmts = lower.block(body)?;
-        let handlers = lower.take_handler_vars();
-        lower.program.globals.extend(handlers);
-        lower.program.routines.push(Routine {
-            display: "Initialize".into(),
-            params: Vec::new(),
-            locals: Vec::new(),
-            returns: None,
-            result: None,
-            body: stmts,
-            public: true,
-            ends_program: false,
-            line: body.first().map(|stmt| stmt.line).unwrap_or(1),
-        });
-    }
-    lower.finish_records();
-    if lower.snippet
-        && lower.tracker.translated == 0
-        && ast.decls.is_empty()
-        && ast.routines.is_empty()
-        && lower.tracker.statements > 0
-    {
-        return Err(EngineError::NotRecognized("Delphi"));
-    }
+    lower.synthesize_exceptions(&[ast]);
+    lower.source(ast)?;
+    lower.flush_method_calls();
     Ok((lower.program, lower.tracker))
+}
+
+impl<'a> Lower<'a> {
+    fn new(
+        budget: &'a Budget,
+        ast: &ast::Program,
+        name: Option<&str>,
+        display: DisplayMode,
+    ) -> Self {
+        let mut lower = Self {
+            budget,
+            program: Program::new(SourceLanguage::Delphi),
+            tracker: Tracker::default(),
+            globals: HashMap::new(),
+            types: HashMap::new(),
+            lows: HashMap::new(),
+            type_lows: HashMap::new(),
+            unsigned: HashMap::new(),
+            typed: HashSet::new(),
+            infos: Vec::new(),
+            class_keys: HashMap::new(),
+            frame: None,
+            snippet: ast.name.is_none(),
+            strings: false,
+            opaque: HashMap::new(),
+            opaque_noted: HashSet::new(),
+            opaque_pending: Vec::new(),
+            herencia: herencia::Herencia::default(),
+            records: records::RecordState::default(),
+            dynamic: dynamic::DynamicState::default(),
+            exceptions: exceptions::ExceptionState::default(),
+            date: fechas::DateState::default(),
+            stateful: HashMap::new(),
+            pending_calls: Vec::new(),
+            method_calls: Vec::new(),
+        };
+        lower.program.name = name
+            .map(str::to_string)
+            .or_else(|| ast.name.as_ref().map(|name| name.replace('.', "")))
+            .unwrap_or_else(|| "LegacyProgram".to_string());
+        lower.program.display = display;
+        if ast.unit {
+            lower.program.kind = ProgramKind::Library;
+        }
+        lower
+    }
+
+    fn source(&mut self, ast: &ast::Program) -> Result<Option<RoutineId>, EngineError> {
+        self.interface_part(ast)?;
+        let declared = self.implementation_part(ast)?;
+        self.bodies(ast, declared)
+    }
+
+    fn interface_part(&mut self, ast: &ast::Program) -> Result<(), EngineError> {
+        if ast.name.is_some() {
+            self.tracker.apply(Rule::DelphiProgram, ast.header_line);
+        }
+        self.decls(&ast.decls[..ast.interface_decls], true)?;
+        Ok(())
+    }
+
+    fn implementation_part(
+        &mut self,
+        ast: &ast::Program,
+    ) -> Result<Vec<Option<RoutineId>>, EngineError> {
+        self.decls(&ast.decls[ast.interface_decls..], true)?;
+        let mut routines = Vec::new();
+        self.flatten(&ast.routines, &mut routines);
+        let declared = self.declare_routines(&routines, &ast.interface, ast.unit)?;
+        if self.snippet {
+            self.implicit(ast)?;
+        }
+        Ok(declared)
+    }
+
+    fn bodies(
+        &mut self,
+        ast: &ast::Program,
+        declared: Vec<Option<RoutineId>>,
+    ) -> Result<Option<RoutineId>, EngineError> {
+        let mut routines = Vec::new();
+        self.flatten(&ast.routines, &mut routines);
+        for (routine, id) in routines.iter().zip(declared) {
+            if let Some(id) = id {
+                self.routine_body(routine, id)?;
+            }
+        }
+        if let Some(body) = &ast.body {
+            self.program.entry = self.block(body)?;
+            let handlers = self.take_handler_vars();
+            self.program.globals.extend(handlers);
+        }
+        let mut initializer = None;
+        if let Some(body) = &ast.initialization {
+            let stmts = self.block(body)?;
+            let handlers = self.take_handler_vars();
+            self.program.globals.extend(handlers);
+            initializer = Some(RoutineId(self.program.routines.len()));
+            self.program.routines.push(Routine {
+                display: "Initialize".into(),
+                params: Vec::new(),
+                locals: Vec::new(),
+                returns: None,
+                result: None,
+                body: stmts,
+                public: true,
+                ends_program: false,
+                line: body.first().map(|stmt| stmt.line).unwrap_or(1),
+            });
+        }
+        self.finish_records();
+        if self.snippet
+            && self.tracker.translated == 0
+            && ast.decls.is_empty()
+            && ast.routines.is_empty()
+            && self.tracker.statements > 0
+        {
+            return Err(EngineError::NotRecognized("Delphi"));
+        }
+        Ok(initializer)
+    }
 }
 
 fn base_type(name: &str) -> Option<Type> {
@@ -316,69 +370,110 @@ enum Hint {
 
 impl Lower<'_> {
     fn imports(&mut self, ast: &ast::Program, env: &Env) {
-        for (unit, line) in &ast.uses {
-            let key = unit.to_ascii_lowercase();
-            let Some(export) = env.units.get(&key) else {
-                let standard = env.standard.iter().any(|name| {
-                    name.eq_ignore_ascii_case(unit)
-                        || key.starts_with(&format!("{}.", name.to_ascii_lowercase()))
-                });
-                if !standard {
-                    self.tracker.warn(
+        for (unit, line) in ast.uses.iter().chain(&ast.implementation_uses) {
+            self.import_unit(unit, *line, env);
+        }
+    }
+
+    fn import_unit(&mut self, unit: &str, line: usize, env: &Env) {
+        let key = unit.to_ascii_lowercase();
+        let Some(export) = env.units.get(&key) else {
+            let standard = env.standard.iter().any(|name| {
+                name.eq_ignore_ascii_case(unit)
+                    || key.starts_with(&format!("{}.", name.to_ascii_lowercase()))
+            });
+            if !standard {
+                self.tracker.warn(
                         Code::DelphiUnitMissing,
-                        *line,
+                        line,
                         format!("La unit {unit} no está en el proyecto; las rutinas que usa quedan como TODO"),
                     );
-                    self.note(Code::DelphiUnitMissing, &format!("uses {unit}"));
-                }
+                self.note(Code::DelphiUnitMissing, &format!("uses {unit}"));
+            }
+            return;
+        };
+        self.tracker.translated(Rule::DelphiUnit, line);
+        for (name, ty, value) in &export.consts {
+            let id = self.program.add_var(Var {
+                display: name.clone(),
+                ty: ty.clone(),
+                kind: VarKind::Const,
+                init: Some(value.clone()),
+                line: 0,
+            });
+            self.program.globals.push(id);
+            self.globals.insert(name.to_ascii_lowercase(), Sym::Var(id));
+        }
+        for routine in &export.routines {
+            let mut params = Vec::new();
+            for (param, ty) in &routine.params {
+                params.push(self.program.add_var(Var {
+                    display: param.clone(),
+                    ty: ty.clone(),
+                    kind: VarKind::Param,
+                    init: None,
+                    line: 0,
+                }));
+            }
+            let id = RoutineId(self.program.routines.len());
+            let arity = params.len();
+            self.program.routines.push(Routine {
+                display: routine.name.clone(),
+                params,
+                locals: Vec::new(),
+                returns: routine.returns.clone(),
+                result: None,
+                body: Vec::new(),
+                public: false,
+                ends_program: false,
+                line: 0,
+            });
+            self.program.link.externs.insert(
+                id,
+                Extern {
+                    module: export.module.clone(),
+                    by_content: Vec::new(),
+                },
+            );
+            if !export.globals.is_empty() {
+                self.stateful
+                    .insert(id, (unit.to_string(), export.globals.clone()));
+            }
+            self.globals
+                .insert(routine.name.to_ascii_lowercase(), Sym::Routine(id, arity));
+        }
+    }
+
+    fn note_method_call(&mut self, id: RoutineId, name: &str) {
+        let in_method = self
+            .frame
+            .as_ref()
+            .is_some_and(|frame| frame.class.is_some());
+        if in_method {
+            self.pending_calls.push((id, name.to_string()));
+        }
+    }
+
+    fn flush_method_calls(&mut self) {
+        let calls = std::mem::take(&mut self.method_calls);
+        if calls.is_empty() {
+            return;
+        }
+        let access = routine_access(&self.program);
+        for (id, name, line) in calls {
+            let message = if let Some((unit, globals)) = self.stateful.get(&id) {
+                format!(
+                    "{name} es una rutina de la unit {unit}, que tiene variables globales ({}); en Rust, un método la llama sobre una instancia nueva de esa unit y no comparte esos valores con el resto del programa",
+                    globals.join(", ")
+                )
+            } else if !self.program.link.is_extern(id) && access[id.0] != flujo::Access::None {
+                format!(
+                    "{name} usa variables globales y se llama desde un método; en Rust el método no tiene acceso a ese estado y la llamada falla al ejecutarse, así que pase el valor por parámetro o guárdelo en un campo"
+                )
+            } else {
                 continue;
             };
-            self.tracker.translated(Rule::DelphiUnit, *line);
-            for (name, ty, value) in &export.consts {
-                let id = self.program.add_var(Var {
-                    display: name.clone(),
-                    ty: ty.clone(),
-                    kind: VarKind::Const,
-                    init: Some(value.clone()),
-                    line: 0,
-                });
-                self.program.globals.push(id);
-                self.globals.insert(name.to_ascii_lowercase(), Sym::Var(id));
-            }
-            for routine in &export.routines {
-                let mut params = Vec::new();
-                for (param, ty) in &routine.params {
-                    params.push(self.program.add_var(Var {
-                        display: param.clone(),
-                        ty: ty.clone(),
-                        kind: VarKind::Param,
-                        init: None,
-                        line: 0,
-                    }));
-                }
-                let id = RoutineId(self.program.routines.len());
-                let arity = params.len();
-                self.program.routines.push(Routine {
-                    display: routine.name.clone(),
-                    params,
-                    locals: Vec::new(),
-                    returns: routine.returns.clone(),
-                    result: None,
-                    body: Vec::new(),
-                    public: false,
-                    ends_program: false,
-                    line: 0,
-                });
-                self.program.link.externs.insert(
-                    id,
-                    Extern {
-                        module: export.module.clone(),
-                        by_content: Vec::new(),
-                    },
-                );
-                self.globals
-                    .insert(routine.name.to_ascii_lowercase(), Sym::Routine(id, arity));
-            }
+            self.tracker.warn(Code::DelphiClass, line, message);
         }
     }
 
@@ -1367,8 +1462,16 @@ impl Lower<'_> {
     fn stmt(&mut self, stmt: &ast::Stmt) -> Result<Vec<Stmt>, EngineError> {
         self.budget.tick()?;
         self.strings = false;
-        match self.try_stmt(stmt) {
-            Ok(out) => Ok(out),
+        let outer = std::mem::take(&mut self.pending_calls);
+        let result = self.try_stmt(stmt);
+        let own = std::mem::replace(&mut self.pending_calls, outer);
+        match result {
+            Ok(out) => {
+                for (id, name) in own {
+                    self.method_calls.push((id, name, stmt.line));
+                }
+                Ok(out)
+            }
             Err(Fail::Engine(error)) => Err(error),
             Err(Fail::Skip(code, message)) => {
                 self.tracker
@@ -1719,6 +1822,7 @@ impl Lower<'_> {
                 Some(Sym::Member(_)) => skip(Code::DelphiClass, format!("{name} no es una rutina")),
                 Some(Sym::Routine(id, arity)) => {
                     let args = self.call_args(id, arity, args, name)?;
+                    self.note_method_call(id, name);
                     self.done(Rule::DelphiRoutine, line);
                     Ok(vec![Stmt::Call { routine: id, args }])
                 }
@@ -2002,6 +2106,7 @@ impl Lower<'_> {
                 {
                     return Ok(Expr::Var(result));
                 }
+                self.note_method_call(id, name);
                 Ok(Expr::Call(id, Vec::new()))
             }
             Some(Sym::Routine(..)) => {
@@ -2274,6 +2379,7 @@ impl Lower<'_> {
                 );
             }
             let args = self.call_args(id, arity, args, name)?;
+            self.note_method_call(id, name);
             return Ok(Expr::Call(id, args));
         }
         if let Some(Sym::Broken(code, reason)) = self.lookup(name) {

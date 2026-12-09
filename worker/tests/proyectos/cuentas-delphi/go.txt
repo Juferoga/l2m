@@ -1,0 +1,297 @@
+entrada: main.go
+4 archivos, 89 de 89 sentencias traducidas, 9 reglas, 0 advertencias
+[]
+
+==== README.md ====
+# cuentas-delphi
+
+Proyecto generado por Legacy2Modern desde delphi hacia go.
+
+## Requisitos
+
+Go 1.22 o superior, solo biblioteca estándar.
+
+## Ejecutar
+
+```bash
+go run .
+```
+
+## Archivos de datos
+
+Los archivos de datos de texto que venían en el zip (`.csv`, `.txt`, `.dat` y `.json`, como los que un programa abre con `ASSIGN TO`) se copian con su ruta original desde la raíz de este proyecto: ejecútelo desde esa carpeta para que los encuentre. Los binarios, los que pasen de 256 KiB y lo que supere 1 MiB entre todos no se copian.
+
+## Módulos de origen
+
+Esta tabla es el mapa del código de origen, no del generado. Los fuentes originales (programas, copybooks o units) vienen en `legacy/`, con las mismas rutas del zip subido, para compararlos con el código traducido.
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `banco.pas` | programa | Cuentas (uses), Informes (uses), Tarifas (uses) |
+| `cuentas.pas` | unit | Informes (uses) |
+| `informes.pas` | unit | - |
+| `tarifas.pas` | unit | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== go.mod ====
+module cuentas-delphi
+
+go 1.22
+
+==== informes/informes.go ====
+package informes
+
+import "log"
+
+func TituloCuenta(tipo string, numero string, titular string) string {
+	return tipo + " " + numero + " de " + titular
+}
+
+func Encabezado(titulo string) {
+	log.Printf("== %s ==", titulo)
+}
+
+func Estado(saldo int) string {
+	var result string
+	if saldo < 0 {
+		result = "sobregirada"
+	} else if saldo == 0 {
+		result = "en cero"
+	} else {
+		result = "al dia"
+	}
+	return result
+}
+
+==== main.go ====
+package main
+
+import (
+	"cuentas-delphi/informes"
+	"cuentas-delphi/tarifas"
+	"fmt"
+	"log"
+)
+
+var lista [3]*Cuenta
+var total int
+var i int
+
+type CuentaVirtual interface {
+	retirar(int) bool
+	disponible() int
+	cerrarMes()
+	tipo() string
+}
+
+type Cuenta struct {
+	vtCuenta    CuentaVirtual
+	numero      string
+	titular     string
+	saldo       int
+	movimientos int
+}
+
+type CuentaAhorrosVirtual interface {
+	retirar(int) bool
+	disponible() int
+	cerrarMes()
+	tipo() string
+}
+
+type CuentaAhorros struct {
+	Cuenta
+	vtCuentaAhorros CuentaAhorrosVirtual
+	tasaPorMil      int
+}
+
+type CuentaCorrienteVirtual interface {
+	retirar(int) bool
+	disponible() int
+	cerrarMes()
+	tipo() string
+}
+
+type CuentaCorriente struct {
+	Cuenta
+	vtCuentaCorriente CuentaCorrienteVirtual
+	cupo              int
+	cuota             int
+}
+
+func (self *Cuenta) create(aNumero string, aTitular string, aSaldo int) {
+	self.numero = aNumero
+	self.titular = aTitular
+	self.saldo = aSaldo
+	self.movimientos = 0
+}
+
+func (self *Cuenta) consignar(valor int) {
+	self.saldo += valor
+	self.movimientos++
+}
+
+func (self *Cuenta) retirar(valor int) bool {
+	var result bool
+	result = valor <= self.vtCuenta.disponible()
+	if result {
+		self.saldo -= valor
+		self.movimientos++
+	}
+	return result
+}
+
+func (self *Cuenta) disponible() int {
+	return self.saldo
+}
+
+func (self *Cuenta) cerrarMes() {
+	self.movimientos = 0
+}
+
+func (self *Cuenta) tipo() string {
+	return "Cuenta"
+}
+
+func (self *Cuenta) resumen() string {
+	return fmt.Sprintf("%s: saldo %v, disponible %v", informes.TituloCuenta(self.vtCuenta.tipo(), self.numero, self.titular), self.saldo, self.vtCuenta.disponible())
+}
+
+func (self *CuentaAhorros) create(aNumero string, aTitular string, aSaldo int, aTasaPorMil int) {
+	self.Cuenta.create(aNumero, aTitular, aSaldo)
+	self.tasaPorMil = aTasaPorMil
+}
+
+func (self *CuentaAhorros) cerrarMes() {
+	if self.saldo > 0 {
+		self.saldo += self.saldo * self.tasaPorMil / 1000
+	}
+	self.Cuenta.cerrarMes()
+}
+
+func (self *CuentaAhorros) tipo() string {
+	return "Ahorros"
+}
+
+func (self *CuentaCorriente) create(aNumero string, aTitular string, aSaldo int, aCupo int, aCuota int) {
+	self.Cuenta.create(aNumero, aTitular, aSaldo)
+	self.cupo = aCupo
+	self.cuota = aCuota
+}
+
+func (self *CuentaCorriente) retirar(valor int) bool {
+	var result bool
+	result = self.Cuenta.retirar(valor)
+	if !result {
+		log.Printf("  Rechazado: %s supera el cupo en %v", self.numero, valor-self.vtCuentaCorriente.disponible())
+	}
+	return result
+}
+
+func (self *CuentaCorriente) disponible() int {
+	return self.saldo + self.cupo
+}
+
+func (self *CuentaCorriente) cerrarMes() {
+	self.saldo = self.saldo - self.cuota - self.movimientos*300
+	self.Cuenta.cerrarMes()
+}
+
+func (self *CuentaCorriente) tipo() string {
+	return "Corriente"
+}
+
+func retiro(c *Cuenta, valor int) {
+	if c.vtCuenta.retirar(valor) {
+		log.Printf("  Retiro de %v en %s aprobado", valor, c.numero)
+		if tarifas.Exento(valor, 100000) {
+			log.Println("  Exento de GMF")
+		} else {
+			log.Printf("  GMF: %v", tarifas.Gmf(valor))
+		}
+	} else {
+		log.Printf("  Retiro de %v en %s negado", valor, c.numero)
+	}
+}
+
+func listar() {
+	var j int
+	for j = 1; j <= 3; j++ {
+		log.Printf("%s, %s", lista[j-1].resumen(), informes.Estado(lista[j-1].saldo))
+	}
+}
+
+func main() {
+	log.SetFlags(0)
+	lista[0] = newCuentaAhorrosCreate("AH-001", "Ana Ruiz", 1500000, 8).asCuenta()
+	lista[1] = newCuentaCorrienteCreate("CC-002", "Luis Pardo", 200000, 500000, 12000).asCuenta()
+	lista[2] = newCuentaCreate("BA-003", "Marta Gil", 50000)
+	informes.Encabezado("Apertura")
+	listar()
+	informes.Encabezado("Movimientos")
+	lista[1-1].consignar(250000)
+	retiro(lista[0], 2000000)
+	retiro(lista[1], 650000)
+	retiro(lista[1], 100000)
+	lista[2-1].consignar(30000)
+	retiro(lista[2], 50000)
+	informes.Encabezado("Cierre de mes")
+	total = 0
+	for i = 1; i <= 3; i++ {
+		lista[i-1].vtCuenta.cerrarMes()
+		total += lista[i-1].saldo
+	}
+	listar()
+	log.Printf("Saldo total del banco: %v", total)
+	for i = 1; i <= 3; i++ {
+	}
+}
+
+func newCuentaCreate(aNumero string, aTitular string, aSaldo int) *Cuenta {
+	created := &Cuenta{}
+	created.vtCuenta = created
+	created.create(aNumero, aTitular, aSaldo)
+	return created
+}
+
+func newCuentaAhorrosCreate(aNumero string, aTitular string, aSaldo int, aTasaPorMil int) *CuentaAhorros {
+	created := &CuentaAhorros{}
+	created.vtCuenta = created
+	created.vtCuentaAhorros = created
+	created.create(aNumero, aTitular, aSaldo, aTasaPorMil)
+	return created
+}
+
+func newCuentaCorrienteCreate(aNumero string, aTitular string, aSaldo int, aCupo int, aCuota int) *CuentaCorriente {
+	created := &CuentaCorriente{}
+	created.vtCuenta = created
+	created.vtCuentaCorriente = created
+	created.create(aNumero, aTitular, aSaldo, aCupo, aCuota)
+	return created
+}
+
+func (self *CuentaAhorros) asCuenta() *Cuenta {
+	if self == nil {
+		return nil
+	}
+	return &self.Cuenta
+}
+
+func (self *CuentaCorriente) asCuenta() *Cuenta {
+	if self == nil {
+		return nil
+	}
+	return &self.Cuenta
+}
+
+==== tarifas/tarifas.go ====
+package tarifas
+
+func Gmf(valor int) int {
+	return valor * 4 / 1000
+}
+
+func Exento(valor int, tope int) bool {
+	return valor <= tope
+}
