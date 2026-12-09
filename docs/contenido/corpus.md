@@ -126,7 +126,7 @@ Descartados:
 | NCompPOS | Se consideró; casi todo interfaz |
 | promet-erp | Se consideró; depende de submódulos que no se descargan y sin ellos queda incompleto |
 
-Resultados con el motor 3.4.0 (1.5.0): 92,5 % de archivos ok (626 de 677), cobertura global de sentencias 0,264 (0,258 con el motor 3.3.0), 6 de 7 proyectos ok, ningún pánico ni timeout. En zugferd-delphi y einvoice4d la cobertura global baja (0,338 → 0,313 y 0,469 → 0,437) aunque se traducen más sentencias: con las colecciones de la RTL esos archivos se analizan más a fondo y crece el número de sentencias reconocidas.
+Resultados con el motor 3.5.0 (1.6.0), iguales a los del 3.4.0 en archivo suelto: 92,5 % de archivos ok (626 de 677), cobertura global de sentencias 0,264 (0,258 con el motor 3.3.0), 6 de 7 proyectos ok, ningún pánico ni timeout. En zugferd-delphi y einvoice4d la cobertura global baja (0,338 → 0,313 y 0,469 → 0,437) aunque se traducen más sentencias: con las colecciones de la RTL esos archivos se analizan más a fondo y crece el número de sentencias reconocidas.
 
 | Repo | Licencia | Archivos | ok | Cobertura media | Cobertura global | Proyectos ok |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -137,7 +137,7 @@ Resultados con el motor 3.4.0 (1.5.0): 92,5 % de archivos ok (626 de 677), cober
 
 ## Resultados por repositorio
 
-Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, registro del motor 3.4.0 (1.5.0). Los siete repos siguen en 86,0 % de archivos ok (1349 de 1568) y 47 de 52 proyectos ok. Archivo suelto, destino `java`; los estados son iguales en los cinco destinos porque lo que falla, falla en el lexer o el parser.
+Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, registro del motor 3.5.0 (1.6.0). Los siete repos siguen en 86,0 % de archivos ok (1349 de 1568) y 47 de 52 proyectos ok. Archivo suelto, destino `java`; los estados son iguales en los cinco destinos porque lo que falla, falla en el lexer o el parser.
 
 | Repo | Archivos | ok | Cobertura media de los ok | Cobertura migrable | Archivos ok excluidos |
 | --- | --- | --- | --- | --- | --- |
@@ -151,7 +151,7 @@ Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, registro del mo
 
 Con el motor 3.2.0, frente al 3.1.0: los siete repos pasan de 85,6 % a 86,0 % de archivos ok. En COBOL la cobertura media de carddemo sube de 0,666 a 0,75, la de cobol-programming-course de 0,794 a 0,913, la de zopeneditor de 0,863 a 0,891 y la de proleap-tests de 0,655 a 0,756, por las referencias a grupos completos y los `REDEFINES` (PR #190 y #191); CobolCraft se queda en 0,638. En Delphi, DMVCFramework pasa de 0,110 a 0,191 (93,0 % a 94,4 % de archivos ok) y horse de 0,161 a 0,191 (90,7 % a 91,7 %), por los métodos de clases con herencia no traducible (PR #202). Los proyectos siguen en 47 de 52 y no hay pánicos ni timeouts. Las sentencias bloqueantes no mueven el porcentaje de ok: el archivo se traduce, sale con código 0 y la sentencia cuenta como no traducida.
 
-En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa interfaces múltiples, eventos, RTTI y clases de otras units, que quedan como `TODO`. Con el motor 3.2.0 la cobertura global de sentencias Delphi era 0,177; la 1.4.0 ataca las brechas mayores (tipos no reconocidos, RTL, herencia, records, arreglos dinámicos y excepciones, ver [Motor](motor.md#delphi)). Con el motor 3.3.0 sube a 0,340 en los repos difíciles (horse 0,19 → 0,38 y DMVCFramework 0,19 → 0,38 de cobertura media) y es 0,258 en el tier de negocio; COBOL se mantiene en 0,839. Con el motor 3.4.0 (1.5.0) Delphi llega a 0,353 en los repos difíciles y 0,264 en el de negocio, por las colecciones de la RTL, `TBytes`, `TDateTime`, `TGUID` y las operaciones de bits (los 438 avisos de operaciones de bits desaparecen). COBOL sube de 0,839 a 0,879 por los `REDEFINES` con `PIC` editada: los avisos `COBOL-REDEFINES` bajan de 4022 a 175 y la cobertura media de proleap-tests pasa de 0,756 a 0,778. Los archivos ok y los proyectos ok no cambian. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
+En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa interfaces múltiples, eventos, RTTI y clases de otras units, que quedan como `TODO`. Con el motor 3.2.0 la cobertura global de sentencias Delphi era 0,177; la 1.4.0 ataca las brechas mayores (tipos no reconocidos, RTL, herencia, records, arreglos dinámicos y excepciones, ver [Motor](motor.md#delphi)). Con el motor 3.3.0 sube a 0,340 en los repos difíciles (horse 0,19 → 0,38 y DMVCFramework 0,19 → 0,38 de cobertura media) y es 0,258 en el tier de negocio; COBOL se mantiene en 0,839. Con el motor 3.4.0 (1.5.0) Delphi llega a 0,353 en los repos difíciles y 0,264 en el de negocio, por las colecciones de la RTL, `TBytes`, `TDateTime`, `TGUID` y las operaciones de bits (los 438 avisos de operaciones de bits desaparecen). COBOL sube de 0,839 a 0,879 por los `REDEFINES` con `PIC` editada: los avisos `COBOL-REDEFINES` bajan de 4022 a 175 y la cobertura media de proleap-tests pasa de 0,756 a 0,778. Los archivos ok y los proyectos ok no cambian. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms. El motor 3.5.0 (1.6.0) no mueve estas cifras de archivo suelto: #290 resuelve clases entre units y solo se ve en modo proyecto.
 
 ### Delphi en modo proyecto: la cifra oficial
 
@@ -173,7 +173,7 @@ El titular es **sentencias traducidas / sentencias evaluadas** en Java, global: 
 
 **Qué es migrable.** El reporte del motor da sentencias por archivo, no por método, así que la regla se aplica al archivo completo, igual en las dos versiones que se comparan: se excluye una unit generada, de interfaz (con `{$R *.dfm}`, `*.lfm`, `*.fmx` o `*.xfm`), de diseño o de pruebas ([reglas](#cobertura-migrable)). Una unit atada a un formulario que además calcula impuestos o valida una factura queda excluida entera de la cifra migrable y cuenta en la total. Esa ambigüedad está acotada: la diferencia entre la cobertura total y la migrable es de 0,16 puntos, porque lo excluido (30 967 de 277 213 sentencias, 11,2 %) se traduce casi igual (41,4 %) que el resto. La lógica de negocio separada del formulario (una unit sin `{$R *.dfm}` aunque use `Vcl.Forms`) cuenta como migrable.
 
-**Resultado con el motor 3.4.0 más #290 (1.6.0).** Destino Java, 2127 archivos del corpus Delphi: 140 excluidos por tamaño, 73 fallidos y 1914 evaluados. La cobertura migrable en proyecto es **39,99 %** (98 464 de 246 246 sentencias migrables); la total en proyecto, 40,15 % (111 293 de 277 213), y la de archivo suelto sobre los mismos archivos, 33,19 % migrable y 33,26 % total.
+**Resultado con el motor 3.5.0 (1.6.0), que es el 3.4.0 más #290.** Destino Java, 2127 archivos del corpus Delphi: 140 excluidos por tamaño, 73 fallidos y 1914 evaluados. La cobertura migrable en proyecto es **39,99 %** (98 464 de 246 246 sentencias migrables); la total en proyecto, 40,15 % (111 293 de 277 213), y la de archivo suelto sobre los mismos archivos, 33,19 % migrable y 33,26 % total.
 
 | Repo | Tier | Archivos | Excluidos por tamaño | Fallidos | Evaluados | Sentencias evaluadas | Migrable en proyecto | Total en proyecto | Migrable suelto | Total suelto |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -219,7 +219,7 @@ Notas de reproducibilidad: con más hilos que CPUs del contenedor (`JOBS=4` con 
 
 #### COBOL en modo proyecto
 
-Se evaluó si COBOL debía pasar a la misma métrica, y se decidió que **no por ahora**: su cifra oficial sigue siendo archivo suelto (0,879 de cobertura global con el motor 3.4.0). En COBOL los programas suelen ser autocontenidos y los `COPY` que faltan en archivo suelto pesan poco (la brecha `COBOL-COPY` es de 1,36 puntos). Con los proyectos que define el manifiesto la cobertura sale distinta, pero no es comparable con la de archivo suelto (la tabla muestra ocho repos; el total suma los 15):
+Se evaluó si COBOL debía pasar a la misma métrica, y se decidió que **no por ahora**: su cifra oficial sigue siendo archivo suelto (0,879 de cobertura global con el motor 3.5.0). En COBOL los programas suelen ser autocontenidos y los `COPY` que faltan en archivo suelto pesan poco (la brecha `COBOL-COPY` es de 1,36 puntos). Con los proyectos que define el manifiesto la cobertura sale distinta, pero no es comparable con la de archivo suelto (la tabla muestra ocho repos; el total suma los 15):
 
 | Repo | Archivos sueltos | Cobertura global, archivo suelto | Proyectos ok | Archivos en proyectos | Cobertura global, proyectos |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -241,7 +241,7 @@ Motor 3.2.0, mismo arnés y los cinco destinos. Ningún pánico ni timeout. Fren
 
 De los 146 archivos que no terminan, 95 superan el límite de tamaño (`limit_exceeded`: kam-remake 37, HeidiSQL 33, fpPS4 14, transgui 7, bank-of-z 4) y 51 dan `parse_error`. Entre estos, lo más repetido es una cadena `"COB_SCREEN_EXCEPTIONS"` donde el parser espera `TO`, `UP` o `DOWN` en un `SET` (6 archivos de cbi y cobol-roguelike), `asm` en fpPS4 (8), directivas `{$IFDEF}` que dejan el código incompleto (9 en kam-remake, transgui y fpPS4), `inherited` con asignación (6), «se esperaba BEGIN» en kam-remake (4) y `record` o genéricos con «se esperaba '>'» en fpPS4 (4). Los 44 archivos con «se esperaba BEGIN» de fpPS4 ya no fallan. La atribución es heurística. Los proyectos que no terminan superan el límite de archivos o de bytes por proyecto y se rechazan con `limit_exceeded`.
 
-Con el motor 3.4.0 (1.5.0), que es lo que muestra la tabla, los 14 repos siguen en 86,1 % de archivos ok (877 de 1018) y 15 de 21 proyectos ok, sin pánicos ni timeouts; transgui sube de 0,52 a 0,55 de cobertura media y bank-of-z de 0,72 a 0,73.
+Con el motor 3.5.0 (1.6.0), que es lo que muestra la tabla y da lo mismo que el 3.4.0, los 14 repos siguen en 86,1 % de archivos ok (877 de 1018) y 15 de 21 proyectos ok, sin pánicos ni timeouts; transgui sube de 0,52 a 0,55 de cobertura media y bank-of-z de 0,72 a 0,73.
 
 | Nivel | Repo | Lenguaje | Archivos | ok | Cobertura media | Cobertura migrable | Proyectos ok |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -262,7 +262,7 @@ Con el motor 3.4.0 (1.5.0), que es lo que muestra la tabla, los 14 repos siguen 
 
 ### Brechas principales
 
-Los 25 repos con el motor 3.4.0, archivo suelto, destino `java`: 103459 sentencias COBOL y 269929 Delphi en los archivos `ok`. Ganancia en puntos de cobertura global si la construcción se tradujera (método en [Brechas](#brechas)).
+Los 25 repos con el motor 3.5.0, archivo suelto, destino `java`: 103459 sentencias COBOL y 269929 Delphi en los archivos `ok`. Ganancia en puntos de cobertura global si la construcción se tradujera (método en [Brechas](#brechas)).
 
 | COBOL: código | Construcción | Apariciones | Archivos | Repos | Sentencias estimadas | Ganancia (pp) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -496,7 +496,7 @@ Además de los seis proyectos propios (`cooperativa-cobol`, `facturacion-delphi`
 | `dmvc-activerecord-crud` | danieleteti/delphimvcframework, `samples/activerecord_restful_crud` | Apache-2.0 | 5 | 800 | 21510 | 0,58 |
 | `dmvc-exception-handling` | danieleteti/delphimvcframework, `samples/custom_exception_handling` | Apache-2.0 | 3 | 255 | 6669 | 0,62 |
 
-La cobertura es la de Java en modo proyecto con el motor 3.4.0 más #290 (corrida del 9 de diciembre, la de la 1.6.0). Criterios: `status` `ok` en los cinco destinos de `out/corpus.json`, licencia permisiva (Apache-2.0, MIT o CC-BY-4.0; nada de la familia GPL), a lo sumo 64 KiB y 5000 líneas en total (el límite de una entrada), mezcla de COBOL y Delphi, de dominios (banca, inventario, un intérprete) y de tamaños. En Delphi la cobertura es baja en todo el corpus; `dmvc-articles-crud` se incluye a propósito porque es el único servidor real de varias units que cabe, y muestra dónde quedan los `TODO` (con el motor 3.3.0 tenía 0,37; con la resolución entre units de #290, 0,66).
+La cobertura es la de Java en modo proyecto con el motor 3.5.0 (corrida del 9 de diciembre, la de la 1.6.0). Criterios: `status` `ok` en los cinco destinos de `out/corpus.json`, licencia permisiva (Apache-2.0, MIT o CC-BY-4.0; nada de la familia GPL), a lo sumo 64 KiB y 5000 líneas en total (el límite de una entrada), mezcla de COBOL y Delphi, de dominios (banca, inventario, un intérprete) y de tamaños. En Delphi la cobertura es baja en todo el corpus; `dmvc-articles-crud` se incluye a propósito porque es el único servidor real de varias units que cabe, y muestra dónde quedan los `TODO` (con el motor 3.3.0 tenía 0,37; con la resolución entre units de #290, 0,66).
 
 Cómo llega a la imagen:
 
@@ -534,7 +534,7 @@ Nivel: se suman puntos y se cuenta 1 cuando no hay cobertura.
 | Archivos | hasta 3 | hasta 10 | más de 10 |
 | Cobertura en Java | 0,75 o más | 0,40 o más | menos de 0,40 |
 
-De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes del 9 de diciembre, de la 1.6.0 (motor 3.4.0 más #290; los de la casa, de la corrida de equivalencia; los del corpus, de `corpus.json` en modo proyecto):
+De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes del 9 de diciembre, de la 1.6.0 (motor 3.5.0; los de la casa, de la corrida de equivalencia; los del corpus, de `corpus.json` en modo proyecto):
 
 | id | Origen | Archivos | Líneas | Cobertura en Java | Nivel |
 | --- | --- | --- | --- | --- | --- |

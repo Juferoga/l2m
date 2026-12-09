@@ -31,7 +31,7 @@ Un entero con `PIC` de más de 15 dígitos (`PIC 9(18)`, `S9(18)`, `COMP`, `COMP
 
 ## Delphi
 
-Además de las reglas de la tabla, el motor 3.4.0 traduce en Delphi y Free Pascal:
+Además de las reglas de la tabla, el motor 3.5.0 traduce en Delphi y Free Pascal:
 
 - **Tipos no reconocidos como opacos.** Un tipo que el motor no conoce (`TObject`, `TStrings`, un tipo de otra unit o de la RTL) en una firma, un campo, una variable, una propiedad o un alias se trata como opaco: `Object` en Java, `object` en Python, `any` en Go, `Option<Rc<dyn Any>>` en Rust y sin tipo en Node. Asignarlo, pasarlo, devolverlo, `Assigned(x)` y comparar con `nil` se traducen; usar sus miembros, hacer aritmética o convertirlo queda como `TODO` solo en esa sentencia ([#229](https://github.com/Juferoga/l2m/pull/229), [#246](https://github.com/Juferoga/l2m/pull/246)).
 - **Herencia entre clases propias, métodos de clase y sobrecarga.** Los métodos de clase salen como rutinas libres (`<Clase>_<Nombre>`), las sobrecargas se resuelven por aridad y por tipo (un empate queda como `TODO`), se respeta la ocultación de Delphi, se traducen las constantes de clase e `inherited` con y sin nombre, también en expresiones y sobre propiedades. Los constructores sobrecargados reciben nombres distintos (`create`, `create2`) ([#249](https://github.com/Juferoga/l2m/pull/249)).
@@ -164,7 +164,7 @@ Cada archivo largo del motor es una fase completa del compilador (el parser de u
 | `engine/emit/node.rs` (+ `node/sql.rs`) | Legacy2Modern | 1869 (+ 97) |
 | `engine/emit/python.rs` (+ `python/sql.rs`) | Legacy2Modern | 1744 (+ 106) |
 
-Las cifras externas se midieron con `wc -l` sobre el archivo crudo de cada tag el 2026-12-06; las de Legacy2Modern, el 2026-12-09 con el motor 3.4.0 más #290 (el de la 1.6.0).
+Las cifras externas se midieron con `wc -l` sobre el archivo crudo de cada tag el 2026-12-06; las de Legacy2Modern, el 2026-12-09 con el motor 3.5.0 (el de la 1.6.0).
 
 ## Límites
 

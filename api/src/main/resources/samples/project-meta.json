@@ -44,7 +44,7 @@
         "rust": 0.7917
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-08"
     },
     "cisp-lisp": {
@@ -61,7 +61,7 @@
         "rust": 0.8625
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-09",
       "licencia": "MIT",
       "github": "https://github.com/lauryndbrown/Cisp/tree/9364c7392ff903bbb3f2f7d72e188e0126afd89b"
@@ -80,7 +80,7 @@
         "rust": 0.893
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-09",
       "licencia": "MIT",
       "github": "https://github.com/arctic-stoat/cob-simpleinventory/tree/ce44a80cdaf1b7473ea23666a0eeadfc5ccafbf2"
@@ -99,7 +99,7 @@
         "rust": 0.473
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-08"
     },
     "core-banking-cobol": {
@@ -116,7 +116,7 @@
         "rust": 0.9776
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-09",
       "licencia": "MIT",
       "github": "https://github.com/fzn0x/core-banking-system/tree/770860d4a11f1d203b0369456d867108097a550f"
@@ -135,7 +135,7 @@
         "rust": 0.7176
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-08"
     },
     "despacho-cobol": {
@@ -152,7 +152,7 @@
         "rust": 0.8205
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-08"
     },
     "dmvc-activerecord-crud": {
@@ -169,7 +169,7 @@
         "rust": 0.5844
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-09",
       "licencia": "Apache-2.0",
       "github": "https://github.com/danieleteti/delphimvcframework/tree/a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d/samples/activerecord_restful_crud"
@@ -188,7 +188,7 @@
         "rust": 0.6553
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-09",
       "licencia": "Apache-2.0",
       "github": "https://github.com/danieleteti/delphimvcframework/tree/a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d/samples/articles_crud_server"
@@ -207,7 +207,7 @@
         "rust": 0.5817
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-09",
       "licencia": "Apache-2.0",
       "github": "https://github.com/danieleteti/delphimvcframework/tree/a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d/samples/bloom_filter"
@@ -226,7 +226,7 @@
         "rust": 0.3333
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-09",
       "licencia": "Apache-2.0",
       "github": "https://github.com/danieleteti/delphimvcframework/tree/a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d/samples/console_colors"
@@ -245,7 +245,7 @@
         "rust": 0.6182
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-09",
       "licencia": "Apache-2.0",
       "github": "https://github.com/danieleteti/delphimvcframework/tree/a76a5573f1abeb6c0df4ccbbb27d5ad87a91106d/samples/custom_exception_handling"
@@ -264,7 +264,7 @@
         "rust": 0.9167
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-08"
     },
     "ibm-cash-account": {
@@ -281,7 +281,7 @@
         "rust": 0.8509
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-09",
       "licencia": "Apache-2.0",
       "github": "https://github.com/IBMStockTrader/cash-account-cobol/tree/c35db0d1f283367109bcd5dfadd76560cf53b2dc/COBOL"
@@ -300,7 +300,7 @@
         "rust": 0.8484
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-09",
       "licencia": "Apache-2.0",
       "github": "https://github.com/IBM/zopeneditor-sample/tree/8f9835308de6159eb54f226041d5f81a780cb8eb"
@@ -319,7 +319,7 @@
         "rust": 0.8744
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-09",
       "licencia": "CC-BY-4.0",
       "github": "https://github.com/openmainframeproject/cobol-programming-course/tree/780b1c9624e066b9d784a738896e493282c5fbf4/COBOL%20Programming%20Course%20%233%20-%20Advanced%20Topics"
@@ -338,7 +338,7 @@
         "rust": 1.0
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-09",
       "licencia": "CC-BY-4.0",
       "github": "https://github.com/openmainframeproject/cobol-programming-course/tree/780b1c9624e066b9d784a738896e493282c5fbf4/COBOL%20Programming%20Course%20%234%20-%20Testing/Labs"
@@ -357,7 +357,7 @@
         "rust": 0.7619
       },
       "estado": "ok",
-      "motor": "3.4.0",
+      "motor": "3.5.0",
       "fecha": "2026-12-08"
     }
   }
