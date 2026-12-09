@@ -64,8 +64,12 @@ struct Facade {
 
 const P_OR: u8 = 3;
 const P_AND: u8 = 4;
+const P_BOR: u8 = 5;
+const P_BXOR: u8 = 6;
+const P_BAND: u8 = 7;
 const P_EQ: u8 = 8;
 const P_REL: u8 = 9;
+const P_SHIFT: u8 = 10;
 const P_ADD: u8 = 11;
 const P_MUL: u8 = 12;
 const P_UNARY: u8 = 14;
@@ -1705,6 +1709,7 @@ impl Java<'_> {
                 }
             }
             Expr::Unary(UnOp::Not, inner) => un("!", P_UNARY, self.expr(inner)),
+            Expr::Unary(UnOp::BitNot, inner) => un("~", P_UNARY, self.expr(inner)),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
             Expr::Builtin(builtin, args) => self.builtin(*builtin, args),
@@ -1754,6 +1759,17 @@ impl Java<'_> {
             BinOp::Or => {
                 let (l, r) = (self.expr(left), self.expr(right));
                 return bin("||", P_OR, Assoc::Left, l, r);
+            }
+            BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shl | BinOp::Shr => {
+                let (symbol, prec) = match op {
+                    BinOp::BitAnd => ("&", P_BAND),
+                    BinOp::BitOr => ("|", P_BOR),
+                    BinOp::BitXor => ("^", P_BXOR),
+                    BinOp::Shl => ("<<", P_SHIFT),
+                    _ => (">>>", P_SHIFT),
+                };
+                let (l, r) = (self.expr(left), self.expr(right));
+                return bin(symbol, prec, Assoc::Left, l, r);
             }
             _ => {}
         }

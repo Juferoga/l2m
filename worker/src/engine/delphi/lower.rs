@@ -15,6 +15,7 @@ use crate::engine::rules::{Code, Rule, Tracker};
 use crate::engine::{Budget, EngineError};
 use crate::model::{DisplayMode, SourceLanguage};
 
+mod bits;
 mod classes;
 mod dynamic;
 mod exceptions;
@@ -99,6 +100,8 @@ struct Lower<'a> {
     types: HashMap<String, TypeResult>,
     lows: HashMap<VarId, i64>,
     type_lows: HashMap<String, i64>,
+    unsigned: HashMap<VarId, u32>,
+    typed: HashSet<VarId>,
     infos: Vec<ClassInfo>,
     class_keys: HashMap<String, ClassId>,
     frame: Option<Frame>,
@@ -174,6 +177,8 @@ impl<'a> Lower<'a> {
             types: HashMap::new(),
             lows: HashMap::new(),
             type_lows: HashMap::new(),
+            unsigned: HashMap::new(),
+            typed: HashSet::new(),
             infos: Vec::new(),
             class_keys: HashMap::new(),
             frame: None,
@@ -584,11 +589,16 @@ impl Lower<'_> {
     }
 
     fn const_int(&self, expr: &ast::Expr) -> Option<i64> {
+        self.constant(expr, true)
+    }
+
+    fn constant(&self, expr: &ast::Expr, typed: bool) -> Option<i64> {
         match expr {
             ast::Expr::Int(text) => text.parse().ok(),
-            ast::Expr::Unary(DUn::Neg, inner) => self.const_int(inner).map(|value| -value),
+            ast::Expr::Unary(DUn::Neg, inner) => self.constant(inner, typed).map(|value| -value),
+            ast::Expr::Unary(DUn::Not, inner) => self.constant(inner, typed).map(|value| !value),
             ast::Expr::Name(name) => match self.lookup(name) {
-                Some(Sym::Var(id)) => {
+                Some(Sym::Var(id)) if typed || !self.typed.contains(&id) => {
                     let var = self.program.var(id);
                     match (&var.kind, &var.init) {
                         (VarKind::Const, Some(Expr::Int(value))) => Some(*value),
@@ -598,13 +608,13 @@ impl Lower<'_> {
                 _ => None,
             },
             ast::Expr::Binary(op, left, right) => {
-                let (left, right) = (self.const_int(left)?, self.const_int(right)?);
+                let (left, right) = (self.constant(left, typed)?, self.constant(right, typed)?);
                 match op {
                     DBin::Add => left.checked_add(right),
                     DBin::Sub => left.checked_sub(right),
                     DBin::Mul => left.checked_mul(right),
                     DBin::IntDiv if right != 0 => Some(left / right),
-                    _ => None,
+                    _ => bits::fold_bits(*op, left, right),
                 }
             }
             _ => None,
@@ -746,14 +756,18 @@ impl Lower<'_> {
                         }
                     };
                     match lowered {
-                        Ok((value, ty)) => {
+                        Ok((value, resolved)) => {
                             let id = self.program.add_var(Var {
                                 display: name.clone(),
-                                ty,
+                                ty: resolved,
                                 kind: VarKind::Const,
                                 init: Some(value),
                                 line: *line,
                             });
+                            if let Some(ty) = ty {
+                                self.typed.insert(id);
+                                self.mark_unsigned(id, ty);
+                            }
                             if global {
                                 self.program.globals.push(id);
                             } else {
@@ -814,6 +828,7 @@ impl Lower<'_> {
                                 if low != 0 {
                                     self.lows.insert(id, low);
                                 }
+                                self.mark_unsigned(id, ty);
                                 if global {
                                     self.program.globals.push(id);
                                 } else {
@@ -966,6 +981,9 @@ impl Lower<'_> {
                     });
                     self.mark_param(id, param.mode, &ty);
                     self.mark_open_array(id, param);
+                    if let Some(declared) = &param.ty {
+                        self.mark_unsigned(id, declared);
+                    }
                     params.push((name.clone(), id));
                 }
             }
@@ -2128,9 +2146,13 @@ impl Lower<'_> {
                         other => Expr::Unary(UnOp::Neg, Box::new(other)),
                     }),
                     DUn::Not if ty == Type::Bool => Ok(negate(value)),
+                    DUn::Not if ty.is_integral() => Ok(match self.constant(inner, false) {
+                        Some(number) => Expr::Int(!number),
+                        None => self.bit_not(value),
+                    }),
                     DUn::Not => skip(
                         Code::DelphiUnknown,
-                        "not sobre enteros es una operación de bits; no se traduce",
+                        "not solo se traduce sobre booleanos o enteros",
                     ),
                     _ => skip(Code::DelphiUnknown, "Signo sobre un valor no numérico"),
                 }
@@ -2188,6 +2210,12 @@ impl Lower<'_> {
         if matches!(op, DBin::Is | DBin::As) {
             return skip(Code::DelphiClass, "is / as operan sobre clases");
         }
+        if matches!(op, DBin::And | DBin::Or | DBin::Xor | DBin::Shl | DBin::Shr)
+            && let (Some(a), Some(b)) = (self.constant(left, false), self.constant(right, false))
+            && let Some(folded) = bits::fold_bits(op, a, b)
+        {
+            return Ok(Expr::Int(folded));
+        }
         let left = self.expr(left)?;
         let right = self.expr(right)?;
         let lt = self.program.ty(&left);
@@ -2222,10 +2250,15 @@ impl Lower<'_> {
                     _ => Expr::binary(BinOp::Ne, left, right),
                 });
             }
+            DBin::And | DBin::Or | DBin::Xor | DBin::Shl | DBin::Shr
+                if lt.is_integral() && rt.is_integral() =>
+            {
+                return Ok(self.bitwise(op, left, right));
+            }
             DBin::And | DBin::Or | DBin::Xor | DBin::Shl | DBin::Shr => {
                 return skip(
                     Code::DelphiUnknown,
-                    "Las operaciones de bits sobre enteros no se traducen",
+                    "and, or, xor, shl y shr solo se traducen sobre booleanos o enteros",
                 );
             }
             DBin::Eq | DBin::Ne | DBin::Lt | DBin::Le | DBin::Gt | DBin::Ge => {
