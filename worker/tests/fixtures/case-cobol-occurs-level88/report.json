@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Tabla88.java",
-    "engineVersion": "3.4.0",
+    "engineVersion": "3.5.0",
     "report": {
       "rulesApplied": [
         {
@@ -239,7 +239,7 @@
   },
   "node": {
     "fileName": "tabla88.mjs",
-    "engineVersion": "3.4.0",
+    "engineVersion": "3.5.0",
     "report": {
       "rulesApplied": [
         {
@@ -477,7 +477,7 @@
   },
   "python": {
     "fileName": "tabla88.py",
-    "engineVersion": "3.4.0",
+    "engineVersion": "3.5.0",
     "report": {
       "rulesApplied": [
         {
@@ -715,7 +715,7 @@
   },
   "go": {
     "fileName": "tabla88.go",
-    "engineVersion": "3.4.0",
+    "engineVersion": "3.5.0",
     "report": {
       "rulesApplied": [
         {
@@ -953,7 +953,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.4.0",
+    "engineVersion": "3.5.0",
     "report": {
       "rulesApplied": [
         {
