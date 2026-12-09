@@ -20,7 +20,7 @@ pub(super) fn spelled(ty: &TypeRef) -> String {
     }
 }
 
-fn parsed(text: &str) -> Option<TypeRef> {
+pub(super) fn parsed(text: &str) -> Option<TypeRef> {
     let Some((name, rest)) = text.split_once('<') else {
         return Some(TypeRef::Named(text.to_string()));
     };
@@ -99,6 +99,9 @@ impl Pass {
             .templates
             .get(&name.to_ascii_lowercase())
             .is_some_and(|template| template.params.len() == args.len());
+        if !fits && super::lower::rtl_clases::rtl_generic(name, args.len()) {
+            return None;
+        }
         if !fits || self.instances.len() + self.routine_instances.len() >= MAX_INSTANCES {
             if record_leftover {
                 self.leftover.get_or_insert(line);
@@ -124,6 +127,9 @@ impl Pass {
             .routine_templates
             .get(&name.to_ascii_lowercase())
             .is_some_and(|routine| routine.generic.len() == args.len());
+        if !fits && super::lower::rtl_clases::rtl_generic(name, args.len()) {
+            return None;
+        }
         if !fits || self.instances.len() + self.routine_instances.len() >= MAX_INSTANCES {
             self.leftover.get_or_insert(line);
             return None;
@@ -273,6 +279,12 @@ impl Pass {
                 self.expr(to, line);
                 self.stmt(body);
             }
+            StmtKind::ForIn {
+                collection, body, ..
+            } => {
+                self.expr(collection, line);
+                self.stmt(body);
+            }
             StmtKind::While { cond, body } => {
                 self.expr(cond, line);
                 self.stmt(body);
@@ -338,10 +350,14 @@ impl Pass {
                     if let Some(concrete) = self.instance(&ty, line, false) {
                         return Some(concrete);
                     }
+                    if rtl_leftover(&spelled(&ty)) {
+                        return Some(spelled(&ty));
+                    }
                     self.routine_instance(&ty, line)
                 });
                 match resolved {
                     Some(concrete) => *name = concrete,
+                    None if rtl_leftover(name) => {}
                     None => {
                         self.leftover.get_or_insert(line);
                     }
@@ -383,6 +399,13 @@ impl Pass {
             _ => {}
         }
     }
+}
+
+fn rtl_leftover(name: &str) -> bool {
+    matches!(
+        parsed(name),
+        Some(TypeRef::Generic(base, args)) if super::lower::rtl_clases::rtl_generic(&base, args.len())
+    )
 }
 
 fn substitute(ty: &mut TypeRef, map: &HashMap<String, TypeRef>) {
@@ -517,6 +540,12 @@ fn substitute_stmt(stmt: &mut Stmt, map: &HashMap<String, TypeRef>) {
         StmtKind::For { from, to, body, .. } => {
             substitute_expr(from, map);
             substitute_expr(to, map);
+            substitute_stmt(body, map);
+        }
+        StmtKind::ForIn {
+            collection, body, ..
+        } => {
+            substitute_expr(collection, map);
             substitute_stmt(body, map);
         }
         StmtKind::While { cond, body } => {

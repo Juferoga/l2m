@@ -39,6 +39,7 @@ macro_rules! emitter_sources {
 }
 
 pub mod code;
+mod colecciones;
 macro_rules! rtl_sources {
     ($ext:literal) => {
         &[

@@ -2225,10 +2225,14 @@ impl<'a> Parser<'a> {
                     self.type_ref()?;
                 }
                 if self.eat("in") {
-                    self.expr()?;
+                    let collection = self.expr()?;
                     self.expect("do")?;
-                    let _ = self.body()?;
-                    return Ok(StmtKind::ForIn);
+                    let body = self.body()?;
+                    return Ok(StmtKind::ForIn {
+                        var,
+                        collection,
+                        body,
+                    });
                 }
                 self.expect_sym(":=")?;
                 let from = self.expr()?;

@@ -140,6 +140,12 @@ impl Mentions {
                 self.expr(to);
                 self.stmt(body);
             }
+            StmtKind::ForIn {
+                collection, body, ..
+            } => {
+                self.expr(collection);
+                self.stmt(body);
+            }
             StmtKind::While { cond, body } => {
                 self.expr(cond);
                 self.stmt(body);
@@ -184,11 +190,7 @@ impl Mentions {
                     self.expr(value);
                 }
             }
-            StmtKind::Empty
-            | StmtKind::ForIn
-            | StmtKind::Goto
-            | StmtKind::Asm
-            | StmtKind::Inherited(None) => {}
+            StmtKind::Empty | StmtKind::Goto | StmtKind::Asm | StmtKind::Inherited(None) => {}
         }
     }
 

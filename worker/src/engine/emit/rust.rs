@@ -17,6 +17,7 @@ use crate::engine::rtl::Rtl;
 use crate::model::SourceLanguage;
 
 mod archivos;
+mod colecciones;
 mod excepciones;
 mod flujo;
 mod rtl;
@@ -413,6 +414,7 @@ struct Rust<'a> {
     access: Vec<Access>,
     loops: Vec<Option<String>>,
     allows: BTreeSet<&'static str>,
+    collections: BTreeSet<crate::engine::colecciones::Kind>,
     type_name: String,
     current: Option<ClassId>,
     guard: bool,
@@ -445,6 +447,7 @@ pub fn generate(program: &Program, fragment: bool) -> String {
         access: routine_access(program),
         loops: Vec::new(),
         allows: BTreeSet::new(),
+        collections: BTreeSet::new(),
         type_name,
         current: None,
         guard: false,
@@ -499,6 +502,7 @@ pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> Stri
         access: routine_access(program),
         loops: Vec::new(),
         allows: BTreeSet::new(),
+        collections: BTreeSet::new(),
         type_name: String::new(),
         current: None,
         guard: false,
@@ -624,6 +628,7 @@ impl Rust<'_> {
             Type::Bool => "bool".into(),
             Type::Array(inner, size) => format!("[{}; {size}]", self.rust_type(inner)),
             Type::Dynamic(inner) => format!("Rc<RefCell<Vec<{}>>>", self.rust_type(inner)),
+            Type::Collection(found) => self.collection_type(found),
         }
     }
 
@@ -658,7 +663,7 @@ impl Rust<'_> {
                 self.names.class(*class),
                 self.new_name(*class, None)
             ),
-            Type::Object(_) | Type::Opaque(_) => "None".into(),
+            Type::Object(_) | Type::Opaque(_) | Type::Collection(_) => "None".into(),
             Type::Int | Type::Long | Type::Decimal(_) | Type::Unknown => "0".into(),
             Type::Float => "0.0".into(),
             Type::Str => "String::new()".into(),
@@ -667,7 +672,7 @@ impl Rust<'_> {
             Type::Array(inner, size) => {
                 if matches!(
                     inner.as_ref(),
-                    Type::Str | Type::Array(..) | Type::Object(_)
+                    Type::Str | Type::Array(..) | Type::Object(_) | Type::Collection(_)
                 ) {
                     let value = self.default_value(inner);
                     format!("std::array::from_fn(|_| {value})")
@@ -1220,6 +1225,13 @@ impl Rust<'_> {
         for routine in &program.routines {
             walk_stmts(&routine.body, &mut visit);
         }
+        if let Some(failures) = super::colecciones::failures(program)
+            && super::colecciones::uses_collections(program)
+        {
+            for (_, class) in failures.raised() {
+                out.insert((class.0, Some(failures.create.0)));
+            }
+        }
         for var in &program.vars {
             if let Some(class) = program
                 .record_class(&var.ty)
@@ -1520,7 +1532,7 @@ impl Rust<'_> {
     fn view(&mut self, expr: &Expr) -> Code {
         let object = matches!(
             self.ty(expr),
-            Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_)
+            Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_) | Type::Collection(_)
         );
         match expr {
             Expr::Var(id) if object => self.var_code(*id),
@@ -1540,7 +1552,7 @@ impl Rust<'_> {
         let name = self.names.var(field).to_string();
         let shared = matches!(
             self.program.var(field).ty,
-            Type::Str | Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_)
+            Type::Str | Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_) | Type::Collection(_)
         );
         let read = prop(method(recv, "borrow", Vec::new()), name);
         if self.guard {
@@ -1564,7 +1576,7 @@ impl Rust<'_> {
         let position = self.usize_of(position);
         let shared = matches!(
             self.ty(&Expr::Elem(Box::new(array.clone()), Box::new(Expr::Int(0)))),
-            Type::Str | Type::Object(_) | Type::Dynamic(_)
+            Type::Str | Type::Object(_) | Type::Dynamic(_) | Type::Collection(_)
         );
         let read = index(method(base, "borrow", Vec::new()), position);
         if self.guard {
@@ -1644,6 +1656,17 @@ impl Rust<'_> {
         }
         let l = self.view(left);
         let r = self.view(right);
+        if matches!(self.ty(left), Type::Opaque(_)) && matches!(self.ty(right), Type::Opaque(_)) {
+            let (l, r) = (l.print(), r.print());
+            let same = atom(format!(
+                "{l}.as_ref().zip({r}.as_ref()).map_or({l}.is_none() && {r}.is_none(), |(a, b)| std::rc::Rc::ptr_eq(a, b))"
+            ));
+            return if op == BinOp::Eq {
+                same
+            } else {
+                un("!", P_UNARY, same)
+            };
+        }
         self.helpers.insert(Helper::SameObject);
         let same = call(
             "same_object",
@@ -1867,6 +1890,17 @@ impl Rust<'_> {
             self.w.source(storage::STORAGE);
         }
 
+        self.collections
+            .extend(super::colecciones::declared_kinds(self.program));
+        if super::colecciones::uses_collections(self.program) {
+            self.w.blank();
+            let hook = self.failure_hook();
+            self.w.source(&hook);
+        }
+        for kind in self.collections.clone() {
+            self.w.blank();
+            self.w.source(colecciones::text(kind));
+        }
         let helpers: Vec<Helper> = self.helpers.iter().copied().collect();
         for helper in helpers {
             self.w.blank();
@@ -2275,6 +2309,10 @@ impl Rust<'_> {
             Stmt::TodoAt(todo, line) => super::write_todo(&mut self.w, "//", todo, Some(*line)),
             Stmt::Sql(sql) => self.sql(sql),
             Stmt::Fail(text) => self.w.line(format!("panic!({});", quote_rust(text))),
+            Stmt::Eval(value) => {
+                let code = self.expr(value).print();
+                self.w.line(format!("{code};"));
+            }
         }
     }
 
@@ -2335,7 +2373,10 @@ impl Rust<'_> {
         let value_expr = value;
         let value = self.store(value, &ty, round).print();
         let rebuilds = matches!(ty, Type::Dynamic(_)) && Self::touches_arrays(value_expr);
-        if (matches!(ty, Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_)) && reads_field)
+        if (matches!(
+            ty,
+            Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_) | Type::Collection(_)
+        ) && reads_field)
             || rebuilds
         {
             let temp = self.names.fresh("value", 0);
@@ -2564,7 +2605,7 @@ impl Rust<'_> {
                     let source = self.place(&place).print();
                     let copy = if matches!(
                         var.ty.element(),
-                        Type::Str | Type::Opaque(_) | Type::Dynamic(_)
+                        Type::Str | Type::Opaque(_) | Type::Dynamic(_) | Type::Collection(_)
                     ) {
                         format!("{source}.clone()")
                     } else {
@@ -2900,7 +2941,7 @@ impl Rust<'_> {
                 _ => self.as_float(expr),
             },
             Type::Str => self.as_text(expr),
-            Type::Opaque(_) if matches!(from, Type::Object(_)) => method(
+            Type::Opaque(_) if matches!(from, Type::Object(_) | Type::Collection(_)) => method(
                 self.expr(expr),
                 "map",
                 vec![atom("|value| value as std::rc::Rc<dyn std::any::Any>")],
@@ -2950,6 +2991,9 @@ impl Rust<'_> {
                 let len = self.usize_of(len).print();
                 atom(self.new_array(elem, &len))
             }
+            Expr::NewCollection(found, args) => {
+                super::colecciones::collection_new(self, found, args)
+            }
             Expr::Unary(UnOp::Neg, inner) => un("-", P_UNARY, self.expr(inner)),
             Expr::Unary(UnOp::Not, inner) => un("!", P_UNARY, self.expr(inner)),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
@@ -2962,7 +3006,7 @@ impl Rust<'_> {
     fn cloned_object(&self, expr: &Expr, code: Code) -> Code {
         if matches!(
             self.ty(expr),
-            Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_)
+            Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_) | Type::Collection(_)
         ) {
             method(code, "clone", Vec::new())
         } else {
@@ -2990,7 +3034,8 @@ impl Rust<'_> {
         }
         let lt = self.ty(left);
         let rt = self.ty(right);
-        let shared = |ty: &Type| matches!(ty, Type::Object(_) | Type::Opaque(_));
+        let shared =
+            |ty: &Type| matches!(ty, Type::Object(_) | Type::Opaque(_) | Type::Collection(_));
         if op.is_comparison() && (shared(&lt) || shared(&rt)) {
             return self.object_compare(op, left, right);
         }
@@ -3079,6 +3124,9 @@ impl Rust<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if let Builtin::Collection(op) = builtin {
+            return super::colecciones::collection_call(self, op, args);
+        }
         if matches!(builtin, Builtin::StorageDisplay | Builtin::StorageNumeric) {
             return self.storage_builtin(builtin, &args[0]);
         }
@@ -3095,7 +3143,9 @@ impl Rust<'_> {
             return atom("Default::default()");
         };
         match builtin {
-            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Rtl(_) => atom("String::new()"),
+            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Rtl(_) | Builtin::Collection(_) => {
+                atom("String::new()")
+            }
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 match ty {

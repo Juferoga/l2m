@@ -19,6 +19,7 @@ use crate::engine::rtl::Rtl;
 use crate::engine::transform::fold;
 use crate::model::{DisplayMode, SourceLanguage};
 
+mod colecciones;
 mod rtl;
 
 emitter_sources!(
@@ -87,6 +88,7 @@ struct Python<'a> {
     group_compare: bool,
     group_overpunch: bool,
     rtl: BTreeSet<Rtl>,
+    collections: BTreeSet<crate::engine::colecciones::Kind>,
     int_div: bool,
     caught: Vec<String>,
 }
@@ -241,6 +243,7 @@ impl<'a> Python<'a> {
             group_compare: false,
             group_overpunch: false,
             rtl: BTreeSet::new(),
+            collections: BTreeSet::new(),
             int_div: false,
             caught: Vec::new(),
         }
@@ -308,6 +311,17 @@ impl Python<'_> {
         if self.int_div {
             self.w.blanks(2);
             self.w.source(rtl::INT_DIV);
+        }
+        self.collections
+            .extend(super::colecciones::declared_kinds(self.program));
+        if !self.collections.is_empty() {
+            self.w.blanks(2);
+            let hook = self.failure_hook();
+            self.w.source(&hook);
+        }
+        for kind in self.collections.clone() {
+            self.w.blanks(2);
+            self.w.source(colecciones::text(kind));
         }
         let ops: Vec<Rtl> = self.rtl.iter().copied().collect();
         for op in ops {
@@ -427,6 +441,7 @@ impl Python<'_> {
                 format!("list[{}]", self.type_hint(inner))
             }
             Type::Object(id) => format!("\"{}\"", self.names.class(*id)),
+            Type::Collection(found) => format!("\"{}\"", super::colecciones::names(found)),
             Type::Opaque(_) | Type::Unknown => "object".into(),
         }
     }
@@ -447,7 +462,7 @@ impl Python<'_> {
             }
             Type::Array(inner, size) => format!("[{}] * {size}", self.default_value(inner)),
             Type::Dynamic(inner) => self.new_array(inner, "0"),
-            Type::Opaque(_) | Type::Unknown => "None".into(),
+            Type::Opaque(_) | Type::Collection(_) | Type::Unknown => "None".into(),
         }
     }
 
@@ -983,6 +998,10 @@ impl Python<'_> {
             Stmt::Fail(text) => self
                 .w
                 .line(format!("raise NotImplementedError({})", quote(text, false))),
+            Stmt::Eval(value) => {
+                let code = self.expr(value).print();
+                self.w.line(code);
+            }
         }
     }
 
@@ -1228,6 +1247,9 @@ impl Python<'_> {
                 let len = self.coerce(len, &Type::Int, Round::Truncate).print();
                 atom(self.new_array(elem, &len))
             }
+            Expr::NewCollection(found, args) => {
+                super::colecciones::collection_new(self, found, args)
+            }
             Expr::New { class, ctor, args } => {
                 let created = call(self.names.class(*class).to_string(), vec![]);
                 match ctor {
@@ -1359,6 +1381,9 @@ impl Python<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if let Builtin::Collection(op) = builtin {
+            return super::colecciones::collection_call(self, op, args);
+        }
         if builtin == Builtin::ReadLine {
             self.imports.insert("sys");
             return atom(r#"sys.stdin.readline().removesuffix("\n").removesuffix("\r")"#);
@@ -1374,7 +1399,9 @@ impl Python<'_> {
             return atom("None");
         };
         match builtin {
-            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Rtl(_) => atom("None"),
+            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Rtl(_) | Builtin::Collection(_) => {
+                atom("None")
+            }
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 let codes = args

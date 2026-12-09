@@ -74,7 +74,7 @@ fn reference_to_types_in_declarations_and_params() {
 
 #[test]
 fn generic_instantiation_in_expressions() {
-    let code = "program P;\nvar L, D: Integer;\nbegin\n  L := TList<Integer>.Create;\n  D := TDictionary<string, TList<Integer>>.Create(10);\n  WriteLn('FIN');\nend.\n";
+    let code = "program P;\nvar L, D: Integer;\nbegin\n  L := TCola<Integer>.Create;\n  D := TMapa<string, TCola<Integer>>.Create(10);\n  WriteLn('FIN');\nend.\n";
     let result = survives(code);
     assert_eq!(count(&result, "genéricos"), 1);
 }

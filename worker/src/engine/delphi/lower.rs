@@ -22,6 +22,7 @@ mod fechas;
 mod herencia;
 mod opaque;
 mod records;
+pub(super) mod rtl_clases;
 
 #[derive(Clone)]
 enum Access {
@@ -414,6 +415,9 @@ impl Lower<'_> {
     }
 
     fn resolve_type(&mut self, ty: &TypeRef) -> TypeResult {
+        if let Some(found) = self.rtl_type(ty) {
+            return found;
+        }
         match ty {
             TypeRef::Text => Ok(Type::Str),
             TypeRef::Named(name) => {
@@ -481,6 +485,7 @@ impl Lower<'_> {
             && rtl::rtl_type(&key).is_none()
             && !self.types.contains_key(&key)
             && !self.class_keys.contains_key(&key)
+            && !rtl_clases::known_name(&key)
             && !(key.starts_with('p') && key.len() > 1)
     }
 
@@ -493,6 +498,9 @@ impl Lower<'_> {
     }
 
     fn signature_type(&mut self, ty: &TypeRef, allow: bool) -> TypeResult {
+        if let Some(found) = self.rtl_type(ty) {
+            return found;
+        }
         if allow
             && let TypeRef::Named(name) = ty
             && self.is_opaque_name(name)
@@ -1369,6 +1377,9 @@ impl Lower<'_> {
             StmtKind::Empty => Ok(Vec::new()),
             StmtKind::Compound(list) => Ok(self.block(list)?),
             StmtKind::Assign { target, value } => {
+                if let Some(out) = self.rtl_assign(target, None, Some(value), line)? {
+                    return Ok(out);
+                }
                 if let Some(out) = self.assign_member(target, None, Some(value), line)? {
                     return Ok(out);
                 }
@@ -1397,18 +1408,22 @@ impl Lower<'_> {
                 then_branch,
                 else_branch,
             } => {
-                let cond = self.condition(cond)?;
+                let (mut out, cond) = match self.rtl_condition(cond)? {
+                    Some(found) => found,
+                    None => (Vec::new(), self.condition(cond)?),
+                };
                 self.done(Rule::DelphiIf, line);
                 let then_body = self.stmt(then_branch)?;
                 let else_body = match else_branch {
                     Some(branch) => self.stmt(branch)?,
                     None => Vec::new(),
                 };
-                Ok(vec![Stmt::If {
+                out.push(Stmt::If {
                     cond,
                     then_body,
                     else_body,
-                }])
+                });
+                Ok(out)
             }
             StmtKind::For {
                 var,
@@ -1483,10 +1498,11 @@ impl Lower<'_> {
                     default,
                 }])
             }
-            StmtKind::ForIn => skip(
-                Code::DelphiUnknown,
-                "for..in recorre colecciones y no se traduce en esta versión",
-            ),
+            StmtKind::ForIn {
+                var,
+                collection,
+                body,
+            } => self.for_in(var, collection, body, line),
             StmtKind::With(_) => skip(
                 Code::DelphiWith,
                 "with oculta el alcance de los nombres; reescriba los accesos con el nombre completo",
@@ -1525,6 +1541,8 @@ impl Lower<'_> {
         };
         if ok {
             Ok(())
+        } else if let Some(reason) = rtl_clases::collection_mismatch(ty, &value_ty) {
+            skip(Code::DelphiClass, reason)
         } else {
             skip(
                 Code::DelphiUnknown,
@@ -1536,7 +1554,9 @@ impl Lower<'_> {
     fn check_scalar(&self, ty: &Type, value_ty: &Type) -> bool {
         match (ty.element(), value_ty) {
             (_, Type::Unknown) => true,
-            (Type::Opaque(_), Type::Opaque(_) | Type::Object(_)) => true,
+            (Type::Opaque(_), Type::Opaque(_) | Type::Object(_) | Type::Collection(_)) => true,
+            (Type::Collection(target), Type::Collection(actual)) => target == actual,
+            (Type::Collection(_), _) | (_, Type::Collection(_)) => false,
             (Type::Opaque(_), _) | (_, Type::Opaque(_)) => false,
             (Type::Object(target), Type::Object(actual)) => {
                 self.program.is_subclass(*actual, *target)
@@ -1930,7 +1950,7 @@ impl Lower<'_> {
             }
             _ => {}
         }
-        if let Some(value) = rtl::constant(&key)
+        if let Some(value) = rtl::constant(&key).or_else(|| rtl_clases::constant(&key))
             && self.lookup(name).is_none()
         {
             return Ok(value);
@@ -2019,6 +2039,9 @@ impl Lower<'_> {
                         Code::DelphiPointer,
                         "Asignación a través de un puntero; no se traduce",
                     );
+                }
+                if let Some(found) = self.rtl_index(inner, args)? {
+                    return Ok(found);
                 }
                 if let Some(found) = self.dynamic_read(inner, args)? {
                     return Ok(found);
@@ -2169,7 +2192,9 @@ impl Lower<'_> {
                     Type::Opaque(name) => Some(name.clone()),
                     _ => None,
                 }) && (!matches!(op, BinOp::Eq | BinOp::Ne)
-                    || !(matches!(left, Expr::Nil) || matches!(right, Expr::Nil)))
+                    || !(matches!(left, Expr::Nil)
+                        || matches!(right, Expr::Nil)
+                        || rtl_clases::plain_objects(&lt, &rt)))
                 {
                     return skip(
                         Code::DelphiClass,
@@ -2280,8 +2305,10 @@ impl Lower<'_> {
             }
             "assigned" => {
                 want(1)?;
-                if !matches!(types.first(), Some(Type::Object(_) | Type::Opaque(_)))
-                    || types.first().is_some_and(|ty| self.is_record(ty))
+                if !matches!(
+                    types.first(),
+                    Some(Type::Object(_) | Type::Opaque(_) | Type::Collection(_))
+                ) || types.first().is_some_and(|ty| self.is_record(ty))
                 {
                     return skip(Code::DelphiClass, "Assigned solo se traduce sobre objetos");
                 }

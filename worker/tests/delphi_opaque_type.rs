@@ -17,12 +17,12 @@ type
   private
     FTotal: Integer;
   public
-    procedure Sumar(Sender: TObject; N: Integer);
+    procedure Sumar(Sender: TPersistent; N: Integer);
     function Total: Integer;
-    function Origen(Sender: TObject): TObject;
+    function Origen(Sender: TPersistent): TPersistent;
   end;
 
-procedure TContador.Sumar(Sender: TObject; N: Integer);
+procedure TContador.Sumar(Sender: TPersistent; N: Integer);
 var
   I: Integer;
 begin
@@ -39,17 +39,17 @@ begin
   Result := FTotal;
 end;
 
-function TContador.Origen(Sender: TObject): TObject;
+function TContador.Origen(Sender: TPersistent): TPersistent;
 begin
   Result := Sender;
 end;
 
-function Presente(Sender: TObject): Boolean;
+function Presente(Sender: TPersistent): Boolean;
 begin
   Result := Assigned(Sender);
 end;
 
-function Pasar(Sender: TObject): TObject;
+function Pasar(Sender: TPersistent): TPersistent;
 begin
   Result := Sender;
 end;
@@ -64,24 +64,24 @@ begin
   Exit(D);
 end;
 
-function Elegir(Sender: TObject; Otro: TObject): TObject;
+function Elegir(Sender: TPersistent; Otro: TPersistent): TPersistent;
 begin
   if Sender = nil then
     Exit(Otro);
   Exit(Sender);
 end;
 
-procedure Rellenar(Sender: TObject; out Salida: TObject);
+procedure Rellenar(Sender: TPersistent; out Salida: TPersistent);
 begin
   Salida := Sender;
 end;
 
-function Equals(Obj: TObject): Boolean;
+function Equals(Obj: TPersistent): Boolean;
 begin
   Result := Obj = nil;
 end;
 
-procedure Describir(Lista: TStrings; Veces: Integer);
+procedure Describir(Lista: TCollection; Veces: Integer);
 var
   I, Suma: Integer;
 begin
@@ -97,7 +97,7 @@ begin
     Lista.Clear;
 end;
 
-procedure Reenviar(Sender: TObject);
+procedure Reenviar(Sender: TPersistent);
 begin
   Describir(nil, 4);
   WriteLn(Presente(Sender));
@@ -123,11 +123,11 @@ const MEMBER_USE: &str = "program Miembros;
 type
   TCaja = class
   public
-    function Etiqueta(Origen: TStrings): string;
-    procedure Marcar(Origen: TStrings; Otro: TStrings);
+    function Etiqueta(Origen: TCollection): string;
+    procedure Marcar(Origen: TCollection; Otro: TCollection);
   end;
 
-function TCaja.Etiqueta(Origen: TStrings): string;
+function TCaja.Etiqueta(Origen: TCollection): string;
 begin
   Result := 'caja';
   Origen.Clear;
@@ -138,7 +138,7 @@ begin
   Result := Result + '!';
 end;
 
-procedure TCaja.Marcar(Origen: TStrings; Otro: TStrings);
+procedure TCaja.Marcar(Origen: TCollection; Otro: TCollection);
 var
   N: Integer;
 begin
@@ -235,7 +235,7 @@ end.
 
 const OVERLOADS: &str = "program Sobrecargas;
 
-procedure Log(Sender: TObject); overload;
+procedure Log(Sender: TPersistent); overload;
 begin
   WriteLn('objeto');
 end;
@@ -252,12 +252,12 @@ end.
 
 const OPAQUE_OVERLOADS: &str = "program Sobrecargas;
 
-procedure Log(Sender: TObject); overload;
+procedure Log(Sender: TPersistent); overload;
 begin
   WriteLn('objeto');
 end;
 
-procedure Log(Lista: TStrings); overload;
+procedure Log(Lista: TCollection); overload;
 begin
   WriteLn('lista');
 end;
@@ -274,26 +274,26 @@ type
   end;
   TCaja = class
   public
-    procedure Mezclar(S: TStrings; R: PInteger);
-    procedure Mirar(S: TStrings);
+    procedure Mezclar(S: TCollection; R: PInteger);
+    procedure Mirar(S: TCollection);
   end;
 
-procedure TCaja.Mezclar(S: TStrings; R: PInteger);
+procedure TCaja.Mezclar(S: TCollection; R: PInteger);
 begin
   WriteLn('mezclar');
 end;
 
-procedure TCaja.Mirar(S: TStrings);
+procedure TCaja.Mirar(S: TCollection);
 begin
   WriteLn('mirar');
 end;
 
-procedure Primera(S: TStrings; R: PInteger);
+procedure Primera(S: TCollection; R: PInteger);
 begin
   WriteLn('primera');
 end;
 
-procedure Segunda(S: TStrings);
+procedure Segunda(S: TCollection);
 begin
   WriteLn('segunda');
 end;
@@ -307,21 +307,21 @@ const JAVA_CLASH: &str = "program Choques;
 type
   TCaja = class
   public
-    function Equals(Obj: TObject): Boolean;
-    function ToString(Obj: TObject): string;
+    function Equals(Obj: TPersistent): Boolean;
+    function ToString(Obj: TPersistent): string;
   end;
 
-function TCaja.Equals(Obj: TObject): Boolean;
+function TCaja.Equals(Obj: TPersistent): Boolean;
 begin
   Result := Obj = nil;
 end;
 
-function TCaja.ToString(Obj: TObject): string;
+function TCaja.ToString(Obj: TPersistent): string;
 begin
   Result := 'caja';
 end;
 
-function HashCode(Obj: TObject): Integer;
+function HashCode(Obj: TPersistent): Integer;
 begin
   Result := 1;
 end;
@@ -392,15 +392,15 @@ fn unknown_types_in_signatures_keep_the_body_in_every_target() {
             "{label}: {warnings:?}"
         );
         assert!(
-            warnings
-                .iter()
-                .any(|warning| warning.contains("El tipo TObject no se reconoce")
-                    && warning.contains(OPAQUE_NOTE)),
+            warnings.iter().any(
+                |warning| warning.contains("El tipo TPersistent no se reconoce")
+                    && warning.contains(OPAQUE_NOTE)
+            ),
             "{label}: {warnings:?}"
         );
         assert!(
             warnings.iter().any(
-                |warning| warning.contains("El tipo TStrings no se reconoce")
+                |warning| warning.contains("El tipo TCollection no se reconoce")
                     && warning.contains(OPAQUE_NOTE)
             ),
             "{label}: {warnings:?}"
@@ -421,7 +421,7 @@ fn unknown_types_in_signatures_keep_the_body_in_every_target() {
 fn each_unknown_type_is_reported_once_per_program() {
     let translation = translate(OPAQUE_PROGRAM, TargetLanguage::Python);
     let warnings = messages(&translation);
-    for name in ["TObject", "TStrings"] {
+    for name in ["TPersistent", "TCollection"] {
         let count = warnings
             .iter()
             .filter(|warning| warning.contains(&format!("El tipo {name} no se reconoce")))
@@ -479,7 +479,7 @@ fn member_use_on_an_opaque_value_names_the_type() {
         for member in ["Clear", "Count", "Tag"] {
             assert!(
                 warnings.iter().any(|warning| warning.contains(&format!(
-                    "{member} es un miembro de TStrings, un tipo que no se reconoce y se trató como opaco"
+                    "{member} es un miembro de TCollection, un tipo que no se reconoce y se trató como opaco"
                 ))),
                 "{label}: {member}: {warnings:?}"
             );
@@ -516,8 +516,8 @@ fn opaque_values_only_travel_by_reference_and_compare_with_nil() {
     let warnings = messages(&translation);
     for expected in [
         "Operación aritmética sobre valores no numéricos",
-        "No se puede mostrar un valor de TStrings, un tipo opaco",
-        "Un valor de TStrings, un tipo opaco, solo se compara con nil",
+        "No se puede mostrar un valor de TCollection, un tipo opaco",
+        "Un valor de TCollection, un tipo opaco, solo se compara con nil",
         "Los tipos de la asignación no son compatibles",
     ] {
         assert!(
@@ -613,11 +613,11 @@ fn opaque_parameters_cross_unit_boundaries_in_every_target() {
 
 interface
 
-function Visible(Sender: TObject; Veces: Integer): Integer;
+function Visible(Sender: TPersistent; Veces: Integer): Integer;
 
 implementation
 
-function Visible(Sender: TObject; Veces: Integer): Integer;
+function Visible(Sender: TPersistent; Veces: Integer): Integer;
 begin
   if Sender = nil then
     Result := Veces
@@ -723,7 +723,11 @@ fn opaque_note_is_only_reported_for_translated_signatures() {
         .report
         .warnings
         .iter()
-        .filter(|warning| warning.message.contains("El tipo TStrings no se reconoce"))
+        .filter(|warning| {
+            warning
+                .message
+                .contains("El tipo TCollection no se reconoce")
+        })
         .collect();
     assert_eq!(notes.len(), 1, "{notes:?}");
     let source_line = LATE_WARNING
