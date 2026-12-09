@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Archrun.java",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -97,7 +97,7 @@
   },
   "node": {
     "fileName": "archrun.mjs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -193,7 +193,7 @@
   },
   "python": {
     "fileName": "archrun.py",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -289,7 +289,7 @@
   },
   "go": {
     "fileName": "archrun.go",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -385,7 +385,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
