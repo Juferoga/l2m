@@ -374,7 +374,13 @@ pub(super) fn plan(facts: &[Facts]) -> Plan {
     let mut single = BTreeSet::new();
     let mut groups = Vec::new();
     let mut next = 0;
-    while next < roots.len() {
+    loop {
+        if next == roots.len() {
+            let Some(left) = (0..count).find(|&node| !covered[node]) else {
+                break;
+            };
+            roots.push(left);
+        }
         let members = closure(roots[next], &edges);
         next += 1;
         for &member in &members {
@@ -386,11 +392,6 @@ pub(super) fn plan(facts: &[Facts]) -> Plan {
             } else if seen.insert(component.clone()) {
                 groups.push(group(component, facts, &edges));
             }
-        }
-        if next == roots.len()
-            && let Some(left) = (0..count).find(|&node| !covered[node])
-        {
-            roots.push(left);
         }
     }
     let deps: Vec<BTreeSet<usize>> = edges

@@ -2551,6 +2551,21 @@ impl Rust<'_> {
         self.program.link.active() && self.program.link.is_extern(routine)
     }
 
+    fn fresh_instance(&self, routine: RoutineId) -> Option<(String, String)> {
+        if !self.shared_program(routine) {
+            return None;
+        }
+        let full = self.names.routine(routine).to_string();
+        let (instance, name) = full.split_once('.')?;
+        let dep = self
+            .program
+            .link
+            .deps
+            .iter()
+            .find(|dep| dep.instance == instance)?;
+        Some((format!("{}::{}", dep.import, dep.class), name.to_string()))
+    }
+
     fn routine_call_name(&self, routine: RoutineId) -> String {
         let name = self.names.routine(routine).to_string();
         if self.shared_program(routine) {
@@ -2665,6 +2680,10 @@ impl Rust<'_> {
                 call(format!("{}::{name}", self.type_name), codes)
             }
             Access::None => call(format!("Self::{name}"), codes),
+            _ if self.current.is_some() && self.fresh_instance(routine).is_some() => {
+                let (module, name) = self.fresh_instance(routine).expect("modulo");
+                method(call(format!("{module}::new"), Vec::new()), name, codes)
+            }
             _ if self.current.is_some() => {
                 self.allows.insert("unreachable_code");
                 atom("unimplemented!(\"rutina con estado global invocada desde un método\")")

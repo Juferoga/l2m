@@ -13,7 +13,7 @@ Esta es la única página con cifras. El resto de la documentación enlaza aquí
 | Pruebas | API 416, worker 378 (más 57 ignoradas que corren en el job `ignoradas`), front 431 | `progreso.json`, clave `pruebas` |
 | Casos golden | 54 casos por 5 destinos, más 3 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
 | Equivalencia por archivo | 120/120 (24 programas por 5 destinos) | clave `equivalenciaArchivos` |
-| Equivalencia por proyecto | 35/35 (7 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
+| Equivalencia por proyecto | 40/40 (8 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
 | Corpus, archivo suelto | 86,0 % de archivos ok en los 7 repos de siempre; cobertura global de sentencias COBOL 0,879 (0,839 con el motor 3.3.0) y Delphi 0,353 (0,340 con el 3.3.0); 0 pánicos y 0 timeouts | clave `corpus` |
 | Corpus ampliado (14 repos nuevos) | 86,1 % de archivos ok (877 de 1018), igual que con el motor 3.3.0 | clave `corpus`, campo `reposAmpliados` |
 | Corpus, tier de negocio (4 repos Delphi) | 92,5 % de archivos ok (626 de 677); cobertura global 0,264 (0,258 con el motor 3.3.0) | clave `corpus` |
@@ -146,7 +146,7 @@ Timeouts de 180 s por compilación y 30 s por ejecución. Como `/work/out` desap
 ```bash
 make equivalence                 # 24 programas por 5 destinos
 make equivalence ONLY=DESAFIO    # un programa
-make equivalence-projects        # cooperativa-cobol, facturacion-delphi, cuentas-delphi, transferencias-cobol, despacho-cobol, calculo-cobol y contador-cobol
+make equivalence-projects        # cooperativa-cobol, facturacion-delphi, cuentas-delphi, herencia-units-delphi, transferencias-cobol, despacho-cobol, calculo-cobol y contador-cobol
 make -C tools/equivalence shell  # bash dentro del sandbox
 ```
 

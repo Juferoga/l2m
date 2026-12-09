@@ -54,9 +54,11 @@ impl Scope {
     fn exported(lower: &Lower<'_>, ast: &ast::Program) -> Self {
         let mut values = selected(&lower.globals, &ast.public_values);
         values.extend(selected(&lower.globals, &ast.interface));
+        let mut types = selected(&lower.types, &ast.public_types);
+        types.retain(|_, resolved| resolved.is_ok());
         Self {
             values,
-            types: selected(&lower.types, &ast.public_types),
+            types,
             classes: selected(&lower.class_keys, &ast.public_types),
             lows: selected(&lower.type_lows, &ast.public_types),
         }

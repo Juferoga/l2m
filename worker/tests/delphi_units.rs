@@ -144,6 +144,37 @@ fn a_class_used_from_another_unit_merges_only_the_units_involved() {
 }
 
 #[test]
+fn types_that_do_not_translate_stay_opaque_in_the_units_that_import_them() {
+    let files = vec![
+        file(
+            "A.pas",
+            "unit A; interface type TEvento = procedure(S: string) of object; TBase = class end; implementation end.",
+        ),
+        file(
+            "B.pas",
+            "unit B; interface uses A; type TCosa = class(TBase) private FOnEvento: TEvento; public property OnEvento: TEvento read FOnEvento write FOnEvento; end; implementation end.",
+        ),
+    ];
+    for target in TargetLanguage::ALL {
+        let translation = translate_scenario(&files, target);
+        let unsupported: Vec<_> = translation
+            .result
+            .report
+            .warnings
+            .iter()
+            .filter(|warning| {
+                warning.path == "B.pas" && warning.message.contains("no está soportado")
+            })
+            .collect();
+        assert!(
+            unsupported.is_empty(),
+            "{}: {unsupported:?}",
+            target.as_str()
+        );
+    }
+}
+
+#[test]
 fn implementation_uses_in_a_cycle_resolve_after_the_interfaces() {
     let files = scenario_files("ciclo");
     for target in TargetLanguage::ALL {
@@ -151,6 +182,21 @@ fn implementation_uses_in_a_cycle_resolve_after_the_interfaces() {
         assert!(warnings.is_empty(), "{}: {warnings:?}", target.as_str());
         let ping = outputs_of(&files, target, "ua.pas");
         assert_eq!(ping, outputs_of(&files, target, "ub.pas"));
+    }
+}
+
+#[test]
+fn units_in_a_cycle_without_any_program_are_still_translated() {
+    let files: Vec<ProjectFile> = scenario_files("ciclo")
+        .into_iter()
+        .filter(|file| file.path != "ciclo.pas")
+        .collect();
+    for target in TargetLanguage::ALL {
+        let warnings = warnings_of(&files, target);
+        assert!(warnings.is_empty(), "{}: {warnings:?}", target.as_str());
+        let outputs = outputs_of(&files, target, "ua.pas");
+        assert_eq!(outputs.len(), 1, "{}", target.as_str());
+        assert_eq!(outputs, outputs_of(&files, target, "ub.pas"));
     }
 }
 

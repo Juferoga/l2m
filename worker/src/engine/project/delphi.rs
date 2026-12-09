@@ -105,6 +105,53 @@ struct Parsed {
     ast: ast::Program,
 }
 
+fn lower_alone(
+    index: usize,
+    parsed: &[Parsed],
+    sources: &mut [SourceState],
+    env: &mut Env,
+    budget: &Budget,
+    clock: &mut Clock,
+    entry: Option<usize>,
+) -> Result<Option<Module>, EngineError> {
+    budget.check()?;
+    let item = &parsed[index];
+    let result = clock.run(Phase::Transform, || {
+        match lower_with(&item.ast, Some(&item.id), budget, env) {
+            Ok(result) => Ok(Ok(result)),
+            Err(EngineError::Timeout) => Err(EngineError::Timeout),
+            Err(error) => Ok(Err(error)),
+        }
+    })?;
+    let state = &mut sources[item.source];
+    let (mut program, tracker) = match result {
+        Ok(result) => result,
+        Err(error) => {
+            state
+                .extra
+                .push(failure_warning(SourceLanguage::Delphi, &error));
+            state.failed = true;
+            return Ok(None);
+        }
+    };
+    transform::run(&mut program);
+    let used = used_externs(&program);
+    program.link.externs.retain(|id, _| used.contains(id));
+    prune_imported_consts(&mut program);
+    if item.ast.unit {
+        env.units
+            .insert(item.id.to_ascii_lowercase(), export(&program, &item.id));
+    }
+    state.tracker = Some(tracker);
+    Ok(Some(Module {
+        key: item.id.clone(),
+        path: state.path.clone(),
+        program,
+        called: false,
+        entry: Some(index) == entry,
+    }))
+}
+
 pub(crate) fn build(
     files: &[&ProjectFile],
     budget: &Budget,
@@ -230,46 +277,11 @@ pub(crate) fn build(
     };
     let mut lowered: Vec<(usize, Module, Vec<usize>)> = Vec::new();
     for &index in &plan.singles {
-        budget.check()?;
-        let item = &parsed[index];
-        let result = clock.run(Phase::Transform, || {
-            match lower_with(&item.ast, Some(&item.id), budget, &env) {
-                Ok(result) => Ok(Ok(result)),
-                Err(EngineError::Timeout) => Err(EngineError::Timeout),
-                Err(error) => Ok(Err(error)),
-            }
-        })?;
-        let state = &mut sources[item.source];
-        let (mut program, tracker) = match result {
-            Ok(result) => result,
-            Err(error) => {
-                state
-                    .extra
-                    .push(failure_warning(SourceLanguage::Delphi, &error));
-                state.failed = true;
-                continue;
-            }
-        };
-        transform::run(&mut program);
-        let used = used_externs(&program);
-        program.link.externs.retain(|id, _| used.contains(id));
-        prune_imported_consts(&mut program);
-        if item.ast.unit {
-            env.units
-                .insert(item.id.to_ascii_lowercase(), export(&program, &item.id));
+        if let Some(module) =
+            lower_alone(index, &parsed, &mut sources, &mut env, budget, clock, entry)?
+        {
+            lowered.push((index, module, vec![index]));
         }
-        state.tracker = Some(tracker);
-        lowered.push((
-            index,
-            Module {
-                key: item.id.clone(),
-                path: state.path.clone(),
-                program,
-                called: false,
-                entry: Some(index) == entry,
-            },
-            vec![index],
-        ));
     }
     let mut keys: HashSet<String> = lowered
         .iter()
@@ -288,13 +300,17 @@ pub(crate) fn build(
         }) {
             Ok(result) => result,
             Err(EngineError::Timeout) => return Err(EngineError::Timeout),
-            Err(error) => {
+            Err(_) => {
                 for &index in &group.members {
-                    let state = &mut sources[parsed[index].source];
-                    state
-                        .extra
-                        .push(failure_warning(SourceLanguage::Delphi, &error));
-                    state.failed = true;
+                    if plan.singles.contains(&index) {
+                        continue;
+                    }
+                    if let Some(module) =
+                        lower_alone(index, &parsed, &mut sources, &mut env, budget, clock, entry)?
+                    {
+                        keys.insert(module.key.to_ascii_lowercase());
+                        lowered.push((index, module, vec![index]));
+                    }
                 }
                 continue;
             }

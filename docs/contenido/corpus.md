@@ -152,6 +152,25 @@ Con el motor 3.2.0, frente al 3.1.0: los siete repos pasan de 85,6 % a 86,0 % de
 
 En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa interfaces múltiples, eventos, RTTI y clases de otras units, que quedan como `TODO`. Con el motor 3.2.0 la cobertura global de sentencias Delphi era 0,177; la 1.4.0 ataca las brechas mayores (tipos no reconocidos, RTL, herencia, records, arreglos dinámicos y excepciones, ver [Motor](motor.md#delphi)). Con el motor 3.3.0 sube a 0,340 en los repos difíciles (horse 0,19 → 0,38 y DMVCFramework 0,19 → 0,38 de cobertura media) y es 0,258 en el tier de negocio; COBOL se mantiene en 0,839. Con el motor 3.4.0 (1.5.0) Delphi llega a 0,353 en los repos difíciles y 0,264 en el de negocio, por las colecciones de la RTL, `TBytes`, `TDateTime`, `TGUID` y las operaciones de bits (los 438 avisos de operaciones de bits desaparecen). COBOL sube de 0,839 a 0,879 por los `REDEFINES` con `PIC` editada: los avisos `COBOL-REDEFINES` bajan de 4022 a 175 y la cobertura media de proleap-tests pasa de 0,756 a 0,778. Los archivos ok y los proyectos ok no cambian. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
 
+### Units entre archivos en modo proyecto
+
+Medición del 9 de diciembre con `tools/corpus/delphi_units.py`, que traduce cada lote de archivos (hasta 12 archivos y la clausura de su `uses`, con tope de 64) en modo proyecto a Java con el motor de `develop` y con el de #290, y cuenta los avisos que nombran un tipo declarado en otro archivo del mismo repo (`heredado de`, `sin heredar de`, `redefine un método de`, `El tipo`, `es un miembro de`). Se midieron 6375 de los 6956 archivos; 397 pesan más de 64 KiB y no se miden. El conteo baja de 112 124 a 51 900 avisos (53,7 %), por encima del 50 % que pedía la issue, y la cobertura de sentencias en Java sube de 0,4381 a 0,4943. Los archivos que no se traducían siguen sin traducirse (184 antes, 158 ahora, ninguno nuevo); en 46 archivos baja el número de sentencias traducidas porque una clase que antes era opaca ahora se resuelve y deja a la vista miembros que no se traducen.
+
+| Repo | Archivos medidos | Avisos de tipos de otro archivo, antes | después | Variación | Cobertura Java, antes | después |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| horse | 177 | 1.090 | 387 | -64,5 % | 0,4525 | 0,4948 |
+| delphimvcframework | 656 | 4.757 | 3.519 | -26,0 % | 0,4459 | 0,4767 |
+| heidisql | 203 | 6.236 | 1.100 | -82,4 % | 0,3262 | 0,3890 |
+| transgui | 57 | 1.152 | 930 | -19,3 % | 0,6103 | 0,6234 |
+| kam-remake | 313 | 7.060 | 3.475 | -50,8 % | 0,4101 | 0,4580 |
+| fpps4 | 210 | 1.094 | 323 | -70,5 % | 0,2305 | 0,2417 |
+| acbr | 1.823 | 57.189 | 24.155 | -57,8 % | 0,4714 | 0,5612 |
+| t2ti-erp | 2.814 | 32.456 | 17.692 | -45,5 % | 0,4526 | 0,4834 |
+| zugferd-delphi | 62 | 772 | 207 | -73,2 % | 0,3482 | 0,4116 |
+| einvoice4d | 60 | 318 | 112 | -64,8 % | 0,4690 | 0,5525 |
+| **Total** | 6.375 | 112.124 | 51.900 | -53,7 % | 0,4381 | 0,4943 |
+
+
 ### Corpus ampliado
 
 Motor 3.2.0, mismo arnés y los cinco destinos. Ningún pánico ni timeout. Frente al 3.1.0, los archivos ok de los 14 repos pasan de 68,7 % a 85,7 % (872 de 1018). fpPS4 sube de 39,1 % a 88,2 % por la sintaxis `objfpc` (issue #180, PR #189); TicTacTOBOL pasa de 0 % a 100 % y COBOL-Roguelike de 33,3 % a 72,2 % por `SCREEN SECTION` y `ACCEPT` (PR #186 y #187). En Delphi, HeidiSQL sube de 0,058 a 0,147 de cobertura media y transgui de 0,193 a 0,342 (PR #202); fpPS4, de 0,069 a 0,143.
@@ -266,11 +285,11 @@ Una clase genérica (`TCaja<T> = class`) se instancia por cada uso concreto del 
 
 Con el motor 3.0.8 la cobertura de horse pasó de 0,145 a 0,161 y la de DMVCFramework de 0,096 a 0,110; en los proyectos de horse se traducen entre 26 y 38 sentencias más. Los avisos `DELPHI-CLASS` por interfaces bajaron de 285 a 127 (en Java); los que quedan son clases con varias interfaces, que es lo común en esos repos. Ningún estado cambió y no hay pánicos.
 
-Desde el motor 3.3.0 se traducen también la herencia entre clases propias, los métodos de clase, la sobrecarga, las constantes de clase y los records con métodos ([Motor](motor.md#delphi)). Quedan como `TODO` con `DELPHI-CLASS`: `class of`, eventos, `is`/`as`, propiedades indexadas, `class var`, `class property`, tipos anidados en una clase, constructores de clase, una sobrecarga ambigua, métodos que usan variables globales y la herencia entre units de un proyecto. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
+Desde el motor 3.3.0 se traducen también la herencia entre clases propias, los métodos de clase, la sobrecarga, las constantes de clase y los records con métodos ([Motor](motor.md#delphi)). Quedan como `TODO` con `DELPHI-CLASS`: `class of`, eventos, `is`/`as`, propiedades indexadas, `class var`, `class property`, tipos anidados en una clase, constructores de clase, una sobrecarga ambigua, métodos que usan variables globales y los genéricos entre units de un proyecto. Una rutina pública que recibe o devuelve objetos no se exporta a otras unidades.
 
 ### Clases que heredan de algo que no se traduce
 
-Una clase que hereda de una clase que no está en el programa (`TComponent`, `TThread`, `TForm`, una clase de otra unit) o que implementa varias interfaces ya no se descarta: se traduce sin esa herencia, con un aviso `DELPHI-CLASS` ("La clase `TFoo` se tradujo sin heredar de `TThread`"). Si la base sí es una clase del programa, se conserva y solo se quitan las interfaces. Sus campos, propiedades y métodos se traducen como en cualquier clase, y dentro de los métodos solo queda como `TODO` la sentencia que usa algo heredado de la base que falta (`Terminate`, `Caption`, `inherited Create`), con un mensaje que nombra esa base. Un `override` de un método de esa base queda como virtual. Una clase que se declara después de su descendiente (con declaración adelantada) ahora también se traduce con su jerarquía.
+Una clase que hereda de una clase que no está en el programa (`TComponent`, `TThread`, `TForm`, una clase de una unit que no está en el proyecto) o que implementa varias interfaces ya no se descarta: se traduce sin esa herencia, con un aviso `DELPHI-CLASS` ("La clase `TFoo` se tradujo sin heredar de `TThread`"). Si la base sí es una clase del programa, se conserva y solo se quitan las interfaces. Sus campos, propiedades y métodos se traducen como en cualquier clase, y dentro de los métodos solo queda como `TODO` la sentencia que usa algo heredado de la base que falta (`Terminate`, `Caption`, `inherited Create`), con un mensaje que nombra esa base. Un `override` de un método de esa base queda como virtual. Una clase que se declara después de su descendiente (con declaración adelantada) ahora también se traduce con su jerarquía.
 
 Medido sobre los 6 repos Delphi, archivo suelto, destino `java` (motor 3.1.0, antes y después del cambio). El estado de los archivos no cambió y no hay pánicos ni timeouts en ninguno de los 5 destinos.
 
@@ -458,7 +477,7 @@ De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes 
 | `despacho-cobol` | casa | 5 | 66 | 0,82 | básico |
 | `transferencias-cobol` | casa | 6 | 72 | 0,76 | básico |
 | `facturacion-delphi` | casa | 3 | 113 | 0,92 | básico |
-| `cuentas-delphi` | casa | 3 | 239 | 0,92 | básico |
+| `cuentas-delphi` | casa | 4 | 255 | 1,00 | básico |
 | `cooperativa-cobol` | casa | 6 | 115 | 0,47 | medio |
 | `ompf-cobol-curso4` | corpus | 2 | 90 | 1,00 | básico |
 | `core-banking-cobol` | corpus | 5 | 243 | 0,98 | básico |
@@ -472,6 +491,8 @@ De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes 
 | `dmvc-activerecord-crud` | corpus | 5 | 800 | 0,53 | medio |
 | `dmvc-console-colors` | corpus | 1 | 143 | 0,33 | medio |
 | `dmvc-articles-crud` | corpus | 10 | 890 | 0,37 | difícil |
+
+La cifra de `cuentas-delphi` es posterior: desde que su jerarquía vive en la unit `Cuentas` (#290) tiene 4 archivos y 255 líneas, y la cobertura en Java es 1,00 porque las clases se resuelven entre units.
 
 La cobertura de `cooperativa-cobol` viene de la corrida de equivalencia, que traduce archivo por archivo sin resolver los copybooks; en modo proyecto sale más alta.
 

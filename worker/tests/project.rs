@@ -378,6 +378,13 @@ fn delphi_types_cross_units_and_preserve_source_reports() {
                 .expect(name)
                 .output
         };
+        for generated in &translated.result.files {
+            assert!(
+                !generated.content.contains("rutina con estado global"),
+                "{target:?}: {}",
+                generated.path
+            );
+        }
         assert_eq!(output("banco.pas"), output("cuentas.pas"), "{target:?}");
         assert!(output("banco.pas").contains(&translated.result.entrypoint));
         for separate in ["informes.pas", "tarifas.pas"] {

@@ -78,7 +78,7 @@ impl Informes {
 type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;
 
 ==== src/main.rs ====
-#![allow(dead_code, unreachable_code, unused_braces, unused_variables)]
+#![allow(dead_code, unused_braces, unused_variables)]
 
 mod informes;
 mod tarifas;
@@ -184,7 +184,7 @@ impl Cuenta {
     }
 
     fn cuenta_resumen(this: &Rc<RefCell<Cuenta>>) -> String {
-        format!("{}: saldo {}, disponible {}", { let returned = unimplemented!("rutina con estado global invocada desde un método"); returned }, { this.borrow().saldo }, Cuenta::disponible(this))
+        format!("{}: saldo {}, disponible {}", { let returned = crate::informes::Informes::new().titulo_cuenta(Cuenta::tipo(this), { this.borrow().numero.clone() }, { this.borrow().titular.clone() }); returned }, { this.borrow().saldo }, Cuenta::disponible(this))
     }
 
     fn cuenta_ahorros_create(this: &Rc<RefCell<Cuenta>>, a_numero: String, a_titular: String, a_saldo: i64, a_tasa_por_mil: i64) {
