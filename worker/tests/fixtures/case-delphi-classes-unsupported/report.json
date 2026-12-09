@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "FueraDeAlcance.java",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -81,7 +81,7 @@
   },
   "node": {
     "fileName": "fuera-de-alcance.mjs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -161,7 +161,7 @@
   },
   "python": {
     "fileName": "fuera_de_alcance.py",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -241,7 +241,7 @@
   },
   "go": {
     "fileName": "fuera_de_alcance.go",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -321,7 +321,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
