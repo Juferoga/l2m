@@ -341,6 +341,13 @@
       "rust": 391,
       "angular": 431,
       "nota": "Release 1.6.0 (rama chore/release-v1.6.0 sobre develop, ca6c22f) en el servidor de pruebas: worker con cargo test y API con mvnw verify contra MySQL y Valkey, como el CI; front del CI de develop (bb81009, ejecución 48191715052), sin cambios desde la 1.4.1 (git diff v1.5.0..develop -- front/ vacío). El worker suma además 61 pruebas ignoradas que pasan con cargo test -- --ignored"
+    },
+    {
+      "hora": "2026-12-09T21:02:00Z",
+      "java": 416,
+      "rust": 391,
+      "angular": 433,
+      "nota": "Release 1.7.0: CI del PR #304 (ejecución 48402045322). Front suma 2 pruebas del modo local; API y worker sin cambios en el número. El worker suma además 61 pruebas ignoradas."
     }
   ],
   "seguridad": [

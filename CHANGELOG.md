@@ -2,15 +2,21 @@
 
 Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/). La versión del motor (`worker/Cargo.toml`) es aparte y va en cada entrada.
 
-## [Sin publicar]
+## [1.7.0] - 2026-12-09
+
+Motor 3.5.0, sin cambios. Versión que deja correr la app en local sin cuenta de Google siguiendo solo el README, y que lo comprueba en cada PR con un workflow que levanta el compose y migra el ejemplo del reto. Equivalencia 120/120 por archivo y 40/40 por proyecto. Pruebas: API 416, worker 391 y 61 ignoradas, front 433.
+
+### Añadido
+
+- CI: workflow `Arranque local`, que levanta `docker compose --profile app` sin secretos como indica el README, comprueba que `/api/me` responde `loginRequired: false` y migra el ejemplo del reto hasta `done` ([#303](https://github.com/Juferoga/l2m/issues/303), [#304](https://github.com/Juferoga/l2m/pull/304)).
 
 ### Corregido
 
-- Local: `docker compose --profile app up` sin cuenta de Google ya deja entrar. El README decía que en local no había login, pero el front esperaba una sesión y mandaba a `/oauth2/start`, que sin el perfil `auth` no existe. Ahora `/api/me` informa `loginRequired` y, cuando el API corre sin login, la app entra en «Modo local» con el rol anónimo configurado, sin botón de cerrar sesión y sin volver al login por un 401. Producción no cambia: exige identidad. Gracias a Oscar por el feedback de la evaluación, que encontró el problema al correrlo en su máquina ([#303](https://github.com/Juferoga/l2m/issues/303)).
+- Local: `docker compose --profile app up` sin cuenta de Google ya deja entrar. El README decía que en local no había login, pero el front esperaba una sesión y mandaba a `/oauth2/start`, que sin el perfil `auth` no existe. Ahora `/api/me` informa `loginRequired` y, cuando el API corre sin login, la app entra en «Modo local» con el rol anónimo configurado, sin botón de cerrar sesión y sin volver al login por un 401. Producción no cambia: exige identidad. Gracias a Oscar por el feedback de la evaluación, que encontró el problema al correrlo en su máquina ([#303](https://github.com/Juferoga/l2m/issues/303), [#304](https://github.com/Juferoga/l2m/pull/304)).
 
 ### Documentación
 
-- README: «Cómo correrlo» paso a paso desde `git clone`, qué incluye el Modo local, problemas frecuentes y cómo activar el login real con Google en local.
+- README: «Cómo correrlo» paso a paso desde `git clone`, cuándo está lista la app, qué incluye el Modo local, problemas frecuentes y cómo activar el login real con Google en local ([#304](https://github.com/Juferoga/l2m/pull/304)).
 
 ## [1.6.0] - 2026-12-09
 

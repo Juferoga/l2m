@@ -300,6 +300,9 @@ components:
           $ref: "#/components/schemas/Role"
         authenticated:
           type: boolean
+        loginRequired:
+          type: boolean
+          description: false cuando el API corre sin login (modo local)
         displayName:
           type: string
         revealEmails:
@@ -1912,7 +1915,7 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 info:
   title: Legacy2Modern API
-  version: 1.6.0
+  version: 1.7.0
   description: "API de Legacy2Modern: recibe código COBOL o Delphi, encola la traducció\
     n al worker y devuelve el resultado con su reporte. La identidad llega en el header\
     \ Remote-User que pone el proxy de login."
