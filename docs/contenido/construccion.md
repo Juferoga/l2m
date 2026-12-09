@@ -1,10 +1,10 @@
 # Cómo se construyó
 
-<p class="l2m-eyebrow">Quince pasos del motor · 2.0.0 → 3.3.0</p>
+<p class="l2m-eyebrow">Dieciséis pasos del motor · 2.0.0 → 3.4.0</p>
 
-Legacy2Modern creció en quince pasos del motor, y cada uno se midió igual que el anterior. El arnés diferencial compara la salida del programa original con la de su traducción, las suites del API (Java), del worker (Rust) y del front (Angular) cuentan las pruebas, y un corpus de repositorios públicos dice cuánto código real se reconoce.
+Legacy2Modern creció en dieciséis pasos del motor, y cada uno se midió igual que el anterior. El arnés diferencial compara la salida del programa original con la de su traducción, las suites del API (Java), del worker (Rust) y del front (Angular) cuentan las pruebas, y un corpus de repositorios públicos dice cuánto código real se reconoce.
 
-Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 6 de diciembre se organizaron en commits y PR ([Sobre el historial](https://github.com/Juferoga/l2m#sobre-el-historial)). Los pasos 10 a 15 entraron cada uno por su PR.
+Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 6 de diciembre se organizaron en commits y PR ([Sobre el historial](https://github.com/Juferoga/l2m#sobre-el-historial)). Los pasos 10 a 16 entraron cada uno por su PR.
 
 ## Paso a paso
 
@@ -197,6 +197,20 @@ Los pasos 1 a 9 se hicieron en local, antes de que existiera el repositorio; el 
 <p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Corpus</span>La cobertura global de sentencias Delphi en los repos difíciles pasa de 0,177 a 0,340 y el tier de negocio nuevo queda en 0,258; COBOL se mantiene en 0,839. Ningún pánico ni timeout en 25 repos.</p>
 </div>
 </li>
+<li class="l2m-paso">
+<div class="l2m-paso__marca"><span class="l2m-paso__n">Paso 16</span><span class="l2m-paso__v">3.4.0</span></div>
+<div class="l2m-paso__cuerpo">
+<p class="l2m-paso__frase">Las brechas que midió el corpus. En Delphi, <code>TStringList</code>, <code>TList&lt;T&gt;</code>, <code>TObjectList&lt;T&gt;</code> y <code>TDictionary&lt;K,V&gt;</code> de la RTL como colecciones nativas (<a href="https://github.com/Juferoga/l2m/pull/285">#285</a>), <code>TBytes</code>, <code>TDateTime</code> y <code>TGUID</code> (<a href="https://github.com/Juferoga/l2m/pull/282">#282</a>) y las operaciones de bits sobre enteros (<a href="https://github.com/Juferoga/l2m/pull/291">#291</a>). En COBOL, <code>REDEFINES</code> con <code>PIC</code> editada y en <code>LOCAL-STORAGE</code> (<a href="https://github.com/Juferoga/l2m/pull/283">#283</a>). El servicio Java pasa a ser reentrante con una <code>Execution</code> por llamada (<a href="https://github.com/Juferoga/l2m/pull/279">#279</a>) y en Rust los <code>CALL</code> anidados comparten el programa llamado (<a href="https://github.com/Juferoga/l2m/pull/287">#287</a>). Entran al arnés los proyectos <code>cuentas-delphi</code> y <code>contador-cobol</code> (<a href="https://github.com/Juferoga/l2m/pull/286">#286</a>).</p>
+<ul class="l2m-paso__cifras">
+<li><span>Archivos</span><strong>120/120</strong><em>=</em></li>
+<li><span>Proyectos</span><strong>35/35</strong><em>+10</em></li>
+<li><span>Java</span><strong>416</strong><em>=</em></li>
+<li><span>Rust</span><strong>378</strong><em>+40</em></li>
+<li><span>Angular</span><strong>431</strong><em>=</em></li>
+</ul>
+<p class="l2m-paso__hito"><span class="l2m-etiqueta l2m-etiqueta--ok">Corpus</span>La cobertura global de sentencias COBOL pasa de 0,839 a 0,879 y los avisos <code>COBOL-REDEFINES</code> de 4022 a 175. Delphi sube de 0,340 a 0,353 en los repos difíciles y de 0,258 a 0,264 en el tier de negocio. Archivos y proyectos ok sin cambios; ningún pánico ni timeout en 25 repos.</p>
+</div>
+</li>
 </ol>
 
 Una mejora quedó fuera de un paso concreto: con `PROJECT_FILE_CONCURRENCY=4`, un proyecto sintético de 91 archivos pasa de 287 ms a 142 ms con salida idéntica.
@@ -206,7 +220,7 @@ Una mejora quedó fuera de un paso concreto: con `PROJECT_FILE_CONCURRENCY=4`, u
 Las gráficas leen [`progreso.json`](progreso/progreso.json), el mismo archivo del que salen las cifras de arriba. Pasa el cursor o el foco sobre cada punto para ver el detalle.
 
 <div class="l2m-progreso" data-src="../progreso/progreso.json">
-<p>Las gráficas necesitan JavaScript. Sin él, los datos completos están en <a href="https://docs.l2m.juferoga.pro/progreso/progreso.json">progreso.json</a>: la equivalencia de archivos pasó de 15/44 a 120/120, las pruebas de 107 a 1185 y el corpus COBOL de 48,8 % a 82,0 % de archivos ok.</p>
+<p>Las gráficas necesitan JavaScript. Sin él, los datos completos están en <a href="https://docs.l2m.juferoga.pro/progreso/progreso.json">progreso.json</a>: la equivalencia de archivos pasó de 15/44 a 120/120, las pruebas de 107 a 1225 y el corpus COBOL de 48,8 % a 82,0 % de archivos ok.</p>
 </div>
 
 ## Decisiones

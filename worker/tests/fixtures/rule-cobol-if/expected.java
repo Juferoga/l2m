@@ -10,14 +10,21 @@ public class LegacyProgram implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(LegacyProgram.class);
 
-    private int amount;
-
     @Override
     public void run(String... args) {
-        if (amount > 0) {
-            logger.info("VALID");
-        } else {
-            logger.info("INVALID");
+        new Execution().run(args);
+    }
+
+    private final class Execution {
+
+        private int amount;
+
+        void run(String... args) {
+            if (amount > 0) {
+                logger.info("VALID");
+            } else {
+                logger.info("INVALID");
+            }
         }
     }
 }

@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Inventario.java",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -113,7 +113,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 65,
-      "linesOut": 79,
+      "linesOut": 86,
       "statements": 33,
       "statementsTranslated": 33,
       "rulesApplied": 9,
@@ -122,7 +122,7 @@
   },
   "node": {
     "fileName": "inventario.mjs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -243,7 +243,7 @@
   },
   "python": {
     "fileName": "inventario.py",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -364,7 +364,7 @@
   },
   "go": {
     "fileName": "inventario.go",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -485,7 +485,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {

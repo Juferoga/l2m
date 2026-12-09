@@ -125,32 +125,32 @@ Descartados:
 | NCompPOS | Se consideró; casi todo interfaz |
 | promet-erp | Se consideró; depende de submódulos que no se descargan y sin ellos queda incompleto |
 
-Resultados con el motor 3.3.0 (1.4.0): 92,5 % de archivos ok (626 de 677), cobertura global de sentencias 0,258, 6 de 7 proyectos ok, ningún pánico ni timeout.
+Resultados con el motor 3.4.0 (1.5.0): 92,5 % de archivos ok (626 de 677), cobertura global de sentencias 0,264 (0,258 con el motor 3.3.0), 6 de 7 proyectos ok, ningún pánico ni timeout. En zugferd-delphi y einvoice4d la cobertura global baja (0,338 → 0,313 y 0,469 → 0,437) aunque se traducen más sentencias: con las colecciones de la RTL esos archivos se analizan más a fondo y crece el número de sentencias reconocidas.
 
 | Repo | Licencia | Archivos | ok | Cobertura media | Cobertura global | Proyectos ok |
 | --- | --- | --- | --- | --- | --- | --- |
-| acbr | LGPL-2.1 | 173 | 84,4 % | 0,27 | 0,20 | 1/2 |
-| t2ti-erp | MIT AND LGPL-2.1 | 360 | 99,4 % | 0,32 | 0,30 | 2/2 |
-| zugferd-delphi | Apache-2.0 | 84 | 73,8 % | 0,72 | 0,34 | 1/1 |
-| einvoice4d | LGPL-3.0 | 60 | 100 % | 0,43 | 0,47 | 2/2 |
+| acbr | LGPL-2.1 | 173 | 84,4 % | 0,28 | 0,21 | 1/2 |
+| t2ti-erp | MIT AND LGPL-2.1 | 360 | 99,4 % | 0,32 | 0,31 | 2/2 |
+| zugferd-delphi | Apache-2.0 | 84 | 73,8 % | 0,72 | 0,31 | 1/1 |
+| einvoice4d | LGPL-3.0 | 60 | 100 % | 0,43 | 0,44 | 2/2 |
 
 ## Resultados por repositorio
 
-Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, registro del motor 3.3.0 (1.4.0). Los siete repos siguen en 86,0 % de archivos ok (1349 de 1568) y 47 de 52 proyectos ok. Archivo suelto, destino `java`; los estados son iguales en los cinco destinos porque lo que falla, falla en el lexer o el parser.
+Fuente: `docs/contenido/progreso/progreso.json`, clave `corpus`, registro del motor 3.4.0 (1.5.0). Los siete repos siguen en 86,0 % de archivos ok (1349 de 1568) y 47 de 52 proyectos ok. Archivo suelto, destino `java`; los estados son iguales en los cinco destinos porque lo que falla, falla en el lexer o el parser.
 
 | Repo | Archivos | ok | Cobertura media de los ok | Cobertura migrable | Archivos ok excluidos |
 | --- | --- | --- | --- | --- | --- |
-| carddemo | 44 | 81,8 % | 0,75 | 0,75 | - |
+| carddemo | 44 | 81,8 % | 0,76 | 0,76 | - |
 | cobol-programming-course | 32 | 93,8 % | 0,91 | 0,91 | - |
 | zopeneditor-sample | 5 | 100 % | 0,89 | 0,89 | - |
 | cobolcraft | 176 | 94,9 % | 0,64 | 0,65 | pruebas 12 |
-| proleap-tests | 759 | 78,4 % | 0,76 | 0,76 | generado 2 |
-| horse | 193 | 91,7 % | 0,38 | 0,39 | generado 1, interfaz 7, pruebas 72 |
-| delphimvcframework | 359 | 94,4 % | 0,38 | 0,35 | generado 4, interfaz 55 |
+| proleap-tests | 759 | 78,4 % | 0,78 | 0,78 | generado 2 |
+| horse | 193 | 91,7 % | 0,39 | 0,41 | generado 1, interfaz 7, pruebas 72 |
+| delphimvcframework | 359 | 94,4 % | 0,39 | 0,37 | generado 4, interfaz 55 |
 
 Con el motor 3.2.0, frente al 3.1.0: los siete repos pasan de 85,6 % a 86,0 % de archivos ok. En COBOL la cobertura media de carddemo sube de 0,666 a 0,75, la de cobol-programming-course de 0,794 a 0,913, la de zopeneditor de 0,863 a 0,891 y la de proleap-tests de 0,655 a 0,756, por las referencias a grupos completos y los `REDEFINES` (PR #190 y #191); CobolCraft se queda en 0,638. En Delphi, DMVCFramework pasa de 0,110 a 0,191 (93,0 % a 94,4 % de archivos ok) y horse de 0,161 a 0,191 (90,7 % a 91,7 %), por los métodos de clases con herencia no traducible (PR #202). Los proyectos siguen en 47 de 52 y no hay pánicos ni timeouts. Las sentencias bloqueantes no mueven el porcentaje de ok: el archivo se traduce, sale con código 0 y la sentencia cuenta como no traducida.
 
-En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa genéricos de la RTL, interfaces múltiples, eventos y RTTI, que quedan como `TODO`. Con el motor 3.2.0 la cobertura global de sentencias Delphi era 0,177; la 1.4.0 ataca las brechas mayores (tipos no reconocidos, RTL, herencia, records, arreglos dinámicos y excepciones, ver [Motor](motor.md#delphi)). Con el motor 3.3.0 sube a 0,340 en los repos difíciles (horse 0,19 → 0,38 y DMVCFramework 0,19 → 0,38 de cobertura media) y es 0,258 en el tier de negocio; COBOL se mantiene en 0,839. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
+En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa interfaces múltiples, eventos, RTTI y clases de otras units, que quedan como `TODO`. Con el motor 3.2.0 la cobertura global de sentencias Delphi era 0,177; la 1.4.0 ataca las brechas mayores (tipos no reconocidos, RTL, herencia, records, arreglos dinámicos y excepciones, ver [Motor](motor.md#delphi)). Con el motor 3.3.0 sube a 0,340 en los repos difíciles (horse 0,19 → 0,38 y DMVCFramework 0,19 → 0,38 de cobertura media) y es 0,258 en el tier de negocio; COBOL se mantiene en 0,839. Con el motor 3.4.0 (1.5.0) Delphi llega a 0,353 en los repos difíciles y 0,264 en el de negocio, por las colecciones de la RTL, `TBytes`, `TDateTime`, `TGUID` y las operaciones de bits (los 438 avisos de operaciones de bits desaparecen). COBOL sube de 0,839 a 0,879 por los `REDEFINES` con `PIC` editada: los avisos `COBOL-REDEFINES` bajan de 4022 a 175 y la cobertura media de proleap-tests pasa de 0,756 a 0,778. Los archivos ok y los proyectos ok no cambian. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
 
 ### Corpus ampliado
 
@@ -158,54 +158,56 @@ Motor 3.2.0, mismo arnés y los cinco destinos. Ningún pánico ni timeout. Fren
 
 De los 146 archivos que no terminan, 95 superan el límite de tamaño (`limit_exceeded`: kam-remake 37, HeidiSQL 33, fpPS4 14, transgui 7, bank-of-z 4) y 51 dan `parse_error`. Entre estos, lo más repetido es una cadena `"COB_SCREEN_EXCEPTIONS"` donde el parser espera `TO`, `UP` o `DOWN` en un `SET` (6 archivos de cbi y cobol-roguelike), `asm` en fpPS4 (8), directivas `{$IFDEF}` que dejan el código incompleto (9 en kam-remake, transgui y fpPS4), `inherited` con asignación (6), «se esperaba BEGIN» en kam-remake (4) y `record` o genéricos con «se esperaba '>'» en fpPS4 (4). Los 44 archivos con «se esperaba BEGIN» de fpPS4 ya no fallan. La atribución es heurística. Los proyectos que no terminan superan el límite de archivos o de bytes por proyecto y se rechazan con `limit_exceeded`.
 
+Con el motor 3.4.0 (1.5.0), que es lo que muestra la tabla, los 14 repos siguen en 86,1 % de archivos ok (877 de 1018) y 15 de 21 proyectos ok, sin pánicos ni timeouts; transgui sube de 0,52 a 0,55 de cobertura media y bank-of-z de 0,72 a 0,73.
+
 | Nivel | Repo | Lenguaje | Archivos | ok | Cobertura media | Cobertura migrable | Proyectos ok |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| normal | bank-of-z | COBOL | 45 | 91,1 % | 0,72 | 0,72 | 4/4 |
+| normal | bank-of-z | COBOL | 45 | 91,1 % | 0,73 | 0,73 | 4/4 |
 | normal | cash-account-cobol | COBOL | 1 | 100 % | 0,85 | 0,85 | 1/1 |
 | normal | core-banking-system | COBOL | 4 | 100 % | 1,00 | 1,00 | 1/1 |
 | normal | cob-simpleinventory | COBOL | 1 | 100 % | 0,89 | 0,89 | 1/1 |
 | normal | heidisql | Delphi / Free Pascal | 240 | 84,6 % | 0,31 | 0,32 | 0/3 |
 | raro | cobol-on-wheelchair | COBOL | 6 | 83,3 % | 0,60 | 0,60 | 1/1 |
 | raro | tictactobol | COBOL | 1 | 100 % | 0,86 | 0,86 | 0/0 |
-| raro | transgui | Delphi / Free Pascal | 67 | 85,1 % | 0,52 | 0,52 | 0/1 |
+| raro | transgui | Delphi / Free Pascal | 67 | 85,1 % | 0,55 | 0,55 | 0/1 |
 | loco | cisp | COBOL | 6 | 100 % | 0,95 | 0,95 | 1/1 |
 | loco | cbi | COBOL | 37 | 86,5 % | 0,50 | 0,50 | 1/1 |
 | loco | cobol-brainfuck | COBOL | 1 | 100 % | 0,76 | 0,76 | 0/0 |
 | loco | cobol-roguelike | COBOL | 18 | 72,2 % | 0,54 | 0,54 | 3/3 |
-| loco | kam-remake | Delphi / Free Pascal | 353 | 85,6 % | 0,41 | 0,40 | 0/2 |
+| loco | kam-remake | Delphi / Free Pascal | 353 | 85,6 % | 0,41 | 0,41 | 0/2 |
 | loco | fpps4 | Delphi / Free Pascal | 238 | 88,2 % | 0,24 | 0,23 | 2/2 |
 
 ### Brechas principales
 
-Los 21 repos, archivo suelto, destino `java`: 101967 sentencias COBOL y 199162 Delphi en los archivos `ok`. Ganancia en puntos de cobertura global si la construcción se tradujera (método en [Brechas](#brechas)).
+Los 25 repos con el motor 3.4.0, archivo suelto, destino `java`: 103459 sentencias COBOL y 269929 Delphi en los archivos `ok`. Ganancia en puntos de cobertura global si la construcción se tradujera (método en [Brechas](#brechas)).
 
 | COBOL: código | Construcción | Apariciones | Archivos | Repos | Sentencias estimadas | Ganancia (pp) |
 | --- | --- | --- | --- | --- | --- | --- |
-| `COBOL-REDEFINES` | No se pudo determinar el almacenamiento compartido de `<id>` con `<id>` | 4000 | 252 | 5 | 4215 | 4,13 |
-| `COBOL-UNKNOWN` | Bloque EXEC no SQL | 509 | 54 | 4 | 1454 | 1,43 |
-| `COBOL-COPY` | COPY incluye un copybook que no está disponible | 892 | 278 | 8 | 1405 | 1,38 |
-| `COBOL-UNKNOWN` | `<id>` tiene subíndice pero no es un arreglo | 526 | 132 | 9 | 1068 | 1,05 |
-| `COBOL-UNKNOWN` | `<id>` no está declarado | 449 | 169 | 7 | 619 | 0,61 |
-| `COBOL-UNKNOWN` | Sentencia no reconocida que empieza con N | 433 | 44 | 3 | 598 | 0,59 |
-| `COBOL-CALL-MISSING` | El programa llamado `<id>` no está incluido | 855 | 199 | 10 | 554 | 0,54 |
-| `COBOL-OCCURS` | `<id>` es un arreglo de varias dimensiones | 290 | 19 | 4 | 379 | 0,37 |
-| `COBOL-FILE-IO` | WRITE ADVANCING no se traduce en archivos secuenciales de registros fijos | 340 | 250 | 3 | 352 | 0,35 |
-| `COBOL-GOTO` | GO TO no se tradujo porque salta fuera de la sección actual o a un párrafo inexistente | 324 | 231 | 1 | 335 | 0,33 |
+| `COBOL-UNKNOWN` | Bloque EXEC no SQL | 509 | 54 | 4 | 1457 | 1,41 |
+| `COBOL-COPY` | COPY incluye un copybook que no está disponible | 892 | 278 | 8 | 1407 | 1,36 |
+| `COBOL-UNKNOWN` | `<id>` tiene subíndice pero no es un arreglo | 526 | 132 | 9 | 1069 | 1,03 |
+| `COBOL-UNKNOWN` | `<id>` no está declarado | 455 | 170 | 7 | 626 | 0,61 |
+| `COBOL-UNKNOWN` | Sentencia no reconocida que empieza con N | 433 | 44 | 3 | 597 | 0,58 |
+| `COBOL-CALL-MISSING` | El programa llamado `<id>` no está incluido | 853 | 198 | 10 | 536 | 0,52 |
+| `COBOL-OCCURS` | `<id>` es un arreglo de varias dimensiones | 290 | 19 | 4 | 425 | 0,41 |
+| `COBOL-FILE-IO` | WRITE ADVANCING no se traduce en archivos secuenciales de registros fijos | 340 | 250 | 3 | 348 | 0,34 |
+| `COBOL-GOTO` | GO TO no se tradujo porque salta fuera de la sección actual o a un párrafo inexistente | 324 | 231 | 1 | 331 | 0,32 |
+| `COBOL-UNKNOWN` | La constante figurativa `<id>` no tiene equivalente | 80 | 28 | 3 | 298 | 0,29 |
 
 | Delphi: código | Construcción | Apariciones | Archivos | Repos | Sentencias estimadas | Ganancia (pp) |
 | --- | --- | --- | --- | --- | --- | --- |
-| `DELPHI-CLASS` | El tipo `<id>` no se reconoce; probablemente es una clase o un record | 25336 | 1000 | 6 | 64835 | 32,55 |
-| `DELPHI-UNKNOWN` | `<id>` no está declarado | 3582 | 535 | 6 | 9624 | 4,83 |
-| `DELPHI-CLASS` | `<id>` es un método de una clase que no se traduce | 1642 | 154 | 6 | 8427 | 4,23 |
-| `DELPHI-POINTER` | `<id>` parece un tipo puntero | 2191 | 190 | 6 | 7531 | 3,78 |
-| `DELPHI-POINTER` | Los tipos puntero no tienen equivalente seguro | 1709 | 223 | 6 | 6604 | 3,32 |
-| `DELPHI-CLASS` | `<id>` no está declarado; puede ser un miembro heredado de `<id>`, que no se traduce | 2311 | 253 | 6 | 5540 | 2,78 |
-| `DELPHI-UNKNOWN` | la sobrecarga de métodos no se traduce | 1317 | 117 | 6 | 3368 | 1,69 |
-| `DELPHI-POINTER` | Pointer parece un tipo puntero | 936 | 179 | 6 | 3141 | 1,58 |
-| `DELPHI-CLASS` | los métodos de clase no se traducen | 812 | 132 | 6 | 2835 | 1,42 |
-| `DELPHI-CLASS` | La declaración record `<id>` no se traduce | 754 | 233 | 6 | 2374 | 1,19 |
+| `DELPHI-CLASS` | `<id>` no está declarado; puede ser un miembro heredado de `<id>`, que no se traduce | 13529 | 950 | 10 | 27411 | 10,15 |
+| `DELPHI-CLASS` | `<id>` es un miembro de `<id>`, un tipo que no se reconoce y se trató como opaco | 9430 | 1136 | 10 | 15212 | 5,64 |
+| `DELPHI-CLASS` | El tipo `<id>` no se reconoce | 8092 | 1587 | 10 | 13986 | 5,18 |
+| `DELPHI-UNKNOWN` | `<id>` no está declarado | 6927 | 824 | 9 | 12734 | 4,72 |
+| `DELPHI-POINTER` | `<id>` parece un tipo puntero | 3423 | 294 | 7 | 9389 | 3,48 |
+| `DELPHI-CLASS` | redefine un método de `<id>`, que no se traduce | 2699 | 444 | 10 | 6158 | 2,28 |
+| `DELPHI-POINTER` | Los tipos puntero no tienen equivalente seguro | 1943 | 226 | 6 | 6013 | 2,23 |
+| `DELPHI-POINTER` | Pointer parece un tipo puntero | 1336 | 236 | 6 | 3792 | 1,40 |
+| `DELPHI-UNKNOWN` | El tipo `<id>` no está soportado | 1741 | 236 | 7 | 2991 | 1,11 |
+| `DELPHI-CLASS` | `<id>` es un método de una clase que no se traduce | 661 | 70 | 6 | 2759 | 1,02 |
 
-Frente al 3.1.0, en COBOL las referencias a grupos completos pasan de 10,52 pp a 0,01 pp, `GO TO` de 5,36 a 0,33 y `REDEFINES` queda como la mayor, con 4,13 pp. En Delphi, «`<id>` es un método de una clase que no se traduce» baja de 34,39 a 4,23 pp y la brecha mayor pasa a ser «El tipo `<id>` no se reconoce» (+32,6 pp, 1000 archivos en los 6 repos). Está en el issue [#223](https://github.com/Juferoga/l2m/issues/223).
+Con el motor 3.3.0 `REDEFINES` era la brecha mayor de COBOL, con 4,13 pp (4000 apariciones); con el 3.4.0 baja a 0,21 pp (151) y la mayor pasa a ser el bloque `EXEC` no SQL, con 1,41 pp. En Delphi, las operaciones de bits (0,38 pp con el 3.3.0) ya no aparecen. Antes, frente al 3.1.0, en COBOL las referencias a grupos completos pasaron de 10,52 pp a 0,01 pp y `GO TO` de 5,36 a 0,33; en Delphi, con el 3.2.0, «`<id>` es un método de una clase que no se traduce» baja de 34,39 a 4,23 pp y la brecha mayor pasa a ser «El tipo `<id>` no se reconoce» (+32,6 pp, 1000 archivos en los 6 repos). Está en el issue [#223](https://github.com/Juferoga/l2m/issues/223).
 
 ## Qué encontró
 
@@ -260,7 +262,7 @@ Una interfaz (`IFoo = interface … end`, con o sin GUID) se traduce como la ra�
 | Go | `struct` raíz más la interfaz nativa `IFooVirtual` que usa el despacho |
 | Rust | La misma `struct` por jerarquía con despacho por etiqueta; no se genera un `trait` |
 
-Una clase genérica (`TCaja<T> = class`) se instancia por cada uso concreto del programa (`TCaja<Integer>` da `CajaInteger`, `TPar<string>` da `ParString`). Se copia la clase y sus métodos con el tipo sustituido; es la monomorfización que hace un compilador. Hay un tope de 64 instancias por archivo. Los genéricos de la RTL (`TList<T>`, `TDictionary<K,V>`), los métodos genéricos (`function Foo<T>`), las restricciones que dependen del tipo y una clase genérica sin usos concretos siguen como `TODO`.
+Una clase genérica (`TCaja<T> = class`) se instancia por cada uso concreto del programa (`TCaja<Integer>` da `CajaInteger`, `TPar<string>` da `ParString`). Se copia la clase y sus métodos con el tipo sustituido; es la monomorfización que hace un compilador. Hay un tope de 64 instancias por archivo. Los genéricos de la RTL `TList<T>`, `TObjectList<T>`, `TDictionary<K,V>` y `TPair<K,V>` se traducen a las colecciones nativas de cada destino con la semántica de Free Pascal (también con `specialize`); `TList` sin tipo queda como `TODO`. Los métodos genéricos (`function Foo<T>`), las restricciones que dependen del tipo y una clase genérica sin usos concretos siguen como `TODO`.
 
 Con el motor 3.0.8 la cobertura de horse pasó de 0,145 a 0,161 y la de DMVCFramework de 0,096 a 0,110; en los proyectos de horse se traducen entre 26 y 38 sentencias más. Los avisos `DELPHI-CLASS` por interfaces bajaron de 285 a 127 (en Java); los que quedan son clases con varias interfaces, que es lo común en esos repos. Ningún estado cambió y no hay pánicos.
 
@@ -393,18 +395,24 @@ Para agregar un repo: licencia OSI o CC, SHA fijo (`gh api repos/<r>/commits/<ra
 
 ## Catálogo de repos públicos
 
-Además de los dos proyectos propios (`cooperativa-cobol` y `facturacion-delphi`), la app ofrece seis proyectos reales del corpus para migrarlos con un clic. La lista es fija: el usuario elige de ella y nunca escribe una URL.
+Además de los seis proyectos propios (`cooperativa-cobol`, `facturacion-delphi`, `cuentas-delphi`, `transferencias-cobol`, `despacho-cobol` y `calculo-cobol`), la app ofrece doce proyectos reales del corpus para migrarlos con un clic, el máximo que admite el catálogo. La lista es fija: el usuario elige de ella y nunca escribe una URL.
 
 | id | Repositorio, carpeta | Licencia | Archivos | Líneas | Bytes | Cobertura en el corpus |
 | --- | --- | --- | --- | --- | --- | --- |
-| `ibm-zopeneditor-sam` | IBM/zopeneditor-sample, `COBOL/`, `COPYBOOK/`, `COPYLIB/` | Apache-2.0 | 6 | 1262 | 48004 | 0,76 |
-| `ompf-cobol-curso3` | openmainframeproject/cobol-programming-course, curso #3 | CC-BY-4.0 | 5 | 932 | 49053 | 0,74 |
+| `ibm-zopeneditor-sam` | IBM/zopeneditor-sample, `COBOL/`, `COPYBOOK/`, `COPYLIB/` | Apache-2.0 | 6 | 1262 | 48004 | 0,85 |
+| `ompf-cobol-curso3` | openmainframeproject/cobol-programming-course, curso #3 | CC-BY-4.0 | 5 | 932 | 49053 | 0,87 |
 | `ompf-cobol-curso4` | openmainframeproject/cobol-programming-course, curso #4 `Labs/` | CC-BY-4.0 | 2 | 91 | 3420 | 1,00 |
-| `dmvc-bloom-filter` | danieleteti/delphimvcframework, `samples/bloom_filter` | Apache-2.0 | 1 | 478 | 15146 | 0,48 |
-| `dmvc-console-colors` | danieleteti/delphimvcframework, `samples/console_colors` | Apache-2.0 | 1 | 143 | 5737 | 0,32 |
-| `dmvc-articles-crud` | danieleteti/delphimvcframework, `samples/articles_crud_server` | Apache-2.0 | 10 | 890 | 23242 | 0,14 |
+| `dmvc-bloom-filter` | danieleteti/delphimvcframework, `samples/bloom_filter` | Apache-2.0 | 1 | 478 | 15146 | 0,57 |
+| `dmvc-console-colors` | danieleteti/delphimvcframework, `samples/console_colors` | Apache-2.0 | 1 | 143 | 5737 | 0,33 |
+| `dmvc-articles-crud` | danieleteti/delphimvcframework, `samples/articles_crud_server` | Apache-2.0 | 10 | 890 | 23242 | 0,37 |
+| `ibm-cash-account` | IBMStockTrader/cash-account-cobol, `COBOL/` | Apache-2.0 | 3 | 317 | 11582 | 0,85 |
+| `core-banking-cobol` | fzn0x/core-banking-system | MIT | 5 | 244 | 8243 | 0,98 |
+| `cob-inventario` | arctic-stoat/cob-simpleinventory | MIT | 1 | 504 | 17615 | 0,89 |
+| `cisp-lisp` | lauryndbrown/Cisp | MIT | 6 | 931 | 39655 | 0,86 |
+| `dmvc-activerecord-crud` | danieleteti/delphimvcframework, `samples/activerecord_restful_crud` | Apache-2.0 | 5 | 800 | 21510 | 0,53 |
+| `dmvc-exception-handling` | danieleteti/delphimvcframework, `samples/custom_exception_handling` | Apache-2.0 | 3 | 255 | 6669 | 0,62 |
 
-Criterios: `status` `ok` en `out/corpus.json`, a lo sumo 64 KiB y 5000 líneas en total (el límite de una entrada), mezcla de COBOL y Delphi y de tamaños. En Delphi la cobertura es baja en todo el corpus; `dmvc-articles-crud` se incluye a propósito porque es el único servidor real de varias units que cabe, y muestra dónde quedan los `TODO`.
+La cobertura es la de Java en modo proyecto con el motor 3.3.0. Criterios: `status` `ok` en los cinco destinos de `out/corpus.json`, licencia permisiva (Apache-2.0, MIT o CC-BY-4.0; nada de la familia GPL), a lo sumo 64 KiB y 5000 líneas en total (el límite de una entrada), mezcla de COBOL y Delphi, de dominios (banca, inventario, un intérprete) y de tamaños. En Delphi la cobertura es baja en todo el corpus; `dmvc-articles-crud` se incluye a propósito porque es el único servidor real de varias units que cabe, y muestra dónde quedan los `TODO`.
 
 Cómo llega a la imagen:
 
@@ -432,7 +440,7 @@ make -C tools/corpus ejemplos            # usa out/corpus.json y out/equivalence
 make -C tools/corpus ejemplos OUT=/ruta  # con los reportes en otra carpeta
 ```
 
-El script lee la clave `catalogo` y los `repos` del manifiesto, el lock del catálogo y los reportes. Cruza cada entrada con los registros `project` de `corpus.json` resolviendo el nombre de la unidad con el manifiesto (un proyecto con nombre propio, o `perSubdir` con y sin el prefijo de la carpeta). Los de la casa salen de `worker/src/project_samples/<id>/`: archivos y líneas se cuentan ahí, y la cobertura se suma por destino desde `equivalence.json` solo si su lista de archivos coincide; si no, queda `null`. Termina con un error claro si falta el reporte, un registro del corpus, el destino de referencia o el commit del lock no coincide con el del manifiesto.
+El script lee la clave `catalogo` y los `repos` del manifiesto, el lock del catálogo y los reportes. Cruza cada entrada con los registros `project` de `corpus.json` resolviendo el nombre de la unidad con el manifiesto (un proyecto con nombre propio, o `perSubdir` con y sin el prefijo de la carpeta). Los de la casa salen de `worker/src/project_samples/<id>/`: archivos y líneas se cuentan ahí, y la cobertura se suma por destino desde `equivalence.json` solo si su lista de archivos coincide; si no, queda `null`. Un archivo que no se traduce solo (un copybook con marcas `:P:` para `COPY REPLACING`, por ejemplo) no suma en ese destino. Termina con un error claro si falta el reporte, un registro del corpus, el destino de referencia o el commit del lock no coincide con el del manifiesto.
 
 Nivel: se suman puntos y se cuenta 1 cuando no hay cobertura.
 
@@ -442,18 +450,28 @@ Nivel: se suman puntos y se cuenta 1 cuando no hay cobertura.
 | Archivos | hasta 3 | hasta 10 | más de 10 |
 | Cobertura en Java | 0,75 o más | 0,40 o más | menos de 0,40 |
 
-De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes del 4 y el 5 de diciembre (motor 2.1.0 para los de la casa, 3.0.0 para el corpus):
+De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes del 8 de diciembre (motor 3.3.1 para los de la casa, 3.3.0 para el corpus):
 
 | id | Origen | Archivos | Líneas | Cobertura en Java | Nivel |
 | --- | --- | --- | --- | --- | --- |
+| `calculo-cobol` | casa | 4 | 45 | 0,79 | básico |
+| `despacho-cobol` | casa | 5 | 66 | 0,82 | básico |
+| `transferencias-cobol` | casa | 6 | 72 | 0,76 | básico |
 | `facturacion-delphi` | casa | 3 | 113 | 0,92 | básico |
+| `cuentas-delphi` | casa | 3 | 239 | 0,92 | básico |
 | `cooperativa-cobol` | casa | 6 | 115 | 0,47 | medio |
 | `ompf-cobol-curso4` | corpus | 2 | 90 | 1,00 | básico |
-| `ompf-cobol-curso3` | corpus | 5 | 932 | 0,74 | medio |
-| `ibm-zopeneditor-sam` | corpus | 6 | 1256 | 0,76 | medio |
-| `dmvc-bloom-filter` | corpus | 1 | 478 | 0,48 | medio |
-| `dmvc-console-colors` | corpus | 1 | 143 | 0,32 | medio |
-| `dmvc-articles-crud` | corpus | 10 | 890 | 0,14 | difícil |
+| `core-banking-cobol` | corpus | 5 | 243 | 0,98 | básico |
+| `ibm-cash-account` | corpus | 3 | 317 | 0,85 | básico |
+| `cob-inventario` | corpus | 1 | 504 | 0,89 | básico |
+| `dmvc-exception-handling` | corpus | 3 | 255 | 0,62 | básico |
+| `ompf-cobol-curso3` | corpus | 5 | 932 | 0,87 | medio |
+| `ibm-zopeneditor-sam` | corpus | 6 | 1256 | 0,85 | medio |
+| `cisp-lisp` | corpus | 6 | 931 | 0,86 | medio |
+| `dmvc-bloom-filter` | corpus | 1 | 478 | 0,57 | medio |
+| `dmvc-activerecord-crud` | corpus | 5 | 800 | 0,53 | medio |
+| `dmvc-console-colors` | corpus | 1 | 143 | 0,33 | medio |
+| `dmvc-articles-crud` | corpus | 10 | 890 | 0,37 | difícil |
 
 La cobertura de `cooperativa-cobol` viene de la corrida de equivalencia, que traduce archivo por archivo sin resolver los copybooks; en modo proyecto sale más alta.
 

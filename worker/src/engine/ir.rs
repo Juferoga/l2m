@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use super::colecciones::{Collection, CollectionOp};
 use super::rtl::Rtl;
 use crate::model::{DisplayMode, SourceLanguage};
 
@@ -17,6 +18,7 @@ pub enum Type {
     Dynamic(Box<Type>),
     Object(ClassId),
     Opaque(String),
+    Collection(Box<Collection>),
     Unknown,
 }
 
@@ -550,6 +552,7 @@ pub enum Stmt {
     TodoAt(Todo, usize),
     Sql(Box<Sql>),
     Fail(String),
+    Eval(Expr),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -669,6 +672,7 @@ impl PartialEq for Todo {
 pub enum UnOp {
     Neg,
     Not,
+    BitNot,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -688,6 +692,11 @@ pub enum BinOp {
     Ge,
     And,
     Or,
+    BitAnd,
+    BitOr,
+    BitXor,
+    Shl,
+    Shr,
 }
 
 impl BinOp {
@@ -761,6 +770,7 @@ pub enum Builtin {
     GroupCompare,
     GroupOverpunch(bool),
     Rtl(Rtl),
+    Collection(CollectionOp),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -871,6 +881,7 @@ pub enum Expr {
         routine: RoutineId,
         args: Vec<Expr>,
     },
+    NewCollection(Box<Collection>, Vec<Expr>),
 }
 
 fn literal_scale(text: &str) -> u32 {
@@ -888,7 +899,8 @@ fn rtl_type(op: Rtl, args: &[Expr], program: &Program) -> Type {
         | Rtl::StringOfChar
         | Rtl::ReplaceAll
         | Rtl::ReplaceFirst
-        | Rtl::IntToHex => Type::Str,
+        | Rtl::IntToHex
+        | Rtl::NewGuid => Type::Str,
         Rtl::PosEx | Rtl::StrToIntDef => Type::Int,
         Rtl::StrToFloatDef
         | Rtl::Sin
@@ -896,7 +908,8 @@ fn rtl_type(op: Rtl, args: &[Expr], program: &Program) -> Type {
         | Rtl::ArcTan
         | Rtl::Ln
         | Rtl::Exp
-        | Rtl::Power => Type::Float,
+        | Rtl::Power
+        | Rtl::Now => Type::Float,
         Rtl::IfThen => args
             .get(1)
             .map(|arg| arg.ty(program))
@@ -956,13 +969,14 @@ impl Expr {
                 _ => Type::Unknown,
             },
             Self::NewArray { elem, .. } => Type::Dynamic(Box::new(elem.clone())),
+            Self::NewCollection(collection, _) => Type::Collection(collection.clone()),
             Self::Method { routine, .. } | Self::Super { routine, .. } => program
                 .routine(*routine)
                 .returns
                 .clone()
                 .unwrap_or(Type::Unknown),
             Self::Unary(UnOp::Not, _) => Type::Bool,
-            Self::Unary(UnOp::Neg, inner) => inner.ty(program),
+            Self::Unary(UnOp::Neg | UnOp::BitNot, inner) => inner.ty(program),
             Self::Binary(op, left, right) => {
                 if op.is_comparison() || op.is_logical() {
                     return Type::Bool;
@@ -971,7 +985,10 @@ impl Expr {
                 let rt = right.ty(program);
                 match op {
                     BinOp::Add if lt == Type::Str || rt == Type::Str => Type::Str,
-                    BinOp::Add | BinOp::Sub => join_numeric(lt, rt),
+                    BinOp::Add | BinOp::Sub | BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor => {
+                        join_numeric(lt, rt)
+                    }
+                    BinOp::Shl | BinOp::Shr => lt,
                     BinOp::Mul => match (&lt, &rt) {
                         (Type::Decimal(_), _) | (_, Type::Decimal(_)) => {
                             Type::Decimal((lt.scale() + rt.scale()).min(UNBOUNDED_SCALE))
@@ -1039,6 +1056,7 @@ impl Expr {
                 | Builtin::GroupRaw => Type::Str,
                 Builtin::GroupCompare => Type::Int,
                 Builtin::Rtl(op) => rtl_type(*op, args, program),
+                Builtin::Collection(op) => super::colecciones::result_type(*op, args, program),
                 Builtin::RecordNum(picture) => Type::Decimal(picture.scale),
                 Builtin::StorageNumeric => Type::Bool,
                 Builtin::Ord | Builtin::Floor => Type::Int,
@@ -1079,6 +1097,7 @@ impl Expr {
             Self::Call(_, args)
             | Self::Builtin(_, args)
             | Self::New { args, .. }
+            | Self::NewCollection(_, args)
             | Self::Super { args, .. } => {
                 for arg in args {
                     arg.walk(visit);
@@ -1225,7 +1244,7 @@ impl Stmt {
             Self::For { from, to, .. } => vec![from, to],
             Self::Times { count, .. } => vec![count],
             Self::Call { args, .. } => args.iter().collect(),
-            Self::Return(Some(value)) | Self::Raise(value) => vec![value],
+            Self::Return(Some(value)) | Self::Raise(value) | Self::Eval(value) => vec![value],
             Self::Sql(sql) => {
                 let mut out: Vec<&Expr> = sql.params.iter().collect();
                 for place in sql.places() {

@@ -10,14 +10,21 @@ public class LegacyProgram implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(LegacyProgram.class);
 
-    private int total;
-    private int price;
-    private int qty;
-    private int count;
-
     @Override
     public void run(String... args) {
-        total = price * qty;
-        count++;
+        new Execution().run(args);
+    }
+
+    private final class Execution {
+
+        private int total;
+        private int price;
+        private int qty;
+        private int count;
+
+        void run(String... args) {
+            total = price * qty;
+            count++;
+        }
     }
 }

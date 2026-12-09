@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Punteros.java",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -111,7 +111,7 @@
       "coverage": 0.5714,
       "blocking": 0,
       "linesIn": 38,
-      "linesOut": 45,
+      "linesOut": 52,
       "statements": 21,
       "statementsTranslated": 12,
       "rulesApplied": 5,
@@ -120,7 +120,7 @@
   },
   "node": {
     "fileName": "punteros.mjs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -239,7 +239,7 @@
   },
   "python": {
     "fileName": "punteros.py",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -358,7 +358,7 @@
   },
   "go": {
     "fileName": "punteros.go",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -477,7 +477,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {

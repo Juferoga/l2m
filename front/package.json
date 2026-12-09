@@ -1,6 +1,6 @@
 {
   "name": "front",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "license": "GPL-2.0-or-later",
   "scripts": {
     "ng": "ng",

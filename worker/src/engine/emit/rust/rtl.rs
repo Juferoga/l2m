@@ -93,6 +93,41 @@ const IF_THEN: &str = "fn _rtl_if_then<T>(condition: bool, yes: T, no: T) -> T {
     if condition { yes } else { no }
 }";
 
+const NOW: &str = "fn _rtl_now() -> f64 {
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis() as f64)
+        .unwrap_or(0.0);
+    millis / 86_400_000.0 + 25_569.0
+}";
+
+const NEW_GUID: &str = "fn _rtl_new_guid() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let state = std::collections::hash_map::RandomState::new();
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_nanos())
+        .unwrap_or(0);
+    let mut raw = [0u8; 16];
+    for (index, chunk) in raw.chunks_mut(8).enumerate() {
+        let mut hasher = state.build_hasher();
+        hasher.write_usize(index);
+        hasher.write_u128(nanos);
+        chunk.copy_from_slice(&hasher.finish().to_le_bytes());
+    }
+    raw[6] = (raw[6] & 0x0f) | 0x40;
+    raw[8] = (raw[8] & 0x3f) | 0x80;
+    let hex: String = raw.iter().map(|byte| format!(\"{byte:02X}\")).collect();
+    format!(
+        \"{{{}-{}-{}-{}-{}}}\",
+        &hex[..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..]
+    )
+}";
+
 const SOURCES: &[(Rtl, &str)] = &[
     (Rtl::Slice, SLICE),
     (Rtl::Delete, DELETE),
@@ -103,6 +138,8 @@ const SOURCES: &[(Rtl, &str)] = &[
     (Rtl::StrToIntDef, TO_INT_DEF),
     (Rtl::StrToFloatDef, TO_FLOAT_DEF),
     (Rtl::IfThen, IF_THEN),
+    (Rtl::Now, NOW),
+    (Rtl::NewGuid, NEW_GUID),
 ];
 
 pub(super) const STYLE: RtlStyle = RtlStyle {
@@ -149,6 +186,8 @@ impl RtlTarget for Rust<'_> {
 
     fn rtl_special(&mut self, op: Rtl, args: &[Expr]) -> Code {
         match op {
+            Rtl::Now => self.helper_call(Helper::Rtl(op), "_rtl_now", Vec::new()),
+            Rtl::NewGuid => self.helper_call(Helper::Rtl(op), "_rtl_new_guid", Vec::new()),
             Rtl::StringOfChar => {
                 let count = self.rtl_int(&args[1]);
                 let count = call("std::cmp::max", vec![atom("0i64"), count]);

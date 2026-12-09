@@ -27,9 +27,11 @@ En `COBOL-DATA`, un `VALUE` dentro de una tabla `OCCURS` de una dimensión (`10 
 
 Un entero con `PIC` de más de 15 dígitos (`PIC 9(18)`, `S9(18)`, `COMP`, `COMP-3`) es `BigInt` en Node, porque un `Number` solo representa 53 bits exactos; en todos los destinos el truncamiento al guardar se calcula en `i128` ([#258](https://github.com/Juferoga/l2m/pull/258)).
 
+`REDEFINES` comparte un búfer de bytes con la semántica de GnuCOBOL ([#190](https://github.com/Juferoga/l2m/pull/190)). Desde el motor 3.4.0 el redefinidor puede tener `PIC` editada numérica (`-9(9).9(9)`, `Z(13).99`, `-.9(18)`): es una vista de texto del ancho de la `PIC`, y `MOVE`, `COMPUTE`, `ADD … GIVING`, `ACCEPT` e `INITIALIZE` de un valor numérico escriben los bytes editados. Un registro que contiene un `REDEFINES` anidado y que el procedimiento nombra como grupo comparte el búfer completo, así que `DISPLAY` y `MOVE` del grupo copian los bytes reales. `REDEFINES` en `LOCAL-STORAGE` se admite igual que en `WORKING-STORAGE`. Quedan con `COBOL-REDEFINES` `ROUNDED` sobre un campo editado compartido, `MOVE` de un alfanumérico a un campo editado compartido y un grupo compartido usado como variable host de SQL ([#283](https://github.com/Juferoga/l2m/pull/283)).
+
 ## Delphi
 
-Además de las reglas de la tabla, el motor 3.3.0 traduce en Delphi y Free Pascal:
+Además de las reglas de la tabla, el motor 3.4.0 traduce en Delphi y Free Pascal:
 
 - **Tipos no reconocidos como opacos.** Un tipo que el motor no conoce (`TObject`, `TStrings`, un tipo de otra unit o de la RTL) en una firma, un campo, una variable, una propiedad o un alias se trata como opaco: `Object` en Java, `object` en Python, `any` en Go, `Option<Rc<dyn Any>>` en Rust y sin tipo en Node. Asignarlo, pasarlo, devolverlo, `Assigned(x)` y comparar con `nil` se traducen; usar sus miembros, hacer aritmética o convertirlo queda como `TODO` solo en esa sentencia ([#229](https://github.com/Juferoga/l2m/pull/229), [#246](https://github.com/Juferoga/l2m/pull/246)).
 - **Herencia entre clases propias, métodos de clase y sobrecarga.** Los métodos de clase salen como rutinas libres (`<Clase>_<Nombre>`), las sobrecargas se resuelven por aridad y por tipo (un empate queda como `TODO`), se respeta la ocultación de Delphi, se traducen las constantes de clase e `inherited` con y sin nombre, también en expresiones y sobre propiedades. Los constructores sobrecargados reciben nombres distintos (`create`, `create2`) ([#249](https://github.com/Juferoga/l2m/pull/249)).
@@ -37,6 +39,9 @@ Además de las reglas de la tabla, el motor 3.3.0 traduce en Delphi y Free Pasca
 - **Records como tipos valor.** Se copian al asignar y al pasarlos por valor, y se comparten con `var`; pueden tener métodos y propiedades.
 - **Arreglos dinámicos.** `array of`, `SetLength`, `Length`, `High`, `Inc`/`Dec` sobre elementos y literales de arreglo.
 - **Excepciones reales.** `try..except`, `try..finally`, `on E: T do`, `raise` y `E.Message`, con las clases estándar de excepción (`EConvertError`, `EDivByZero` y otras) y las del programa. Java y Node usan `try`/`catch`/`finally`, Python `try`/`except`/`finally`, Go `panic` y `recover`, y Rust `catch_unwind` ([#261](https://github.com/Juferoga/l2m/pull/261)).
+- **Colecciones de la RTL.** `TObject`, `TStrings`/`TStringList`, `TList<T>`, `TObjectList<T>` y `TDictionary<K,V>` (también con `specialize`) son clases conocidas: cada destino usa su colección nativa con la semántica de Free Pascal 3.2.2, y `TObjectList` libera sus elementos después de vaciarse. Los errores de las colecciones (índice fuera de rango, `Insert` en una lista ordenada, clave inexistente o duplicada) lanzan la misma excepción que `raise` y se capturan con `try..except` ([#271](https://github.com/Juferoga/l2m/issues/271), [#272](https://github.com/Juferoga/l2m/issues/272)). Limitación conocida: el `Sort` de Free Pascal es un quicksort que no es estable, así que dos cadenas que solo difieren en mayúsculas pueden quedar en otro orden que en los destinos, que ordenan de forma estable.
+- **Fechas, bytes y GUID de la RTL.** `TBytes` es un arreglo dinámico de enteros, `TDateTime`, `TDate` y `TTime` son `Double` y `TGUID` es texto con la forma canónica `{XXXXXXXX-…}`. `EncodeDate`, `DecodeDate`, `DaysBetween`, `IncDay`, `Date`, `Time`, `Now`, `CreateGUID`, `GUIDToString` y `TGUID.NewGuid` se traducen con la semántica de Free Pascal 3.2.2, y `FormatDateTime` con un formato literal (`yyyy`, `mm`, `dd`, `hh`, `nn`, `ss` y sus formas cortas). Las rutinas de fecha están escritas en Pascal dentro del motor y se bajan al IR solo si se usan, así que los cinco destinos comparten la misma semántica; un tipo o una rutina del programa con el mismo nombre tiene prioridad ([#282](https://github.com/Juferoga/l2m/pull/282)).
+- **Operaciones de bits sobre enteros.** `and`, `or`, `xor`, `not`, `shl` y `shr` con la semántica de Free Pascal 3.2.2 en x86_64: `Integer` envuelve en 32 bits e `Int64` en 64, `shr` es un desplazamiento lógico (`-1 shr 28` da 15 con `Integer` y 68719476735 con `Int64`), la cuenta se enmascara al ancho (si `I` es un `Integer` que vale 1, `I shl 33` da 2), `Byte`, `Word` y `Cardinal` se tratan sin signo (`not` de un `Byte` 0 da 255) y las expresiones con solo constantes se pliegan en 64 bits como hace el compilador (`1 shl 31` da 2147483648). Java usa `&`, `|`, `^`, `~`, `<<` y `>>>`; Node opera en 32 bits nativos y pasa por `BigInt` para `Int64`; Python enmascara con `_rtl_shl` y `_rtl_shr` de su runtime; Go usa `rtlShl32`, `rtlShr32`, `rtlShl64` y `rtlShr64`, y Rust `wrapping_shl` y `wrapping_shr` ([#289](https://github.com/Juferoga/l2m/issues/289)). Como el motor guarda `Byte`, `Word` y `Cardinal` en un entero con signo, asignar a una de esas variables un valor fuera de su rango no lo recorta como Free Pascal; en Node un `Int64` sigue siendo `Number`, exacto solo hasta 2^53.
 
 Cada una tiene su prueba de equivalencia contra Free Pascal en los cinco destinos (`worker/tests/delphi_*.rs`).
 
@@ -56,7 +61,7 @@ Cada una tiene su prueba de equivalencia contra Free Pascal en los cinco destino
 | `COBOL-SCREEN` | blocking | `SCREEN SECTION` y `DISPLAY`/`ACCEPT` de pantalla: la interfaz de terminal requiere migración manual |
 | `COBOL-OCCURS` | warning | OCCURS en grupo, anidado o con DEPENDING ON; nivel 88 de un elemento de OCCURS usado sin subíndice |
 | `COBOL-LEVEL88`, `COBOL-UNDECLARED` | info | Nivel 88 expandido (con subíndice si cuelga de un elemento de OCCURS); variable con tipo inferido |
-| `DELPHI-POINTER`, `DELPHI-WITH`, `DELPHI-CLASS`, `DELPHI-VAR-PARAM` | warning | Sin equivalente seguro (en clases: lo heredado de una clase que no está en el programa, genéricos de la RTL, `class of`, eventos, `is`/`as`, `class var`, `class property`, tipos anidados, constructores de clase, propiedades indexadas, una sobrecarga ambigua, métodos que usan variables globales) |
+| `DELPHI-POINTER`, `DELPHI-WITH`, `DELPHI-CLASS`, `DELPHI-VAR-PARAM` | warning | Sin equivalente seguro (en clases: lo heredado de una clase que no está en el programa, miembros de `TStringList` fuera de alcance (`Objects`, archivos, streams, eventos), `TList` sin tipo, `class of`, eventos, `is`/`as`, `class var`, `class property`, tipos anidados, constructores de clase, propiedades indexadas, una sobrecarga ambigua, métodos que usan variables globales) |
 | `DELPHI-ASM` | error | Ensamblador en línea |
 | `COBOL-UNKNOWN`, `DELPHI-UNKNOWN` | warning | Sentencia no soportada |
 
@@ -105,20 +110,37 @@ public class LegacyProgram implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(LegacyProgram.class);
 
-    private int amount;
-
     @Override
     public void run(String... args) {
-        if (amount > 0) {
-            logger.info("VALID");
-        } else {
-            logger.info("INVALID");
+        new Execution().run(args);
+    }
+
+    private final class Execution {
+
+        private int amount;
+
+        void run(String... args) {
+            if (amount > 0) {
+                logger.info("VALID");
+            } else {
+                logger.info("INVALID");
+            }
         }
     }
 }
 ```
 
 Reporte: 3 de 3 sentencias, `COBOL-IF` en la línea 1 y `COBOL-DISPLAY` en las líneas 2 y 4, cobertura 1.0. Las salidas de los cinco destinos están en `worker/tests/fixtures/sample-cobol-desafio/`.
+
+## Servicio Java reentrante
+
+El bean de Spring (`@Component` o `@Service`) es un singleton sin estado mutable: solo guarda el logger y lo que se inyecta (`JdbcTemplate` y los programas llamados). La WORKING-STORAGE, los records de archivos, las variables globales de una unit Delphi, las áreas de memoria, el estado SQL y la tabla de archivos abiertos viven en la clase interna `Execution`, con los párrafos, las rutinas y los helpers. Cada llamada al bean (`run`, `call` o una rutina pública de la unit) crea su propia `Execution`, así que dos peticiones concurrentes no comparten datos. Los helpers no reciben el estado como parámetro: lo ven porque se emiten dentro de `Execution`.
+
+En modo proyecto cada ejecución lleva una unidad de ejecución (`Map<Object, Object> runUnit`) que pasa en cada `CALL` (`sumar.call(runUnit, calculo)`). El programa llamado busca ahí su propia `Execution` y la crea la primera vez, así que su WORKING-STORAGE se conserva entre `CALL` de la misma ejecución, como en COBOL, y no se comparte con otras ejecuciones. `LINKAGE` se sigue pasando por referencia. Cada punto de entrada público tiene además una variante sin `runUnit`, que empieza una ejecución nueva; es la que usa el código que llama al servicio desde fuera del proyecto. Por eso una variable global de una unit Delphi ya no se conserva entre dos llamadas externas al servicio: cada una es una ejecución propia, como dos corridas del programa. Quien necesite que varias llamadas compartan ese estado usa la variante con `runUnit` y pasa el mismo mapa en todas. El ejemplo `samples/contador-cobol` lo valida contra cobc, y `worker/tests/java_reentrante.rs` llama a un programa desde dos hilos a la vez.
+
+Node, Python y Go guardan el estado en variables del módulo o del paquete, así que no lo separan entre llamadas concurrentes del mismo proceso. En Node el código sincrónico no se intercala, pero un programa con SQL es `async` y dos ejecuciones superpuestas se pisan en cada `await`. En Python dos hilos comparten los globales del módulo, y en Go dos goroutines comparten las variables del paquete y los mapas `cobFiles` y `sqlCursors`. Rust no tiene el problema: el estado vive en el `struct` del programa, cada `new()` crea uno propio, y la tabla de archivos es `thread_local`.
+
+En modo proyecto, Rust usa su propia unidad de ejecución (`RunUnit`, un mapa de `TypeId` a `Rc<dyn Any>`). Cada programa llamado se guarda como `Rc<RefCell<…>>` y se construye con `with_run_unit(run_unit)`: `shared_program` lo busca en la unidad y lo crea la primera vez, así que si A llama a C y también B llama a C, las dos rutas usan la misma instancia y ven la misma WORKING-STORAGE de C, como en COBOL. `new()` abre una unidad nueva, de modo que dos ejecuciones no comparten nada. El llamado se toma con `borrow_mut()` solo durante la llamada: en una expresión va dentro de un bloque propio y, si un argumento llama a otro programa del proyecto, ese argumento se evalúa antes. En Node, Python y Go el estado del programa vive en el módulo o el paquete, que es único en el proceso, así que A→C y A→B→C ya comparten la WORKING-STORAGE de C. `samples/contador-cobol` lo valida en los 5 destinos (INFORME llama a ACUMULA) y `worker/tests/rust_unidad.rs` compila el caso con rustc.
 
 ## Organización del código
 
@@ -145,6 +167,6 @@ Las cifras externas se midieron con `wc -l` sobre el archivo crudo de cada tag e
 
 ## Límites
 
-`CALL` dinámico se resuelve solo en modo proyecto. `COPY REPLACING` se aplica en modo proyecto; la sentencia `REPLACE` no. `EXEC CICS` y `EXEC DLI` quedan fuera de alcance; la medición y la decisión están en [Corpus](corpus.md#cics-e-imsdli-evaluación). En Delphi se traducen interfaces con una sola por clase, clases genéricas propias del programa ([Corpus](corpus.md#interfaces-y-genéricos)), herencia entre clases propias del mismo archivo, métodos de clase, sobrecarga, records, arreglos dinámicos y excepciones ([Delphi](#delphi)); una clase que hereda de una clase que no está en el programa (`TComponent`, `TThread`, otra unit) o que implementa varias interfaces se traduce sin esa herencia, y lo que use de ahí queda como `TODO`. Quedan fuera los genéricos de la RTL, los métodos genéricos, los eventos, la herencia entre units de un proyecto, `class var`, `class property`, los tipos anidados en una clase, los constructores de clase, el `object` de FPC, los records con partes variantes o con `class operator`, los arreglos de arreglos y los arreglos de varias dimensiones, `raise` sin expresión, `Abort` y `E.ClassName`. La interfaz VCL/FMX no se traduce. El desbordamiento al guardar y `ON SIZE ERROR` sí se modelan.
+`CALL` dinámico se resuelve solo en modo proyecto. `COPY REPLACING` se aplica en modo proyecto; la sentencia `REPLACE` no. `EXEC CICS` y `EXEC DLI` quedan fuera de alcance; la medición y la decisión están en [Corpus](corpus.md#cics-e-imsdli-evaluación). En Delphi se traducen interfaces con una sola por clase, clases genéricas propias del programa ([Corpus](corpus.md#interfaces-y-genéricos)), herencia entre clases propias del mismo archivo, métodos de clase, sobrecarga, records, arreglos dinámicos, excepciones y las colecciones de la RTL ([Delphi](#delphi)); una clase que hereda de una clase que no está en el programa (`TComponent`, `TThread`, otra unit) o que implementa varias interfaces se traduce sin esa herencia, y lo que use de ahí queda como `TODO`. Quedan fuera `TList` sin tipo, los métodos genéricos, los eventos, la herencia entre units de un proyecto, `class var`, `class property`, los tipos anidados en una clase, los constructores de clase, el `object` de FPC, los records con partes variantes o con `class operator`, los arreglos de arreglos y los arreglos de varias dimensiones, `raise` sin expresión, `Abort` y `E.ClassName`. La interfaz VCL/FMX no se traduce. El desbordamiento al guardar y `ON SIZE ERROR` sí se modelan.
 
 Cómo se verifica que las reglas funcionan: [Pruebas y calidad](pruebas/index.md).

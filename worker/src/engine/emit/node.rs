@@ -24,6 +24,7 @@ use crate::engine::ir::{
 use crate::engine::rtl::Rtl;
 use crate::model::DisplayMode;
 
+mod colecciones;
 mod rtl;
 
 emitter_sources!("node", &["function "], &[], '/');
@@ -43,8 +44,12 @@ const RESERVED: &str = "
 
 const P_OR: u8 = 3;
 const P_AND: u8 = 4;
+const P_BOR: u8 = 5;
+const P_BXOR: u8 = 6;
+const P_BAND: u8 = 7;
 const P_EQ: u8 = 8;
 const P_REL: u8 = 9;
+const P_SHIFT: u8 = 10;
 const P_ADD: u8 = 11;
 const P_MUL: u8 = 12;
 const P_POW: u8 = 13;
@@ -292,6 +297,7 @@ struct Node<'a> {
     w: Writer,
     loops: usize,
     helpers: BTreeSet<Helper>,
+    collections: BTreeSet<crate::engine::colecciones::Kind>,
     ret: Option<Type>,
     constructing: bool,
     asyncs: BTreeSet<RoutineId>,
@@ -346,6 +352,7 @@ pub fn generate(program: &Program, fragment: bool) -> String {
         w: Writer::new("  "),
         loops: 0,
         helpers: BTreeSet::new(),
+        collections: BTreeSet::new(),
         ret: None,
         constructing: false,
         asyncs: sql_routines(program),
@@ -513,6 +520,17 @@ impl Node<'_> {
     fn helpers(&mut self) {
         write_storage_source(&mut self.w, self.program, storage::STORAGE);
 
+        self.collections
+            .extend(super::colecciones::declared_kinds(self.program));
+        if !self.collections.is_empty() {
+            self.w.blank();
+            let hook = self.failure_hook();
+            self.w.source(&hook);
+        }
+        for kind in self.collections.clone() {
+            self.w.blank();
+            self.w.source(colecciones::text(kind));
+        }
         let helpers: Vec<Helper> = self.helpers.iter().copied().collect();
         for helper in helpers {
             self.w.blank();
@@ -759,7 +777,7 @@ impl Node<'_> {
                 format!("new Array({size}).fill({})", self.default_value(inner))
             }
             Type::Dynamic(_) => "[]".into(),
-            Type::Opaque(_) | Type::Unknown => "null".into(),
+            Type::Opaque(_) | Type::Collection(_) | Type::Unknown => "null".into(),
         }
     }
 
@@ -1197,6 +1215,10 @@ impl Node<'_> {
             Stmt::Fail(text) => self
                 .w
                 .line(format!("throw new Error({});", quote(text, false))),
+            Stmt::Eval(value) => {
+                let code = self.expr(value).print();
+                self.w.line(format!("{code};"));
+            }
         }
     }
 
@@ -1370,6 +1392,9 @@ impl Node<'_> {
                 let len = self.coerce(len, &Type::Int, Round::Truncate).print();
                 atom(self.new_array(elem, &len))
             }
+            Expr::NewCollection(found, args) => {
+                super::colecciones::collection_new(self, found, args)
+            }
             Expr::New { class, ctor, args } => {
                 let created = call(format!("new {}", self.names.class(*class)), vec![]);
                 match ctor {
@@ -1398,6 +1423,9 @@ impl Node<'_> {
             }
             Expr::Var(id) if self.program.views.contains_key(id) => self.read_storage(*id),
             Expr::Var(id) => atom(self.names.var(*id)),
+            Expr::Unary(UnOp::BitNot, inner) if self.ty(inner) != Type::Int => {
+                call("Number", vec![self.big_int(expr)])
+            }
             Expr::Unary(op, inner) => unary(*op, self.expr(inner), P_UNARY),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
@@ -1454,6 +1482,9 @@ impl Node<'_> {
                 let division = bin("/", P_MUL, Assoc::Left, self.expr(left), self.expr(right));
                 return call("Math.trunc", vec![division]);
             }
+            BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shl | BinOp::Shr => {
+                return self.bitwise(op, left, right, whole);
+            }
         };
         let mut l = self.as_float(left);
         let r = self.as_float(right);
@@ -1476,7 +1507,60 @@ impl Node<'_> {
         bin(symbol, prec, assoc, l, r)
     }
 
+    fn bitwise(&mut self, op: BinOp, left: &Expr, right: &Expr, whole: &Expr) -> Code {
+        if self.ty(whole) != Type::Int {
+            return call("Number", vec![self.wide_bits(op, left, right)]);
+        }
+        let (symbol, prec) = bit_symbol(op);
+        let code = bin(symbol, prec, Assoc::Left, self.expr(left), self.expr(right));
+        if op == BinOp::Shr {
+            bin("|", P_BOR, Assoc::Left, code, atom("0"))
+        } else {
+            code
+        }
+    }
+
+    fn big_int(&mut self, expr: &Expr) -> Code {
+        match expr {
+            Expr::Int(value) => atom(format!("{value}n")),
+            Expr::Binary(
+                op @ (BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shl | BinOp::Shr),
+                left,
+                right,
+            ) if self.ty(expr) != Type::Int => self.wide_bits(*op, left, right),
+            Expr::Unary(UnOp::BitNot, inner) if self.ty(inner) != Type::Int => {
+                un("~", P_UNARY, self.big_int(inner))
+            }
+            _ => call("BigInt", vec![self.expr(expr)]),
+        }
+    }
+
+    fn wide_bits(&mut self, op: BinOp, left: &Expr, right: &Expr) -> Code {
+        let l = self.big_int(left);
+        if !matches!(op, BinOp::Shl | BinOp::Shr) {
+            let (symbol, prec) = bit_symbol(op);
+            return bin(symbol, prec, Assoc::Left, l, self.big_int(right));
+        }
+        let count = match right {
+            Expr::Int(value) => atom(format!("{}n", value & 63)),
+            _ => call(
+                "BigInt",
+                vec![bin("&", P_BAND, Assoc::Left, self.expr(right), atom("63"))],
+            ),
+        };
+        let shifted = if op == BinOp::Shl {
+            bin("<<", P_SHIFT, Assoc::Left, l, count)
+        } else {
+            let unsigned = call("BigInt.asUintN", vec![atom("64"), l]);
+            bin(">>", P_SHIFT, Assoc::Left, unsigned, count)
+        };
+        call("BigInt.asIntN", vec![atom("64"), shifted])
+    }
+
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if let Builtin::Collection(op) = builtin {
+            return super::colecciones::collection_call(self, op, args);
+        }
         if builtin == Builtin::ReadLine {
             self.helpers.insert(Helper::ReadLine);
             return call("acceptLine", vec![]);
@@ -1485,12 +1569,16 @@ impl Node<'_> {
             self.helpers.insert(Helper::CurrentDate);
             return call("currentDate", vec![]);
         }
+        if let Builtin::Rtl(op) = builtin {
+            return super::comun::rtl_call(self, &rtl::STYLE, op, args);
+        }
         let Some(first) = args.first() else {
             return atom("undefined");
         };
         match builtin {
-            Builtin::CurrentDate | Builtin::ReadLine => atom("undefined"),
-            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
+            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Rtl(_) | Builtin::Collection(_) => {
+                atom("undefined")
+            }
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 let max = builtin == Builtin::Max;
@@ -1716,6 +1804,7 @@ pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> Stri
         w: Writer::new("  "),
         loops: 0,
         helpers: BTreeSet::new(),
+        collections: BTreeSet::new(),
         ret: None,
         constructing: false,
         asyncs: BTreeSet::new(),
@@ -1768,3 +1857,13 @@ const SQL_SYNTAX: [&str; 12] = [
     "sqlInt({value})",
     "sqlText({value}, {width})",
 ];
+
+fn bit_symbol(op: BinOp) -> (&'static str, u8) {
+    match op {
+        BinOp::BitAnd => ("&", P_BAND),
+        BinOp::BitOr => ("|", P_BOR),
+        BinOp::BitXor => ("^", P_BXOR),
+        BinOp::Shl => ("<<", P_SHIFT),
+        _ => (">>>", P_SHIFT),
+    }
+}

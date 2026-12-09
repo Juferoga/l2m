@@ -19,6 +19,7 @@ use crate::engine::rtl::Rtl;
 use crate::engine::transform::fold;
 use crate::model::{DisplayMode, SourceLanguage};
 
+mod colecciones;
 mod rtl;
 
 emitter_sources!(
@@ -35,7 +36,7 @@ const RESERVED: &str = "
     class continue def del elif else except finally for from global if import in is lambda
     nonlocal not or pass raise return try while with yield match case type print input len
     str int float list dict set sum min max abs round format range id object bool open map
-    filter logger logging sys math Decimal main ROUND_DOWN ROUND_HALF_UP os cob_files file_path
+    filter logger logging sys math datetime uuid Decimal main ROUND_DOWN ROUND_HALF_UP os cob_files file_path
     file_status file_open file_close file_read file_record file_write rec_num rec_digits group_overpunch group_compare
 ";
 
@@ -43,6 +44,9 @@ const P_OR: u8 = 1;
 const P_AND: u8 = 2;
 const P_NOT: u8 = 3;
 const P_CMP: u8 = 4;
+const P_BOR: u8 = 5;
+const P_BXOR: u8 = 6;
+const P_BAND: u8 = 7;
 const P_ADD: u8 = 9;
 const P_MUL: u8 = 10;
 const P_UNARY: u8 = 11;
@@ -87,7 +91,9 @@ struct Python<'a> {
     group_compare: bool,
     group_overpunch: bool,
     rtl: BTreeSet<Rtl>,
+    collections: BTreeSet<crate::engine::colecciones::Kind>,
     int_div: bool,
+    bits: bool,
     caught: Vec<String>,
 }
 
@@ -241,7 +247,9 @@ impl<'a> Python<'a> {
             group_compare: false,
             group_overpunch: false,
             rtl: BTreeSet::new(),
+            collections: BTreeSet::new(),
             int_div: false,
+            bits: false,
             caught: Vec::new(),
         }
     }
@@ -308,6 +316,21 @@ impl Python<'_> {
         if self.int_div {
             self.w.blanks(2);
             self.w.source(rtl::INT_DIV);
+        }
+        if self.bits {
+            self.w.blanks(2);
+            self.w.source(rtl::BITS);
+        }
+        self.collections
+            .extend(super::colecciones::declared_kinds(self.program));
+        if !self.collections.is_empty() {
+            self.w.blanks(2);
+            let hook = self.failure_hook();
+            self.w.source(&hook);
+        }
+        for kind in self.collections.clone() {
+            self.w.blanks(2);
+            self.w.source(colecciones::text(kind));
         }
         let ops: Vec<Rtl> = self.rtl.iter().copied().collect();
         for op in ops {
@@ -427,6 +450,7 @@ impl Python<'_> {
                 format!("list[{}]", self.type_hint(inner))
             }
             Type::Object(id) => format!("\"{}\"", self.names.class(*id)),
+            Type::Collection(found) => format!("\"{}\"", super::colecciones::names(found)),
             Type::Opaque(_) | Type::Unknown => "object".into(),
         }
     }
@@ -447,7 +471,7 @@ impl Python<'_> {
             }
             Type::Array(inner, size) => format!("[{}] * {size}", self.default_value(inner)),
             Type::Dynamic(inner) => self.new_array(inner, "0"),
-            Type::Opaque(_) | Type::Unknown => "None".into(),
+            Type::Opaque(_) | Type::Collection(_) | Type::Unknown => "None".into(),
         }
     }
 
@@ -983,6 +1007,10 @@ impl Python<'_> {
             Stmt::Fail(text) => self
                 .w
                 .line(format!("raise NotImplementedError({})", quote(text, false))),
+            Stmt::Eval(value) => {
+                let code = self.expr(value).print();
+                self.w.line(code);
+            }
         }
     }
 
@@ -1228,6 +1256,9 @@ impl Python<'_> {
                 let len = self.coerce(len, &Type::Int, Round::Truncate).print();
                 atom(self.new_array(elem, &len))
             }
+            Expr::NewCollection(found, args) => {
+                super::colecciones::collection_new(self, found, args)
+            }
             Expr::New { class, ctor, args } => {
                 let created = call(self.names.class(*class).to_string(), vec![]);
                 match ctor {
@@ -1260,6 +1291,7 @@ impl Python<'_> {
             Expr::Index(id, idx) => self.element(*id, idx),
             Expr::Unary(UnOp::Neg, inner) => un("-", P_UNARY, self.expr(inner)),
             Expr::Unary(UnOp::Not, inner) => un("not ", P_NOT, self.expr(inner)),
+            Expr::Unary(UnOp::BitNot, inner) => un("~", P_UNARY, self.expr(inner)),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
             Expr::Builtin(builtin, args) => self.builtin(*builtin, args),
@@ -1342,6 +1374,20 @@ impl Python<'_> {
             BinOp::IntDiv => ("//", P_MUL, Assoc::Left),
             BinOp::Mod => ("%", P_MUL, Assoc::Left),
             BinOp::Pow => ("**", P_POW, Assoc::Right),
+            BinOp::BitAnd => ("&", P_BAND, Assoc::Left),
+            BinOp::BitOr => ("|", P_BOR, Assoc::Left),
+            BinOp::BitXor => ("^", P_BXOR, Assoc::Left),
+            BinOp::Shl | BinOp::Shr => {
+                self.bits = true;
+                let name = if op == BinOp::Shl {
+                    "_rtl_shl"
+                } else {
+                    "_rtl_shr"
+                };
+                let width = if lt == Type::Int { "32" } else { "64" };
+                let (l, r) = (self.expr(left), self.expr(right));
+                return call(name, vec![l, r, atom(width)]);
+            }
         };
         let mut l = self.operand(left, decimal);
         let r = self.operand(right, decimal);
@@ -1359,6 +1405,9 @@ impl Python<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if let Builtin::Collection(op) = builtin {
+            return super::colecciones::collection_call(self, op, args);
+        }
         if builtin == Builtin::ReadLine {
             self.imports.insert("sys");
             return atom(r#"sys.stdin.readline().removesuffix("\n").removesuffix("\r")"#);
@@ -1367,12 +1416,16 @@ impl Python<'_> {
             self.current_date = true;
             return call("current_date", vec![]);
         }
+        if let Builtin::Rtl(op) = builtin {
+            return super::comun::rtl_call(self, &rtl::STYLE, op, args);
+        }
         let Some(first) = args.first() else {
             return atom("None");
         };
         match builtin {
-            Builtin::CurrentDate | Builtin::ReadLine => atom("None"),
-            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
+            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Rtl(_) | Builtin::Collection(_) => {
+                atom("None")
+            }
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 let codes = args

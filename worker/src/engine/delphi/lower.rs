@@ -15,12 +15,15 @@ use crate::engine::rules::{Code, Rule, Tracker};
 use crate::engine::{Budget, EngineError};
 use crate::model::{DisplayMode, SourceLanguage};
 
+mod bits;
 mod classes;
 mod dynamic;
 mod exceptions;
+mod fechas;
 mod herencia;
 mod opaque;
 mod records;
+pub(super) mod rtl_clases;
 
 #[derive(Clone)]
 enum Access {
@@ -95,6 +98,8 @@ struct Lower<'a> {
     types: HashMap<String, TypeResult>,
     lows: HashMap<VarId, i64>,
     type_lows: HashMap<String, i64>,
+    unsigned: HashMap<VarId, u32>,
+    typed: HashSet<VarId>,
     infos: Vec<ClassInfo>,
     class_keys: HashMap<String, ClassId>,
     frame: Option<Frame>,
@@ -107,6 +112,7 @@ struct Lower<'a> {
     records: records::RecordState,
     dynamic: dynamic::DynamicState,
     exceptions: exceptions::ExceptionState,
+    date: fechas::DateState,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -153,6 +159,8 @@ pub fn lower_with(
         types: HashMap::new(),
         lows: HashMap::new(),
         type_lows: HashMap::new(),
+        unsigned: HashMap::new(),
+        typed: HashSet::new(),
         infos: Vec::new(),
         class_keys: HashMap::new(),
         frame: None,
@@ -165,6 +173,7 @@ pub fn lower_with(
         records: records::RecordState::default(),
         dynamic: dynamic::DynamicState::default(),
         exceptions: exceptions::ExceptionState::default(),
+        date: fechas::DateState::default(),
     };
     lower.program.name = name
         .map(str::to_string)
@@ -411,6 +420,9 @@ impl Lower<'_> {
     }
 
     fn resolve_type(&mut self, ty: &TypeRef) -> TypeResult {
+        if let Some(found) = self.rtl_type(ty) {
+            return found;
+        }
         match ty {
             TypeRef::Text => Ok(Type::Str),
             TypeRef::Named(name) => {
@@ -420,6 +432,9 @@ impl Lower<'_> {
                 }
                 if let Some(resolved) = self.types.get(&key) {
                     return resolved.clone();
+                }
+                if let Some(ty) = rtl::rtl_type(&key) {
+                    return Ok(ty);
                 }
                 if key.starts_with('p') && key.len() > 1 {
                     return Err((
@@ -472,8 +487,10 @@ impl Lower<'_> {
     fn is_opaque_name(&self, name: &str) -> bool {
         let key = name.to_ascii_lowercase();
         base_type(&key).is_none()
+            && rtl::rtl_type(&key).is_none()
             && !self.types.contains_key(&key)
             && !self.class_keys.contains_key(&key)
+            && !rtl_clases::known_name(&key)
             && !(key.starts_with('p') && key.len() > 1)
     }
 
@@ -486,6 +503,9 @@ impl Lower<'_> {
     }
 
     fn signature_type(&mut self, ty: &TypeRef, allow: bool) -> TypeResult {
+        if let Some(found) = self.rtl_type(ty) {
+            return found;
+        }
         if allow
             && let TypeRef::Named(name) = ty
             && self.is_opaque_name(name)
@@ -520,11 +540,16 @@ impl Lower<'_> {
     }
 
     fn const_int(&self, expr: &ast::Expr) -> Option<i64> {
+        self.constant(expr, true)
+    }
+
+    fn constant(&self, expr: &ast::Expr, typed: bool) -> Option<i64> {
         match expr {
             ast::Expr::Int(text) => text.parse().ok(),
-            ast::Expr::Unary(DUn::Neg, inner) => self.const_int(inner).map(|value| -value),
+            ast::Expr::Unary(DUn::Neg, inner) => self.constant(inner, typed).map(|value| -value),
+            ast::Expr::Unary(DUn::Not, inner) => self.constant(inner, typed).map(|value| !value),
             ast::Expr::Name(name) => match self.lookup(name) {
-                Some(Sym::Var(id)) => {
+                Some(Sym::Var(id)) if typed || !self.typed.contains(&id) => {
                     let var = self.program.var(id);
                     match (&var.kind, &var.init) {
                         (VarKind::Const, Some(Expr::Int(value))) => Some(*value),
@@ -534,13 +559,13 @@ impl Lower<'_> {
                 _ => None,
             },
             ast::Expr::Binary(op, left, right) => {
-                let (left, right) = (self.const_int(left)?, self.const_int(right)?);
+                let (left, right) = (self.constant(left, typed)?, self.constant(right, typed)?);
                 match op {
                     DBin::Add => left.checked_add(right),
                     DBin::Sub => left.checked_sub(right),
                     DBin::Mul => left.checked_mul(right),
                     DBin::IntDiv if right != 0 => Some(left / right),
-                    _ => None,
+                    _ => bits::fold_bits(*op, left, right),
                 }
             }
             _ => None,
@@ -682,14 +707,18 @@ impl Lower<'_> {
                         }
                     };
                     match lowered {
-                        Ok((value, ty)) => {
+                        Ok((value, resolved)) => {
                             let id = self.program.add_var(Var {
                                 display: name.clone(),
-                                ty,
+                                ty: resolved,
                                 kind: VarKind::Const,
                                 init: Some(value),
                                 line: *line,
                             });
+                            if let Some(ty) = ty {
+                                self.typed.insert(id);
+                                self.mark_unsigned(id, ty);
+                            }
                             if global {
                                 self.program.globals.push(id);
                             } else {
@@ -750,6 +779,7 @@ impl Lower<'_> {
                                 if low != 0 {
                                     self.lows.insert(id, low);
                                 }
+                                self.mark_unsigned(id, ty);
                                 if global {
                                     self.program.globals.push(id);
                                 } else {
@@ -902,6 +932,9 @@ impl Lower<'_> {
                     });
                     self.mark_param(id, param.mode, &ty);
                     self.mark_open_array(id, param);
+                    if let Some(declared) = &param.ty {
+                        self.mark_unsigned(id, declared);
+                    }
                     params.push((name.clone(), id));
                 }
             }
@@ -1070,6 +1103,7 @@ impl Lower<'_> {
         !is_reserved(&key)
             && !matches!(key.as_str(), "true" | "false" | "nil" | "result" | "pi")
             && !rtl::is_constant(&key)
+            && !fechas::is_date_name(&key)
             && self.lookup(name).is_none()
     }
 
@@ -1080,10 +1114,10 @@ impl Lower<'_> {
         hint: Hint,
         line: usize,
     ) {
-        if !self.unknown_name(name) {
+        let key = name.to_ascii_lowercase();
+        if !hints.contains_key(&key) && !self.unknown_name(name) {
             return;
         }
-        let key = name.to_ascii_lowercase();
         let order = hints.len();
         let entry = hints
             .entry(key)
@@ -1229,6 +1263,15 @@ impl Lower<'_> {
                 StmtKind::Assign { target, value } => {
                     let target_hint = self.guess(target);
                     let value_hint = self.guess(value);
+                    if let ast::Expr::Name(name) = target
+                        && fechas::is_date_name(&name.to_ascii_lowercase())
+                        && self.lookup(name).is_none()
+                    {
+                        let order = hints.len();
+                        hints
+                            .entry(name.to_ascii_lowercase())
+                            .or_insert_with(|| (name.clone(), Hint::Display, line, order));
+                    }
                     self.hint_expr(hints, target, value_hint.or(Some(Hint::Int)), line);
                     self.hint_expr(hints, value, target_hint, line);
                 }
@@ -1352,6 +1395,9 @@ impl Lower<'_> {
             StmtKind::Empty => Ok(Vec::new()),
             StmtKind::Compound(list) => Ok(self.block(list)?),
             StmtKind::Assign { target, value } => {
+                if let Some(out) = self.rtl_assign(target, None, Some(value), line)? {
+                    return Ok(out);
+                }
                 if let Some(out) = self.assign_member(target, None, Some(value), line)? {
                     return Ok(out);
                 }
@@ -1380,18 +1426,22 @@ impl Lower<'_> {
                 then_branch,
                 else_branch,
             } => {
-                let cond = self.condition(cond)?;
+                let (mut out, cond) = match self.rtl_condition(cond)? {
+                    Some(found) => found,
+                    None => (Vec::new(), self.condition(cond)?),
+                };
                 self.done(Rule::DelphiIf, line);
                 let then_body = self.stmt(then_branch)?;
                 let else_body = match else_branch {
                     Some(branch) => self.stmt(branch)?,
                     None => Vec::new(),
                 };
-                Ok(vec![Stmt::If {
+                out.push(Stmt::If {
                     cond,
                     then_body,
                     else_body,
-                }])
+                });
+                Ok(out)
             }
             StmtKind::For {
                 var,
@@ -1466,10 +1516,11 @@ impl Lower<'_> {
                     default,
                 }])
             }
-            StmtKind::ForIn => skip(
-                Code::DelphiUnknown,
-                "for..in recorre colecciones y no se traduce en esta versión",
-            ),
+            StmtKind::ForIn {
+                var,
+                collection,
+                body,
+            } => self.for_in(var, collection, body, line),
             StmtKind::With(_) => skip(
                 Code::DelphiWith,
                 "with oculta el alcance de los nombres; reescriba los accesos con el nombre completo",
@@ -1508,6 +1559,8 @@ impl Lower<'_> {
         };
         if ok {
             Ok(())
+        } else if let Some(reason) = rtl_clases::collection_mismatch(ty, &value_ty) {
+            skip(Code::DelphiClass, reason)
         } else {
             skip(
                 Code::DelphiUnknown,
@@ -1519,7 +1572,9 @@ impl Lower<'_> {
     fn check_scalar(&self, ty: &Type, value_ty: &Type) -> bool {
         match (ty.element(), value_ty) {
             (_, Type::Unknown) => true,
-            (Type::Opaque(_), Type::Opaque(_) | Type::Object(_)) => true,
+            (Type::Opaque(_), Type::Opaque(_) | Type::Object(_) | Type::Collection(_)) => true,
+            (Type::Collection(target), Type::Collection(actual)) => target == actual,
+            (Type::Collection(_), _) | (_, Type::Collection(_)) => false,
             (Type::Opaque(_), _) | (_, Type::Opaque(_)) => false,
             (Type::Object(target), Type::Object(actual)) => {
                 self.program.is_subclass(*actual, *target)
@@ -1651,6 +1706,9 @@ impl Lower<'_> {
             },
             _ if rtl::is_statement(&key) && self.lookup(name).is_none() => {
                 self.rtl_stmt(&key, name, args, line)
+            }
+            _ if fechas::is_date_statement(&key) && self.lookup(name).is_none() => {
+                self.date_stmt(&key, name, args, line)
             }
             _ => match self.lookup(name) {
                 Some(Sym::Member(MemberSym::Method(_) | MemberSym::Static(_))) => {
@@ -1910,8 +1968,13 @@ impl Lower<'_> {
             }
             _ => {}
         }
-        if let Some(value) = rtl::constant(&key)
+        if let Some(value) = rtl::constant(&key).or_else(|| rtl_clases::constant(&key))
             && self.lookup(name).is_none()
+        {
+            return Ok(value);
+        }
+        if self.lookup(name).is_none()
+            && let Some(value) = self.date_name(&key)?
         {
             return Ok(value);
         }
@@ -1995,6 +2058,9 @@ impl Lower<'_> {
                         "Asignación a través de un puntero; no se traduce",
                     );
                 }
+                if let Some(found) = self.rtl_index(inner, args)? {
+                    return Ok(found);
+                }
                 if let Some(found) = self.dynamic_read(inner, args)? {
                     return Ok(found);
                 }
@@ -2031,9 +2097,13 @@ impl Lower<'_> {
                         other => Expr::Unary(UnOp::Neg, Box::new(other)),
                     }),
                     DUn::Not if ty == Type::Bool => Ok(negate(value)),
+                    DUn::Not if ty.is_integral() => Ok(match self.constant(inner, false) {
+                        Some(number) => Expr::Int(!number),
+                        None => self.bit_not(value),
+                    }),
                     DUn::Not => skip(
                         Code::DelphiUnknown,
-                        "not sobre enteros es una operación de bits; no se traduce",
+                        "not solo se traduce sobre booleanos o enteros",
                     ),
                     _ => skip(Code::DelphiUnknown, "Signo sobre un valor no numérico"),
                 }
@@ -2091,6 +2161,12 @@ impl Lower<'_> {
         if matches!(op, DBin::Is | DBin::As) {
             return skip(Code::DelphiClass, "is / as operan sobre clases");
         }
+        if matches!(op, DBin::And | DBin::Or | DBin::Xor | DBin::Shl | DBin::Shr)
+            && let (Some(a), Some(b)) = (self.constant(left, false), self.constant(right, false))
+            && let Some(folded) = bits::fold_bits(op, a, b)
+        {
+            return Ok(Expr::Int(folded));
+        }
         let left = self.expr(left)?;
         let right = self.expr(right)?;
         let lt = self.program.ty(&left);
@@ -2125,10 +2201,15 @@ impl Lower<'_> {
                     _ => Expr::binary(BinOp::Ne, left, right),
                 });
             }
+            DBin::And | DBin::Or | DBin::Xor | DBin::Shl | DBin::Shr
+                if lt.is_integral() && rt.is_integral() =>
+            {
+                return Ok(self.bitwise(op, left, right));
+            }
             DBin::And | DBin::Or | DBin::Xor | DBin::Shl | DBin::Shr => {
                 return skip(
                     Code::DelphiUnknown,
-                    "Las operaciones de bits sobre enteros no se traducen",
+                    "and, or, xor, shl y shr solo se traducen sobre booleanos o enteros",
                 );
             }
             DBin::Eq | DBin::Ne | DBin::Lt | DBin::Le | DBin::Gt | DBin::Ge => {
@@ -2144,7 +2225,9 @@ impl Lower<'_> {
                     Type::Opaque(name) => Some(name.clone()),
                     _ => None,
                 }) && (!matches!(op, BinOp::Eq | BinOp::Ne)
-                    || !(matches!(left, Expr::Nil) || matches!(right, Expr::Nil)))
+                    || !(matches!(left, Expr::Nil)
+                        || matches!(right, Expr::Nil)
+                        || rtl_clases::plain_objects(&lt, &rt)))
                 {
                     return skip(
                         Code::DelphiClass,
@@ -2195,6 +2278,11 @@ impl Lower<'_> {
         }
         if let Some(Sym::Broken(code, reason)) = self.lookup(name) {
             return skip(code, reason);
+        }
+        if self.lookup(name).is_none()
+            && let Some(found) = self.date_call(&key, name, args)?
+        {
+            return Ok(found);
         }
         let mut lowered = Vec::new();
         let format_args = key == "format";
@@ -2250,8 +2338,10 @@ impl Lower<'_> {
             }
             "assigned" => {
                 want(1)?;
-                if !matches!(types.first(), Some(Type::Object(_) | Type::Opaque(_)))
-                    || types.first().is_some_and(|ty| self.is_record(ty))
+                if !matches!(
+                    types.first(),
+                    Some(Type::Object(_) | Type::Opaque(_) | Type::Collection(_))
+                ) || types.first().is_some_and(|ty| self.is_record(ty))
                 {
                     return skip(Code::DelphiClass, "Assigned solo se traduce sobre objetos");
                 }

@@ -30,6 +30,12 @@ impl RtlLowered for Java<'_> {
     fn special(&mut self, op: Rtl, args: &[Expr]) -> Code {
         match op {
             Rtl::StringOfChar => c_repeat(self, args),
+            Rtl::Now => atom(
+                "(java.time.Duration.between(java.time.LocalDateTime.of(1899, 12, 30, 0, 0), java.time.LocalDateTime.now()).toMillis() / 86400000.0)",
+            ),
+            Rtl::NewGuid => {
+                atom("(\"{\" + java.util.UUID.randomUUID().toString().toUpperCase() + \"}\")")
+            }
             Rtl::IntToHex => {
                 let digits = self.rtl_int(&args[1]);
                 let value = self.rtl_int(&args[0]);

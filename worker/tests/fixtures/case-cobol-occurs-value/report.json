@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "Semana.java",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -75,7 +75,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 24,
-      "linesOut": 62,
+      "linesOut": 69,
       "statements": 14,
       "statementsTranslated": 14,
       "rulesApplied": 6,
@@ -84,7 +84,7 @@
   },
   "node": {
     "fileName": "semana.mjs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -167,7 +167,7 @@
   },
   "python": {
     "fileName": "semana.py",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -250,7 +250,7 @@
   },
   "go": {
     "fileName": "semana.go",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -333,7 +333,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {

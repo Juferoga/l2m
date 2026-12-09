@@ -12,6 +12,13 @@ public class Hello implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        logger.info("Hola");
+        new Execution().run(args);
+    }
+
+    private final class Execution {
+
+        void run(String... args) {
+            logger.info("Hola");
+        }
     }
 }

@@ -101,11 +101,6 @@ public class Calcular implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(Calcular.class);
 
-    private int wsI;
-    private String wsResEd = "";
-
-    private Calculo calculo = new Calculo();
-
     private final Descuento descuento;
     private final Interes interes;
 
@@ -116,90 +111,108 @@ public class Calcular implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        principal();
+        new Execution(new java.util.HashMap<>()).run(args);
     }
 
-    private String editarWsResEd(BigDecimal valor) {
-        String digitos = "";
-        String result = "";
-        digitos = fmtPic(valor, 7, 0, false);
-        result = "";
-        if (valor.compareTo(BigDecimal.ZERO) < 0) {
-            result += "-";
-        } else {
-            result += " ";
-        }
-        if ("0".equals(digitos.substring(0, 1))) {
-            result += " ";
-        } else {
-            result += digitos.substring(0, 1);
-        }
-        if ("0".equals(digitos.substring(0, 1))) {
-            result += " ";
-        } else {
-            result += ",";
-        }
-        if ("00".equals(digitos.substring(0, 2))) {
-            result += " ";
-        } else {
-            result += digitos.substring(1, 2);
-        }
-        if ("000".equals(digitos.substring(0, 3))) {
-            result += " ";
-        } else {
-            result += digitos.substring(2, 3);
-        }
-        if ("0000".equals(digitos.substring(0, 4))) {
-            result += " ";
-        } else {
-            result += digitos.substring(3, 4);
-        }
-        if ("0000".equals(digitos.substring(0, 4))) {
-            result += " ";
-        } else {
-            result += ",";
-        }
-        if ("00000".equals(digitos.substring(0, 5))) {
-            result += " ";
-        } else {
-            result += digitos.substring(4, 5);
-        }
-        if ("000000".equals(digitos.substring(0, 6))) {
-            result += " ";
-        } else {
-            result += digitos.substring(5, 6);
-        }
-        result += digitos.substring(6, 7);
-        return result;
-    }
+    private final class Execution {
 
-    private void principal() {
-        logger.info("CALCULO FICTICIO");
-        calculo.calPorcentaje = 12;
-        for (wsI = 1; wsI <= 3; wsI++) {
-            calculo.calBase = wsI * 1500;
-            interes.call(calculo);
-            wsResEd = editarWsResEd(BigDecimal.valueOf(calculo.calResultado));
-            logger.info("INTERES   {}{}", fmtPic(BigDecimal.valueOf(wsI), 1, 0, false), wsResEd);
-            descuento.call(calculo);
-            wsResEd = editarWsResEd(BigDecimal.valueOf(calculo.calResultado));
-            logger.info("DESCUENTO {}{}", fmtPic(BigDecimal.valueOf(wsI), 1, 0, false), wsResEd);
-        }
-        logger.info("FIN DEL CALCULO");
-    }
+        private int wsI;
+        private String wsResEd = "";
 
-    private static String fmtPic(BigDecimal value, int digits, int scale, boolean signed) {
-        String text = value.abs().setScale(scale, RoundingMode.DOWN).unscaledValue().toString();
-        int width = digits + scale;
-        text = "0".repeat(Math.max(0, width - text.length())) + text;
-        text = text.substring(text.length() - width);
-        if (scale > 0) {
-            text = text.substring(0, digits) + "." + text.substring(digits);
+        private Calculo calculo = new Calculo();
+
+        private final java.util.Map<Object, Object> runUnit;
+
+        private Execution(java.util.Map<Object, Object> runUnit) {
+            this.runUnit = runUnit;
         }
-        if (!signed) {
-            return text;
+
+        void run(String... args) {
+            principal();
         }
-        return (value.signum() < 0 ? "-" : "+") + text;
+
+        private String editarWsResEd(BigDecimal valor) {
+            String digitos = "";
+            String result = "";
+            digitos = fmtPic(valor, 7, 0, false);
+            result = "";
+            if (valor.compareTo(BigDecimal.ZERO) < 0) {
+                result += "-";
+            } else {
+                result += " ";
+            }
+            if ("0".equals(digitos.substring(0, 1))) {
+                result += " ";
+            } else {
+                result += digitos.substring(0, 1);
+            }
+            if ("0".equals(digitos.substring(0, 1))) {
+                result += " ";
+            } else {
+                result += ",";
+            }
+            if ("00".equals(digitos.substring(0, 2))) {
+                result += " ";
+            } else {
+                result += digitos.substring(1, 2);
+            }
+            if ("000".equals(digitos.substring(0, 3))) {
+                result += " ";
+            } else {
+                result += digitos.substring(2, 3);
+            }
+            if ("0000".equals(digitos.substring(0, 4))) {
+                result += " ";
+            } else {
+                result += digitos.substring(3, 4);
+            }
+            if ("0000".equals(digitos.substring(0, 4))) {
+                result += " ";
+            } else {
+                result += ",";
+            }
+            if ("00000".equals(digitos.substring(0, 5))) {
+                result += " ";
+            } else {
+                result += digitos.substring(4, 5);
+            }
+            if ("000000".equals(digitos.substring(0, 6))) {
+                result += " ";
+            } else {
+                result += digitos.substring(5, 6);
+            }
+            result += digitos.substring(6, 7);
+            return result;
+        }
+
+        private void principal() {
+            logger.info("CALCULO FICTICIO");
+            calculo.calPorcentaje = 12;
+            for (wsI = 1; wsI <= 3; wsI++) {
+                calculo.calBase = wsI * 1500;
+                interes.call(runUnit, calculo);
+                wsResEd = editarWsResEd(BigDecimal.valueOf(calculo.calResultado));
+                logger.info("INTERES   {}{}", fmtPic(BigDecimal.valueOf(wsI), 1, 0, false), wsResEd);
+                descuento.call(runUnit, calculo);
+                wsResEd = editarWsResEd(BigDecimal.valueOf(calculo.calResultado));
+                logger.info("DESCUENTO {}{}", fmtPic(BigDecimal.valueOf(wsI), 1, 0, false), wsResEd);
+            }
+            logger.info("FIN DEL CALCULO");
+        }
+
+        private static String fmtPic(BigDecimal value, int digits, int scale, boolean signed) {
+            String text = value.abs().setScale(scale, RoundingMode.DOWN).unscaledValue().toString();
+            int width = digits + scale;
+            text = "0".repeat(Math.max(0, width - text.length())) + text;
+            text = text.substring(text.length() - width);
+            if (scale > 0) {
+                text = text.substring(0, digits) + "." + text.substring(digits);
+            }
+            if (!signed) {
+                return text;
+            }
+            return (value.signum() < 0 ? "-" : "+") + text;
+        }
     }
 }
 
@@ -238,20 +251,35 @@ public class Descuento {
 
     private static final Logger logger = LoggerFactory.getLogger(Descuento.class);
 
-    private Calculo calculo;
-
     public void call(Calculo calculo) {
-        this.calculo = calculo;
-        descuento();
+        call(new java.util.HashMap<>(), calculo);
     }
 
-    private void descuento() {
-        calculo.calResultado = (int) fitInt(BigDecimal.valueOf(calculo.calBase).subtract(BigDecimal.valueOf(calculo.calBase * calculo.calPorcentaje).divide(BigDecimal.valueOf(100), 38, RoundingMode.DOWN)).longValue(), 7, true);
+    public void call(java.util.Map<Object, Object> runUnit, Calculo calculo) {
+        execution(runUnit).call(calculo);
     }
 
-    private static long fitInt(long value, int digits, boolean signed) {
-        long kept = value % (long) Math.pow(10, digits);
-        return signed ? kept : Math.abs(kept);
+    private Execution execution(java.util.Map<Object, Object> runUnit) {
+        return (Execution) runUnit.computeIfAbsent(this, key -> new Execution());
+    }
+
+    private final class Execution {
+
+        private Calculo calculo;
+
+        public void call(Calculo calculo) {
+            this.calculo = calculo;
+            descuento();
+        }
+
+        private void descuento() {
+            calculo.calResultado = (int) fitInt(BigDecimal.valueOf(calculo.calBase).subtract(BigDecimal.valueOf(calculo.calBase * calculo.calPorcentaje).divide(BigDecimal.valueOf(100), 38, RoundingMode.DOWN)).longValue(), 7, true);
+        }
+
+        private static long fitInt(long value, int digits, boolean signed) {
+            long kept = value % (long) Math.pow(10, digits);
+            return signed ? kept : Math.abs(kept);
+        }
     }
 }
 
@@ -267,20 +295,35 @@ public class Interes {
 
     private static final Logger logger = LoggerFactory.getLogger(Interes.class);
 
-    private Calculo calculo;
-
     public void call(Calculo calculo) {
-        this.calculo = calculo;
-        interes();
+        call(new java.util.HashMap<>(), calculo);
     }
 
-    private void interes() {
-        calculo.calResultado = (int) fitInt(calculo.calBase * calculo.calPorcentaje / 100, 7, true);
+    public void call(java.util.Map<Object, Object> runUnit, Calculo calculo) {
+        execution(runUnit).call(calculo);
     }
 
-    private static long fitInt(long value, int digits, boolean signed) {
-        long kept = value % (long) Math.pow(10, digits);
-        return signed ? kept : Math.abs(kept);
+    private Execution execution(java.util.Map<Object, Object> runUnit) {
+        return (Execution) runUnit.computeIfAbsent(this, key -> new Execution());
+    }
+
+    private final class Execution {
+
+        private Calculo calculo;
+
+        public void call(Calculo calculo) {
+            this.calculo = calculo;
+            interes();
+        }
+
+        private void interes() {
+            calculo.calResultado = (int) fitInt(calculo.calBase * calculo.calPorcentaje / 100, 7, true);
+        }
+
+        private static long fitInt(long value, int digits, boolean signed) {
+            long kept = value % (long) Math.pow(10, digits);
+            return signed ? kept : Math.abs(kept);
+        }
     }
 }
 

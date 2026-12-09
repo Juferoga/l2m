@@ -54,6 +54,8 @@ pub(super) const INT_DIV: &str = r#"def _rtl_div(left, right):
 def _rtl_mod(left, right):
     return left - right * _rtl_div(left, right)"#;
 
+pub(super) const BITS: &str = include_str!("rtl/bits.py");
+
 type Source = (&'static str, &'static [&'static str]);
 
 const SOURCES: &[(Rtl, Source)] = &[
@@ -103,6 +105,16 @@ impl RtlLowered for Python<'_> {
 
     fn special(&mut self, op: Rtl, args: &[Expr]) -> Code {
         match op {
+            Rtl::Now => {
+                self.imports.insert("datetime");
+                atom(
+                    "((datetime.datetime.now() - datetime.datetime(1899, 12, 30)).total_seconds() / 86400)",
+                )
+            }
+            Rtl::NewGuid => {
+                self.imports.insert("uuid");
+                atom("(\"{\" + str(uuid.uuid4()).upper() + \"}\")")
+            }
             Rtl::StringOfChar => {
                 let text = self.expr(&args[0]);
                 let count = call("max", vec![atom("0"), self.rtl_int(&args[1])]);

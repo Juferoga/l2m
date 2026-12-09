@@ -47,7 +47,7 @@ fn embedded_samples_match_the_repository() {
         }
     }
     let value: serde_json::Value = serde_json::from_str(&projects_json()).expect("json");
-    assert_eq!(value.as_array().expect("array").len(), 2);
+    assert_eq!(value.as_array().expect("array").len(), 6);
     assert!(value[0]["files"][0]["content"].as_str().is_some());
 }
 
@@ -114,7 +114,7 @@ fn cooperativa_graph_and_layout() {
 
 #[test]
 fn every_target_generates_its_skeleton() {
-    for id in ["cooperativa-cobol", "facturacion-delphi"] {
+    for id in PROJECT_SAMPLES.iter().map(|s| s.id) {
         for target in TARGETS {
             let mut request = sample(id);
             request.target = target;

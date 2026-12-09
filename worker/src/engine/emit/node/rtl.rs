@@ -30,6 +30,10 @@ impl RtlLowered for Node<'_> {
     fn special(&mut self, op: Rtl, args: &[Expr]) -> Code {
         match op {
             Rtl::StringOfChar => c_repeat(self, args),
+            Rtl::Now => atom(
+                "((globalThis.Date.now() - new globalThis.Date().getTimezoneOffset() * 60000) / 86400000 + 25569)",
+            ),
+            Rtl::NewGuid => atom("(\"{\" + globalThis.crypto.randomUUID().toUpperCase() + \"}\")"),
             Rtl::IntToHex => {
                 let raw = self.rtl_int(&args[0]);
                 let value = if self.ty(&args[0]) == Type::Int {

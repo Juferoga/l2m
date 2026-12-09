@@ -140,6 +140,12 @@ impl Mentions {
                 self.expr(to);
                 self.stmt(body);
             }
+            StmtKind::ForIn {
+                collection, body, ..
+            } => {
+                self.expr(collection);
+                self.stmt(body);
+            }
             StmtKind::While { cond, body } => {
                 self.expr(cond);
                 self.stmt(body);
@@ -184,11 +190,7 @@ impl Mentions {
                     self.expr(value);
                 }
             }
-            StmtKind::Empty
-            | StmtKind::ForIn
-            | StmtKind::Goto
-            | StmtKind::Asm
-            | StmtKind::Inherited(None) => {}
+            StmtKind::Empty | StmtKind::Goto | StmtKind::Asm | StmtKind::Inherited(None) => {}
         }
     }
 
@@ -269,6 +271,13 @@ impl Lower<'_> {
                 _ => None,
             })
             .collect();
+        let own_encode = ast
+            .routines
+            .iter()
+            .any(|routine| routine.name.eq_ignore_ascii_case("encodedate"));
+        if seen.names.contains("encodedate") && !own_encode {
+            seen.name("EConvertError");
+        }
         let wanted_root = seen.needs_root || seen.names.contains("exception");
         let wanted_standard = STANDARD
             .iter()
@@ -459,10 +468,14 @@ impl Lower<'_> {
     }
 
     fn handler_var(&mut self, name: &str, class: ClassId, line: usize) -> VarId {
+        self.temp_var(name, Type::Object(class), line)
+    }
+
+    pub(super) fn temp_var(&mut self, name: &str, ty: Type, line: usize) -> VarId {
         let global = self.frame.is_none();
         let id = self.program.add_var(Var {
             display: name.to_string(),
-            ty: Type::Object(class),
+            ty,
             kind: if global {
                 VarKind::Global
             } else {

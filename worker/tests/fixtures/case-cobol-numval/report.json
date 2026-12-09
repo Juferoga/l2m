@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "NumvalExacto.java",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -71,7 +71,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 21,
-      "linesOut": 185,
+      "linesOut": 192,
       "statements": 13,
       "statementsTranslated": 13,
       "rulesApplied": 6,
@@ -80,7 +80,7 @@
   },
   "node": {
     "fileName": "numval-exacto.mjs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -159,7 +159,7 @@
   },
   "python": {
     "fileName": "numval_exacto.py",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -238,7 +238,7 @@
   },
   "go": {
     "fileName": "numval_exacto.go",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -317,7 +317,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {

@@ -17,6 +17,7 @@ use crate::engine::rtl::Rtl;
 use crate::model::SourceLanguage;
 
 mod archivos;
+mod colecciones;
 mod excepciones;
 mod flujo;
 mod rtl;
@@ -54,16 +55,20 @@ const RESERVED: &str = "
     atoi atof is_numeric round_div narrow dec_add dec_sub dec_mul dec_div dec_rem
     format_scaled format_float fmt_pic same_object CobFile COB_FILES file_path file_status
     file_failure file_open file_close file_read file_record file_write rec_num rec_digits group_overpunch group_raw group_compare
-    delphi_raise delphi_catch DelphiThrown DELPHI_THROWN
+    delphi_raise delphi_catch DelphiThrown DELPHI_THROWN RunUnit run_unit shared_program
+    with_run_unit
 ";
 
 const P_OR: u8 = 1;
 const P_AND: u8 = 2;
 const P_CMP: u8 = 3;
-const P_ADD: u8 = 4;
-const P_MUL: u8 = 5;
-const P_CAST: u8 = 6;
-const P_UNARY: u8 = 7;
+const P_BOR: u8 = 4;
+const P_BXOR: u8 = 5;
+const P_BAND: u8 = 6;
+const P_ADD: u8 = 8;
+const P_MUL: u8 = 9;
+const P_CAST: u8 = 10;
+const P_UNARY: u8 = 11;
 
 const WIDE: &str = "i128::from";
 
@@ -117,6 +122,8 @@ enum Helper {
     FormatPicture,
     FormatFloat,
     SameObject,
+    RunUnit,
+    SharedProgram,
     Sql,
     Files,
     Records,
@@ -246,6 +253,22 @@ const SAME_OBJECT: &str =
         (None, None) => true,
         _ => false,
     }
+}";
+
+const RUN_UNIT: &str =
+    "type RunUnit = std::collections::HashMap<std::any::TypeId, std::rc::Rc<dyn std::any::Any>>;";
+
+const SHARED_PROGRAM: &str = "fn shared_program<T: 'static>(
+    run_unit: &mut RunUnit,
+    create: fn(&mut RunUnit) -> T,
+) -> std::rc::Rc<std::cell::RefCell<T>> {
+    let key = std::any::TypeId::of::<T>();
+    if let Some(found) = run_unit.get(&key) {
+        return found.clone().downcast().expect(\"programa de la unidad de ejecución\");
+    }
+    let created = std::rc::Rc::new(std::cell::RefCell::new(create(run_unit)));
+    run_unit.insert(key, created.clone());
+    created
 }";
 
 const ATOI: &str = "fn atoi(text: &str) -> i64 {
@@ -394,6 +417,7 @@ struct Rust<'a> {
     access: Vec<Access>,
     loops: Vec<Option<String>>,
     allows: BTreeSet<&'static str>,
+    collections: BTreeSet<crate::engine::colecciones::Kind>,
     type_name: String,
     current: Option<ClassId>,
     guard: bool,
@@ -426,6 +450,7 @@ pub fn generate(program: &Program, fragment: bool) -> String {
         access: routine_access(program),
         loops: Vec::new(),
         allows: BTreeSet::new(),
+        collections: BTreeSet::new(),
         type_name,
         current: None,
         guard: false,
@@ -480,6 +505,7 @@ pub fn records(program: &Program, defs: &[crate::engine::ir::RecordDef]) -> Stri
         access: routine_access(program),
         loops: Vec::new(),
         allows: BTreeSet::new(),
+        collections: BTreeSet::new(),
         type_name: String::new(),
         current: None,
         guard: false,
@@ -537,6 +563,28 @@ fn compare(symbol: &'static str, left: Code, right: Code) -> Code {
 
 fn cast(code: Code, ty: &str) -> Code {
     bin("as", P_CAST, Assoc::Left, code, atom(ty))
+}
+
+fn shift(left: bool, narrow: bool, value: Code, count: Code) -> Code {
+    let (signed, unsigned) = if narrow {
+        ("i32", "u32")
+    } else {
+        ("i64", "u64")
+    };
+    let value = if narrow { cast(value, signed) } else { value };
+    let shifted = if left {
+        method(value, "wrapping_shl", vec![count])
+    } else {
+        cast(
+            method(cast(value, unsigned), "wrapping_shr", vec![count]),
+            signed,
+        )
+    };
+    if narrow {
+        cast(shifted, "i64")
+    } else {
+        shifted
+    }
 }
 
 fn float_literal(text: &str) -> String {
@@ -605,6 +653,7 @@ impl Rust<'_> {
             Type::Bool => "bool".into(),
             Type::Array(inner, size) => format!("[{}; {size}]", self.rust_type(inner)),
             Type::Dynamic(inner) => format!("Rc<RefCell<Vec<{}>>>", self.rust_type(inner)),
+            Type::Collection(found) => self.collection_type(found),
         }
     }
 
@@ -639,7 +688,7 @@ impl Rust<'_> {
                 self.names.class(*class),
                 self.new_name(*class, None)
             ),
-            Type::Object(_) | Type::Opaque(_) => "None".into(),
+            Type::Object(_) | Type::Opaque(_) | Type::Collection(_) => "None".into(),
             Type::Int | Type::Long | Type::Decimal(_) | Type::Unknown => "0".into(),
             Type::Float => "0.0".into(),
             Type::Str => "String::new()".into(),
@@ -648,7 +697,7 @@ impl Rust<'_> {
             Type::Array(inner, size) => {
                 if matches!(
                     inner.as_ref(),
-                    Type::Str | Type::Array(..) | Type::Object(_)
+                    Type::Str | Type::Array(..) | Type::Object(_) | Type::Collection(_)
                 ) {
                     let value = self.default_value(inner);
                     format!("std::array::from_fn(|_| {value})")
@@ -746,7 +795,12 @@ impl Rust<'_> {
         }
         for dep in &program.link.deps {
             let ty = format!("{}::{}", dep.import, dep.class);
-            members.push((dep.instance.clone(), ty.clone(), format!("{ty}::new()")));
+            self.helpers.insert(Helper::SharedProgram);
+            members.push((
+                dep.instance.clone(),
+                format!("std::rc::Rc<std::cell::RefCell<{ty}>>"),
+                format!("shared_program(run_unit, {ty}::with_run_unit)"),
+            ));
         }
         let sql = has_sql(program);
         if sql {
@@ -796,9 +850,28 @@ impl Rust<'_> {
             }
             self.w.close("}");
         }
+        let entry = program
+            .link
+            .module
+            .as_ref()
+            .is_none_or(|module| !module.called && module.package == "main");
+        let main = program.kind == ProgramKind::Program && entry;
+        let deps = !program.link.deps.is_empty();
         self.w.blank();
         self.w.open(format!("impl {type_name} {{"));
         self.w.open(format!("{visibility}fn new() -> Self {{"));
+        if deps {
+            self.helpers.insert(Helper::RunUnit);
+            if !main {
+                self.allows.insert("dead_code");
+            }
+            self.w.line("Self::with_run_unit(&mut RunUnit::new())");
+            self.w.close("}");
+            self.w.blank();
+            self.w.open(format!(
+                "{visibility}fn with_run_unit(run_unit: &mut RunUnit) -> Self {{"
+            ));
+        }
         if fields.is_empty() && members.is_empty() {
             self.w.line("Self");
         } else {
@@ -815,6 +888,15 @@ impl Rust<'_> {
             self.w.close("}");
         }
         self.w.close("}");
+        if linked && !deps && !main {
+            self.helpers.insert(Helper::RunUnit);
+            self.w.blank();
+            self.w.open(format!(
+                "{visibility}fn with_run_unit(_run_unit: &mut RunUnit) -> Self {{"
+            ));
+            self.w.line("Self::new()");
+            self.w.close("}");
+        }
         if sql {
             self.w.blank();
             self.w.open(format!(
@@ -842,12 +924,7 @@ impl Rust<'_> {
         }
         self.routines(fragment);
         self.w.close("}");
-        let entry = program
-            .link
-            .module
-            .as_ref()
-            .is_none_or(|module| !module.called && module.package == "main");
-        if program.kind == ProgramKind::Program && entry {
+        if main {
             self.w.blank();
             self.w.open("fn main() {");
             self.w.line(format!("{type_name}::new().run();"));
@@ -1173,6 +1250,13 @@ impl Rust<'_> {
         for routine in &program.routines {
             walk_stmts(&routine.body, &mut visit);
         }
+        if let Some(failures) = super::colecciones::failures(program)
+            && super::colecciones::uses_collections(program)
+        {
+            for (_, class) in failures.raised() {
+                out.insert((class.0, Some(failures.create.0)));
+            }
+        }
         for var in &program.vars {
             if let Some(class) = program
                 .record_class(&var.ty)
@@ -1473,7 +1557,7 @@ impl Rust<'_> {
     fn view(&mut self, expr: &Expr) -> Code {
         let object = matches!(
             self.ty(expr),
-            Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_)
+            Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_) | Type::Collection(_)
         );
         match expr {
             Expr::Var(id) if object => self.var_code(*id),
@@ -1493,7 +1577,7 @@ impl Rust<'_> {
         let name = self.names.var(field).to_string();
         let shared = matches!(
             self.program.var(field).ty,
-            Type::Str | Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_)
+            Type::Str | Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_) | Type::Collection(_)
         );
         let read = prop(method(recv, "borrow", Vec::new()), name);
         if self.guard {
@@ -1517,7 +1601,7 @@ impl Rust<'_> {
         let position = self.usize_of(position);
         let shared = matches!(
             self.ty(&Expr::Elem(Box::new(array.clone()), Box::new(Expr::Int(0)))),
-            Type::Str | Type::Object(_) | Type::Dynamic(_)
+            Type::Str | Type::Object(_) | Type::Dynamic(_) | Type::Collection(_)
         );
         let read = index(method(base, "borrow", Vec::new()), position);
         if self.guard {
@@ -1597,6 +1681,17 @@ impl Rust<'_> {
         }
         let l = self.view(left);
         let r = self.view(right);
+        if matches!(self.ty(left), Type::Opaque(_)) && matches!(self.ty(right), Type::Opaque(_)) {
+            let (l, r) = (l.print(), r.print());
+            let same = atom(format!(
+                "{l}.as_ref().zip({r}.as_ref()).map_or({l}.is_none() && {r}.is_none(), |(a, b)| std::rc::Rc::ptr_eq(a, b))"
+            ));
+            return if op == BinOp::Eq {
+                same
+            } else {
+                un("!", P_UNARY, same)
+            };
+        }
         self.helpers.insert(Helper::SameObject);
         let same = call(
             "same_object",
@@ -1700,6 +1795,10 @@ impl Rust<'_> {
         if prelude.is_empty() && postlude.is_empty() {
             return code;
         }
+        Self::scoped(prelude, code, postlude)
+    }
+
+    fn scoped(prelude: Vec<String>, code: Code, postlude: Vec<String>) -> Code {
         let mut text = String::from("{ ");
         for line in prelude {
             text.push_str(&line);
@@ -1816,6 +1915,17 @@ impl Rust<'_> {
             self.w.source(storage::STORAGE);
         }
 
+        self.collections
+            .extend(super::colecciones::declared_kinds(self.program));
+        if super::colecciones::uses_collections(self.program) {
+            self.w.blank();
+            let hook = self.failure_hook();
+            self.w.source(&hook);
+        }
+        for kind in self.collections.clone() {
+            self.w.blank();
+            self.w.source(colecciones::text(kind));
+        }
         let helpers: Vec<Helper> = self.helpers.iter().copied().collect();
         for helper in helpers {
             self.w.blank();
@@ -1844,6 +1954,8 @@ impl Rust<'_> {
                 Helper::FormatPicture => FORMAT_PICTURE,
                 Helper::FormatFloat => FORMAT_FLOAT,
                 Helper::SameObject => SAME_OBJECT,
+                Helper::RunUnit => RUN_UNIT,
+                Helper::SharedProgram => SHARED_PROGRAM,
                 Helper::Sql => SQL_HELPERS,
                 Helper::Files => FILE_HELPERS,
                 Helper::GroupRaw => GROUP_RAW,
@@ -2222,6 +2334,10 @@ impl Rust<'_> {
             Stmt::TodoAt(todo, line) => super::write_todo(&mut self.w, "//", todo, Some(*line)),
             Stmt::Sql(sql) => self.sql(sql),
             Stmt::Fail(text) => self.w.line(format!("panic!({});", quote_rust(text))),
+            Stmt::Eval(value) => {
+                let code = self.expr(value).print();
+                self.w.line(format!("{code};"));
+            }
         }
     }
 
@@ -2282,7 +2398,10 @@ impl Rust<'_> {
         let value_expr = value;
         let value = self.store(value, &ty, round).print();
         let rebuilds = matches!(ty, Type::Dynamic(_)) && Self::touches_arrays(value_expr);
-        if (matches!(ty, Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_)) && reads_field)
+        if (matches!(
+            ty,
+            Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_) | Type::Collection(_)
+        ) && reads_field)
             || rebuilds
         {
             let temp = self.names.fresh("value", 0);
@@ -2412,16 +2531,32 @@ impl Rust<'_> {
             .is_some_and(|param| self.program.by_ref.contains(param))
     }
 
-    fn calls_mut(&self, expr: &Expr) -> bool {
+    fn calls_where(&self, expr: &Expr, test: impl Fn(RoutineId) -> bool) -> bool {
         let mut found = false;
         expr.walk(&mut |inner| {
             if let Expr::Call(routine, _) = inner
-                && self.access[routine.0] == Access::Mut
+                && test(*routine)
             {
                 found = true;
             }
         });
         found
+    }
+
+    fn calls_mut(&self, expr: &Expr) -> bool {
+        self.calls_where(expr, |routine| self.access[routine.0] == Access::Mut)
+    }
+
+    fn shared_program(&self, routine: RoutineId) -> bool {
+        self.program.link.active() && self.program.link.is_extern(routine)
+    }
+
+    fn routine_call_name(&self, routine: RoutineId) -> String {
+        let name = self.names.routine(routine).to_string();
+        if self.shared_program(routine) {
+            return name.replacen('.', ".borrow_mut().", 1);
+        }
+        name
     }
 
     fn call_parts(
@@ -2445,7 +2580,7 @@ impl Rust<'_> {
                 };
                 codes.push(un("&mut ", P_UNARY, code));
             }
-            let name = self.names.routine(routine).to_string();
+            let name = self.routine_call_name(routine);
             return (prelude, method(atom("self"), name, codes), postlude);
         }
         for (position, arg) in args.iter().enumerate() {
@@ -2495,7 +2630,7 @@ impl Rust<'_> {
                     let source = self.place(&place).print();
                     let copy = if matches!(
                         var.ty.element(),
-                        Type::Str | Type::Opaque(_) | Type::Dynamic(_)
+                        Type::Str | Type::Opaque(_) | Type::Dynamic(_) | Type::Collection(_)
                     ) {
                         format!("{source}.clone()")
                     } else {
@@ -2514,7 +2649,9 @@ impl Rust<'_> {
                 Some(ty) => self.store(arg, ty, Round::Truncate),
                 None => self.expr(arg),
             };
-            if access != Access::None && self.calls_mut(arg) {
+            let nested = self.shared_program(routine)
+                && self.calls_where(arg, |inner| self.shared_program(inner));
+            if nested || (access != Access::None && self.calls_mut(arg)) {
                 let temp = self.names.fresh(&format!("{param_name}_arg"), 0);
                 prelude.push(format!("let {temp} = {};", code.print()));
                 codes.push(atom(temp));
@@ -2522,7 +2659,7 @@ impl Rust<'_> {
                 codes.push(code);
             }
         }
-        let name = self.names.routine(routine).to_string();
+        let name = self.routine_call_name(routine);
         let code = match access {
             Access::None if self.current.is_some() => {
                 call(format!("{}::{name}", self.type_name), codes)
@@ -2539,6 +2676,9 @@ impl Rust<'_> {
 
     fn call(&mut self, routine: RoutineId, args: &[Expr]) -> Code {
         let (prelude, code, postlude) = self.call_parts(routine, args);
+        if self.shared_program(routine) {
+            return Self::scoped(prelude, code, postlude);
+        }
         Self::wrapped(prelude, code, postlude)
     }
 
@@ -2826,7 +2966,7 @@ impl Rust<'_> {
                 _ => self.as_float(expr),
             },
             Type::Str => self.as_text(expr),
-            Type::Opaque(_) if matches!(from, Type::Object(_)) => method(
+            Type::Opaque(_) if matches!(from, Type::Object(_) | Type::Collection(_)) => method(
                 self.expr(expr),
                 "map",
                 vec![atom("|value| value as std::rc::Rc<dyn std::any::Any>")],
@@ -2876,8 +3016,11 @@ impl Rust<'_> {
                 let len = self.usize_of(len).print();
                 atom(self.new_array(elem, &len))
             }
+            Expr::NewCollection(found, args) => {
+                super::colecciones::collection_new(self, found, args)
+            }
             Expr::Unary(UnOp::Neg, inner) => un("-", P_UNARY, self.expr(inner)),
-            Expr::Unary(UnOp::Not, inner) => un("!", P_UNARY, self.expr(inner)),
+            Expr::Unary(UnOp::Not | UnOp::BitNot, inner) => un("!", P_UNARY, self.expr(inner)),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
             Expr::Builtin(builtin, args) => self.builtin(*builtin, args),
@@ -2888,7 +3031,7 @@ impl Rust<'_> {
     fn cloned_object(&self, expr: &Expr, code: Code) -> Code {
         if matches!(
             self.ty(expr),
-            Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_)
+            Type::Object(_) | Type::Opaque(_) | Type::Dynamic(_) | Type::Collection(_)
         ) {
             method(code, "clone", Vec::new())
         } else {
@@ -2916,7 +3059,8 @@ impl Rust<'_> {
         }
         let lt = self.ty(left);
         let rt = self.ty(right);
-        let shared = |ty: &Type| matches!(ty, Type::Object(_) | Type::Opaque(_));
+        let shared =
+            |ty: &Type| matches!(ty, Type::Object(_) | Type::Opaque(_) | Type::Collection(_));
         if op.is_comparison() && (shared(&lt) || shared(&rt)) {
             return self.object_compare(op, left, right);
         }
@@ -2967,6 +3111,28 @@ impl Rust<'_> {
                 let (l, r) = (self.as_float(left), self.as_float(right));
                 return cast(bin("/", P_MUL, Assoc::Left, l, r), "i64");
             }
+            BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor => {
+                let (symbol, prec) = match op {
+                    BinOp::BitAnd => ("&", P_BAND),
+                    BinOp::BitOr => ("|", P_BOR),
+                    _ => ("^", P_BXOR),
+                };
+                let (l, r) = (self.expr(left), self.expr(right));
+                return bin(symbol, prec, Assoc::Left, l, r);
+            }
+            BinOp::Shl | BinOp::Shr => {
+                let value = self.expr(left);
+                let value = if matches!(left, Expr::Int(_)) && lt != Type::Int {
+                    cast(value, "i64")
+                } else {
+                    value
+                };
+                let count = match right {
+                    Expr::Int(count) if u32::try_from(*count).is_ok() => atom(count.to_string()),
+                    _ => cast(self.expr(right), "u32"),
+                };
+                return shift(op == BinOp::Shl, lt == Type::Int, value, count);
+            }
             _ => {}
         }
         let float = result.is_fractional();
@@ -3005,6 +3171,9 @@ impl Rust<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if let Builtin::Collection(op) = builtin {
+            return super::colecciones::collection_call(self, op, args);
+        }
         if matches!(builtin, Builtin::StorageDisplay | Builtin::StorageNumeric) {
             return self.storage_builtin(builtin, &args[0]);
         }
@@ -3014,12 +3183,16 @@ impl Rust<'_> {
         if builtin == Builtin::CurrentDate {
             return self.helper_call(Helper::CurrentDate, "current_date", Vec::new());
         }
+        if let Builtin::Rtl(op) = builtin {
+            return super::comun::rtl_call(self, &rtl::STYLE, op, args);
+        }
         let Some(first) = args.first() else {
             return atom("Default::default()");
         };
         match builtin {
-            Builtin::CurrentDate | Builtin::ReadLine => atom("String::new()"),
-            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
+            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Rtl(_) | Builtin::Collection(_) => {
+                atom("String::new()")
+            }
             Builtin::Max | Builtin::Min => {
                 let ty = Expr::Builtin(builtin, args.to_vec()).ty(self.program);
                 match ty {

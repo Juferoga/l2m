@@ -15,36 +15,43 @@ public class Funciones implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(Funciones.class);
 
-    private String wsNombre = "  ana ruiz  ";
-    private String wsTexto = "            ";
-    private int wsA = -17;
-    private int wsResto;
-    private String wsFecha = "        ";
-
     @Override
     public void run(String... args) {
-        wsTexto = String.format(Locale.ROOT, "%-12.12s", wsNombre.trim().toUpperCase());
-        wsResto = (int) fitInt((wsA % 5 + 5) % 5, 4, true);
-        wsFecha = String.format(Locale.ROOT, "%-8.8s", ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSxx")).substring(0, 8));
-        logger.info("{} {}", wsTexto, fmtPic(BigDecimal.valueOf(wsResto), 4, 0, true));
+        new Execution().run(args);
     }
 
-    private static long fitInt(long value, int digits, boolean signed) {
-        long kept = value % (long) Math.pow(10, digits);
-        return signed ? kept : Math.abs(kept);
-    }
+    private final class Execution {
 
-    private static String fmtPic(BigDecimal value, int digits, int scale, boolean signed) {
-        String text = value.abs().setScale(scale, RoundingMode.DOWN).unscaledValue().toString();
-        int width = digits + scale;
-        text = "0".repeat(Math.max(0, width - text.length())) + text;
-        text = text.substring(text.length() - width);
-        if (scale > 0) {
-            text = text.substring(0, digits) + "." + text.substring(digits);
+        private String wsNombre = "  ana ruiz  ";
+        private String wsTexto = "            ";
+        private int wsA = -17;
+        private int wsResto;
+        private String wsFecha = "        ";
+
+        void run(String... args) {
+            wsTexto = String.format(Locale.ROOT, "%-12.12s", wsNombre.trim().toUpperCase());
+            wsResto = (int) fitInt((wsA % 5 + 5) % 5, 4, true);
+            wsFecha = String.format(Locale.ROOT, "%-8.8s", ZonedDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSxx")).substring(0, 8));
+            logger.info("{} {}", wsTexto, fmtPic(BigDecimal.valueOf(wsResto), 4, 0, true));
         }
-        if (!signed) {
-            return text;
+
+        private static long fitInt(long value, int digits, boolean signed) {
+            long kept = value % (long) Math.pow(10, digits);
+            return signed ? kept : Math.abs(kept);
         }
-        return (value.signum() < 0 ? "-" : "+") + text;
+
+        private static String fmtPic(BigDecimal value, int digits, int scale, boolean signed) {
+            String text = value.abs().setScale(scale, RoundingMode.DOWN).unscaledValue().toString();
+            int width = digits + scale;
+            text = "0".repeat(Math.max(0, width - text.length())) + text;
+            text = text.substring(text.length() - width);
+            if (scale > 0) {
+                text = text.substring(0, digits) + "." + text.substring(digits);
+            }
+            if (!signed) {
+                return text;
+            }
+            return (value.signum() < 0 ? "-" : "+") + text;
+        }
     }
 }

@@ -16,7 +16,7 @@ pub(super) const FILE_HELPERS: &str = "private static final class CobFile {
     }
 }
 
-private static final Map<String, CobFile> cobFiles = new HashMap<>();
+private final Map<String, CobFile> cobFiles = new HashMap<>();
 
 private static String filePath(String assigned) {
     String path = assigned.strip();
@@ -52,7 +52,7 @@ private static String fileStatus(String name, String status, boolean strict) {
     return status;
 }
 
-private static String fileOpen(String name, String assigned, String mode, boolean optional, boolean strict, int fixedWidth) {
+private String fileOpen(String name, String assigned, String mode, boolean optional, boolean strict, int fixedWidth) {
     if (cobFiles.containsKey(name)) {
         return fileStatus(name, \"41\", strict);
     }
@@ -100,7 +100,7 @@ private static String fileOpen(String name, String assigned, String mode, boolea
     }
 }
 
-private static String fileClose(String name, boolean strict) {
+private String fileClose(String name, boolean strict) {
     CobFile file = cobFiles.remove(name);
     if (file == null) {
         return fileStatus(name, \"42\", strict);
@@ -121,7 +121,7 @@ private static String fileClose(String name, boolean strict) {
     return \"00\";
 }
 
-private static String fileRead(String name, int width, boolean strict, boolean atEnd) {
+private String fileRead(String name, int width, boolean strict, boolean atEnd) {
     CobFile file = cobFiles.get(name);
     if (file == null || file.mode != 'I') {
         return fileStatus(name, \"47\", strict);
@@ -184,12 +184,12 @@ private static String fileRead(String name, int width, boolean strict, boolean a
     return status;
 }
 
-private static String fileRecord(String name) {
+private String fileRecord(String name) {
     CobFile file = cobFiles.get(name);
     return file == null ? \"\" : file.record;
 }
 
-private static String fileWrite(String name, String text, int when, int lines, boolean strict) {
+private String fileWrite(String name, String text, int when, int lines, boolean strict) {
     CobFile file = cobFiles.get(name);
     if (file == null || file.out == null) {
         return fileStatus(name, \"48\", strict);

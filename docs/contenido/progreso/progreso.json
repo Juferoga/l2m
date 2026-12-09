@@ -106,6 +106,13 @@
       "equivalentes": 120,
       "total": 120,
       "nota": "Release 1.4.0: 24 programas x 5 destinos, CI de develop (5e7339d), ejecución 48160031405"
+    },
+    {
+      "hora": "2026-12-09T01:05:24Z",
+      "motor": "3.4.0",
+      "equivalentes": 120,
+      "total": 120,
+      "nota": "Release 1.5.0: 24 programas x 5 destinos, rama chore/release-v1.5.0 (569aae8) en el servidor de pruebas"
     }
   ],
   "equivalenciaProyectos": [
@@ -190,6 +197,20 @@
       "motor": "3.3.0",
       "equivalentes": 25,
       "total": 25
+    },
+    {
+      "hora": "2026-12-08T23:51:03Z",
+      "motor": "3.3.1",
+      "equivalentes": 35,
+      "total": 35,
+      "nota": "7 proyectos x 5 destinos: entran contador-cobol (#279) y cuentas-delphi"
+    },
+    {
+      "hora": "2026-12-09T01:05:42Z",
+      "motor": "3.4.0",
+      "equivalentes": 35,
+      "total": 35,
+      "nota": "Release 1.5.0: 7 proyectos x 5 destinos, rama chore/release-v1.5.0 (569aae8)"
     }
   ],
   "pruebas": [
@@ -292,6 +313,13 @@
       "rust": 338,
       "angular": 431,
       "nota": "CI verde del release 1.4.0 en develop (5e7339d), ejecución 48160031405; el worker suma además 39 pruebas ignoradas que corren en el job ignoradas"
+    },
+    {
+      "hora": "2026-12-09T01:06:57Z",
+      "java": 416,
+      "rust": 378,
+      "angular": 431,
+      "nota": "Release 1.5.0 (569aae8) en el servidor de pruebas: worker con cargo test y API con mvnw verify contra MySQL y Valkey, como el CI; front del CI de develop (bb81009, ejecución 48191715052), sin cambios desde la 1.4.1. El worker suma además 57 pruebas ignoradas que pasan con cargo test -- --ignored"
     }
   ],
   "seguridad": [
@@ -2262,6 +2290,508 @@
         ]
       },
       "nota": "Motor 3.3.0 (v1.4.0: tipos no reconocidos como opacos, herencia entre clases propias, métodos de clase y sobrecarga, rutinas de la RTL, records, arreglos dinámicos y excepciones en Delphi; INITIALIZE con OCCURS en COBOL). Cobertura global de sentencias Delphi en los repos difíciles: 0,177 → 0,340; tier de negocio nuevo: 0,258; COBOL igual en 0,839. Los 7 repos de siempre siguen en 86,0 % de archivos ok y el ampliado pasa de 85,7 % a 86,1 %. 68 de 80 proyectos ok en 25 repos. Ningún pánico ni timeout."
+    },
+    {
+      "motor": "3.4.0",
+      "hora": "2026-12-09T01:01:20Z",
+      "repos": [
+        {
+          "repo": "aws-samples/aws-mainframe-modernization-carddemo",
+          "archivos": 44,
+          "okPct": 81.8,
+          "coberturaMedia": 0.756,
+          "coberturaMigrable": 0.756
+        },
+        {
+          "repo": "openmainframeproject/cobol-programming-course",
+          "archivos": 32,
+          "okPct": 93.8,
+          "coberturaMedia": 0.913,
+          "coberturaMigrable": 0.913
+        },
+        {
+          "repo": "IBM/zopeneditor-sample",
+          "archivos": 5,
+          "okPct": 100.0,
+          "coberturaMedia": 0.891,
+          "coberturaMigrable": 0.891
+        },
+        {
+          "repo": "meyfa/CobolCraft",
+          "archivos": 176,
+          "okPct": 94.9,
+          "coberturaMedia": 0.638,
+          "coberturaMigrable": 0.647
+        },
+        {
+          "repo": "uwol/proleap-cobol-parser",
+          "archivos": 759,
+          "okPct": 78.4,
+          "coberturaMedia": 0.778,
+          "coberturaMigrable": 0.777
+        },
+        {
+          "repo": "HashLoad/horse",
+          "archivos": 193,
+          "okPct": 91.7,
+          "coberturaMedia": 0.389,
+          "coberturaMigrable": 0.407
+        },
+        {
+          "repo": "danieleteti/delphimvcframework",
+          "archivos": 359,
+          "okPct": 94.4,
+          "coberturaMedia": 0.393,
+          "coberturaMigrable": 0.371
+        }
+      ],
+      "panics": 0,
+      "timeouts": 0,
+      "proyectosOk": 47,
+      "proyectosTotal": 52,
+      "reposAmpliados": [
+        {
+          "repo": "IBM/Bank-of-Z",
+          "archivos": 45,
+          "okPct": 91.1,
+          "coberturaMedia": 0.726,
+          "coberturaMigrable": 0.726,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "Apache-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 4,
+          "proyectosTotal": 4
+        },
+        {
+          "repo": "IBMStockTrader/cash-account-cobol",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.851,
+          "coberturaMigrable": 0.851,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "Apache-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "fzn0x/core-banking-system",
+          "archivos": 4,
+          "okPct": 100.0,
+          "coberturaMedia": 1.0,
+          "coberturaMigrable": 1.0,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "arctic-stoat/cob-simpleinventory",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.893,
+          "coberturaMigrable": 0.893,
+          "nivel": "normal",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "HeidiSQL/HeidiSQL",
+          "archivos": 240,
+          "okPct": 84.6,
+          "coberturaMedia": 0.313,
+          "coberturaMigrable": 0.32,
+          "nivel": "normal",
+          "lenguaje": "delphi",
+          "licencia": "GPL-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 3
+        },
+        {
+          "repo": "azac/cobol-on-wheelchair",
+          "archivos": 6,
+          "okPct": 83.3,
+          "coberturaMedia": 0.596,
+          "coberturaMigrable": 0.596,
+          "nivel": "raro",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "ShaunLawrie/TicTacTOBOL",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.865,
+          "coberturaMigrable": 0.865,
+          "nivel": "raro",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 0
+        },
+        {
+          "repo": "transmission-remote-gui/transgui",
+          "archivos": 67,
+          "okPct": 85.1,
+          "coberturaMedia": 0.551,
+          "coberturaMigrable": 0.551,
+          "nivel": "raro",
+          "lenguaje": "delphi",
+          "licencia": "GPL-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "lauryndbrown/Cisp",
+          "archivos": 6,
+          "okPct": 100.0,
+          "coberturaMedia": 0.949,
+          "coberturaMigrable": 0.949,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "MIT",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "shamrice/cbi",
+          "archivos": 37,
+          "okPct": 86.5,
+          "coberturaMedia": 0.498,
+          "coberturaMigrable": 0.498,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "GPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "mikebharris/COBOL-brainfuck",
+          "archivos": 1,
+          "okPct": 100.0,
+          "coberturaMedia": 0.756,
+          "coberturaMigrable": 0.756,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "GPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 0
+        },
+        {
+          "repo": "shamrice/COBOL-Roguelike",
+          "archivos": 18,
+          "okPct": 72.2,
+          "coberturaMedia": 0.544,
+          "coberturaMigrable": 0.544,
+          "nivel": "loco",
+          "lenguaje": "cobol",
+          "licencia": "GPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 3,
+          "proyectosTotal": 3
+        },
+        {
+          "repo": "Kromster80/kam_remake",
+          "archivos": 353,
+          "okPct": 85.6,
+          "coberturaMedia": 0.413,
+          "coberturaMigrable": 0.41,
+          "nivel": "loco",
+          "lenguaje": "delphi",
+          "licencia": "AGPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 0,
+          "proyectosTotal": 2
+        },
+        {
+          "repo": "red-prig/fpPS4",
+          "archivos": 238,
+          "okPct": 88.2,
+          "coberturaMedia": 0.243,
+          "coberturaMigrable": 0.233,
+          "nivel": "loco",
+          "lenguaje": "delphi",
+          "licencia": "LGPL-2.1",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 2,
+          "proyectosTotal": 2
+        }
+      ],
+      "reposNegocio": [
+        {
+          "repo": "frones/ACBr",
+          "archivos": 173,
+          "okPct": 84.4,
+          "coberturaMedia": 0.277,
+          "coberturaGlobal": 0.211,
+          "coberturaMigrable": 0.281,
+          "lenguaje": "delphi",
+          "licencia": "LGPL-2.1",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 2
+        },
+        {
+          "repo": "alberteije/T2TiERP-1-Delphi",
+          "archivos": 360,
+          "okPct": 99.4,
+          "coberturaMedia": 0.323,
+          "coberturaGlobal": 0.306,
+          "coberturaMigrable": 0.324,
+          "lenguaje": "delphi",
+          "licencia": "MIT AND LGPL-2.1",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 2,
+          "proyectosTotal": 2
+        },
+        {
+          "repo": "LandrixSoftware/ZUGFeRD-for-Delphi",
+          "archivos": 84,
+          "okPct": 73.8,
+          "coberturaMedia": 0.724,
+          "coberturaGlobal": 0.313,
+          "coberturaMigrable": 0.724,
+          "lenguaje": "delphi",
+          "licencia": "Apache-2.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 1,
+          "proyectosTotal": 1
+        },
+        {
+          "repo": "delphiforce/eInvoice4D",
+          "archivos": 60,
+          "okPct": 100.0,
+          "coberturaMedia": 0.43,
+          "coberturaGlobal": 0.437,
+          "coberturaMigrable": 0.434,
+          "lenguaje": "delphi",
+          "licencia": "LGPL-3.0",
+          "panics": 0,
+          "timeouts": 0,
+          "proyectosOk": 2,
+          "proyectosTotal": 2
+        }
+      ],
+      "brechas": {
+        "cobol": [
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "Bloque EXEC no SQL",
+            "apariciones": 509,
+            "sentencias": 1456.6,
+            "archivos": 54,
+            "repos": 4,
+            "gananciaPp": 1.41
+          },
+          {
+            "codigo": "COBOL-COPY",
+            "construccion": "COPY incluye un copybook que no está disponible",
+            "apariciones": 892,
+            "sentencias": 1406.6,
+            "archivos": 278,
+            "repos": 8,
+            "gananciaPp": 1.36
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "<id> tiene subíndice pero no es un arreglo",
+            "apariciones": 526,
+            "sentencias": 1069.0,
+            "archivos": 132,
+            "repos": 9,
+            "gananciaPp": 1.03
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "<id> no está declarado",
+            "apariciones": 455,
+            "sentencias": 626.1,
+            "archivos": 170,
+            "repos": 7,
+            "gananciaPp": 0.61
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "Sentencia no reconocida que empieza con N",
+            "apariciones": 433,
+            "sentencias": 597.1,
+            "archivos": 44,
+            "repos": 3,
+            "gananciaPp": 0.58
+          },
+          {
+            "codigo": "COBOL-CALL-MISSING",
+            "construccion": "El programa llamado <id> no está incluido",
+            "apariciones": 853,
+            "sentencias": 535.6,
+            "archivos": 198,
+            "repos": 10,
+            "gananciaPp": 0.52
+          },
+          {
+            "codigo": "COBOL-OCCURS",
+            "construccion": "<id> es un arreglo de varias dimensiones",
+            "apariciones": 290,
+            "sentencias": 425.3,
+            "archivos": 19,
+            "repos": 4,
+            "gananciaPp": 0.41
+          },
+          {
+            "codigo": "COBOL-FILE-IO",
+            "construccion": "WRITE ADVANCING no se traduce en archivos secuenciales de registros fijos",
+            "apariciones": 340,
+            "sentencias": 348.3,
+            "archivos": 250,
+            "repos": 3,
+            "gananciaPp": 0.34
+          },
+          {
+            "codigo": "COBOL-GOTO",
+            "construccion": "GO TO no se tradujo porque salta fuera de la sección actual o a un párrafo inexistente",
+            "apariciones": 324,
+            "sentencias": 330.7,
+            "archivos": 231,
+            "repos": 1,
+            "gananciaPp": 0.32
+          },
+          {
+            "codigo": "COBOL-UNKNOWN",
+            "construccion": "La constante figurativa <id> no tiene equivalente",
+            "apariciones": 80,
+            "sentencias": 298.5,
+            "archivos": 28,
+            "repos": 3,
+            "gananciaPp": 0.29
+          }
+        ],
+        "delphi": [
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "<id> no está declarado; puede ser un miembro heredado de <id>, que no se traduce",
+            "apariciones": 13529,
+            "sentencias": 27411.1,
+            "archivos": 950,
+            "repos": 10,
+            "gananciaPp": 10.15
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "<id> es un miembro de <id>, un tipo que no se reconoce y se trató como opaco",
+            "apariciones": 9430,
+            "sentencias": 15212.1,
+            "archivos": 1136,
+            "repos": 10,
+            "gananciaPp": 5.64
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "El tipo <id> no se reconoce",
+            "apariciones": 8092,
+            "sentencias": 13986.0,
+            "archivos": 1587,
+            "repos": 10,
+            "gananciaPp": 5.18
+          },
+          {
+            "codigo": "DELPHI-UNKNOWN",
+            "construccion": "<id> no está declarado",
+            "apariciones": 6927,
+            "sentencias": 12734.2,
+            "archivos": 824,
+            "repos": 9,
+            "gananciaPp": 4.72
+          },
+          {
+            "codigo": "DELPHI-POINTER",
+            "construccion": "<id> parece un tipo puntero",
+            "apariciones": 3423,
+            "sentencias": 9389.4,
+            "archivos": 294,
+            "repos": 7,
+            "gananciaPp": 3.48
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "redefine un método de <id>, que no se traduce",
+            "apariciones": 2699,
+            "sentencias": 6157.9,
+            "archivos": 444,
+            "repos": 10,
+            "gananciaPp": 2.28
+          },
+          {
+            "codigo": "DELPHI-POINTER",
+            "construccion": "Los tipos puntero no tienen equivalente seguro",
+            "apariciones": 1943,
+            "sentencias": 6012.9,
+            "archivos": 226,
+            "repos": 6,
+            "gananciaPp": 2.23
+          },
+          {
+            "codigo": "DELPHI-POINTER",
+            "construccion": "Pointer parece un tipo puntero",
+            "apariciones": 1336,
+            "sentencias": 3791.9,
+            "archivos": 236,
+            "repos": 6,
+            "gananciaPp": 1.4
+          },
+          {
+            "codigo": "DELPHI-UNKNOWN",
+            "construccion": "El tipo <id> no está soportado",
+            "apariciones": 1741,
+            "sentencias": 2990.6,
+            "archivos": 236,
+            "repos": 7,
+            "gananciaPp": 1.11
+          },
+          {
+            "codigo": "DELPHI-CLASS",
+            "construccion": "<id> es un método de una clase que no se traduce",
+            "apariciones": 661,
+            "sentencias": 2759.1,
+            "archivos": 70,
+            "repos": 6,
+            "gananciaPp": 1.02
+          }
+        ]
+      },
+      "nota": "Motor 3.4.0 (v1.5.0: colecciones de la RTL, TBytes, TDateTime, TGUID y operaciones de bits en Delphi; REDEFINES con PIC editada y en LOCAL-STORAGE en COBOL). Cobertura global de sentencias COBOL: 0,839 → 0,879 (avisos COBOL-REDEFINES 4022 → 175); Delphi en los repos difíciles: 0,340 → 0,353; tier de negocio: 0,258 → 0,264. Archivos ok sin cambios: 86,0 % en los 7 repos de siempre, 86,1 % en el ampliado y 92,5 % en el de negocio. 68 de 80 proyectos ok en 25 repos. Ningún pánico ni timeout."
     }
   ],
   "robustez": [
@@ -3629,6 +4159,48 @@
         "Cambiar el valor por defecto a stdout"
       ],
       "razon": "En Python (logging) y Go (log) el logger escribe a stderr: en la prueba con usuarios un programa interactivo migrado mostraba sus mensajes por otro canal y quien lo ejecutaba no entendía qué pasaba, y un proceso que lee la salida estándar no recibía nada. Ofrecer la opción en la web resuelve esos casos sin mover los archivos generados ni la caché existente de quien sigue con el logger"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Servicio Java reentrante con Execution por llamada",
+      "eleccion": "El bean de Spring (@Component o @Service) solo guarda el logger y lo que se inyecta. La WORKING-STORAGE, los records de archivos, las globales de una unit Delphi, el estado SQL y la tabla de archivos abiertos viven en una clase interna Execution que se crea en cada llamada. En modo proyecto, una unidad de ejecución (runUnit) pasa en cada CALL y guarda la Execution de cada programa llamado (#255, #279); Rust hace lo mismo con RunUnit (#280, #287)",
+      "alternativas": [
+        "Declarar el bean con @Scope(\"prototype\")",
+        "Pasar el estado como parámetro a cada párrafo",
+        "Documentar que el servicio no es seguro con llamadas concurrentes"
+      ],
+      "razon": "Un singleton con la WORKING-STORAGE en campos mezcla los datos de dos peticiones concurrentes, y en COBOL cada ejecución tiene su propia memoria. Con prototype el bean sigue compartido cuando otro bean lo inyecta. Pasar el estado como parámetro cambia la firma de cada párrafo y de cada helper; una clase interna los deja como están, porque los helpers ven el estado por estar emitidos dentro de Execution. La unidad de ejecución conserva la WORKING-STORAGE del llamado entre CALL de la misma ejecución, como en GnuCOBOL"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Colecciones de la RTL como tipos del IR",
+      "eleccion": "TStringList, TList<T>, TObjectList<T> y TDictionary<K,V> son tipos de colección del IR (Type::Collection) con operaciones primitivas y una tabla de métodos que comparten los cinco emisores. Cada destino las emite con su colección nativa y helpers que se incluyen solo si se usan (#271, #272, #285)",
+      "alternativas": [
+        "Modelarlas como clases del programa escritas en Pascal dentro del motor",
+        "Traducir cada método a una llamada nativa sin capa común",
+        "Dejarlas como tipos opacos"
+      ],
+      "razon": "Eran la brecha mayor de Delphi en el corpus. Como clases del IR, cada destino arrastraría una implementación completa en su lenguaje traducido, sin las colecciones nativas. Sin capa común, cada emisor repetiría la misma tabla de métodos y la semántica de FPC (comparación sin mayúsculas, Sorted y Duplicates, mensajes de error exactos) se separaría entre destinos. TObjectList, que libera sus elementos, se baja en el IR y no en los helpers, así que el destructor del programa se llama igual en los cinco"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Plantillas de runtime medidas con sus propias pruebas en CI",
+      "eleccion": "Los helpers de colecciones de Java, Node y Python viven como archivos del lenguaje en worker/src/engine/emit/<destino>/rtl/ y el job worker los ejecuta con pruebas propias (worker/tests/rtl_coverage/). report.py devuelve las líneas cubiertas a cada archivo y SonarCloud las lee como rtl-coverage.xml (#285)",
+      "alternativas": [
+        "Medir solo el código Rust con llvm-cov",
+        "Excluir las plantillas del análisis de cobertura"
+      ],
+      "razon": "Las plantillas son texto para el motor: llvm-cov no ve si se ejecutan y SonarCloud las contaría como código sin cubrir. Excluirlas escondería código que sí va en lo que se entrega al usuario. Ejecutarlas con jacoco, la cobertura de node --test y el módulo trace de Python mide el código que de verdad corre en el destino"
+    },
+    {
+      "fecha": "2026-12-08",
+      "tema": "Rutinas de fecha de la RTL escritas en Pascal dentro del motor",
+      "eleccion": "EncodeDate, DecodeDate, DaysBetween, IncDay, GUIDToString y sus auxiliares están escritos en Delphi dentro del motor. Cada una se parsea y se baja al IR la primera vez que el programa la usa, sin contar en la cobertura; solo Now y NewGuid tienen código por destino (#273, #282)",
+      "alternativas": [
+        "Un helper por rutina en cada uno de los cinco destinos",
+        "Usar la librería de fechas nativa de cada destino"
+      ],
+      "razon": "Escritas una vez en Pascal, los cinco emisores las heredan sin código propio y la semántica es la misma en todos. Las librerías nativas difieren de FPC en los bordes que se midieron contra fpc 3.2.2: el redondeo al milisegundo, las fechas anteriores al año 1, el medio día de DaysBetween con signos distintos y el salto de IncDay al cruzar fechas negativas"
     }
   ]
 }

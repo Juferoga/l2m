@@ -1,7 +1,7 @@
 {
   "java": {
     "fileName": "LegacyProgram.java",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -37,7 +37,7 @@
       "coverage": 1.0,
       "blocking": 0,
       "linesIn": 7,
-      "linesOut": 24,
+      "linesOut": 31,
       "statements": 4,
       "statementsTranslated": 4,
       "rulesApplied": 3,
@@ -46,7 +46,7 @@
   },
   "node": {
     "fileName": "legacy-program.mjs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -91,7 +91,7 @@
   },
   "python": {
     "fileName": "legacy_program.py",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -136,7 +136,7 @@
   },
   "go": {
     "fileName": "legacy_program.go",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {
@@ -181,7 +181,7 @@
   },
   "rust": {
     "fileName": "main.rs",
-    "engineVersion": "3.3.1",
+    "engineVersion": "3.4.0",
     "report": {
       "rulesApplied": [
         {

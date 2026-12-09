@@ -1,0 +1,17 @@
+== Apertura ==
+Ahorros AH-001 de Ana Ruiz: saldo 1500000, disponible 1500000, al dia
+Corriente CC-002 de Luis Pardo: saldo 200000, disponible 700000, al dia
+Cuenta BA-003 de Marta Gil: saldo 50000, disponible 50000, al dia
+== Movimientos ==
+  Retiro de 2000000 en AH-001 negado
+  Retiro de 650000 en CC-002 aprobado
+  GMF: 2600
+  Rechazado: CC-002 supera el cupo en 50000
+  Retiro de 100000 en CC-002 negado
+  Retiro de 50000 en BA-003 aprobado
+  Exento de GMF
+== Cierre de mes ==
+Ahorros AH-001 de Ana Ruiz: saldo 1764000, disponible 1764000, al dia
+Corriente CC-002 de Luis Pardo: saldo -432600, disponible 67400, sobregirada
+Cuenta BA-003 de Marta Gil: saldo 0, disponible 0, en cero
+Saldo total del banco: 1331400

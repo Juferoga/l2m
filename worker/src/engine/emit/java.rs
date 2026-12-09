@@ -20,6 +20,7 @@ use crate::engine::names::pascal;
 use crate::engine::rtl::Rtl;
 use crate::model::DisplayMode;
 
+mod colecciones;
 mod rtl;
 
 emitter_sources!(
@@ -48,12 +49,27 @@ const RESERVED: &str = "
     sqlResult SqlResult sqlQuery sqlUpdate sqlCommand sqlOpen sqlFetch sqlClose sqlFailure
     sqlRow sqlDecimal sqlInt sqlLong sqlText CobFile cobFiles filePath fileStatus fileOpen
     fileClose fileRead fileRecord fileWrite recNum recDigits groupOverpunch groupRaw groupCompare Map HashMap
+    Execution execution runUnit
 ";
+
+const RUN_UNIT: &str = "runUnit";
+const RUN_UNIT_TYPE: &str = "java.util.Map<Object, Object>";
+const NEW_RUN_UNIT: &str = "new java.util.HashMap<>()";
+
+struct Facade {
+    name: String,
+    params: Vec<(String, String)>,
+    returns: Option<String>,
+}
 
 const P_OR: u8 = 3;
 const P_AND: u8 = 4;
+const P_BOR: u8 = 5;
+const P_BXOR: u8 = 6;
+const P_BAND: u8 = 7;
 const P_EQ: u8 = 8;
 const P_REL: u8 = 9;
+const P_SHIFT: u8 = 10;
 const P_ADD: u8 = 11;
 const P_MUL: u8 = 12;
 const P_UNARY: u8 = 14;
@@ -252,9 +268,12 @@ struct Java<'a> {
     names: Names,
     imports: BTreeSet<&'static str>,
     helpers: BTreeSet<Helper>,
+    collections: BTreeSet<crate::engine::colecciones::Kind>,
     w: Writer,
     loops: usize,
     ctor: bool,
+    qualified: bool,
+    execution: String,
     caught: Vec<(String, ClassId)>,
 }
 
@@ -273,9 +292,12 @@ pub fn generate(program: &Program, fragment: bool) -> String {
         names,
         imports: BTreeSet::new(),
         helpers: BTreeSet::new(),
+        collections: BTreeSet::new(),
         w: Writer::new("    "),
         loops: 0,
         ctor: false,
+        qualified: false,
+        execution: String::new(),
         caught: Vec::new(),
     };
     if fragment {
@@ -283,9 +305,14 @@ pub fn generate(program: &Program, fragment: bool) -> String {
         generator.helpers();
         return generator.w.finish();
     }
+    generator.execution = execution_class(program);
+    generator.w.indent();
     generator.w.indent();
     generator.members(false);
     generator.helpers();
+    let state = std::mem::replace(&mut generator.w, Writer::new("    ")).finish();
+    generator.w.indent();
+    generator.service();
     let class = pascal(&program.name);
     let library = is_library(program) || program.link.called();
     generator.imports.insert("org.slf4j.Logger");
@@ -302,8 +329,13 @@ pub fn generate(program: &Program, fragment: bool) -> String {
             .imports
             .insert("org.springframework.stereotype.Component");
     }
-    let Java { imports, w, .. } = generator;
-    let members = w.finish();
+    let Java {
+        imports,
+        w,
+        execution,
+        ..
+    } = generator;
+    let service = w.finish();
     let mut out = String::from("package app.migrated;\n\n");
     for import in &imports {
         out.push_str(&format!("import {import};\n"));
@@ -319,11 +351,16 @@ pub fn generate(program: &Program, fragment: bool) -> String {
     out.push_str(&format!(
         "    private static final Logger logger = LoggerFactory.getLogger({class}.class);\n"
     ));
-    if !members.trim().is_empty() {
+    if !service.trim().is_empty() {
         out.push('\n');
-        out.push_str(&members);
+        out.push_str(&service);
     }
-    out.push_str("}\n");
+    out.push_str(&format!("\n    private final class {execution} {{\n"));
+    if !state.trim().is_empty() {
+        out.push('\n');
+        out.push_str(&state);
+    }
+    out.push_str("    }\n}\n");
     out
 }
 
@@ -418,6 +455,17 @@ impl Java<'_> {
     fn helpers(&mut self) {
         write_storage_source(&mut self.w, self.program, storage::STORAGE);
 
+        self.collections
+            .extend(super::colecciones::declared_kinds(self.program));
+        if !self.collections.is_empty() {
+            self.w.blank();
+            let hook = self.failure_hook();
+            self.w.source(&hook);
+        }
+        for kind in self.collections.clone() {
+            self.w.blank();
+            self.w.source(colecciones::text(kind));
+        }
         let helpers: Vec<Helper> = self.helpers.iter().copied().collect();
         for helper in helpers {
             self.w.blank();
@@ -526,6 +574,9 @@ impl Java<'_> {
 
     fn type_name(&mut self, ty: &Type) -> String {
         match ty {
+            Type::Object(class) if self.qualified => {
+                format!("{}.{}", self.execution, self.names.class(*class))
+            }
             Type::Object(class) => self.names.class(*class).to_string(),
             Type::Int => "int".into(),
             Type::Long => "long".into(),
@@ -537,6 +588,7 @@ impl Java<'_> {
             Type::Str => "String".into(),
             Type::Bool => "boolean".into(),
             Type::Array(inner, _) | Type::Dynamic(inner) => format!("{}[]", self.type_name(inner)),
+            Type::Collection(found) => self.collection_type(found),
             Type::Opaque(_) | Type::Unknown => "Object".into(),
         }
     }
@@ -561,10 +613,10 @@ impl Java<'_> {
                     let name = self.names.class(class);
                     format!("Stream.generate({name}::new).limit({size}).toArray({name}[]::new)")
                 }
-                None => format!("new {}[{size}]", self.type_name(inner)),
+                None => self.array_creation(inner, &size.to_string()),
             },
             Type::Dynamic(inner) => self.new_array(inner, "0"),
-            Type::Opaque(_) | Type::Unknown => "null".into(),
+            Type::Opaque(_) | Type::Collection(_) | Type::Unknown => "null".into(),
         }
     }
 
@@ -587,7 +639,7 @@ impl Java<'_> {
                 self.imports.insert("java.util.stream.Stream");
                 format!("Stream.generate({supplier}).limit({len}).toArray({name}[]::new)")
             }
-            None => format!("new {name}[{len}]"),
+            None => self.array_creation(elem, len),
         }
     }
 
@@ -672,8 +724,14 @@ impl Java<'_> {
             }
             self.w.close("}");
         }
-        self.linked();
-        self.constructor(fragment);
+        self.holders();
+        if fragment {
+            self.injected();
+        }
+        self.sql_state(fragment);
+        if !fragment {
+            self.execution_constructor();
+        }
         if program.link.called() {
             self.w.blank();
             let module = program.link.module.clone().unwrap_or_default();
@@ -693,8 +751,7 @@ impl Java<'_> {
             if fragment {
                 self.block(&program.entry, None);
             } else {
-                self.w.line("@Override");
-                self.w.open("public void run(String... args) {");
+                self.w.open("void run(String... args) {");
                 self.block(&program.entry, None);
                 self.w.close("}");
             }
@@ -859,15 +916,12 @@ impl Java<'_> {
         self.w.close("}");
     }
 
-    fn linked(&mut self) {
-        let program = self.program;
-        let link = &program.link;
-        if !link.active() {
+    fn holders(&mut self) {
+        let link = &self.program.link;
+        if !link.active() || link.holders.is_empty() {
             return;
         }
-        if !link.holders.is_empty() {
-            self.w.blank();
-        }
+        self.w.blank();
         for holder in &link.holders {
             let name = self.names.var(holder.var).to_string();
             if holder.linkage {
@@ -879,59 +933,213 @@ impl Java<'_> {
                 ));
             }
         }
-        if link.deps.is_empty() {
-            return;
-        }
-        self.w.blank();
-        for dep in &link.deps {
-            self.w
-                .line(format!("private final {} {};", dep.class, dep.instance));
-        }
     }
 
-    fn constructor(&mut self, fragment: bool) {
+    fn injected(&mut self) -> Vec<(String, String)> {
         let program = self.program;
         let mut params: Vec<(String, String)> = Vec::new();
-        if program.link.active() {
+        if program.link.active() && !program.link.deps.is_empty() {
+            self.w.blank();
             for dep in &program.link.deps {
+                self.w
+                    .line(format!("private final {} {};", dep.class, dep.instance));
                 params.push((dep.class.clone(), dep.instance.clone()));
             }
         }
         if has_sql(program) {
-            self.helpers.insert(Helper::Sql);
             self.imports
                 .insert("org.springframework.jdbc.core.JdbcTemplate");
             self.w.blank();
             self.w.line("private final JdbcTemplate jdbcTemplate;");
-            if has_cursor(program) {
-                self.helpers.insert(Helper::SqlCursors);
-                self.imports.insert("java.util.HashMap");
-                self.imports.insert("java.util.Iterator");
-                self.imports.insert("java.util.Map");
-                self.w.line(
-                    "private final Map<String, Iterator<Object[]>> sqlCursors = new HashMap<>();",
-                );
-            }
-            self.w
-                .line("private SqlResult sqlResult = new SqlResult(0, \"00000\", null);");
             params.push(("JdbcTemplate".into(), "jdbcTemplate".into()));
         }
-        if params.is_empty() || fragment {
+        params
+    }
+
+    fn sql_state(&mut self, fragment: bool) {
+        let program = self.program;
+        if !has_sql(program) {
+            return;
+        }
+        self.helpers.insert(Helper::Sql);
+        if !fragment {
+            self.w.blank();
+        }
+        if has_cursor(program) {
+            self.helpers.insert(Helper::SqlCursors);
+            self.imports.insert("java.util.HashMap");
+            self.imports.insert("java.util.Iterator");
+            self.imports.insert("java.util.Map");
+            self.w.line(
+                "private final Map<String, Iterator<Object[]>> sqlCursors = new HashMap<>();",
+            );
+        }
+        self.w
+            .line("private SqlResult sqlResult = new SqlResult(0, \"00000\", null);");
+    }
+
+    fn shares_unit(&self) -> bool {
+        self.program.link.active() && !self.program.link.deps.is_empty()
+    }
+
+    fn execution_constructor(&mut self) {
+        if !self.shares_unit() {
             return;
         }
         self.w.blank();
-        let list: Vec<String> = params
-            .iter()
-            .map(|(class, name)| format!("{class} {name}"))
-            .collect();
+        self.w
+            .line(format!("private final {RUN_UNIT_TYPE} {RUN_UNIT};"));
+        self.w.blank();
         self.w.open(format!(
-            "public {}({}) {{",
-            pascal(&program.name),
-            list.join(", ")
+            "private {}({RUN_UNIT_TYPE} {RUN_UNIT}) {{",
+            self.execution
         ));
-        for (_, name) in &params {
-            self.w.line(format!("this.{name} = {name};"));
+        self.w.line(format!("this.{RUN_UNIT} = {RUN_UNIT};"));
+        self.w.close("}");
+    }
+
+    fn new_execution(&self, unit: &str) -> String {
+        let unit = if self.shares_unit() { unit } else { "" };
+        format!("new {}({unit})", self.execution)
+    }
+
+    fn facades(&mut self) -> Vec<Facade> {
+        let program = self.program;
+        let mut facades = Vec::new();
+        if program.link.called() {
+            facades.push(Facade {
+                name: program
+                    .link
+                    .module
+                    .as_ref()
+                    .map(|module| module.entry_name.clone())
+                    .unwrap_or_default(),
+                params: program
+                    .link
+                    .entry_params
+                    .iter()
+                    .map(|param| {
+                        let ty = program
+                            .link
+                            .holder(param.holder)
+                            .map_or("Object", |holder| holder.type_name.as_str());
+                        (ty.to_string(), param.name.clone())
+                    })
+                    .collect(),
+                returns: None,
+            });
         }
+        if !is_library(program) {
+            return facades;
+        }
+        self.qualified = true;
+        for (position, routine) in program.routines.iter().enumerate() {
+            let id = RoutineId(position);
+            if !routine.public || program.link.is_extern(id) || program.is_method(id) {
+                continue;
+            }
+            let params = routine
+                .params
+                .iter()
+                .map(|param| {
+                    let ty = self.type_name(&program.var(*param).ty);
+                    (ty, self.names.var(*param).to_string())
+                })
+                .collect();
+            let returns = routine.returns.as_ref().map(|ty| self.type_name(ty));
+            facades.push(Facade {
+                name: self.names.routine(id).to_string(),
+                params,
+                returns,
+            });
+        }
+        self.qualified = false;
+        facades
+    }
+
+    fn facade(&mut self, facade: &Facade, unit: bool, receiver: &str, lead: Option<&str>) {
+        let mut params: Vec<String> = facade
+            .params
+            .iter()
+            .map(|(ty, name)| format!("{ty} {name}"))
+            .collect();
+        if unit {
+            params.insert(0, format!("{RUN_UNIT_TYPE} {RUN_UNIT}"));
+        }
+        let args: Vec<&str> = lead
+            .into_iter()
+            .chain(facade.params.iter().map(|(_, name)| name.as_str()))
+            .collect();
+        let result = if facade.returns.is_some() {
+            "return "
+        } else {
+            ""
+        };
+        self.w.blank();
+        self.w.open(format!(
+            "public {} {}({}) {{",
+            facade.returns.as_deref().unwrap_or("void"),
+            facade.name,
+            params.join(", ")
+        ));
+        self.w.line(format!(
+            "{result}{receiver}{}({});",
+            facade.name,
+            args.join(", ")
+        ));
+        self.w.close("}");
+    }
+
+    fn service(&mut self) {
+        let program = self.program;
+        let params = self.injected();
+        if !params.is_empty() {
+            self.w.blank();
+            let list: Vec<String> = params
+                .iter()
+                .map(|(class, name)| format!("{class} {name}"))
+                .collect();
+            self.w.open(format!(
+                "public {}({}) {{",
+                pascal(&program.name),
+                list.join(", ")
+            ));
+            for (_, name) in &params {
+                self.w.line(format!("this.{name} = {name};"));
+            }
+            self.w.close("}");
+        }
+        if !is_library(program) && !program.link.called() {
+            let execution = self.new_execution(NEW_RUN_UNIT);
+            self.w.blank();
+            self.w.line("@Override");
+            self.w.open("public void run(String... args) {");
+            self.w.line(format!("{execution}.run(args);"));
+            self.w.close("}");
+            return;
+        }
+        let facades = self.facades();
+        if !program.link.active() {
+            let receiver = format!("{}.", self.new_execution(""));
+            for facade in &facades {
+                self.facade(facade, false, &receiver, None);
+            }
+            return;
+        }
+        let lookup = format!("execution({RUN_UNIT}).");
+        for facade in &facades {
+            self.facade(facade, false, "", Some(NEW_RUN_UNIT));
+            self.facade(facade, true, &lookup, None);
+        }
+        let execution = self.new_execution(RUN_UNIT);
+        let class = self.execution.clone();
+        self.w.blank();
+        self.w.open(format!(
+            "private {class} execution({RUN_UNIT_TYPE} {RUN_UNIT}) {{"
+        ));
+        self.w.line(format!(
+            "return ({class}) {RUN_UNIT}.computeIfAbsent(this, key -> {execution});"
+        ));
         self.w.close("}");
     }
 
@@ -1134,6 +1342,10 @@ impl Java<'_> {
                 "throw new UnsupportedOperationException({});",
                 quote(text, true)
             )),
+            Stmt::Eval(value) => {
+                let code = self.expr(value).print();
+                self.w.line(format!("{code};"));
+            }
         }
     }
 
@@ -1262,7 +1474,10 @@ impl Java<'_> {
     }
 
     fn call(&mut self, routine: RoutineId, args: &[Expr]) -> Code {
-        let codes = self.arguments(routine, args);
+        let mut codes = self.arguments(routine, args);
+        if self.shares_unit() && self.program.link.is_extern(routine) {
+            codes.insert(0, atom(RUN_UNIT));
+        }
         call(self.names.routine(routine).to_string(), codes)
     }
 
@@ -1432,6 +1647,9 @@ impl Java<'_> {
                 let len = self.coerce(len, &Type::Int, Round::Truncate).print();
                 atom(self.new_array(elem, &len))
             }
+            Expr::NewCollection(found, args) => {
+                super::colecciones::collection_new(self, found, args)
+            }
             Expr::New { class, ctor, args } => {
                 let created = call(format!("new {}", self.names.class(*class)), vec![]);
                 let Some(ctor) = ctor else {
@@ -1491,6 +1709,7 @@ impl Java<'_> {
                 }
             }
             Expr::Unary(UnOp::Not, inner) => un("!", P_UNARY, self.expr(inner)),
+            Expr::Unary(UnOp::BitNot, inner) => un("~", P_UNARY, self.expr(inner)),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
             Expr::Builtin(builtin, args) => self.builtin(*builtin, args),
@@ -1540,6 +1759,17 @@ impl Java<'_> {
             BinOp::Or => {
                 let (l, r) = (self.expr(left), self.expr(right));
                 return bin("||", P_OR, Assoc::Left, l, r);
+            }
+            BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shl | BinOp::Shr => {
+                let (symbol, prec) = match op {
+                    BinOp::BitAnd => ("&", P_BAND),
+                    BinOp::BitOr => ("|", P_BOR),
+                    BinOp::BitXor => ("^", P_BXOR),
+                    BinOp::Shl => ("<<", P_SHIFT),
+                    _ => (">>>", P_SHIFT),
+                };
+                let (l, r) = (self.expr(left), self.expr(right));
+                return bin(symbol, prec, Assoc::Left, l, r);
             }
             _ => {}
         }
@@ -1645,6 +1875,9 @@ impl Java<'_> {
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
+        if let Builtin::Collection(op) = builtin {
+            return super::colecciones::collection_call(self, op, args);
+        }
         if builtin == Builtin::ReadLine {
             self.helpers.insert(Helper::ReadLine);
             return call("acceptLine", vec![]);
@@ -1658,13 +1891,17 @@ impl Java<'_> {
             );
             return method(call("ZonedDateTime.now", vec![]), "format", vec![pattern]);
         }
+        if let Builtin::Rtl(op) = builtin {
+            return super::comun::rtl_call(self, &rtl::STYLE, op, args);
+        }
         let Some(first) = args.first() else {
             return atom("null");
         };
         match builtin {
-            Builtin::CurrentDate | Builtin::ReadLine => atom("null"),
+            Builtin::CurrentDate | Builtin::ReadLine | Builtin::Rtl(_) | Builtin::Collection(_) => {
+                atom("null")
+            }
             Builtin::Max | Builtin::Min => self.extreme(builtin, args),
-            Builtin::Rtl(op) => super::comun::rtl_call(self, &rtl::STYLE, op, args),
             Builtin::TrimStart => method(self.expr(first), "stripLeading", vec![]),
             Builtin::TrimEnd => method(self.expr(first), "stripTrailing", vec![]),
             Builtin::Reverse => {
@@ -1901,6 +2138,22 @@ fn comparison(op: BinOp) -> (&'static str, u8) {
     }
 }
 
+fn execution_class(program: &Program) -> String {
+    let taken: BTreeSet<&str> = program
+        .link
+        .holders
+        .iter()
+        .map(|holder| holder.type_name.as_str())
+        .chain(program.link.deps.iter().map(|dep| dep.class.as_str()))
+        .collect();
+    let own = pascal(&program.name);
+    let mut name = "Execution".to_string();
+    while name == own || taken.contains(name.as_str()) {
+        name.push_str("State");
+    }
+    name
+}
+
 pub fn record(program: &Program, def: &crate::engine::ir::RecordDef) -> String {
     let names = assign_names(
         program,
@@ -1916,9 +2169,12 @@ pub fn record(program: &Program, def: &crate::engine::ir::RecordDef) -> String {
         names,
         imports: BTreeSet::new(),
         helpers: BTreeSet::new(),
+        collections: BTreeSet::new(),
         w: Writer::new("    "),
         loops: 0,
         ctor: false,
+        qualified: false,
+        execution: String::new(),
         caught: Vec::new(),
     };
     let class = &def.type_name;

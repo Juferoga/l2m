@@ -133,18 +133,6 @@ public class Despacho implements CommandLineRunner {
 
     private static final Logger logger = LoggerFactory.getLogger(Despacho.class);
 
-    private String wsOperacion = "SUMAR   ";
-    private String wsRutina = "        ";
-    private String[] wsNombre = new String[3];
-    private int wsI;
-    private String wsREd = "";
-
-    {
-        Arrays.fill(wsNombre, "");
-    }
-
-    private Calculo calculo = new Calculo();
-
     private final Doblar doblar;
     private final Restar restar;
     private final Sumar sumar;
@@ -157,114 +145,139 @@ public class Despacho implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        principal();
+        new Execution(new java.util.HashMap<>()).run(args);
     }
 
-    private String editarWsREd(BigDecimal valor) {
-        String digitos = "";
-        String result = "";
-        digitos = fmtPic(valor, 6, 0, false);
-        result = "";
-        if (valor.compareTo(BigDecimal.ZERO) < 0) {
-            result += "-";
-        } else {
-            result += " ";
-        }
-        if ("0".equals(digitos.substring(0, 1))) {
-            result += " ";
-        } else {
-            result += digitos.substring(0, 1);
-        }
-        if ("00".equals(digitos.substring(0, 2))) {
-            result += " ";
-        } else {
-            result += digitos.substring(1, 2);
-        }
-        if ("000".equals(digitos.substring(0, 3))) {
-            result += " ";
-        } else {
-            result += digitos.substring(2, 3);
-        }
-        if ("000".equals(digitos.substring(0, 3))) {
-            result += " ";
-        } else {
-            result += ",";
-        }
-        if ("0000".equals(digitos.substring(0, 4))) {
-            result += " ";
-        } else {
-            result += digitos.substring(3, 4);
-        }
-        if ("00000".equals(digitos.substring(0, 5))) {
-            result += " ";
-        } else {
-            result += digitos.substring(4, 5);
-        }
-        result += digitos.substring(5, 6);
-        return result;
-    }
+    private final class Execution {
 
-    private void principal() {
-        logger.info("DESPACHO FICTICIO");
-        calculo.calA = 120;
-        calculo.calB = 45;
-        if ("RESTAR  ".equals(wsOperacion)) {
-            restar.call(calculo);
-        } else if ("SUMAR   ".equals(wsOperacion)) {
-            sumar.call(calculo);
-        } else {
-            throw new UnsupportedOperationException("CALL a través de WS-OPERACION: el programa pedido no está en el proyecto");
+        private String wsOperacion = "SUMAR   ";
+        private String wsRutina = "        ";
+        private String[] wsNombre = new String[3];
+        private int wsI;
+        private String wsREd = "";
+
+        {
+            Arrays.fill(wsNombre, "");
         }
-        wsREd = editarWsREd(BigDecimal.valueOf(calculo.calR));
-        logger.info("{}{}", wsOperacion, wsREd);
-        wsOperacion = "RESTAR  ";
-        if ("RESTAR  ".equals(wsOperacion)) {
-            restar.call(calculo);
-        } else if ("SUMAR   ".equals(wsOperacion)) {
-            sumar.call(calculo);
-        } else {
-            throw new UnsupportedOperationException("CALL a través de WS-OPERACION: el programa pedido no está en el proyecto");
+
+        private Calculo calculo = new Calculo();
+
+        private final java.util.Map<Object, Object> runUnit;
+
+        private Execution(java.util.Map<Object, Object> runUnit) {
+            this.runUnit = runUnit;
         }
-        wsREd = editarWsREd(BigDecimal.valueOf(calculo.calR));
-        logger.info("{}{}", wsOperacion, wsREd);
-        wsNombre[0] = "RESTAR  ";
-        wsNombre[1] = "DOBLAR  ";
-        wsNombre[2] = "SUMAR   ";
-        for (wsI = 1; wsI <= 3; wsI++) {
-            wsRutina = String.format(Locale.ROOT, "%-8.8s", wsNombre[wsI - 1]);
-            calculo.calA = (int) fitInt(calculo.calR, 5, false);
-            if ("DOBLAR  ".equals(wsRutina)) {
-                doblar.call(calculo);
-            } else if ("RESTAR  ".equals(wsRutina)) {
-                restar.call(calculo);
-            } else if ("SUMAR   ".equals(wsRutina)) {
-                sumar.call(calculo);
+
+        void run(String... args) {
+            principal();
+        }
+
+        private String editarWsREd(BigDecimal valor) {
+            String digitos = "";
+            String result = "";
+            digitos = fmtPic(valor, 6, 0, false);
+            result = "";
+            if (valor.compareTo(BigDecimal.ZERO) < 0) {
+                result += "-";
             } else {
-                throw new UnsupportedOperationException("CALL a través de WS-RUTINA: el programa pedido no está en el proyecto");
+                result += " ";
+            }
+            if ("0".equals(digitos.substring(0, 1))) {
+                result += " ";
+            } else {
+                result += digitos.substring(0, 1);
+            }
+            if ("00".equals(digitos.substring(0, 2))) {
+                result += " ";
+            } else {
+                result += digitos.substring(1, 2);
+            }
+            if ("000".equals(digitos.substring(0, 3))) {
+                result += " ";
+            } else {
+                result += digitos.substring(2, 3);
+            }
+            if ("000".equals(digitos.substring(0, 3))) {
+                result += " ";
+            } else {
+                result += ",";
+            }
+            if ("0000".equals(digitos.substring(0, 4))) {
+                result += " ";
+            } else {
+                result += digitos.substring(3, 4);
+            }
+            if ("00000".equals(digitos.substring(0, 5))) {
+                result += " ";
+            } else {
+                result += digitos.substring(4, 5);
+            }
+            result += digitos.substring(5, 6);
+            return result;
+        }
+
+        private void principal() {
+            logger.info("DESPACHO FICTICIO");
+            calculo.calA = 120;
+            calculo.calB = 45;
+            if ("RESTAR  ".equals(wsOperacion)) {
+                restar.call(runUnit, calculo);
+            } else if ("SUMAR   ".equals(wsOperacion)) {
+                sumar.call(runUnit, calculo);
+            } else {
+                throw new UnsupportedOperationException("CALL a través de WS-OPERACION: el programa pedido no está en el proyecto");
             }
             wsREd = editarWsREd(BigDecimal.valueOf(calculo.calR));
-            logger.info("{}{}", wsRutina, wsREd);
+            logger.info("{}{}", wsOperacion, wsREd);
+            wsOperacion = "RESTAR  ";
+            if ("RESTAR  ".equals(wsOperacion)) {
+                restar.call(runUnit, calculo);
+            } else if ("SUMAR   ".equals(wsOperacion)) {
+                sumar.call(runUnit, calculo);
+            } else {
+                throw new UnsupportedOperationException("CALL a través de WS-OPERACION: el programa pedido no está en el proyecto");
+            }
+            wsREd = editarWsREd(BigDecimal.valueOf(calculo.calR));
+            logger.info("{}{}", wsOperacion, wsREd);
+            wsNombre[0] = "RESTAR  ";
+            wsNombre[1] = "DOBLAR  ";
+            wsNombre[2] = "SUMAR   ";
+            for (wsI = 1; wsI <= 3; wsI++) {
+                wsRutina = String.format(Locale.ROOT, "%-8.8s", wsNombre[wsI - 1]);
+                calculo.calA = (int) fitInt(calculo.calR, 5, false);
+                if ("DOBLAR  ".equals(wsRutina)) {
+                    doblar.call(runUnit, calculo);
+                } else if ("RESTAR  ".equals(wsRutina)) {
+                    restar.call(runUnit, calculo);
+                } else if ("SUMAR   ".equals(wsRutina)) {
+                    sumar.call(runUnit, calculo);
+                } else {
+                    throw new UnsupportedOperationException("CALL a través de WS-RUTINA: el programa pedido no está en el proyecto");
+                }
+                wsREd = editarWsREd(BigDecimal.valueOf(calculo.calR));
+                logger.info("{}{}", wsRutina, wsREd);
+            }
+            logger.info("FIN DEL DESPACHO");
         }
-        logger.info("FIN DEL DESPACHO");
-    }
 
-    private static long fitInt(long value, int digits, boolean signed) {
-        long kept = value % (long) Math.pow(10, digits);
-        return signed ? kept : Math.abs(kept);
-    }
+        private static long fitInt(long value, int digits, boolean signed) {
+            long kept = value % (long) Math.pow(10, digits);
+            return signed ? kept : Math.abs(kept);
+        }
 
-    private static String fmtPic(BigDecimal value, int digits, int scale, boolean signed) {
-        String text = value.abs().setScale(scale, RoundingMode.DOWN).unscaledValue().toString();
-        int width = digits + scale;
-        text = "0".repeat(Math.max(0, width - text.length())) + text;
-        text = text.substring(text.length() - width);
-        if (scale > 0) {
-            text = text.substring(0, digits) + "." + text.substring(digits);
+        private static String fmtPic(BigDecimal value, int digits, int scale, boolean signed) {
+            String text = value.abs().setScale(scale, RoundingMode.DOWN).unscaledValue().toString();
+            int width = digits + scale;
+            text = "0".repeat(Math.max(0, width - text.length())) + text;
+            text = text.substring(text.length() - width);
+            if (scale > 0) {
+                text = text.substring(0, digits) + "." + text.substring(digits);
+            }
+            if (!signed) {
+                return text;
+            }
+            return (value.signum() < 0 ? "-" : "+") + text;
         }
-        if (!signed) {
-            return text;
-        }
-        return (value.signum() < 0 ? "-" : "+") + text;
     }
 }
 
@@ -280,15 +293,30 @@ public class Doblar {
 
     private static final Logger logger = LoggerFactory.getLogger(Doblar.class);
 
-    private Calculo calculo;
-
     public void call(Calculo calculo) {
-        this.calculo = calculo;
-        doblar();
+        call(new java.util.HashMap<>(), calculo);
     }
 
-    private void doblar() {
-        calculo.calR = calculo.calA * 2;
+    public void call(java.util.Map<Object, Object> runUnit, Calculo calculo) {
+        execution(runUnit).call(calculo);
+    }
+
+    private Execution execution(java.util.Map<Object, Object> runUnit) {
+        return (Execution) runUnit.computeIfAbsent(this, key -> new Execution());
+    }
+
+    private final class Execution {
+
+        private Calculo calculo;
+
+        public void call(Calculo calculo) {
+            this.calculo = calculo;
+            doblar();
+        }
+
+        private void doblar() {
+            calculo.calR = calculo.calA * 2;
+        }
     }
 }
 
@@ -304,15 +332,30 @@ public class Restar {
 
     private static final Logger logger = LoggerFactory.getLogger(Restar.class);
 
-    private Calculo calculo;
-
     public void call(Calculo calculo) {
-        this.calculo = calculo;
-        restar();
+        call(new java.util.HashMap<>(), calculo);
     }
 
-    private void restar() {
-        calculo.calR = calculo.calA - calculo.calB;
+    public void call(java.util.Map<Object, Object> runUnit, Calculo calculo) {
+        execution(runUnit).call(calculo);
+    }
+
+    private Execution execution(java.util.Map<Object, Object> runUnit) {
+        return (Execution) runUnit.computeIfAbsent(this, key -> new Execution());
+    }
+
+    private final class Execution {
+
+        private Calculo calculo;
+
+        public void call(Calculo calculo) {
+            this.calculo = calculo;
+            restar();
+        }
+
+        private void restar() {
+            calculo.calR = calculo.calA - calculo.calB;
+        }
     }
 }
 
@@ -328,15 +371,30 @@ public class Sumar {
 
     private static final Logger logger = LoggerFactory.getLogger(Sumar.class);
 
-    private Calculo calculo;
-
     public void call(Calculo calculo) {
-        this.calculo = calculo;
-        sumar();
+        call(new java.util.HashMap<>(), calculo);
     }
 
-    private void sumar() {
-        calculo.calR = calculo.calA + calculo.calB;
+    public void call(java.util.Map<Object, Object> runUnit, Calculo calculo) {
+        execution(runUnit).call(calculo);
+    }
+
+    private Execution execution(java.util.Map<Object, Object> runUnit) {
+        return (Execution) runUnit.computeIfAbsent(this, key -> new Execution());
+    }
+
+    private final class Execution {
+
+        private Calculo calculo;
+
+        public void call(Calculo calculo) {
+            this.calculo = calculo;
+            sumar();
+        }
+
+        private void sumar() {
+            calculo.calR = calculo.calA + calculo.calB;
+        }
     }
 }
 
