@@ -62,10 +62,13 @@ const RESERVED: &str = "
 const P_OR: u8 = 1;
 const P_AND: u8 = 2;
 const P_CMP: u8 = 3;
-const P_ADD: u8 = 4;
-const P_MUL: u8 = 5;
-const P_CAST: u8 = 6;
-const P_UNARY: u8 = 7;
+const P_BOR: u8 = 4;
+const P_BXOR: u8 = 5;
+const P_BAND: u8 = 6;
+const P_ADD: u8 = 8;
+const P_MUL: u8 = 9;
+const P_CAST: u8 = 10;
+const P_UNARY: u8 = 11;
 
 const WIDE: &str = "i128::from";
 
@@ -560,6 +563,28 @@ fn compare(symbol: &'static str, left: Code, right: Code) -> Code {
 
 fn cast(code: Code, ty: &str) -> Code {
     bin("as", P_CAST, Assoc::Left, code, atom(ty))
+}
+
+fn shift(left: bool, narrow: bool, value: Code, count: Code) -> Code {
+    let (signed, unsigned) = if narrow {
+        ("i32", "u32")
+    } else {
+        ("i64", "u64")
+    };
+    let value = if narrow { cast(value, signed) } else { value };
+    let shifted = if left {
+        method(value, "wrapping_shl", vec![count])
+    } else {
+        cast(
+            method(cast(value, unsigned), "wrapping_shr", vec![count]),
+            signed,
+        )
+    };
+    if narrow {
+        cast(shifted, "i64")
+    } else {
+        shifted
+    }
 }
 
 fn float_literal(text: &str) -> String {
@@ -2995,7 +3020,7 @@ impl Rust<'_> {
                 super::colecciones::collection_new(self, found, args)
             }
             Expr::Unary(UnOp::Neg, inner) => un("-", P_UNARY, self.expr(inner)),
-            Expr::Unary(UnOp::Not, inner) => un("!", P_UNARY, self.expr(inner)),
+            Expr::Unary(UnOp::Not | UnOp::BitNot, inner) => un("!", P_UNARY, self.expr(inner)),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
             Expr::Builtin(builtin, args) => self.builtin(*builtin, args),
@@ -3085,6 +3110,28 @@ impl Rust<'_> {
             BinOp::IntDiv if !(lt.is_integral() && rt.is_integral()) => {
                 let (l, r) = (self.as_float(left), self.as_float(right));
                 return cast(bin("/", P_MUL, Assoc::Left, l, r), "i64");
+            }
+            BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor => {
+                let (symbol, prec) = match op {
+                    BinOp::BitAnd => ("&", P_BAND),
+                    BinOp::BitOr => ("|", P_BOR),
+                    _ => ("^", P_BXOR),
+                };
+                let (l, r) = (self.expr(left), self.expr(right));
+                return bin(symbol, prec, Assoc::Left, l, r);
+            }
+            BinOp::Shl | BinOp::Shr => {
+                let value = self.expr(left);
+                let value = if matches!(left, Expr::Int(_)) && lt != Type::Int {
+                    cast(value, "i64")
+                } else {
+                    value
+                };
+                let count = match right {
+                    Expr::Int(count) if u32::try_from(*count).is_ok() => atom(count.to_string()),
+                    _ => cast(self.expr(right), "u32"),
+                };
+                return shift(op == BinOp::Shl, lt == Type::Int, value, count);
             }
             _ => {}
         }

@@ -129,7 +129,15 @@ enum Helper {
     GroupOverpunch,
     Rtl(Rtl),
     AsObject,
+    Shift(usize),
 }
+
+const SHIFTS: [(&str, &str); 4] = [
+    ("rtlShl32", "int(int32(value) << (count & 31))"),
+    ("rtlShr32", "int(int32(uint32(value) >> (count & 31)))"),
+    ("rtlShl64", "value << (count & 63)"),
+    ("rtlShr64", "int(uint64(value) >> (count & 63))"),
+];
 
 const AS_OBJECT: &str = "func rtlObjeto[T any](value *T) any {
 	if value == nil {
@@ -1203,6 +1211,12 @@ impl Go<'_> {
                 }
                 Helper::GroupRaw => self.w.source(GROUP_RAW),
                 Helper::AsObject => self.w.source(AS_OBJECT),
+                Helper::Shift(index) => {
+                    let (name, body) = SHIFTS[index];
+                    self.w.source(&format!(
+                        "func {name}(value int, count int) int {{\n    return {body}\n}}"
+                    ));
+                }
                 Helper::GroupCompare => self.w.source(GROUP_COMPARE),
                 Helper::GroupOverpunch => self.w.source(GROUP_OVERPUNCH),
                 Helper::Rtl(op) => {
@@ -2096,6 +2110,7 @@ impl Go<'_> {
             }
             Expr::Var(id) if self.program.views.contains_key(id) => self.read_storage(*id),
             Expr::Var(id) => atom(self.names.var(*id)),
+            Expr::Unary(UnOp::BitNot, inner) => un("^", P_UNARY, self.expr(inner)),
             Expr::Unary(op, inner) => unary(*op, self.expr(inner), P_UNARY),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
@@ -2184,6 +2199,20 @@ impl Go<'_> {
             BinOp::IntDiv if !(lt.is_integral() && rt.is_integral()) => {
                 let (l, r) = (self.as_float(left), self.as_float(right));
                 return call("int", vec![bin("/", P_MUL, Assoc::Left, l, r)]);
+            }
+            BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor => {
+                let (symbol, prec) = match op {
+                    BinOp::BitAnd => ("&", P_MUL),
+                    BinOp::BitOr => ("|", P_ADD),
+                    _ => ("^", P_ADD),
+                };
+                let (l, r) = (self.expr(left), self.expr(right));
+                return bin(symbol, prec, Assoc::Left, l, r);
+            }
+            BinOp::Shl | BinOp::Shr => {
+                let index = usize::from(op == BinOp::Shr) + 2 * usize::from(lt != Type::Int);
+                let (l, r) = (self.expr(left), self.expr(right));
+                return self.helper(Helper::Shift(index), SHIFTS[index].0, vec![l, r]);
             }
             _ => {}
         }

@@ -54,6 +54,8 @@ pub(super) const INT_DIV: &str = r#"def _rtl_div(left, right):
 def _rtl_mod(left, right):
     return left - right * _rtl_div(left, right)"#;
 
+pub(super) const BITS: &str = include_str!("rtl/bits.py");
+
 type Source = (&'static str, &'static [&'static str]);
 
 const SOURCES: &[(Rtl, Source)] = &[

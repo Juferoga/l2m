@@ -92,6 +92,15 @@ class CollectionsTest(unittest.TestCase):
         d.clear()
         self.assertEqual(d.count(), 0)
 
+    def test_bits(self):
+        self.assertEqual(_rtl_shl(0x7FFFFFFF, 1, 32), -2)
+        self.assertEqual(_rtl_shl(1, 33, 32), 2)
+        self.assertEqual(_rtl_shl(1, 63, 64), -9223372036854775808)
+        self.assertEqual(_rtl_shr(-1, 28, 32), 15)
+        self.assertEqual(_rtl_shr(-1, 28, 64), 68719476735)
+        self.assertEqual(_rtl_shr(-1, 32, 32), -1)
+        self.assertEqual(_rtl_shr(-16, 34, 32), 1073741820)
+
 
 suite = unittest.defaultTestLoader.loadTestsFromTestCase(CollectionsTest)
 if not unittest.TextTestRunner().run(suite).wasSuccessful():

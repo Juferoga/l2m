@@ -442,6 +442,7 @@ impl Lower<'_> {
                         init: None,
                         line: field.line,
                     });
+                    self.mark_unsigned(id, &field.ty);
                     let info = &mut self.program.classes[class.0];
                     info.fields.push(id);
                     info.field_visibility.push(visibility(field.vis));
