@@ -59,11 +59,14 @@ El API valida, revisa la caché de resultados y, si no acierta, guarda el job y 
 
 ## Cómo correrlo
 
-Requiere Docker con Compose.
+Requiere Docker con Compose v2 y unos 4 GB de memoria para Docker. No hace falta ninguna cuenta ni secreto.
 
 ```bash
+git clone https://github.com/Juferoga/l2m.git && cd l2m
 docker compose --profile app up -d --build
 ```
+
+La primera vez compila las imágenes (unos minutos). El API tarda unos segundos más en arrancar: la app está lista cuando http://localhost:8080/health responde `UP`.
 
 | URL | Qué es |
 | --- | --- |
@@ -72,7 +75,19 @@ docker compose --profile app up -d --build
 | http://localhost:3000/d/migrador | Grafana |
 | http://localhost:16686 | Jaeger |
 
-Sin `--profile app` solo arranca la infraestructura. Los puertos se publican en `127.0.0.1`. En local no hay login y el correo está apagado: para enviarlo hacen falta `MAIL_ENABLED=true` y `MAILTRAP_API_TOKEN`.
+**En local no hay login.** Al abrir http://localhost:8088 y pulsar «Ingresar», la app entra directo en **Modo local** con el rol `migrador`: puede migrar archivos y proyectos, ver el historial y las reglas. Lo que depende de una cuenta (el recorrido guiado guardado en el servidor, la encuesta, la administración de usuarios) queda apagado. El correo también: para enviarlo hacen falta `MAIL_ENABLED=true` y `MAILTRAP_API_TOKEN`.
+
+Sin `--profile app` solo arranca la infraestructura. Los puertos se publican en `127.0.0.1`.
+
+Si algo no arranca:
+
+| Síntoma | Qué hacer |
+| --- | --- |
+| La página pide iniciar sesión con Google | La imagen del front es anterior a la 1.7.0: `docker compose --profile app up -d --build` |
+| `port is already allocated` | Otro servicio usa el puerto: `L2M_API_PORT=18080 docker compose --profile app up -d` |
+| La app muestra error 502 o «sin conexión» | El API aún está arrancando; espera a que http://localhost:8080/health responda o revisa `docker compose logs api` |
+
+Para probar el login real con Google en local hace falta un cliente OAuth propio: pon `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` y `ADMIN_EMAILS` en `~/.config/l2m/secrets.env` y corre `deploy/local/login.sh` (queda en http://localhost:4180; ver [Autenticación](docs/contenido/autenticacion.md)).
 
 El motor también funciona como CLI:
 

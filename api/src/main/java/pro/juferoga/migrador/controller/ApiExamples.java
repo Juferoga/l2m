@@ -69,7 +69,7 @@ final class ApiExamples {
             + "\"message\":\"Inicia sesion para usar el API\",\"details\":[]}";
 
     static final String ME = "{\"user\":\"ana@ejemplo.test\",\"role\":\"migrador\",\"authenticated\":true,"
-            + "\"displayName\":\"Ana\",\"revealEmails\":false,"
+            + "\"loginRequired\":true,\"displayName\":\"Ana\",\"revealEmails\":false,"
             + "\"journeys\":{\"tour\":{\"key\":\"principal\",\"version\":1,\"status\":\"completed\",\"step\":4}},"
             + "\"surveys\":{\"ces\":{\"due\":true}}}";
 

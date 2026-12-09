@@ -139,12 +139,13 @@ class AuthHttpTest {
         assertEquals("private, no-store", me.headers().firstValue("Cache-Control").orElse(""));
         assertTrue(me.body().contains("\"user\":\"" + email.toLowerCase() + "\""), me.body());
         assertTrue(me.body().contains("\"role\":\"migrador\""), me.body());
-        assertTrue(me.body().contains("\"authenticated\":true"), me.body());
+        assertTrue(me.body().contains("\"authenticated\":true,\"loginRequired\":false"), me.body());
         assertTrue(users.find(email.toLowerCase()).isPresent());
 
         HttpResponse<String> anonymous = get(null, "/api/me");
         assertEquals("{\"user\":\"anonymous\",\"role\":\"migrador\",\"authenticated\":false,"
-                + "\"revealEmails\":false,\"journeys\":{\"tour\":null},\"surveys\":{\"ces\":{\"due\":false}}}",
+                + "\"loginRequired\":false,\"revealEmails\":false,\"journeys\":{\"tour\":null},"
+                + "\"surveys\":{\"ces\":{\"due\":false}}}",
                 anonymous.body());
         assertTrue(me.body().endsWith(CES_DUE + "}"), me.body());
         assertTrue(me.body().contains("\"revealEmails\":false,\"journeys\":{\"tour\":null}"), me.body());

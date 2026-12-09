@@ -12,7 +12,7 @@ export const sessionInterceptor: HttpInterceptorFn = (request, next) => {
   const document = inject(DOCUMENT);
   return next(request).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse && error.status === 401 && request.url !== API.me) {
+      if (error instanceof HttpErrorResponse && error.status === 401 && request.url !== API.me && !auth.local()) {
         auth.expire();
         const current = router.url;
         if (!isDevMode()) document.location.assign(signInUrl(current));

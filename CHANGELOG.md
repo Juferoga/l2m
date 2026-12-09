@@ -2,6 +2,16 @@
 
 Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/). La versión del motor (`worker/Cargo.toml`) es aparte y va en cada entrada.
 
+## [Sin publicar]
+
+### Corregido
+
+- Local: `docker compose --profile app up` sin cuenta de Google ya deja entrar. El README decía que en local no había login, pero el front esperaba una sesión y mandaba a `/oauth2/start`, que sin el perfil `auth` no existe. Ahora `/api/me` informa `loginRequired` y, cuando el API corre sin login, la app entra en «Modo local» con el rol anónimo configurado, sin botón de cerrar sesión y sin volver al login por un 401. Producción no cambia: exige identidad. Gracias a Oscar por el feedback de la evaluación, que encontró el problema al correrlo en su máquina ([#303](https://github.com/Juferoga/l2m/issues/303)).
+
+### Documentación
+
+- README: «Cómo correrlo» paso a paso desde `git clone`, qué incluye el Modo local, problemas frecuentes y cómo activar el login real con Google en local.
+
 ## [1.6.0] - 2026-12-09
 
 Motor 3.5.0. Versión que resuelve entre units de Delphi las clases, los records, las interfaces y las rutinas que antes llegaban como tipos opacos, y que pasa la cifra oficial de Delphi a la cobertura migrable en modo proyecto. Con el motor 3.5.0 la cobertura migrable de Delphi en modo proyecto sube de 35,47 % a 39,99 % sobre los mismos 1903 archivos del corpus (+4,52 puntos, 11 archivos recuperados y ninguno perdido) y los avisos de clases de otra unit bajan de 32585 a 13817. Equivalencia 120/120 por archivo y 40/40 por proyecto. Pruebas: API 416, worker 391 y 61 ignoradas, front 431. Corpus en archivo suelto sin cambios frente a la 1.5.0: cobertura global de sentencias COBOL 0,879, Delphi 0,353 en los repos difíciles y 0,264 en el tier de negocio; 0 pánicos y 0 timeouts en 25 repos.

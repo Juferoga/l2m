@@ -33,9 +33,11 @@
       <button type="button" class="help" data-tour="ayuda" (click)="help()" [attr.aria-label]="helpLabel()" [matTooltip]="helpLabel()">
         <mat-icon>help</mat-icon>
       </button>
-      <button type="button" class="out" (click)="signOut()" aria-label="Cerrar sesión" matTooltip="Cerrar sesión">
-        <mat-icon>logout</mat-icon>
-      </button>
+      @if (!local()) {
+        <button type="button" class="out" (click)="signOut()" aria-label="Cerrar sesión" matTooltip="Cerrar sesión">
+          <mat-icon>logout</mat-icon>
+        </button>
+      }
       <button #accountButton type="button" class="account" [matMenuTriggerFor]="account" [attr.aria-label]="accountLabel()">
         <span class="avatar" aria-hidden="true">{{ initials() }}</span>
         <span class="dot" [class]="state()" aria-hidden="true"></span>
@@ -55,10 +57,12 @@
     <span class="dot" matMenuItemIcon [class]="state()" aria-hidden="true"></span>
     {{ stateLabel() }}
   </button>
-  <button mat-menu-item type="button" class="account-out" (click)="signOut()">
-    <mat-icon>logout</mat-icon>
-    Cerrar sesión
-  </button>
+  @if (!local()) {
+    <button mat-menu-item type="button" class="account-out" (click)="signOut()">
+      <mat-icon>logout</mat-icon>
+      Cerrar sesión
+    </button>
+  }
 </mat-menu>
 
 <main id="contenido" tabindex="-1">

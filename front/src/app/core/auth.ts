@@ -15,6 +15,7 @@ export interface Me {
   user: string;
   role: Role;
   authenticated: boolean;
+  loginRequired?: boolean;
   displayName?: string;
   revealEmails?: boolean;
   journeys?: { tour: JourneyState | null };
@@ -37,6 +38,11 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
 export const SIGN_OUT_URL = '/oauth2/sign_out?rd=/';
 export const JOURNEY_STORAGE_PREFIX = 'mg.tour.';
 export const SIGNED_IN_HOME = '/migrar';
+export const LOCAL_NAME = 'Modo local';
+
+export function canEnter(me: Me | null | undefined): boolean {
+  return me?.authenticated === true || me?.loginRequired === false;
+}
 
 export function safeReturn(target: string | undefined): string | null {
   return target?.startsWith('/') && !target.startsWith('//') ? target : null;
@@ -84,9 +90,12 @@ export class Auth {
 
   readonly profile = computed(() => {
     const me = this.me();
-    return me?.authenticated ? me : null;
+    return canEnter(me) ? me : null;
   });
-  readonly name = computed(() => this.profile()?.displayName || this.profile()?.user || '');
+  readonly local = computed(() => this.me()?.authenticated === false && this.me()?.loginRequired === false);
+  readonly name = computed(() =>
+    this.local() ? LOCAL_NAME : this.profile()?.displayName || this.profile()?.user || '',
+  );
   readonly role = computed(() => this.profile()?.role ?? null);
   readonly canMigrate = computed(() => this.role() === 'admin' || this.role() === 'migrador');
   readonly canSeeAll = computed(() => this.role() === 'admin' || this.role() === 'auditor');
@@ -107,7 +116,7 @@ export class Auth {
   }
 
   async isAuthenticated(): Promise<boolean> {
-    return (await this.load())?.authenticated === true;
+    return canEnter(await this.load());
   }
 
   refresh(): Promise<Me | null> {
