@@ -63,6 +63,10 @@ public class Identities {
         return new Identity(email, user.role(), true, user.displayName());
     }
 
+    public boolean required() {
+        return required;
+    }
+
     public boolean authenticatedOrOptional(HttpServerRequest request) {
         return !required || !Owners.ANONYMOUS.equals(UserDirectory.normalize(owners.of(request)));
     }

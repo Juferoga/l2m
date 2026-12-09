@@ -8,7 +8,7 @@ Motor que traduce COBOL y Delphi a Java Spring Boot, Node.js, Python, Go o Rust,
 | Documentación | https://docs.l2m.juferoga.pro |
 | Video (6 y 15 min) | https://video.juferoga.pro |
 | Observabilidad en vivo | https://grafana.juferoga.pro |
-| Versión actual | [v1.6.0](https://github.com/Juferoga/l2m/releases/tag/v1.6.0), imágenes firmadas con cosign y procedencia SLSA |
+| Versión actual | [v1.7.0](https://github.com/Juferoga/l2m/releases/tag/v1.7.0), imágenes firmadas con cosign y procedencia SLSA |
 
 [![Video de presentación](https://img.youtube.com/vi/jjEA3y3OE-k/hqdefault.jpg)](https://video.juferoga.pro)
 
@@ -22,7 +22,7 @@ Motor que traduce COBOL y Delphi a Java Spring Boot, Node.js, Python, Go o Rust,
 | Motor (worker) | Rust | [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=coverage)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | [![Duplicación](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-worker&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-worker&branch=main) | 391 |
 | Front | Angular | [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=alert_status)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=coverage)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | [![Duplicación](https://sonarcloud.io/api/project_badges/measure?project=Juferoga_l2m-front&metric=duplicated_lines_density)](https://sonarcloud.io/summary/overall?id=Juferoga_l2m-front&branch=main) | 431 |
 
-Cada insignia abre el análisis del componente. Las pruebas son las de la 1.6.0; el worker suma además 61 ignoradas que corren contra GnuCOBOL, Free Pascal y los cinco toolchains. La equivalencia (120/120 archivos y 40/40 proyectos ejecutados contra GnuCOBOL o Free Pascal) se mide aparte, en [Pruebas y calidad](docs/contenido/pruebas/index.md#cifras).
+Cada insignia abre el análisis del componente. Las pruebas son las de la 1.7.0; el worker suma además 61 ignoradas que corren contra GnuCOBOL, Free Pascal y los cinco toolchains. La equivalencia (120/120 archivos y 40/40 proyectos ejecutados contra GnuCOBOL o Free Pascal) se mide aparte, en [Pruebas y calidad](docs/contenido/pruebas/index.md#cifras).
 
 Cada traducción trae un reporte con las reglas aplicadas, los warnings y la cobertura. El motor trata la entrada como texto: no la compila ni la ejecuta.
 
@@ -59,11 +59,14 @@ El API valida, revisa la caché de resultados y, si no acierta, guarda el job y 
 
 ## Cómo correrlo
 
-Requiere Docker con Compose.
+Requiere Docker con Compose v2 y unos 4 GB de memoria para Docker. No hace falta ninguna cuenta ni secreto.
 
 ```bash
+git clone https://github.com/Juferoga/l2m.git && cd l2m
 docker compose --profile app up -d --build
 ```
+
+La primera vez compila las imágenes (unos minutos). El API tarda unos segundos más en arrancar: la app está lista cuando http://localhost:8080/health responde `UP`.
 
 | URL | Qué es |
 | --- | --- |
@@ -72,7 +75,19 @@ docker compose --profile app up -d --build
 | http://localhost:3000/d/migrador | Grafana |
 | http://localhost:16686 | Jaeger |
 
-Sin `--profile app` solo arranca la infraestructura. Los puertos se publican en `127.0.0.1`. En local no hay login y el correo está apagado: para enviarlo hacen falta `MAIL_ENABLED=true` y `MAILTRAP_API_TOKEN`.
+**En local no hay login.** Al abrir http://localhost:8088 y pulsar «Ingresar», la app entra directo en **Modo local** con el rol `migrador`: puede migrar archivos y proyectos, ver el historial y las reglas. Lo que depende de una cuenta (el recorrido guiado guardado en el servidor, la encuesta, la administración de usuarios) queda apagado. El correo también: para enviarlo hacen falta `MAIL_ENABLED=true` y `MAILTRAP_API_TOKEN`.
+
+Sin `--profile app` solo arranca la infraestructura. Los puertos se publican en `127.0.0.1`.
+
+Si algo no arranca:
+
+| Síntoma | Qué hacer |
+| --- | --- |
+| La página pide iniciar sesión con Google | La imagen del front es anterior a la 1.7.0: `docker compose --profile app up -d --build` |
+| `port is already allocated` | Otro servicio usa el puerto: `L2M_API_PORT=18080 docker compose --profile app up -d` |
+| La app muestra error 502 o «sin conexión» | El API aún está arrancando; espera a que http://localhost:8080/health responda o revisa `docker compose logs api` |
+
+Para probar el login real con Google en local hace falta un cliente OAuth propio: pon `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` y `ADMIN_EMAILS` en `~/.config/l2m/secrets.env` y corre `deploy/local/login.sh` (queda en http://localhost:4180; ver [Autenticación](docs/contenido/autenticacion.md)).
 
 El motor también funciona como CLI:
 

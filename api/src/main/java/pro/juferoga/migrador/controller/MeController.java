@@ -48,7 +48,8 @@ public class MeController {
     @Operation(summary = "Identidad actual",
             description = "Correo, rol y nombre que el API tomó del header Remote-User puesto por el proxy de login, "
                     + "si puede ver correos completos, el estado del recorrido guiado (null si nunca lo empezó) y si toca "
-                    + "ofrecer la encuesta CES (surveys.ces.due).")
+                    + "ofrecer la encuesta CES (surveys.ces.due). loginRequired es false cuando el API corre sin login "
+                    + "(modo local): las llamadas sin identidad usan el rol anónimo configurado.")
     @APIResponse(responseCode = "200", description = "Identidad",
             content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = Me.class),
                     examples = @ExampleObject(name = "migrador", value = ApiExamples.ME)))
@@ -58,8 +59,9 @@ public class MeController {
                     examples = @ExampleObject(name = "sin-sesion", value = ApiExamples.UNAUTHENTICATED)))
     public Response me(@Context HttpServerRequest http) {
         Identity identity = identities.of(http);
-        return Response.ok(Me.of(identity, directory.canReveal(identity), journeys.tour(identity),
-                surveys.ces(identity)))
+        Me me = Me.of(identity, identities.required(), directory.canReveal(identity), journeys.tour(identity),
+                surveys.ces(identity));
+        return Response.ok(me)
                 .header(HttpHeaders.CACHE_CONTROL, PRIVATE_NO_STORE)
                 .header(HttpHeaders.VARY, MigrationController.VARY)
                 .build();
