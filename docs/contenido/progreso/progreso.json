@@ -4201,6 +4201,19 @@
         "Usar la librería de fechas nativa de cada destino"
       ],
       "razon": "Escritas una vez en Pascal, los cinco emisores las heredan sin código propio y la semántica es la misma en todos. Las librerías nativas difieren de FPC en los bordes que se midieron contra fpc 3.2.2: el redondeo al milisegundo, las fechas anteriores al año 1, el medio día de DaysBetween con signos distintos y el salto de IncDay al cruzar fechas negativas"
+    },
+    {
+      "fecha": "2026-12-09",
+      "tema": "Diseño de Google Cloud con servicios gestionados",
+      "eleccion": "Cloud Load Balancing con Cloud Armor, un servicio de Cloud Run con Caddy, oauth2-proxy, front, API y Alloy, un worker pool de Cloud Run con 2 instancias fijas, Cloud SQL para MySQL 8.4 en alta disponibilidad, Memorystore for Valkey y Secret Manager. Terraform en infra/gcp-gestionado/, validado y sin aplicar; la producción sigue en la VM de Compute Engine",
+      "alternativas": [
+        "Worker en GKE Autopilot con KEDA",
+        "Worker como servicio de Cloud Run con instancia mínima",
+        "Identity-Aware Proxy en lugar de oauth2-proxy",
+        "API y proxy en servicios de Cloud Run separados",
+        "Migrar la producción a servicios gestionados ahora"
+      ],
+      "razon": "Un worker procesa 71 trabajos por segundo con concurrencia 2 y gasta el 9 % de un núcleo, y el techo lo pone MySQL; dos instancias fijas bastan y el pool cuesta 49,48 USD al mes frente a 79,37 como servicio y 54,46 más 73 de cuota de clúster en Autopilot. IAP no admite una landing con sesión opcional ni el login abierto a cualquier cuenta de Google, y el API verifica el ID token RS256 de Google, no el ES256 de IAP. Entre servicios de Cloud Run el API no ve la IP de quien llama, así que el proxy y el API van en un mismo servicio por localhost. El diseño cuesta 402,65 USD al mes frente a 58 a 60 de la VM y 313,35 de AWS: se justifica cuando una caída de la VM o la pérdida de la base dejen de ser aceptables, no hoy"
     }
   ]
 }

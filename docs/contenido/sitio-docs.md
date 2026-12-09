@@ -20,7 +20,7 @@ make docs-stop
 
 ## Diagramas
 
-Los diagramas son draw.io: cada `.drawio` vive en `docs/contenido/diagramas/` (salvo `arquitectura-aws.drawio`, en `docs/contenido/`) junto a su SVG exportado. Los flujos principales usan `flowAnimation=1`. Se insertan como imagen Markdown, así MkDocs valida la ruta y la animación CSS corre dentro de `<img>`. Cada SVG respeta `prefers-reduced-motion`. La excepción es el diagrama de secuencia de [Despliegue continuo](despliegue-continuo.md), un bloque `mermaid` que Material dibuja en el navegador.
+Los diagramas son draw.io: cada `.drawio` vive en `docs/contenido/diagramas/` (salvo `arquitectura-aws.drawio` y `arquitectura-gcp-gestionado.drawio`, en `docs/contenido/`) junto a su SVG exportado. Los flujos principales usan `flowAnimation=1`. Se insertan como imagen Markdown, así MkDocs valida la ruta y la animación CSS corre dentro de `<img>`. Cada SVG respeta `prefers-reduced-motion`. La excepción es el diagrama de secuencia de [Despliegue continuo](despliegue-continuo.md), un bloque `mermaid` que Material dibuja en el navegador.
 
 Para regenerar uno:
 

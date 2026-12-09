@@ -1,6 +1,6 @@
 # Costos
 
-Producción corre en una VM de Google Cloud ([Despliegue en Google Cloud](despliegue-gcp.md)), pagada con el crédito de la prueba gratuita. Oracle Always Free costaría 0 USD, pero no tuvo capacidad A1 al desplegar: su infraestructura está en Terraform y no se usa. La opción AWS es un diseño con Terraform que no está encendido. Los costos de Google Cloud y AWS son estimaciones.
+Producción corre en una VM de Google Cloud ([Despliegue en Google Cloud](despliegue-gcp.md)), pagada con el crédito de la prueba gratuita. Oracle Always Free costaría 0 USD, pero no tuvo capacidad A1 al desplegar: su infraestructura está en Terraform y no se usa. Las opciones AWS y Google Cloud gestionado son diseños con Terraform que no están encendidos. Los costos de Google Cloud y AWS son estimaciones.
 
 ## Despliegue actual: Google Cloud
 
@@ -100,3 +100,90 @@ Con `aurora_instances = 1` y `api_desired_count = 1` (el resto, como en `qa.tfva
 | Total | Las demás filas no cambian | 237,57 |
 
 Los VPC endpoints son casi la mitad de ese total. El ALB exige dos subredes, así que los endpoints también quedan en dos zonas; quitar los endpoints de `xray` y `aps-workspaces`, y con ellos esa telemetría, ahorraría unos 29 USD solo en endpoints. Con carga real, el costo crece sobre todo por las tareas del worker, que escalan hasta 10, y por las ACU de Aurora.
+
+## Google Cloud gestionado: estimación
+
+Corresponde al diseño de [Google Cloud gestionado](despliegue-gcp-gestionado.md), en us-central1, con la configuración por defecto del Terraform de `infra/gcp-gestionado/` (el escenario mínimo) y con `pruebas.tfvars.example` (el reducido). Precios consultados el 2026-12-09 en las páginas oficiales de cada servicio en cloud.google.com. La Cloud Billing Catalog API pública pide una API key y no se creó ninguna; las páginas muestran los mismos precios de lista.
+
+Supuestos:
+
+- Todo encendido las 730 horas del mes (2.628.000 s), con el mínimo de instancias.
+- Tráfico bajo, el mismo que en AWS: 50 GiB de salida y 3 millones de peticiones al mes.
+- Precios de lista sin impuestos, compromiso de uso ni capa gratuita.
+- Sin Cloud NAT: Cloud Run sale a internet directo (`PRIVATE_RANGES_ONLY`) y llega a Cloud SQL y Memorystore por IP privada.
+- Cloud Run con facturación por instancia (CPU siempre asignada). Cada contenedor del servicio se factura con su límite: el `app` suma 1,5 vCPU y 1,875 GiB (API 1 y 1,25 GiB; Caddy, oauth2-proxy y front 0,1 y 128 MiB cada uno; Alloy 0,2 y 256 MiB) y el pool del worker 0,7 vCPU y 1,25 GiB (worker 0,5 y 1 GiB; Alloy 0,2 y 256 MiB). Se asume que Cloud Run factura la suma de los límites de cada contenedor; conviene confirmarlo en la primera factura.
+
+### Escenario mínimo
+
+| Componente | Configuración | Precio unitario | Cantidad | USD al mes | Fuente |
+| --- | --- | --- | --- | --- | --- |
+| Cloud Run `app`, CPU | 2 instancias de 1,5 vCPU | 0,000018 USD por vCPU-s | 7.884.000 vCPU-s | 141,91 | [Cloud Run](https://cloud.google.com/run/pricing) |
+| Cloud Run `app`, memoria | 2 instancias de 1,875 GiB | 0,000002 USD por GiB-s | 9.855.000 GiB-s | 19,71 | [Cloud Run](https://cloud.google.com/run/pricing) |
+| Worker pool, CPU | 2 instancias de 0,7 vCPU | 0,000011244 USD por vCPU-s | 3.679.200 vCPU-s | 41,37 | [Cloud Run](https://cloud.google.com/run/pricing) |
+| Worker pool, memoria | 2 instancias de 1,25 GiB | 0,000001235 USD por GiB-s | 6.570.000 GiB-s | 8,11 | [Cloud Run](https://cloud.google.com/run/pricing) |
+| Cloud SQL, vCPU | MySQL Enterprise, HA, 1 vCPU | 0,0826 USD por vCPU-hora | 730 h | 60,30 | [Cloud SQL](https://cloud.google.com/sql/pricing) |
+| Cloud SQL, memoria | HA, 3,75 GiB | 0,014 USD por GiB-hora | 3,75 GiB x 730 h | 38,33 | [Cloud SQL](https://cloud.google.com/sql/pricing) |
+| Cloud SQL, disco | SSD HA, 10 GiB | 0,000465753 USD por GiB-hora (0,34 por GiB-mes) | 10 GiB x 730 h | 3,40 | [Cloud SQL](https://cloud.google.com/sql/pricing) |
+| Cloud SQL, respaldos | 10 GiB usados | 0,000109589 USD por GiB-hora (0,08 por GiB-mes) | 10 GiB x 730 h | 0,80 | [Cloud SQL](https://cloud.google.com/sql/pricing) |
+| Memorystore for Valkey | `custom-pico` (1,25 GB), primario y 1 réplica | 0,0308 USD por nodo-hora | 2 x 730 h | 44,97 | [Memorystore](https://cloud.google.com/memorystore/docs/valkey/pricing) |
+| Balanceador, reglas de reenvío | 2 reglas globales (HTTPS y HTTP), dentro de las 5 primeras | 0,025 USD por hora (las primeras 5) | 730 h | 18,25 | [Cloud Load Balancing](https://cloud.google.com/load-balancing/pricing) |
+| Balanceador, datos | 50 GiB de salida y 5 de entrada | 0,008 USD por GiB procesado | 55 GiB | 0,44 | [Cloud Load Balancing](https://cloud.google.com/load-balancing/pricing) |
+| Cloud Armor, política | 1 política | 0,006849315 USD por hora | 730 h | 5,00 | [Cloud Armor](https://cloud.google.com/armor/pricing) |
+| Cloud Armor, reglas | 8 (límite, 3 en bloqueo, 3 en vista previa y la regla por defecto) | 0,001369863 USD por regla-hora | 8 x 730 h | 8,00 | [Cloud Armor](https://cloud.google.com/armor/pricing) |
+| Cloud Armor, peticiones | 3 millones | 0,75 USD por millón (política global) | 3 | 2,25 | [Cloud Armor](https://cloud.google.com/armor/pricing) |
+| Salida a internet | 50 GiB a Norteamérica, nivel Premium | 0,12 USD por GiB (de 1 a 1.024 GiB) | 50 GiB | 6,00 | [Precios de red](https://cloud.google.com/vpc/network-pricing) |
+| Cloud Logging | 3 GiB de la app, 2 del balanceador y 1 de registros de flujo | 0,50 USD por GiB | 6 GiB | 3,00 | [Operations](https://cloud.google.com/stackdriver/pricing) |
+| Secret Manager | 8 versiones activas; 10.000 accesos | 0,06 USD por versión; 0,03 USD por 10.000 accesos | 8; 1 | 0,51 | [Secret Manager](https://cloud.google.com/secret-manager/pricing) |
+| Artifact Registry | 2 GiB | 0,000136986 USD por GiB-hora (0,10 por GiB-mes) | 2 GiB x 730 h | 0,20 | [Artifact Registry](https://cloud.google.com/artifact-registry/pricing) |
+| Private Service Connect de Memorystore | 10 GiB entre zonas; el endpoint no cobra hora | 0,01 USD por GiB | 10 GiB | 0,10 | [Memorystore](https://cloud.google.com/memorystore/docs/valkey/pricing) |
+| Cloud Monitoring | Métricas de Cloud Run, Cloud SQL, Memorystore y el balanceador; 4 alertas | Gratis; las alertas se cobran desde el 2027-09-01 | | 0,00 | [Operations](https://cloud.google.com/stackdriver/pricing) |
+| Total | | | | 402,65 | |
+
+Fecha de consulta de todas las filas: 2026-12-09. Los precios unitarios son los de lista de us-central1 de cada página; las cantidades de uso (datos del balanceador, peticiones, salida, logs, GiB de base y de respaldos, versiones de secretos, GiB entre zonas) son supuestos de un mes de tráfico bajo, no mediciones. Sumadas, esas filas pesan unos 17 USD.
+
+Notas de las fuentes:
+
+- Cloud Run: la página trae el precio de instancia (0,000018 y 0,000002) y el de los worker pools (0,000011244 y 0,000001235) por separado; el pool es un 37 % más barato por vCPU-s. Los cupos gratuitos no se descuentan.
+- Cloud SQL: precios de la edición Enterprise, serie de uso general, que son los mismos de N4. La HA duplica vCPU, memoria y disco.
+- Cloud Armor: la página cobra las reglas administradas de pago (0,75 USD por millón evaluado) como complemento y en vista previa sin cargo; las reglas WAF preconfiguradas del diseño no se contaron ahí. Si se facturaran, serían 2,25 USD más.
+- Memorystore: la tarifa es por nodo y se cobra aunque no haya uso. `custom-pico` y `shared-core-nano` (1,4 GB, sin SLA) cuestan casi lo mismo (0,0308 y 0,0318 por hora).
+- Balanceador: el global cobra la regla de reenvío por hora y el tráfico procesado por región.
+
+El API, el edge, el front y Alloy comparten las instancias del `app`: 161,62 USD de los 402,65 son esas dos instancias, porque la CPU siempre asignada de Cloud Run (0,000018 USD por vCPU-s, unos 47 USD por vCPU al mes) cuesta casi el doble que un vCPU de Fargate ARM. Con compromiso de un año los precios bajan: `app` a 134,14 USD, el pool a 35,63 y Cloud SQL HA a 73,97, unos 66 USD menos en total (alrededor de 337 USD).
+
+### Ambiente de pruebas
+
+Con `pruebas.tfvars.example`: una instancia del `app` y una del worker, Cloud SQL zonal y un solo nodo de Valkey. Cambian cuatro componentes:
+
+| Componente | Cambio | USD al mes |
+| --- | --- | --- |
+| Cloud Run `app` | 1 instancia: 3.942.000 vCPU-s a 0,000018 (70,96) y 4.927.500 GiB-s a 0,000002 (9,86) | 80,82 |
+| Worker pool | 1 instancia: 1.839.600 vCPU-s a 0,000011244 (20,68) y 3.285.000 GiB-s a 0,000001235 (4,06) | 24,74 |
+| Cloud SQL | Zonal: vCPU a 0,0413 (30,15), memoria a 0,007 (19,16), disco a 0,000232877 (1,70) y respaldos (0,80) | 51,81 |
+| Memorystore for Valkey | 1 nodo sin réplica | 22,48 |
+| Total | Las demás filas no cambian (43,75) | 223,60 |
+
+El `app` y el worker pesan casi la mitad de ese total. Conservan el mismo borde (balanceador y Cloud Armor, 33,94 USD) para probar el diseño completo.
+
+### Cómputo del worker: Cloud Run frente a GKE Autopilot
+
+Solo la parte del worker (2 instancias de 0,7 vCPU y 1,25 GiB, 730 h), con precios de [GKE](https://cloud.google.com/kubernetes-engine/pricing) y [Cloud Run](https://cloud.google.com/run/pricing) consultados el 2026-12-09:
+
+| Opción | Precio unitario | Cantidad | USD al mes |
+| --- | --- | --- | --- |
+| Worker pool de Cloud Run | 0,000011244 USD por vCPU-s y 0,000001235 por GiB-s | 3.679.200 vCPU-s y 6.570.000 GiB-s | 49,48 |
+| Servicio de Cloud Run, CPU siempre asignada | 0,000018 USD por vCPU-s y 0,000002 por GiB-s | Los mismos | 79,37 |
+| GKE Autopilot | 0,0445 USD por vCPU-hora y 0,0049225 por GiB-hora | 1,4 vCPU x 730 h y 2,5 GiB x 730 h | 54,46 |
+| Cuota de clúster de GKE | 0,10 USD por hora, con 74,40 USD al mes de crédito por cuenta de facturación | 730 h | 73,00, que el crédito cubre si no hay otro clúster |
+
+Con el `app` de Autopilot (2 pods de 1,5 vCPU y 1,875 GiB: 110,93 USD) el cómputo total sería de 165,39 USD frente a 211,10 en Cloud Run, unos 46 USD menos, sin contar la cuota de clúster. La diferencia no compensa operar Kubernetes para dos servicios; ver la [decisión](despliegue-gcp-gestionado.md#worker-en-un-pool-de-cloud-run-no-en-gke-autopilot).
+
+### Frente a la VM y AWS
+
+| Opción | Mínimo | Pruebas | Qué trae |
+| --- | --- | --- | --- |
+| VM e2-standard-2 (producción) | 58 a 60 | | Una zona, MySQL en contenedor, sin respaldos automáticos |
+| Google Cloud gestionado | 402,65 | 223,60 | HA de base y de cómputo, respaldos y PITR, WAF, login con Google, parches de plataforma |
+| AWS | 313,35 | 237,57 | HA de base y de cómputo, WAF, sin login (pendiente), sin NAT |
+
+La comparación con AWS no es exacta: el diseño de AWS no incluye proxy de login, y Fargate ARM cuesta menos por vCPU que Cloud Run con CPU asignada; Aurora Serverless v2 arranca en 0,5 ACU y Cloud SQL en 1 vCPU. A cambio, Cloud SQL HA con compromiso y Autopilot reducen la distancia. En pruebas la diferencia es de unos 14 USD a favor de Google. Ninguna de las dos se acerca a los 60 USD de la VM; la [guía de cuándo migrar](despliegue-gcp-gestionado.md#cuándo-convendría-migrar) dice cuándo justifica pagarlos.
