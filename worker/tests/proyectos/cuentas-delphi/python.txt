@@ -1,0 +1,269 @@
+entrada: app/banco.py
+4 archivos, 89 de 89 sentencias traducidas, 9 reglas, 0 advertencias
+[]
+
+==== README.md ====
+# cuentas-delphi
+
+Proyecto generado por Legacy2Modern desde delphi hacia python.
+
+## Requisitos
+
+Python 3.11 o superior, solo biblioteca estándar.
+
+## Ejecutar
+
+```bash
+python3 -m app
+```
+
+## Archivos de datos
+
+Los archivos de datos de texto que venían en el zip (`.csv`, `.txt`, `.dat` y `.json`, como los que un programa abre con `ASSIGN TO`) se copian con su ruta original desde la raíz de este proyecto: ejecútelo desde esa carpeta para que los encuentre. Los binarios, los que pasen de 256 KiB y lo que supere 1 MiB entre todos no se copian.
+
+## Módulos de origen
+
+Esta tabla es el mapa del código de origen, no del generado. Los fuentes originales (programas, copybooks o units) vienen en `legacy/`, con las mismas rutas del zip subido, para compararlos con el código traducido.
+
+| Origen | Tipo | Llama o usa |
+| --- | --- | --- |
+| `banco.pas` | programa | Cuentas (uses), Informes (uses), Tarifas (uses) |
+| `cuentas.pas` | unit | Informes (uses) |
+| `informes.pas` | unit | - |
+| `tarifas.pas` | unit | - |
+
+Revise las marcas `TODO(legacy2modern)` en el código: señalan lo que no se tradujo automáticamente.
+
+==== app/__init__.py ====
+
+==== app/__main__.py ====
+import logging
+
+from app import banco
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    banco.main()
+
+
+if __name__ == "__main__":
+    main()
+
+==== app/banco.py ====
+import logging
+
+from app import informes
+from app import tarifas
+
+logger = logging.getLogger(__name__)
+
+lista = [None] * 3
+total = 0
+i = 0
+
+
+class Cuenta:
+    def __init__(self):
+        self.numero = ""
+        self.titular = ""
+        self.saldo = 0
+        self.movimientos = 0
+
+    def create(self, a_numero: str, a_titular: str, a_saldo: int) -> "Cuenta":
+        self.numero = a_numero
+        self.titular = a_titular
+        self.saldo = a_saldo
+        self.movimientos = 0
+        return self
+
+    def consignar(self, valor: int):
+        self.saldo = self.saldo + valor
+        self.movimientos = self.movimientos + 1
+
+    def retirar(self, valor: int) -> bool:
+        result = False
+        result = valor <= self.disponible()
+        if result:
+            self.saldo = self.saldo - valor
+            self.movimientos = self.movimientos + 1
+        return result
+
+    def disponible(self) -> int:
+        return self.saldo
+
+    def cerrar_mes(self):
+        self.movimientos = 0
+
+    def tipo(self) -> str:
+        return "Cuenta"
+
+    def resumen(self) -> str:
+        return f"{informes.titulo_cuenta(self.tipo(), self.numero, self.titular)}: saldo {self.saldo}, disponible {self.disponible()}"
+
+
+class CuentaAhorros(Cuenta):
+    def __init__(self):
+        super().__init__()
+        self.tasa_por_mil = 0
+
+    def create(self, a_numero: str, a_titular: str, a_saldo: int, a_tasa_por_mil: int) -> "CuentaAhorros":
+        super().create(a_numero, a_titular, a_saldo)
+        self.tasa_por_mil = a_tasa_por_mil
+        return self
+
+    def cerrar_mes(self):
+        if self.saldo > 0:
+            self.saldo = self.saldo + _rtl_div(self.saldo * self.tasa_por_mil, 1000)
+        super().cerrar_mes()
+
+    def tipo(self) -> str:
+        return "Ahorros"
+
+
+class CuentaCorriente(Cuenta):
+    def __init__(self):
+        super().__init__()
+        self.cupo = 0
+        self.cuota = 0
+
+    def create(self, a_numero: str, a_titular: str, a_saldo: int, a_cupo: int, a_cuota: int) -> "CuentaCorriente":
+        super().create(a_numero, a_titular, a_saldo)
+        self.cupo = a_cupo
+        self.cuota = a_cuota
+        return self
+
+    def retirar(self, valor: int) -> bool:
+        result = False
+        result = super().retirar(valor)
+        if not result:
+            logger.info("  Rechazado: %s supera el cupo en %s", self.numero, valor - self.disponible())
+        return result
+
+    def disponible(self) -> int:
+        return self.saldo + self.cupo
+
+    def cerrar_mes(self):
+        self.saldo = self.saldo - self.cuota - self.movimientos * 300
+        super().cerrar_mes()
+
+    def tipo(self) -> str:
+        return "Corriente"
+
+
+def retiro(c: "Cuenta", valor: int):
+    if c.retirar(valor):
+        logger.info("  Retiro de %s en %s aprobado", valor, c.numero)
+        if tarifas.exento(valor, 100000):
+            logger.info("  Exento de GMF")
+        else:
+            logger.info("  GMF: %s", tarifas.gmf(valor))
+    else:
+        logger.info("  Retiro de %s en %s negado", valor, c.numero)
+
+
+def listar():
+    j = 0
+    for j in range(1, 4):
+        logger.info("%s, %s", lista[j - 1].resumen(), informes.estado(lista[j - 1].saldo))
+
+
+def main():
+    global lista, total, i
+    lista[0] = CuentaAhorros().create("AH-001", "Ana Ruiz", 1500000, 8)
+    lista[1] = CuentaCorriente().create("CC-002", "Luis Pardo", 200000, 500000, 12000)
+    lista[2] = Cuenta().create("BA-003", "Marta Gil", 50000)
+    informes.encabezado("Apertura")
+    listar()
+    informes.encabezado("Movimientos")
+    lista[1 - 1].consignar(250000)
+    retiro(lista[0], 2000000)
+    retiro(lista[1], 650000)
+    retiro(lista[1], 100000)
+    lista[2 - 1].consignar(30000)
+    retiro(lista[2], 50000)
+    informes.encabezado("Cierre de mes")
+    total = 0
+    for i in range(1, 4):
+        lista[i - 1].cerrar_mes()
+        total += lista[i - 1].saldo
+    listar()
+    logger.info("Saldo total del banco: %s", total)
+    for i in range(1, 4):
+        pass
+
+
+def _rtl_div(left, right):
+    quotient = abs(left) // abs(right)
+    return quotient if (left < 0) == (right < 0) else -quotient
+
+
+def _rtl_mod(left, right):
+    return left - right * _rtl_div(left, right)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    main()
+
+==== app/informes.py ====
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+def titulo_cuenta(tipo: str, numero: str, titular: str) -> str:
+    return f"{tipo} {numero} de {titular}"
+
+
+def encabezado(titulo: str):
+    logger.info("== %s ==", titulo)
+
+
+def estado(saldo: int) -> str:
+    result = ""
+    if saldo < 0:
+        result = "sobregirada"
+    elif saldo == 0:
+        result = "en cero"
+    else:
+        result = "al dia"
+    return result
+
+==== app/tarifas.py ====
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+def gmf(valor: int) -> int:
+    return _rtl_div(valor * 4, 1000)
+
+
+def exento(valor: int, tope: int) -> bool:
+    return valor <= tope
+
+
+def _rtl_div(left, right):
+    quotient = abs(left) // abs(right)
+    return quotient if (left < 0) == (right < 0) else -quotient
+
+
+def _rtl_mod(left, right):
+    return left - right * _rtl_div(left, right)
+
+==== pyproject.toml ====
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cuentas_delphi"
+version = "0.1.0"
+requires-python = ">=3.11"
+
+[project.scripts]
+cuentas_delphi = "app.__main__:main"
+
+[tool.setuptools]
+packages = ["app"]

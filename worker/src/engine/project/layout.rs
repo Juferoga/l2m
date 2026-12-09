@@ -522,7 +522,7 @@ impl Layout {
             for source in built
                 .sources
                 .iter()
-                .filter(|source| source.module == Some(index))
+                .filter(|source| source.modules.contains(&index))
             {
                 outputs
                     .entry(source.path.clone())

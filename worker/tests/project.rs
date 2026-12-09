@@ -369,7 +369,19 @@ fn delphi_types_cross_units_and_preserve_source_reports() {
         for file in &report.per_file {
             assert!(file.statements > 0, "{}", file.path);
             assert_eq!(file.statements, file.statements_translated, "{}", file.path);
-            assert!(file.output.contains(&translated.result.entrypoint));
+        }
+        let output = |name: &str| {
+            &report
+                .per_file
+                .iter()
+                .find(|file| file.path == name)
+                .expect(name)
+                .output
+        };
+        assert_eq!(output("banco.pas"), output("cuentas.pas"), "{target:?}");
+        assert!(output("banco.pas").contains(&translated.result.entrypoint));
+        for separate in ["informes.pas", "tarifas.pas"] {
+            assert_ne!(output(separate), output("banco.pas"), "{target:?}");
         }
     }
 }
@@ -380,11 +392,11 @@ fn delphi_implementation_types_stay_private() {
     request.files = vec![
         file(
             "A.pas",
-            "unit A; interface type TPublico = Integer; implementation type TInterno = class public procedure Oculto; end; procedure TInterno.Oculto; begin end; end.",
+            "unit A; interface type TPublico = class end; implementation type TInterno = class public procedure Oculto; end; procedure TInterno.Oculto; begin end; end.",
         ),
         file(
             "B.pas",
-            "program B; uses A; var V: TInterno; I: TPublico; begin I := 2; V.Oculto; end.",
+            "program B; uses A; var V: TInterno; I: TPublico; begin I := nil; V.Oculto; end.",
         ),
     ];
     let output = translate_project(&request, None).expect("project");

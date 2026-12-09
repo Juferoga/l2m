@@ -154,6 +154,7 @@ pub fn lower_with(
     if env.project {
         lower.imports(ast, env);
     }
+    lower.synthesize_exceptions(&[ast]);
     lower.source(ast)?;
     Ok((lower.program, lower.tracker))
 }
@@ -199,17 +200,40 @@ impl<'a> Lower<'a> {
     }
 
     fn source(&mut self, ast: &ast::Program) -> Result<Option<RoutineId>, EngineError> {
+        self.interface_part(ast)?;
+        let declared = self.implementation_part(ast)?;
+        self.bodies(ast, declared)
+    }
+
+    fn interface_part(&mut self, ast: &ast::Program) -> Result<(), EngineError> {
         if ast.name.is_some() {
             self.tracker.apply(Rule::DelphiProgram, ast.header_line);
         }
-        self.synthesize_exceptions(ast);
-        self.decls(&ast.decls, true)?;
+        self.decls(&ast.decls[..ast.interface_decls], true)?;
+        Ok(())
+    }
+
+    fn implementation_part(
+        &mut self,
+        ast: &ast::Program,
+    ) -> Result<Vec<Option<RoutineId>>, EngineError> {
+        self.decls(&ast.decls[ast.interface_decls..], true)?;
         let mut routines = Vec::new();
         self.flatten(&ast.routines, &mut routines);
         let declared = self.declare_routines(&routines, &ast.interface, ast.unit)?;
         if self.snippet {
             self.implicit(ast)?;
         }
+        Ok(declared)
+    }
+
+    fn bodies(
+        &mut self,
+        ast: &ast::Program,
+        declared: Vec<Option<RoutineId>>,
+    ) -> Result<Option<RoutineId>, EngineError> {
+        let mut routines = Vec::new();
+        self.flatten(&ast.routines, &mut routines);
         for (routine, id) in routines.iter().zip(declared) {
             if let Some(id) = id {
                 self.routine_body(routine, id)?;
@@ -332,7 +356,7 @@ enum Hint {
 
 impl Lower<'_> {
     fn imports(&mut self, ast: &ast::Program, env: &Env) {
-        for (unit, line) in &ast.uses {
+        for (unit, line) in ast.uses.iter().chain(&ast.implementation_uses) {
             self.import_unit(unit, *line, env);
         }
     }

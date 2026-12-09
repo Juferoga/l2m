@@ -1,9 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::{
-    Built, Clock, Kind, Module, SourceState, failure_warning, prune_imported_consts, stem,
-    topo_order, used_externs,
+    Built, Clock, Kind, Module, SourceState, delphi_plan, failure_warning, prune_imported_consts,
+    stem, used_externs,
 };
 use crate::engine::delphi::ast;
 use crate::engine::delphi::lexer::lex_full;
@@ -105,52 +105,6 @@ struct Parsed {
     ast: ast::Program,
 }
 
-fn linked_groups(parsed: &[Parsed], deps: &[BTreeSet<usize>], order: &[usize]) -> Vec<Vec<usize>> {
-    let mut neighbors = deps.to_vec();
-    for (source, imports) in deps.iter().enumerate() {
-        for &target in imports {
-            neighbors[target].insert(source);
-        }
-    }
-    let mut seen = vec![false; parsed.len()];
-    let mut groups = Vec::new();
-    for &start in order {
-        if seen[start] {
-            continue;
-        }
-        let mut members = BTreeSet::new();
-        let mut pending = vec![start];
-        while let Some(index) = pending.pop() {
-            if std::mem::replace(&mut seen[index], true) {
-                continue;
-            }
-            members.insert(index);
-            pending.extend(neighbors[index].iter().copied());
-        }
-        if members.len() > 1
-            && members.iter().filter(|&&i| !parsed[i].ast.unit).count() <= 1
-            && members.iter().any(|&i| {
-                !parsed[i].ast.public_types.is_empty()
-                    || (!deps[i].is_empty()
-                        && parsed[i]
-                            .ast
-                            .routines
-                            .iter()
-                            .any(|routine| routine.owner.is_some()))
-            })
-        {
-            groups.push(
-                order
-                    .iter()
-                    .filter(|i| members.contains(i))
-                    .copied()
-                    .collect(),
-            );
-        }
-    }
-    groups
-}
-
 pub(crate) fn build(
     files: &[&ProjectFile],
     budget: &Budget,
@@ -198,7 +152,7 @@ pub(crate) fn build(
             kind: Kind::Program,
             lines,
             tracker: None,
-            module: None,
+            modules: Vec::new(),
             book: None,
             extra: Vec::new(),
             failed: false,
@@ -245,19 +199,15 @@ pub(crate) fn build(
         .filter(|(_, item)| item.ast.unit)
         .map(|(index, item)| (item.id.to_ascii_lowercase(), index))
         .collect();
+    let asts: Vec<&ast::Program> = parsed.iter().map(|item| &item.ast).collect();
+    let facts = delphi_plan::facts(&asts, &units);
     let mut edges = BTreeSet::new();
-    let deps: Vec<BTreeSet<usize>> = parsed
-        .iter()
-        .map(|item| {
-            item.ast
-                .uses
-                .iter()
-                .filter_map(|(name, _)| units.get(&name.to_ascii_lowercase()).copied())
-                .collect()
-        })
-        .collect();
     for (index, item) in parsed.iter().enumerate() {
-        for dep in &deps[index] {
+        for dep in facts[index]
+            .interface_uses
+            .iter()
+            .chain(&facts[index].implementation_uses)
+        {
             edges.insert(GraphEdge {
                 from: item.id.clone(),
                 to: parsed[*dep].id.clone(),
@@ -265,7 +215,7 @@ pub(crate) fn build(
             });
         }
     }
-    let order = topo_order(parsed.len(), &deps);
+    let plan = delphi_plan::plan(&facts);
     let entry = parsed
         .iter()
         .enumerate()
@@ -278,38 +228,8 @@ pub(crate) fn build(
         standard: STANDARD_UNITS.iter().map(|s| s.to_string()).collect(),
         ..Env::default()
     };
-    let mut lowered: Vec<Option<Module>> = (0..parsed.len()).map(|_| None).collect();
-    let mut owners: Vec<usize> = (0..parsed.len()).collect();
-    let mut linked = BTreeSet::new();
-    for group in linked_groups(&parsed, &deps, &order) {
-        let root = group
-            .iter()
-            .copied()
-            .find(|&i| !parsed[i].ast.unit)
-            .unwrap_or(*group.last().expect("linked units"));
-        let asts: Vec<_> = group.iter().map(|&i| &parsed[i].ast).collect();
-        let (mut program, trackers) = match clock.run(Phase::Transform, || {
-            lower_linked(&asts, &parsed[root].ast, budget, &env)
-        }) {
-            Ok(result) => result,
-            Err(EngineError::Timeout) => return Err(EngineError::Timeout),
-            Err(_) => continue,
-        };
-        transform::run(&mut program);
-        for (&index, tracker) in group.iter().zip(trackers) {
-            sources[parsed[index].source].tracker = Some(tracker);
-            owners[index] = root;
-            linked.insert(index);
-        }
-        lowered[root] = Some(Module {
-            key: parsed[root].id.clone(),
-            path: sources[parsed[root].source].path.clone(),
-            program,
-            called: false,
-            entry: Some(root) == entry,
-        });
-    }
-    for index in order.into_iter().filter(|i| !linked.contains(i)) {
+    let mut lowered: Vec<(usize, Module, Vec<usize>)> = Vec::new();
+    for &index in &plan.singles {
         budget.check()?;
         let item = &parsed[index];
         let result = clock.run(Phase::Transform, || {
@@ -339,27 +259,75 @@ pub(crate) fn build(
                 .insert(item.id.to_ascii_lowercase(), export(&program, &item.id));
         }
         state.tracker = Some(tracker);
-        let is_entry = Some(index) == entry;
-        lowered[index] = Some(Module {
-            key: item.id.clone(),
-            path: state.path.clone(),
-            program,
-            called: false,
-            entry: is_entry,
-        });
+        lowered.push((
+            index,
+            Module {
+                key: item.id.clone(),
+                path: state.path.clone(),
+                program,
+                called: false,
+                entry: Some(index) == entry,
+            },
+            vec![index],
+        ));
     }
-    let mut modules = Vec::new();
-    for (index, module) in lowered.into_iter().enumerate() {
-        if let Some(module) = module {
-            for (source, _) in owners
-                .iter()
-                .enumerate()
-                .filter(|(_, owner)| **owner == index)
-            {
-                sources[parsed[source].source].module = Some(modules.len());
+    let mut keys: HashSet<String> = lowered
+        .iter()
+        .map(|(_, module, _)| module.key.to_ascii_lowercase())
+        .collect();
+    for group in &plan.groups {
+        let asts: Vec<_> = group.members.iter().map(|&i| &parsed[i].ast).collect();
+        let (mut program, trackers) = match clock.run(Phase::Transform, || {
+            lower_linked(
+                &asts,
+                &group.initialization,
+                &parsed[group.root].ast,
+                budget,
+                &env,
+            )
+        }) {
+            Ok(result) => result,
+            Err(EngineError::Timeout) => return Err(EngineError::Timeout),
+            Err(error) => {
+                for &index in &group.members {
+                    let state = &mut sources[parsed[index].source];
+                    state
+                        .extra
+                        .push(failure_warning(SourceLanguage::Delphi, &error));
+                    state.failed = true;
+                }
+                continue;
             }
-            modules.push(module);
+        };
+        transform::run(&mut program);
+        for (&index, tracker) in group.members.iter().zip(trackers) {
+            let state = &mut sources[parsed[index].source];
+            state.tracker.get_or_insert(tracker);
         }
+        let root = &parsed[group.root];
+        let mut key = root.id.clone();
+        while !keys.insert(key.to_ascii_lowercase()) {
+            key.push('_');
+        }
+        lowered.push((
+            group.root,
+            Module {
+                key,
+                path: sources[root.source].path.clone(),
+                program,
+                called: false,
+                entry: Some(group.root) == entry,
+            },
+            group.members.clone(),
+        ));
+    }
+    lowered.sort_by_key(|(root, _, _)| *root);
+    let mut modules = Vec::new();
+    for (_, module, members) in lowered {
+        for index in members {
+            sources[parsed[index].source].modules.push(modules.len());
+        }
+        modules.push(module);
     }
     Ok(Built {
         modules,

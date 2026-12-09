@@ -1,0 +1,200 @@
+mod rtl_clases;
+
+use migrador_worker::model::{ProjectFile, TargetLanguage};
+use rtl_clases::{project_equivalent, scenario_files, translate_scenario};
+
+fn file(path: &str, content: &str) -> ProjectFile {
+    ProjectFile {
+        path: path.into(),
+        content: content.into(),
+    }
+}
+
+fn warnings_of(files: &[ProjectFile], target: TargetLanguage) -> Vec<String> {
+    translate_scenario(files, target)
+        .result
+        .report
+        .warnings
+        .iter()
+        .map(|warning| format!("{} {}:{}", warning.code, warning.path, warning.line))
+        .collect()
+}
+
+fn outputs_of(files: &[ProjectFile], target: TargetLanguage, path: &str) -> Vec<String> {
+    translate_scenario(files, target)
+        .result
+        .report
+        .per_file
+        .iter()
+        .find(|file| file.path == path)
+        .unwrap_or_else(|| panic!("{path}"))
+        .output
+        .clone()
+}
+
+#[test]
+fn exception_root_is_created_once_for_all_units_of_a_program() {
+    let files = scenario_files("excepciones");
+    for target in TargetLanguage::ALL {
+        let warnings = warnings_of(&files, target);
+        assert!(warnings.is_empty(), "{}: {warnings:?}", target.as_str());
+        for generated in translate_scenario(&files, target).result.files {
+            assert!(
+                !generated.content.contains("Exception2"),
+                "{}: {}",
+                target.as_str(),
+                generated.path
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore]
+fn exceptions_declared_in_another_unit_match_fpc_in_every_target() {
+    project_equivalent("excepciones", "banco.pas");
+}
+
+#[test]
+fn several_programs_resolve_types_from_the_units_they_use() {
+    let files = scenario_files("programas");
+    for target in TargetLanguage::ALL {
+        let warnings = warnings_of(&files, target);
+        assert!(warnings.is_empty(), "{}: {warnings:?}", target.as_str());
+        let shared = outputs_of(&files, target, "tipos.pas");
+        assert_eq!(shared.len(), 2, "{}: {shared:?}", target.as_str());
+        assert_eq!(
+            outputs_of(&files, target, "alfa.pas").len(),
+            1,
+            "{}",
+            target.as_str()
+        );
+        assert_ne!(
+            outputs_of(&files, target, "alfa.pas"),
+            outputs_of(&files, target, "beta.pas"),
+            "{}",
+            target.as_str()
+        );
+    }
+}
+
+#[test]
+#[ignore]
+fn several_programs_sharing_a_unit_match_fpc_in_every_target() {
+    project_equivalent("programas", "alfa.pas");
+}
+
+#[test]
+fn units_that_share_no_class_keep_their_own_module() {
+    let files = vec![
+        file(
+            "A.pas",
+            "unit A; interface type TPublico = Integer; function Doble(N: Integer): Integer; implementation function Doble(N: Integer): Integer; begin Result := N * 2; end; end.",
+        ),
+        file(
+            "B.pas",
+            "unit B; interface function Triple(N: Integer): Integer; implementation function Triple(N: Integer): Integer; begin Result := N * 3; end; end.",
+        ),
+        file(
+            "P.pas",
+            "program P; uses A, B; begin WriteLn(Doble(2), ' ', Triple(2)); end.",
+        ),
+    ];
+    for target in TargetLanguage::ALL {
+        let warnings = warnings_of(&files, target);
+        assert!(warnings.is_empty(), "{}: {warnings:?}", target.as_str());
+        let a = outputs_of(&files, target, "A.pas");
+        let b = outputs_of(&files, target, "B.pas");
+        let p = outputs_of(&files, target, "P.pas");
+        assert_eq!(a.len(), 1);
+        assert_ne!(a, b, "{}", target.as_str());
+        assert_ne!(a, p, "{}", target.as_str());
+        assert_ne!(b, p, "{}", target.as_str());
+    }
+}
+
+#[test]
+fn a_class_used_from_another_unit_merges_only_the_units_involved() {
+    let files = vec![
+        file(
+            "Base.pas",
+            "unit Base; interface type TBase = class end; implementation end.",
+        ),
+        file(
+            "Uso.pas",
+            "unit Uso; interface uses Base; function Crear: TBase; implementation function Crear: TBase; begin Result := TBase.Create; end; end.",
+        ),
+        file(
+            "Aparte.pas",
+            "unit Aparte; interface function Suma(A, B: Integer): Integer; implementation function Suma(A, B: Integer): Integer; begin Result := A + B; end; end.",
+        ),
+        file(
+            "P.pas",
+            "program P; uses Aparte, Uso, Base; var O: TBase; begin O := Crear; O.Free; WriteLn(Suma(1, 2)); end.",
+        ),
+    ];
+    for target in TargetLanguage::ALL {
+        let warnings = warnings_of(&files, target);
+        assert!(warnings.is_empty(), "{}: {warnings:?}", target.as_str());
+        let p = outputs_of(&files, target, "P.pas");
+        assert_eq!(outputs_of(&files, target, "Base.pas"), p);
+        assert_eq!(outputs_of(&files, target, "Uso.pas"), p);
+        assert_ne!(outputs_of(&files, target, "Aparte.pas"), p);
+    }
+}
+
+#[test]
+fn implementation_uses_in_a_cycle_resolve_after_the_interfaces() {
+    let files = scenario_files("ciclo");
+    for target in TargetLanguage::ALL {
+        let warnings = warnings_of(&files, target);
+        assert!(warnings.is_empty(), "{}: {warnings:?}", target.as_str());
+        let ping = outputs_of(&files, target, "ua.pas");
+        assert_eq!(ping, outputs_of(&files, target, "ub.pas"));
+    }
+}
+
+#[test]
+#[ignore]
+fn units_in_an_implementation_uses_cycle_match_fpc_in_every_target() {
+    project_equivalent("ciclo", "ciclo.pas");
+}
+
+fn started(code: &str) -> Vec<String> {
+    let main = &code[code.find("def main").expect("main")..];
+    let mut order = Vec::new();
+    for line in main.lines() {
+        let call = line.trim();
+        if let Some(name) = call.strip_suffix("()")
+            && name.starts_with("initialize")
+        {
+            let body = &code[code.find(&format!("def {name}(")).expect(name)..];
+            let text: String = body.lines().skip(1).take(3).collect();
+            order.push(text);
+        }
+    }
+    order
+}
+
+#[test]
+fn initialization_follows_the_depth_first_traversal_of_uses() {
+    let files = scenario_files("inicio");
+    let python = translate_scenario(&files, TargetLanguage::Python);
+    let code: String = python
+        .result
+        .files
+        .iter()
+        .map(|file| file.content.as_str())
+        .collect();
+    let order = started(&code);
+    assert_eq!(order.len(), 3, "{order:?}");
+    for (text, unit) in order.iter().zip(["UM", "UZ", "UA"]) {
+        assert!(text.contains(&format!("init {unit}")), "{order:?}");
+    }
+}
+
+#[test]
+#[ignore]
+fn initialization_order_matches_fpc_in_every_target() {
+    project_equivalent("inicio", "inicio.pas");
+}
