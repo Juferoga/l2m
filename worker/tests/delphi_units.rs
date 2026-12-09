@@ -244,3 +244,81 @@ fn initialization_follows_the_depth_first_traversal_of_uses() {
 fn initialization_order_matches_fpc_in_every_target() {
     project_equivalent("inicio", "inicio.pas");
 }
+
+const CONTADOR: &str = "unit Contador;\ninterface\nvar Total: Integer;\nprocedure Sumar(N: Integer);\nfunction Leer: Integer;\nimplementation\nprocedure Sumar(N: Integer);\nbegin\n  Total := Total + N;\nend;\nfunction Leer: Integer;\nbegin\n  Result := Total;\nend;\nend.";
+
+const SIN_ESTADO: &str = "unit Doblar;\ninterface\nfunction Doble(N: Integer): Integer;\nimplementation\nfunction Doble(N: Integer): Integer;\nbegin\n  Result := N * 2;\nend;\nend.";
+
+fn calling_program(unit: &str, call: &str, in_method: bool) -> String {
+    let body = if in_method {
+        format!(
+            "type\n  TCaja = class\n    procedure Mover;\n  end;\nprocedure TCaja.Mover;\nbegin\n  {call}\nend;\nvar C: TCaja;\nbegin\n  C := TCaja.Create;\n  C.Mover;\nend."
+        )
+    } else {
+        format!("begin\n  {call}\nend.")
+    };
+    format!("program P;\nuses {unit};\n{body}")
+}
+
+#[test]
+fn a_method_calling_a_unit_with_globals_warns_on_the_call_line() {
+    let files = vec![
+        file("Contador.pas", CONTADOR),
+        file(
+            "P.pas",
+            &calling_program("Contador", "Sumar(2);\n  WriteLn(Leer);", true),
+        ),
+    ];
+    for target in TargetLanguage::ALL {
+        let warnings = warnings_of(&files, target);
+        assert_eq!(
+            warnings,
+            ["DELPHI-CLASS P.pas:9", "DELPHI-CLASS P.pas:10"],
+            "{}",
+            target.as_str()
+        );
+        let report = translate_scenario(&files, target).result.report;
+        let message = &report.warnings[0].message;
+        assert!(message.contains("Sumar"), "{message}");
+        assert!(message.contains("Contador"), "{message}");
+        assert!(message.contains("Total"), "{message}");
+        assert!(message.contains("instancia nueva"), "{message}");
+    }
+}
+
+#[test]
+fn calls_from_methods_without_state_or_from_routines_do_not_warn() {
+    let stateless = vec![
+        file("Doblar.pas", SIN_ESTADO),
+        file(
+            "P.pas",
+            &calling_program("Doblar", "WriteLn(Doble(2));", true),
+        ),
+    ];
+    let outside = vec![
+        file("Contador.pas", CONTADOR),
+        file(
+            "P.pas",
+            &calling_program("Contador", "Sumar(2);\n  WriteLn(Leer);", false),
+        ),
+    ];
+    for target in TargetLanguage::ALL {
+        for files in [&stateless, &outside] {
+            let warnings = warnings_of(files, target);
+            assert!(warnings.is_empty(), "{}: {warnings:?}", target.as_str());
+        }
+    }
+}
+
+#[test]
+fn a_method_calling_a_routine_with_program_globals_warns_on_the_call_line() {
+    let code = "program P;\nvar Total: Integer;\nprocedure Sumar(N: Integer);\nbegin\n  Total := Total + N;\nend;\ntype TCaja = class\n  procedure Mover;\nend;\nprocedure TCaja.Mover;\nbegin\n  Sumar(2);\nend;\nvar C: TCaja;\nbegin\n  C := TCaja.Create;\n  C.Mover;\n  WriteLn(Total);\nend.";
+    for target in TargetLanguage::ALL {
+        let translation = rtl_clases::translate(code, target);
+        let warnings = &translation.result.report.warnings;
+        assert_eq!(warnings.len(), 1, "{}: {warnings:?}", target.as_str());
+        assert_eq!(warnings[0].code, "DELPHI-CLASS");
+        assert_eq!(warnings[0].line, 12);
+        assert!(warnings[0].message.contains("Sumar"));
+    }
+}

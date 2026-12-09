@@ -13,6 +13,7 @@ struct Names {
 struct Slot {
     names: Names,
     tracker: Tracker,
+    method_calls: Vec<(RoutineId, String, usize)>,
     snippet: bool,
     declared: Vec<Option<RoutineId>>,
     initializer: Option<RoutineId>,
@@ -92,6 +93,7 @@ impl Lower<'_> {
         std::mem::swap(&mut self.opaque, &mut slot.names.opaque);
         std::mem::swap(&mut self.opaque_noted, &mut slot.names.opaque_noted);
         std::mem::swap(&mut self.tracker, &mut slot.tracker);
+        std::mem::swap(&mut self.method_calls, &mut slot.method_calls);
         std::mem::swap(&mut self.snippet, &mut slot.snippet);
     }
 
@@ -152,6 +154,7 @@ pub(crate) fn lower_linked(
         .map(|ast| Slot {
             names: shared.clone(),
             tracker: Tracker::default(),
+            method_calls: Vec::new(),
             snippet: ast.name.is_none(),
             declared: Vec::new(),
             initializer: None,
@@ -185,6 +188,12 @@ pub(crate) fn lower_linked(
             lower.use_scopes(&ast.implementation_uses, &exports, env, Pass::Bodies);
             let declared = std::mem::take(&mut slot.declared);
             slot.initializer = lower.bodies(ast, declared)?;
+            Ok(())
+        })?;
+    }
+    for slot in &mut slots {
+        lower.within(slot, |lower, _| {
+            lower.flush_method_calls();
             Ok(())
         })?;
     }

@@ -92,10 +92,18 @@ fn export(program: &Program, module: &str) -> UnitExport {
             consts.push((var.display.clone(), var.ty.clone(), init.clone()));
         }
     }
+    let globals = program
+        .globals
+        .iter()
+        .map(|id| program.var(*id))
+        .filter(|var| var.kind == VarKind::Global && var.line != 0)
+        .map(|var| var.display.clone())
+        .collect();
     UnitExport {
         module: module.to_string(),
         routines,
         consts,
+        globals,
     }
 }
 

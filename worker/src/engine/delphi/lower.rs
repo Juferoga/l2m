@@ -6,6 +6,7 @@ use super::ast::{
 };
 use super::parser::is_reserved;
 use super::rtl;
+use crate::engine::emit::rust::flujo::{self, routine_access};
 use crate::engine::ir::{
     Arm, BinOp, Builtin, Class, ClassId, Dispatch, Expr, Extern, Label, Method, MethodKind, Part,
     Place, Program, ProgramKind, Round, Routine, RoutineId, Spec, Stmt, Todo, Type, UnOp, Var,
@@ -115,6 +116,9 @@ struct Lower<'a> {
     dynamic: dynamic::DynamicState,
     exceptions: exceptions::ExceptionState,
     date: fechas::DateState,
+    stateful: HashMap<RoutineId, (String, Vec<String>)>,
+    pending_calls: Vec<(RoutineId, String)>,
+    method_calls: Vec<(RoutineId, String, usize)>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -130,6 +134,7 @@ pub struct UnitExport {
     pub module: String,
     pub routines: Vec<ExportedRoutine>,
     pub consts: Vec<(String, Type, Expr)>,
+    pub globals: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -159,6 +164,7 @@ pub fn lower_with(
     }
     lower.synthesize_exceptions(&[ast]);
     lower.source(ast)?;
+    lower.flush_method_calls();
     Ok((lower.program, lower.tracker))
 }
 
@@ -192,6 +198,9 @@ impl<'a> Lower<'a> {
             dynamic: dynamic::DynamicState::default(),
             exceptions: exceptions::ExceptionState::default(),
             date: fechas::DateState::default(),
+            stateful: HashMap::new(),
+            pending_calls: Vec::new(),
+            method_calls: Vec::new(),
         };
         lower.program.name = name
             .map(str::to_string)
@@ -426,8 +435,45 @@ impl Lower<'_> {
                     by_content: Vec::new(),
                 },
             );
+            if !export.globals.is_empty() {
+                self.stateful
+                    .insert(id, (unit.to_string(), export.globals.clone()));
+            }
             self.globals
                 .insert(routine.name.to_ascii_lowercase(), Sym::Routine(id, arity));
+        }
+    }
+
+    fn note_method_call(&mut self, id: RoutineId, name: &str) {
+        let in_method = self
+            .frame
+            .as_ref()
+            .is_some_and(|frame| frame.class.is_some());
+        if in_method {
+            self.pending_calls.push((id, name.to_string()));
+        }
+    }
+
+    fn flush_method_calls(&mut self) {
+        let calls = std::mem::take(&mut self.method_calls);
+        if calls.is_empty() {
+            return;
+        }
+        let access = routine_access(&self.program);
+        for (id, name, line) in calls {
+            let message = if let Some((unit, globals)) = self.stateful.get(&id) {
+                format!(
+                    "{name} es una rutina de la unit {unit}, que tiene variables globales ({}); en Rust, un método la llama sobre una instancia nueva de esa unit y no comparte esos valores con el resto del programa",
+                    globals.join(", ")
+                )
+            } else if !self.program.link.is_extern(id) && access[id.0] != flujo::Access::None {
+                format!(
+                    "{name} usa variables globales y se llama desde un método; en Rust el método no tiene acceso a ese estado y la llamada falla al ejecutarse, así que pase el valor por parámetro o guárdelo en un campo"
+                )
+            } else {
+                continue;
+            };
+            self.tracker.warn(Code::DelphiClass, line, message);
         }
     }
 
@@ -1416,8 +1462,16 @@ impl Lower<'_> {
     fn stmt(&mut self, stmt: &ast::Stmt) -> Result<Vec<Stmt>, EngineError> {
         self.budget.tick()?;
         self.strings = false;
-        match self.try_stmt(stmt) {
-            Ok(out) => Ok(out),
+        let outer = std::mem::take(&mut self.pending_calls);
+        let result = self.try_stmt(stmt);
+        let own = std::mem::replace(&mut self.pending_calls, outer);
+        match result {
+            Ok(out) => {
+                for (id, name) in own {
+                    self.method_calls.push((id, name, stmt.line));
+                }
+                Ok(out)
+            }
             Err(Fail::Engine(error)) => Err(error),
             Err(Fail::Skip(code, message)) => {
                 self.tracker
@@ -1768,6 +1822,7 @@ impl Lower<'_> {
                 Some(Sym::Member(_)) => skip(Code::DelphiClass, format!("{name} no es una rutina")),
                 Some(Sym::Routine(id, arity)) => {
                     let args = self.call_args(id, arity, args, name)?;
+                    self.note_method_call(id, name);
                     self.done(Rule::DelphiRoutine, line);
                     Ok(vec![Stmt::Call { routine: id, args }])
                 }
@@ -2051,6 +2106,7 @@ impl Lower<'_> {
                 {
                     return Ok(Expr::Var(result));
                 }
+                self.note_method_call(id, name);
                 Ok(Expr::Call(id, Vec::new()))
             }
             Some(Sym::Routine(..)) => {
@@ -2323,6 +2379,7 @@ impl Lower<'_> {
                 );
             }
             let args = self.call_args(id, arity, args, name)?;
+            self.note_method_call(id, name);
             return Ok(Expr::Call(id, args));
         }
         if let Some(Sym::Broken(code, reason)) = self.lookup(name) {

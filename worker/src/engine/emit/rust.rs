@@ -19,7 +19,7 @@ use crate::model::SourceLanguage;
 mod archivos;
 mod colecciones;
 mod excepciones;
-mod flujo;
+pub(crate) mod flujo;
 mod rtl;
 mod sql;
 mod storage;
