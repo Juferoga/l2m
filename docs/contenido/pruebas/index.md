@@ -10,7 +10,7 @@ Esta es la única página con cifras. El resto de la documentación enlaza aquí
 | Reglas de migración | 25 (15 COBOL, 10 Delphi) | `RULES` en `worker/src/engine/rules.rs` |
 | Códigos de warning | 23 | `CODES` en el mismo archivo |
 | Destinos | Java, Node, Python, Go y Rust | `worker/src/engine/emit/` |
-| Pruebas | API 416, worker 391 (más 61 ignoradas que corren en el job `ignoradas`), front 431 | `progreso.json`, clave `pruebas` |
+| Pruebas | API 416, worker 391 (más 61 ignoradas que corren en el job `ignoradas`), front 433 | `progreso.json`, clave `pruebas` |
 | Casos golden | 54 casos por 5 destinos, más 5 proyectos por 5 destinos | `worker/tests/fixtures/`, `worker/tests/proyectos/` |
 | Equivalencia por archivo | 120/120 (24 programas por 5 destinos) | clave `equivalenciaArchivos` |
 | Equivalencia por proyecto | 40/40 (8 proyectos por 5 destinos) | clave `equivalenciaProyectos` |
