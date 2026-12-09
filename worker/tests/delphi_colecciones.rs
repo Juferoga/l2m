@@ -457,3 +457,51 @@ fn owned_lists_are_emptied_before_their_items_are_freed() {
 fn owned_lists_free_their_items_after_emptying_like_fpc_in_every_target() {
     equivalent(OWNED_DESTRUCTOR, "Propietarios.pas");
 }
+
+#[test]
+fn unsupported_collection_operations_explain_the_constraint() {
+    for (declarations, statement, reason) in [
+        ("L: TList<Boolean>", "L.Sort", "sin comparador"),
+        ("L: TStringList", "L.Names[0] := 'x'", "solo lectura"),
+        (
+            "L: TStringList",
+            "L := TStringList.Create(5)",
+            "Create con argumentos",
+        ),
+        ("L: TStringList", "WriteLn(L[1, 2])", "un solo índice"),
+        (
+            "D: TDictionary<string, Double>; S: string",
+            "D.TryGetValue('k', S)",
+            "no son compatibles",
+        ),
+        (
+            "D: TDictionary<string, Integer>; I: Integer",
+            "WriteLn(D.TryGetValue('k', I))",
+            "como sentencia",
+        ),
+        (
+            "P: TPair<Integer, Integer>; I: Integer",
+            "for I in P do WriteLn(I)",
+            "for..in sobre un TPair",
+        ),
+        (
+            "L: TObjectList<Integer>",
+            "WriteLn(1)",
+            "Las colecciones de",
+        ),
+        (
+            "D: TDictionary<Double, Integer>",
+            "WriteLn(1)",
+            "con claves de tipo",
+        ),
+    ] {
+        let source = format!(
+            "{{$mode delphi}} program Caso; uses Classes, Generics.Collections; var {declarations}; begin {statement}; end."
+        );
+        let warnings = messages(&translate(&source, TargetLanguage::Python));
+        assert!(
+            warnings.iter().any(|warning| warning.contains(reason)),
+            "{source}: {warnings:?}"
+        );
+    }
+}

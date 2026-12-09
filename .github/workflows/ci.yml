@@ -237,6 +237,18 @@ jobs:
         env:
           TEST_MYSQL_ADMIN_URL: mysql://root:migrador-root@127.0.0.1:3306
           TEST_VALKEY_URL: redis://127.0.0.1:6379
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Cobertura de las colecciones RTL en Java, Node y Python
+        run: |
+          base=https://repo.maven.apache.org/maven2/org/jacoco
+          curl -fsSL "$base/org.jacoco.agent/0.8.14/org.jacoco.agent-0.8.14-runtime.jar" -o "$RUNNER_TEMP/agent.jar"
+          curl -fsSL "$base/org.jacoco.cli/0.8.14/org.jacoco.cli-0.8.14-nodeps.jar" -o "$RUNNER_TEMP/cli.jar"
+          echo "3fb76eea65f81bd9415202bab34b6571728841dff1ab8e6bbe81adc2e299face  $RUNNER_TEMP/agent.jar" | sha256sum -c
+          echo "811c7f8c6b358c5d68a8973cfa867f6892be7a671b697a4b13c4b447e6daf75c  $RUNNER_TEMP/cli.jar" | sha256sum -c
+          python3 tests/rtl_coverage/report.py "$RUNNER_TEMP/agent.jar" "$RUNNER_TEMP/cli.jar" rtl-coverage.xml
       - name: SonarCloud
         if: ${{ env.SONAR_TOKEN != '' }}
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
