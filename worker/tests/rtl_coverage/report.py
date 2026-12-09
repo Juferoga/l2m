@@ -15,8 +15,10 @@ def assemble(directory, language, test, prefix="", suffix=""):
     fragments = WORKER / "src/engine/emit" / language / "rtl"
     lines = prefix.splitlines()
     spans = []
-    for name in ("cadenas", "lista", "diccionario"):
+    for name in ("cadenas", "lista", "diccionario", "bits"):
         path = fragments / (name + extension)
+        if not path.exists():
+            continue
         start = len(lines)
         lines.extend(path.read_text().splitlines())
         spans.append((path.relative_to(WORKER), start, len(lines)))

@@ -108,6 +108,7 @@ pub fn unary(op: UnOp, inner: Code, prec: u8) -> Code {
     match op {
         UnOp::Neg => un("-", prec, inner),
         UnOp::Not => un("!", prec, inner),
+        UnOp::BitNot => un("~", prec, inner),
     }
 }
 
