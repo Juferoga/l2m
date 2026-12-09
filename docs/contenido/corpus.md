@@ -13,10 +13,11 @@ Por archivo o proyecto, y por destino (`java`, `node`, `python`, `go`, `rust`):
 | `warnings`, `rules` | Conteo por código y por regla |
 | `construct` | Construcción a la que se atribuye cada `parse_error` |
 
-Tres modos:
+Cuatro modos:
 
 - archivo suelto (`translate`), solo programas; copybooks e `.inc` no se traducen solos;
 - proyecto (`project`), carpetas definidas en el manifiesto, con copybooks e includes;
+- Delphi por repo (`units`), solo Delphi: cada archivo del corpus se traduce en un lote con los archivos de su carpeta y la clausura de sus `uses` en todo el repo ([la cifra oficial](#delphi-en-modo-proyecto-la-cifra-oficial));
 - recortado: lo que dio `limit_exceeded` se corta por líneas hasta caber y se traduce otra vez, para ver qué hay detrás del límite y buscar pánicos en archivos grandes.
 
 La atribución de errores es heurística. El arnés limpia el fuente, toma la línea del error (o las 3 anteriores) y busca la primera coincidencia en un catálogo de expresiones regulares (64 de COBOL, 45 de Delphi, en `run.py`). Sirve para ordenar prioridades, no para afirmar la causa exacta.
@@ -152,24 +153,87 @@ Con el motor 3.2.0, frente al 3.1.0: los siete repos pasan de 85,6 % a 86,0 % de
 
 En Delphi casi todo se reconoce, pero la cobertura es baja: el código real usa interfaces múltiples, eventos, RTTI y clases de otras units, que quedan como `TODO`. Con el motor 3.2.0 la cobertura global de sentencias Delphi era 0,177; la 1.4.0 ataca las brechas mayores (tipos no reconocidos, RTL, herencia, records, arreglos dinámicos y excepciones, ver [Motor](motor.md#delphi)). Con el motor 3.3.0 sube a 0,340 en los repos difíciles (horse 0,19 → 0,38 y DMVCFramework 0,19 → 0,38 de cobertura media) y es 0,258 en el tier de negocio; COBOL se mantiene en 0,839. Con el motor 3.4.0 (1.5.0) Delphi llega a 0,353 en los repos difíciles y 0,264 en el de negocio, por las colecciones de la RTL, `TBytes`, `TDateTime`, `TGUID` y las operaciones de bits (los 438 avisos de operaciones de bits desaparecen). COBOL sube de 0,839 a 0,879 por los `REDEFINES` con `PIC` editada: los avisos `COBOL-REDEFINES` bajan de 4022 a 175 y la cobertura media de proleap-tests pasa de 0,756 a 0,778. Los archivos ok y los proyectos ok no cambian. Los proyectos que no terminan superan el límite de 200 archivos (por ejemplo, CobolCraft `src/` con 209 y NIST con 510). La mediana por invocación es 1 ms.
 
-### Units entre archivos en modo proyecto
+### Delphi en modo proyecto: la cifra oficial
 
-Medición del 9 de diciembre con `tools/corpus/delphi_units.py`, que traduce cada lote de archivos (hasta 12 archivos y la clausura de su `uses`, con tope de 64) en modo proyecto a Java con el motor de `develop` y con el de #290, y cuenta los avisos que nombran un tipo declarado en otro archivo del mismo repo (`heredado de`, `sin heredar de`, `redefine un método de`, `El tipo`, `es un miembro de`). Se midieron 6375 de los 6956 archivos; 397 pesan más de 64 KiB y no se miden. El conteo baja de 112 124 a 51 900 avisos (53,7 %), por encima del 50 % que pedía la issue, y la cobertura de sentencias en Java sube de 0,4381 a 0,4943. Los archivos que no se traducían siguen sin traducirse (184 antes, 158 ahora, ninguno nuevo); en 46 archivos baja el número de sentencias traducidas porque una clase que antes era opaca ahora se resuelve y deja a la vista miembros que no se traducen.
+Desde la 1.6.0 la cifra principal de Delphi es la cobertura migrable en modo proyecto. La serie de archivo suelto de arriba no cambia y sigue en la clave `corpus` de `progreso.json`; la nueva va en `corpusProyecto`. Son métricas distintas y no se encadenan.
 
-| Repo | Archivos medidos | Avisos de tipos de otro archivo, antes | después | Variación | Cobertura Java, antes | después |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| horse | 177 | 1.090 | 387 | -64,5 % | 0,4525 | 0,4948 |
-| delphimvcframework | 656 | 4.757 | 3.519 | -26,0 % | 0,4459 | 0,4767 |
-| heidisql | 203 | 6.236 | 1.100 | -82,4 % | 0,3262 | 0,3890 |
-| transgui | 57 | 1.152 | 930 | -19,3 % | 0,6103 | 0,6234 |
-| kam-remake | 313 | 7.060 | 3.475 | -50,8 % | 0,4101 | 0,4580 |
-| fpps4 | 210 | 1.094 | 323 | -70,5 % | 0,2305 | 0,2417 |
-| acbr | 1.823 | 57.189 | 24.155 | -57,8 % | 0,4714 | 0,5612 |
-| t2ti-erp | 2.814 | 32.456 | 17.692 | -45,5 % | 0,4526 | 0,4834 |
-| zugferd-delphi | 62 | 772 | 207 | -73,2 % | 0,3482 | 0,4116 |
-| einvoice4d | 60 | 318 | 112 | -64,8 % | 0,4690 | 0,5525 |
-| **Total** | 6.375 | 112.124 | 51.900 | -53,7 % | 0,4381 | 0,4943 |
+**Por qué se cambia.** El código Delphi se reparte en units: una declara `TCuenta` en su sección `interface` y otra la usa con `uses Cuentas`. Traducida sola, la segunda no ve la clase y la trata como opaca, sin su herencia, sus campos ni sus métodos. En la medición de archivo suelto del motor 3.4.0, la mayor parte de los avisos de clases (62 % en la medición del 8 de diciembre) venía de clases que sí están en el repo, en otra unit; ninguna mejora del motor puede verlas en ese modo. Además, un usuario real sube su proyecto y no archivos sueltos, y el proyecto migra lógica de negocio, no formularios: la interfaz se rehace en el destino.
 
+**Cómo se mide.** `make -C tools/corpus` (`run.py`, modo `units`) hace lo siguiente en cada repo Delphi:
+
+- Evalúa los mismos `.pas` y `.dpr` que el archivo suelto (`single` del manifiesto). Así las tres cifras de cada repo y de cada tier tienen el mismo conjunto de archivos.
+- Arma lotes: hasta 12 archivos de una misma carpeta, o un programa (`.dpr` o archivo sin cláusula `unit`) solo, más la clausura de sus `uses` en todo el repo, hasta 64 archivos en total. Un `uses` se resuelve si el nombre da una sola unit; si hay varias con ese nombre, gana la de la misma carpeta. Es el mismo criterio con el que el motor resuelve units entre archivos ([Motor](motor.md#delphi)).
+- Traduce cada lote con `migrador-worker project` y lee el reporte por archivo. Cada archivo se mide una sola vez, en el lote de su propia carpeta. Un archivo que entra como contexto de otros lotes no se vuelve a contar, así que una biblioteca no pesa más porque la usen veinte demos. La regla para resultados distintos es no elegir: el contexto de una unit es siempre su carpeta, nunca «el mejor» de varios.
+- Aplica el mismo límite que el archivo suelto: más de 64 KiB o 5000 líneas queda excluido por tamaño y no se evalúa, ni como sujeto ni como contexto.
+- Corre todos los destinos, pero el titular es Java. La cobertura de sentencias sale igual en los cinco porque no depende del emisor.
+
+**Qué cuenta.** *Fallido*: el motor no produjo salida para el archivo (error de parseo, o el lote entero no terminó). *Evaluado*: lo demás. *Recuperado*: falla con el motor anterior y se evalúa con el nuevo; se informa aparte porque el porcentaje sobre archivos comparables no lo recoge.
+
+El titular es **sentencias traducidas / sentencias evaluadas** en Java, global: la suma sobre todos los archivos, no el promedio de las coberturas por archivo. Las sentencias de los fallidos y de los excluidos por tamaño no están en el denominador; por eso cada cifra se publica con el número de archivos evaluados, excluidos y fallidos.
+
+**Qué es migrable.** El reporte del motor da sentencias por archivo, no por método, así que la regla se aplica al archivo completo, igual en las dos versiones que se comparan: se excluye una unit generada, de interfaz (con `{$R *.dfm}`, `*.lfm`, `*.fmx` o `*.xfm`), de diseño o de pruebas ([reglas](#cobertura-migrable)). Una unit atada a un formulario que además calcula impuestos o valida una factura queda excluida entera de la cifra migrable y cuenta en la total. Esa ambigüedad está acotada: la diferencia entre la cobertura total y la migrable es de 0,16 puntos, porque lo excluido (30 967 de 277 213 sentencias, 11,2 %) se traduce casi igual (41,4 %) que el resto. La lógica de negocio separada del formulario (una unit sin `{$R *.dfm}` aunque use `Vcl.Forms`) cuenta como migrable.
+
+**Resultado con el motor 3.4.0 más #290 (1.6.0).** Destino Java, 2127 archivos del corpus Delphi: 140 excluidos por tamaño, 73 fallidos y 1914 evaluados. La cobertura migrable en proyecto es **39,99 %** (98 464 de 246 246 sentencias migrables); la total en proyecto, 40,15 % (111 293 de 277 213), y la de archivo suelto sobre los mismos archivos, 33,19 % migrable y 33,26 % total.
+
+| Repo | Tier | Archivos | Excluidos por tamaño | Fallidos | Evaluados | Sentencias evaluadas | Migrable en proyecto | Total en proyecto | Migrable suelto | Total suelto |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| horse | dificil | 193 | 4 | 12 | 177 | 13.467 | 46,00 % | 49,48 % | 40,52 % | 42,91 % |
+| delphimvcframework | dificil | 359 | 16 | 4 | 339 | 26.129 | 47,41 % | 47,54 % | 42,40 % | 42,64 % |
+| heidisql | dificil | 240 | 33 | 4 | 203 | 54.239 | 41,06 % | 38,90 % | 32,28 % | 30,85 % |
+| transgui | dificil | 67 | 7 | 3 | 57 | 15.354 | 62,34 % | 62,34 % | 57,39 % | 57,39 % |
+| kam-remake | dificil | 353 | 37 | 14 | 302 | 59.919 | 46,47 % | 46,39 % | 39,23 % | 39,31 % |
+| fpps4 | dificil | 238 | 14 | 14 | 210 | 44.216 | 23,89 % | 24,17 % | 20,72 % | 21,02 % |
+| acbr | negocio | 173 | 23 | 4 | 146 | 32.550 | 31,43 % | 31,43 % | 21,09 % | 21,09 % |
+| t2ti-erp | negocio | 360 | 2 | 0 | 358 | 23.550 | 37,13 % | 38,98 % | 30,69 % | 30,65 % |
+| zugferd-delphi | negocio | 84 | 4 | 18 | 62 | 4.687 | 41,16 % | 41,16 % | 31,33 % | 31,33 % |
+| einvoice4d | negocio | 60 | 0 | 0 | 60 | 3.102 | 55,24 % | 55,25 % | 43,59 % | 43,65 % |
+| **tier dificil** |  | 1.450 | 111 | 51 | 1.288 | 213.324 | 41,47 % | 41,36 % | 35,40 % | 35,28 % |
+| **tier negocio** |  | 677 | 29 | 22 | 626 | 63.889 | 35,19 % | 36,08 % | 25,92 % | 26,36 % |
+| **Total** |  | 2.127 | 140 | 73 | 1.914 | 277.213 | 39,99 % | 40,15 % | 33,19 % | 33,26 % |
+
+**Antes y después de #290.** La serie nueva arranca con dos puntos medidos en las mismas condiciones, con el mismo arnés, los mismos archivos y un solo hilo por CPU (`JOBS=2`): el motor 3.4.0 (1.5.0, `develop` antes de #290) y el motor con #290, que resuelve clases, records, interfaces y rutinas entre units. Con el motor 3.4.0 el alcance fue el mismo salvo 84 fallidos y 1903 evaluados, y la cobertura migrable en proyecto, 35,47 % (total 35,56 %). La tabla compara sobre los 1903 archivos que se evalúan en las dos versiones; los 11 archivos que el motor nuevo recupera (84 → 73 fallidos, todos de DMVCFramework) y ninguna regresión van aparte.
+
+| Repo | Comparables | Migrable, 3.4.0 | Migrable, con #290 | Variación (puntos) | Total, 3.4.0 | Total, con #290 | Fallidos, antes → ahora | Avisos de otra unit, antes | después |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| horse | 177 | 42,04 % | 46,00 % | +3,96 | 45,25 % | 49,48 % | 12 → 12 | 1.090 | 387 |
+| delphimvcframework | 328 | 44,33 % | 47,47 % | +3,14 | 44,78 % | 47,57 % | 15 → 4 | 2.581 | 1.914 |
+| heidisql | 203 | 33,97 % | 41,06 % | +7,09 | 32,62 % | 38,90 % | 4 → 4 | 6.236 | 1.100 |
+| transgui | 57 | 61,03 % | 62,34 % | +1,31 | 61,03 % | 62,34 % | 3 → 3 | 1.152 | 930 |
+| kam-remake | 302 | 41,44 % | 46,47 % | +5,03 | 41,47 % | 46,39 % | 14 → 14 | 7.060 | 3.465 |
+| fpps4 | 210 | 22,76 % | 23,89 % | +1,13 | 23,05 % | 24,17 % | 14 → 14 | 1.094 | 323 |
+| acbr | 146 | 23,35 % | 31,43 % | +8,08 | 23,35 % | 31,43 % | 4 → 4 | 6.601 | 3.930 |
+| t2ti-erp | 358 | 34,38 % | 37,13 % | +2,75 | 34,08 % | 38,98 % | 0 → 0 | 5.681 | 1.411 |
+| zugferd-delphi | 62 | 34,82 % | 41,16 % | +6,34 | 34,82 % | 41,16 % | 18 → 18 | 772 | 207 |
+| einvoice4d | 60 | 46,89 % | 55,24 % | +8,35 | 46,90 % | 55,25 % | 0 → 0 | 318 | 112 |
+| **tier dificil** | 1.277 | 37,51 % | 41,48 % | +3,97 | 37,44 % | 41,36 % | 62 → 51 | 19.213 | 8.119 |
+| **tier negocio** | 626 | 28,85 % | 35,19 % | +6,34 | 29,26 % | 36,08 % | 22 → 22 | 13.372 | 5.660 |
+| **Total** | 1.903 | 35,47 % | 39,99 % | +4,52 | 35,56 % | 40,14 % | 84 → 73 | 32.585 | 13.779 |
+
+La cifra comunicable es: sobre los mismos archivos medidos como proyectos, resolver tipos entre units añadió 4,52 puntos de cobertura migrable de traducción a Java (4,58 la total), y los avisos de clases declaradas en otra unit del repo bajaron de 32 585 a 13 779 (-57,7 %). Los avisos se cuentan con los textos `heredado de`, `sin heredar de`, `redefine un método de`, `El tipo` y `es un miembro de` cuando el tipo nombrado está declarado en otro archivo del repo.
+
+**Qué es motor y qué es método.** No se debe comparar el 33 % histórico de archivo suelto con el 40 % de proyecto: cambian a la vez el método y el motor. Con el mismo motor 3.4.0, medir como proyectos en lugar de archivos sueltos da 35,47 % en vez de 33,20 % sobre los mismos 1903 archivos (+2,27 puntos): es el efecto del método, que ve clases que antes no veía. Los otros 4,52 puntos son del motor #290. Con el motor #290 el archivo suelto no se mueve (33,20 % → 33,19 %), porque en ese modo no hay otras units que resolver. Por eso el aumento de #290 solo se ve en modo proyecto.
+
+Medición previa del 9 de diciembre (script aparte, la base de la issue #296): sobre 6375 archivos comparables de los 6956 `.pas` y `.dpr` de los diez repos, con todas las carpetas (`samples/`, pruebas, componentes), la cobertura total pasaba de 43,81 % a 49,43 % y los avisos de otra unit de 112 124 a 51 900. Las cifras oficiales son menores porque el conjunto oficial es el del corpus (2127 archivos); el sentido es el mismo.
+
+Notas de reproducibilidad: con más hilos que CPUs del contenedor (`JOBS=4` con `--cpus 2`), un lote de 64 archivos puede pasar el timeout interno del motor y aparecer como fallido; por eso las cifras oficiales usan `JOBS=2`. Para comparar dos motores se corre `make run` con cada imagen y luego `make compare BEFORE=<corpus.json> AFTER=<corpus.json>`, que da la tabla anterior y, con `JSON=<ruta>`, sus datos.
+
+#### COBOL en modo proyecto
+
+Se evaluó si COBOL debía pasar a la misma métrica, y se decidió que **no por ahora**: su cifra oficial sigue siendo archivo suelto (0,879 de cobertura global con el motor 3.4.0). En COBOL los programas suelen ser autocontenidos y los `COPY` que faltan en archivo suelto pesan poco (la brecha `COBOL-COPY` es de 1,36 puntos). Con los proyectos que define el manifiesto la cobertura sale distinta, pero no es comparable con la de archivo suelto (la tabla muestra ocho repos; el total suma los 15):
+
+| Repo | Archivos sueltos | Cobertura global, archivo suelto | Proyectos ok | Archivos en proyectos | Cobertura global, proyectos |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| carddemo | 44 | 0,756 | 4 | 136 | 0,869 |
+| cobol-programming-course | 32 | 0,884 | 3 | 32 | 0,885 |
+| zopeneditor-sample | 5 | 0,881 | 2 | 12 | 0,855 |
+| cobolcraft | 176 | 0,612 | 2 | 29 | 0,733 |
+| proleap-tests | 759 | 0,945 | 3 | 211 | 0,660 |
+| bank-of-z | 45 | 0,691 | 4 | 141 | 0,754 |
+| cbi | 37 | 0,504 | 1 | 44 | 0,797 |
+| cobol-roguelike | 18 | 0,529 | 3 | 81 | 0,846 |
+| **Los 15 repos COBOL** | 1.136 | 0,879 | 27 | 707 | 0,813 |
+
+Los proyectos del manifiesto se solapan (los de sub-apps de carddemo incluyen el núcleo, así que sus sentencias cuentan varias veces), el `COPY` expande sentencias que el archivo suelto no ve, y varios no terminan: proyectos con más de 200 archivos (CobolCraft `src/`, NIST) quedan fuera, por eso proleap-tests solo aporta 211 archivos de 759. Con otro denominador y otro conjunto de archivos, subir o bajar no dice nada sobre el motor. Para medir COBOL como proyecto sin ese problema haría falta un método propio (un proyecto por programa con la clausura de sus `COPY` y `CALL`, y cada programa contado una vez); queda como trabajo futuro.
 
 ### Corpus ampliado
 
@@ -402,8 +466,9 @@ make clean-repos
 | --- | --- |
 | `make image` | Construye `legacy2modern/runner:corpus` desde el `worker/` actual |
 | `make fetch` | Descarga y sanea los repos en `CORPUS_DIR` (por defecto `$HOME/l2m-corpus/repos`); no repite si el SHA ya está |
-| `make run` | Traduce todo y deja `out/corpus-report.md` y `out/corpus.json` |
+| `make run` | Traduce todo (incluido Delphi por repo; usar `JOBS=2`, el valor por defecto, para las cifras oficiales) y deja `out/corpus-report.md` y `out/corpus.json` |
 | `make run ONLY=horse TARGETS=java,python` | Un repo o algunos destinos |
+| `make compare BEFORE=a/corpus.json AFTER=b/corpus.json JSON=cmp.json` | Compara dos corridas de Delphi por repo y por tier sobre los archivos evaluados en ambas, con recuperados y regresiones |
 | `make exec` | Cuenta `EXEC CICS` y `EXEC DLI` por repo y por verbo, fuera de comentarios |
 | `make reduce FILE=… SOURCE=cobol TARGET=java KIND=panic SIGNATURE=…` | Reduce por líneas una entrada que cause pánico o timeout |
 | `make clean-repos` | Borra los repos desde un contenedor (son del uid 10001) |
@@ -421,17 +486,17 @@ Además de los seis proyectos propios (`cooperativa-cobol`, `facturacion-delphi`
 | `ibm-zopeneditor-sam` | IBM/zopeneditor-sample, `COBOL/`, `COPYBOOK/`, `COPYLIB/` | Apache-2.0 | 6 | 1262 | 48004 | 0,85 |
 | `ompf-cobol-curso3` | openmainframeproject/cobol-programming-course, curso #3 | CC-BY-4.0 | 5 | 932 | 49053 | 0,87 |
 | `ompf-cobol-curso4` | openmainframeproject/cobol-programming-course, curso #4 `Labs/` | CC-BY-4.0 | 2 | 91 | 3420 | 1,00 |
-| `dmvc-bloom-filter` | danieleteti/delphimvcframework, `samples/bloom_filter` | Apache-2.0 | 1 | 478 | 15146 | 0,57 |
+| `dmvc-bloom-filter` | danieleteti/delphimvcframework, `samples/bloom_filter` | Apache-2.0 | 1 | 478 | 15146 | 0,58 |
 | `dmvc-console-colors` | danieleteti/delphimvcframework, `samples/console_colors` | Apache-2.0 | 1 | 143 | 5737 | 0,33 |
-| `dmvc-articles-crud` | danieleteti/delphimvcframework, `samples/articles_crud_server` | Apache-2.0 | 10 | 890 | 23242 | 0,37 |
+| `dmvc-articles-crud` | danieleteti/delphimvcframework, `samples/articles_crud_server` | Apache-2.0 | 10 | 890 | 23242 | 0,66 |
 | `ibm-cash-account` | IBMStockTrader/cash-account-cobol, `COBOL/` | Apache-2.0 | 3 | 317 | 11582 | 0,85 |
 | `core-banking-cobol` | fzn0x/core-banking-system | MIT | 5 | 244 | 8243 | 0,98 |
 | `cob-inventario` | arctic-stoat/cob-simpleinventory | MIT | 1 | 504 | 17615 | 0,89 |
 | `cisp-lisp` | lauryndbrown/Cisp | MIT | 6 | 931 | 39655 | 0,86 |
-| `dmvc-activerecord-crud` | danieleteti/delphimvcframework, `samples/activerecord_restful_crud` | Apache-2.0 | 5 | 800 | 21510 | 0,53 |
+| `dmvc-activerecord-crud` | danieleteti/delphimvcframework, `samples/activerecord_restful_crud` | Apache-2.0 | 5 | 800 | 21510 | 0,58 |
 | `dmvc-exception-handling` | danieleteti/delphimvcframework, `samples/custom_exception_handling` | Apache-2.0 | 3 | 255 | 6669 | 0,62 |
 
-La cobertura es la de Java en modo proyecto con el motor 3.3.0. Criterios: `status` `ok` en los cinco destinos de `out/corpus.json`, licencia permisiva (Apache-2.0, MIT o CC-BY-4.0; nada de la familia GPL), a lo sumo 64 KiB y 5000 líneas en total (el límite de una entrada), mezcla de COBOL y Delphi, de dominios (banca, inventario, un intérprete) y de tamaños. En Delphi la cobertura es baja en todo el corpus; `dmvc-articles-crud` se incluye a propósito porque es el único servidor real de varias units que cabe, y muestra dónde quedan los `TODO`.
+La cobertura es la de Java en modo proyecto con el motor 3.4.0 más #290 (corrida del 9 de diciembre, la de la 1.6.0). Criterios: `status` `ok` en los cinco destinos de `out/corpus.json`, licencia permisiva (Apache-2.0, MIT o CC-BY-4.0; nada de la familia GPL), a lo sumo 64 KiB y 5000 líneas en total (el límite de una entrada), mezcla de COBOL y Delphi, de dominios (banca, inventario, un intérprete) y de tamaños. En Delphi la cobertura es baja en todo el corpus; `dmvc-articles-crud` se incluye a propósito porque es el único servidor real de varias units que cabe, y muestra dónde quedan los `TODO` (con el motor 3.3.0 tenía 0,37; con la resolución entre units de #290, 0,66).
 
 Cómo llega a la imagen:
 
@@ -469,7 +534,7 @@ Nivel: se suman puntos y se cuenta 1 cuando no hay cobertura.
 | Archivos | hasta 3 | hasta 10 | más de 10 |
 | Cobertura en Java | 0,75 o más | 0,40 o más | menos de 0,40 |
 
-De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes del 8 de diciembre (motor 3.3.1 para los de la casa, 3.3.0 para el corpus):
+De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes del 9 de diciembre, de la 1.6.0 (motor 3.4.0 más #290; los de la casa, de la corrida de equivalencia; los del corpus, de `corpus.json` en modo proyecto):
 
 | id | Origen | Archivos | Líneas | Cobertura en Java | Nivel |
 | --- | --- | --- | --- | --- | --- |
@@ -477,8 +542,8 @@ De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes 
 | `despacho-cobol` | casa | 5 | 66 | 0,82 | básico |
 | `transferencias-cobol` | casa | 6 | 72 | 0,76 | básico |
 | `facturacion-delphi` | casa | 3 | 113 | 0,92 | básico |
-| `cuentas-delphi` | casa | 4 | 255 | 1,00 | básico |
 | `cooperativa-cobol` | casa | 6 | 115 | 0,47 | medio |
+| `cuentas-delphi` | casa | 4 | 255 | 0,72 | medio |
 | `ompf-cobol-curso4` | corpus | 2 | 90 | 1,00 | básico |
 | `core-banking-cobol` | corpus | 5 | 243 | 0,98 | básico |
 | `ibm-cash-account` | corpus | 3 | 317 | 0,85 | básico |
@@ -487,12 +552,12 @@ De 0 a 1 punto es básico, de 2 a 3 medio y de 4 a 6 difícil. Con los reportes 
 | `ompf-cobol-curso3` | corpus | 5 | 932 | 0,87 | medio |
 | `ibm-zopeneditor-sam` | corpus | 6 | 1256 | 0,85 | medio |
 | `cisp-lisp` | corpus | 6 | 931 | 0,86 | medio |
-| `dmvc-bloom-filter` | corpus | 1 | 478 | 0,57 | medio |
-| `dmvc-activerecord-crud` | corpus | 5 | 800 | 0,53 | medio |
+| `dmvc-bloom-filter` | corpus | 1 | 478 | 0,58 | medio |
+| `dmvc-activerecord-crud` | corpus | 5 | 800 | 0,58 | medio |
 | `dmvc-console-colors` | corpus | 1 | 143 | 0,33 | medio |
-| `dmvc-articles-crud` | corpus | 10 | 890 | 0,37 | difícil |
+| `dmvc-articles-crud` | corpus | 10 | 890 | 0,66 | medio |
 
-La cifra de `cuentas-delphi` es posterior: desde que su jerarquía vive en la unit `Cuentas` (#290) tiene 4 archivos y 255 líneas, y la cobertura en Java es 1,00 porque las clases se resuelven entre units.
+Frente a la medición anterior (motores 3.3.0 y 3.3.1) cambian dos niveles. `dmvc-articles-crud` era difícil (0,37) y `cuentas-delphi`, básico (3 archivos, 239 líneas, 0,92). `dmvc-articles-crud` pasa a medio porque con #290 sus clases se resuelven entre units (0,37 → 0,66). `cuentas-delphi` tiene ahora 4 archivos y 255 líneas porque su jerarquía vive en la unit `Cuentas`; la corrida de equivalencia traduce cada archivo sin ver a los demás y da 0,72, por eso baja a medio, aunque en modo proyecto la cobertura en Java es 1,00 (89 de 89 sentencias). Es el mismo límite del archivo suelto que corrige la [métrica de Delphi en modo proyecto](#delphi-en-modo-proyecto-la-cifra-oficial). Ningún ejemplo queda ya en difícil.
 
 La cobertura de `cooperativa-cobol` viene de la corrida de equivalencia, que traduce archivo por archivo sin resolver los copybooks; en modo proyecto sale más alta.
 
