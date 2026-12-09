@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 
 ENGINE = os.environ.get("L2M_ENGINE", "migrador-worker")
@@ -606,6 +607,151 @@ def project_task(repo, project, target, timeout, language, workdir):
     return record
 
 
+UNIT_RX = re.compile(r"\bunit\s+([\w.]+)\s*;", re.I)
+USES_RX = re.compile(r"\buses\s+([^;]+);", re.I)
+TYPE_DECL_RX = re.compile(r"\b([TI]\w+)\s*=\s*(?:packed\s+)?(?:class|interface|record|object)\b", re.I)
+CROSS_UNIT_RX = re.compile(r"(?:heredado de |sin heredar de |redefine un método de |El tipo )(\w+)|es un miembro de (\w+)")
+PASCAL_COMMENTS_RX = re.compile(r"\{[^}]*\}|\(\*.*?\*\)|//[^\n]*", re.S)
+UNITS_BATCH = 12
+UNITS_CONTEXT = 64
+UNITS_MODE = "units"
+
+
+def units_inventory(base):
+    info = {}
+    declared = collections.defaultdict(set)
+    for path in walk(base):
+        if extension(path) not in ("pas", "dpr"):
+            continue
+        text, _ = decode(open(path, "rb").read())
+        data = text.encode("utf-8")
+        lines = text.count("\n") + (0 if text.endswith("\n") or not text else 1)
+        source = PASCAL_COMMENTS_RX.sub(" ", text)
+        unit = UNIT_RX.search(source)
+        uses = []
+        for clause in USES_RX.findall(source):
+            for item in clause.split(","):
+                match = re.match(r"\s*([\w.]+)", item)
+                if match:
+                    uses.append(match.group(1).lower())
+        for name in TYPE_DECL_RX.findall(source):
+            declared[name.lower()].add(path)
+        info[path] = {
+            "unit": unit.group(1).lower() if unit else None,
+            "uses": uses,
+            "fits": len(data) <= MAX_BYTES and lines <= MAX_LINES,
+            "lines": lines,
+            "bytes": len(data),
+            "exclusion": exclusion("delphi", os.path.relpath(path, base), text),
+        }
+    return info, declared
+
+
+def units_plan(info, subjects):
+    by_unit = collections.defaultdict(list)
+    for path, item in info.items():
+        if item["unit"] and item["fits"]:
+            by_unit[item["unit"]].append(path)
+    groups = collections.defaultdict(list)
+    for path in subjects:
+        item = info[path]
+        if item["fits"]:
+            groups[(os.path.dirname(path), "" if item["unit"] else path)].append(path)
+    batches = []
+    for key in sorted(groups):
+        siblings = groups[key]
+        for start in range(0, len(siblings), UNITS_BATCH):
+            chosen = siblings[start:start + UNITS_BATCH]
+            included = set(chosen)
+            pending = collections.deque(chosen)
+            while pending and len(included) < UNITS_CONTEXT:
+                path = pending.popleft()
+                for unit in info[path]["uses"]:
+                    candidates = by_unit.get(unit, [])
+                    local = [p for p in candidates if os.path.dirname(p) == os.path.dirname(path)]
+                    matches = local or candidates
+                    if len(matches) == 1 and matches[0] not in included:
+                        included.add(matches[0])
+                        pending.append(matches[0])
+                        if len(included) == UNITS_CONTEXT:
+                            break
+            batches.append((chosen, sorted(included)))
+    return batches
+
+
+def units_task(repo, base, info, declared, batch, target, timeout, workdir):
+    subjects, context = batch
+    with tempfile.TemporaryDirectory(dir=workdir) as tmp:
+        source = os.path.join(tmp, "in")
+        os.makedirs(source)
+        names = {}
+        for index, path in enumerate(context):
+            names[path] = f"unit{index}.{extension(path)}"
+            text, _ = decode(open(path, "rb").read())
+            with open(os.path.join(source, names[path]), "w", encoding="utf-8") as handle:
+                handle.write(text)
+        args = [ENGINE, "project", "--from", "delphi", "--to", target, "--dir", source, "--out", os.path.join(tmp, "out"), "--report"]
+        returncode, stdout, stderr, timed_out, elapsed = run_engine(args, b"", timeout)
+    status, detail = classify(returncode, stdout, stderr, timed_out)
+    files = {}
+    if status == "ok":
+        try:
+            files = {f["path"]: f for f in json.loads(stdout)["result"]["report"]["perFile"]}
+        except (ValueError, KeyError, TypeError):
+            status = "panic"
+            detail = {"panicAt": "salida JSON inválida"}
+    records = []
+    for path in subjects:
+        item = info[path]
+        entry = files.get(names[path])
+        record = {
+            "repo": repo["name"],
+            "mode": UNITS_MODE,
+            "unit": os.path.relpath(path, base),
+            "target": target,
+            "status": status,
+            "ms": elapsed,
+            "files": len(context),
+            "lines": item["lines"],
+            "bytes": item["bytes"],
+            "exclusion": item["exclusion"],
+        }
+        record.update(detail)
+        if status == "ok" and not (entry and entry.get("output")):
+            record["status"] = "parse_error"
+            record["message"] = "el motor omitió el archivo"
+        elif status == "ok":
+            others = collections.Counter()
+            for warning in entry["warnings"]:
+                match = CROSS_UNIT_RX.search(warning["message"])
+                if match:
+                    name = next(value for value in match.groups() if value).lower()
+                    if declared.get(name, set()) - {path}:
+                        others[name] += 1
+            record["statements"] = entry["statements"]
+            record["statementsTranslated"] = entry["statementsTranslated"]
+            record["crossUnitWarnings"] = sum(others.values())
+        records.append(record)
+    return records
+
+
+def units_oversized(repo, base, info, path, target):
+    item = info[path]
+    return {
+        "repo": repo["name"],
+        "mode": UNITS_MODE,
+        "unit": os.path.relpath(path, base),
+        "target": target,
+        "status": "limit_exceeded",
+        "ms": 0,
+        "files": 0,
+        "lines": item["lines"],
+        "bytes": item["bytes"],
+        "exclusion": item["exclusion"],
+        "message": "supera 64 KiB o 5000 líneas",
+    }
+
+
 def analyse_sources(repo, files, language):
     result = {}
     for rel, path in files:
@@ -662,6 +808,87 @@ def aggregate_tiers(reference_single, repos):
             "migrableGlobalCoverage": migrable_global,
         }
     return result
+
+
+def ratio(part, whole):
+    return round(part / whole, 4) if whole else None
+
+
+def units_figures(rows):
+    evaluated = [(u, s) for u, s in rows if u["status"] == "ok"]
+    migrable = [(u, s) for u, s in evaluated if not u.get("exclusion")]
+    paired = [(u, s) for u, s in evaluated if s and s["status"] == "ok"]
+    paired_migrable = [(u, s) for u, s in paired if not u.get("exclusion")]
+
+    def totals(items, index):
+        return (
+            sum(pair[index].get("statementsTranslated", 0) for pair in items),
+            sum(pair[index].get("statements", 0) for pair in items),
+        )
+
+    translated, statements = totals(evaluated, 0)
+    migrable_translated, migrable_statements = totals(migrable, 0)
+    single_translated, single_statements = totals(paired, 1)
+    single_migrable_translated, single_migrable_statements = totals(paired_migrable, 1)
+    excluded = {}
+    for u, _ in evaluated:
+        if u.get("exclusion"):
+            entry = excluded.setdefault(u["exclusion"], {"files": 0, "statements": 0, "translated": 0})
+            entry["files"] += 1
+            entry["statements"] += u.get("statements", 0)
+            entry["translated"] += u.get("statementsTranslated", 0)
+    return {
+        "files": len(rows),
+        "excludedBySize": sum(1 for u, _ in rows if u["status"] == "limit_exceeded"),
+        "failed": sum(1 for u, _ in rows if u["status"] not in ("ok", "limit_exceeded")),
+        "evaluated": len(evaluated),
+        "statements": statements,
+        "translated": translated,
+        "coverage": ratio(translated, statements),
+        "migrableFiles": len(migrable),
+        "migrableStatements": migrable_statements,
+        "migrableTranslated": migrable_translated,
+        "migrableCoverage": ratio(migrable_translated, migrable_statements),
+        "excluded": excluded,
+        "crossUnitWarnings": sum(u.get("crossUnitWarnings", 0) for u, _ in evaluated),
+        "single": {
+            "files": len(paired),
+            "statements": single_statements,
+            "translated": single_translated,
+            "coverage": ratio(single_translated, single_statements),
+            "migrableFiles": len(paired_migrable),
+            "migrableStatements": single_migrable_statements,
+            "migrableTranslated": single_migrable_translated,
+            "migrableCoverage": ratio(single_migrable_translated, single_migrable_statements),
+        },
+    }
+
+
+def aggregate_units(records, repos, reference):
+    singles = {(r["repo"], r["unit"]): r for r in records if r["mode"] == "single" and r["target"] == reference}
+    rows = collections.defaultdict(list)
+    for r in records:
+        if r["mode"] == UNITS_MODE and r["target"] == reference:
+            rows[r["repo"]].append((r, singles.get((r["repo"], r["unit"]))))
+    if not rows:
+        return {}
+    info = {repo["name"]: repo for repo in repos}
+    by_repo = {}
+    tiers = collections.defaultdict(list)
+    for name, items in rows.items():
+        by_repo[name] = {"tier": tier_of(info[name]), **units_figures(items)}
+        tiers[tier_of(info[name])].extend(items)
+    everything = [pair for items in rows.values() for pair in items]
+    return {
+        "target": reference,
+        "byRepo": by_repo,
+        "byTier": {tier: units_figures(items) for tier, items in sorted(tiers.items())},
+        "total": units_figures(everything),
+        "byTarget": {
+            target: units_figures([(r, None) for r in records if r["mode"] == UNITS_MODE and r["target"] == target])
+            for target in sorted({r["target"] for r in records if r["mode"] == UNITS_MODE})
+        },
+    }
 
 
 def aggregate(records, sources, manifest, reference):
@@ -857,6 +1084,7 @@ def aggregate(records, sources, manifest, reference):
     return {
         "byRepo": by_repo,
         "byTier": aggregate_tiers(reference_single, repos),
+        "units": aggregate_units(records, repos, reference),
         "byTarget": {k: dict(v) for k, v in sorted(by_target.items())},
         "divergentAcrossTargets": divergent,
         "totals": {"files": total_files, "lines": total_lines, "byLanguage": dict(by_language)},
@@ -934,12 +1162,57 @@ def render_tiers(by_tier):
     return out
 
 
+def as_pct2(value):
+    return f"{100 * value:.2f} %" if value is not None else "-"
+
+
+def units_row(label, data):
+    single = data["single"]
+    return [
+        label, data["files"], data["excludedBySize"], data["failed"], data["evaluated"],
+        data["statements"], data["migrableStatements"],
+        as_pct2(data["migrableCoverage"]), as_pct2(data["coverage"]),
+        as_pct2(single["migrableCoverage"]), as_pct2(single["coverage"]), single["files"],
+    ]
+
+
+UNITS_HEADERS = ["", "archivos", "excluidos por tamaño", "fallidos", "evaluados", "sentencias evaluadas", "de ellas migrables", "migrable en proyecto", "total en proyecto", "migrable suelto", "total suelto", "evaluados también sueltos"]
+
+
+def render_units(units):
+    if not units:
+        return []
+    out = [f"## Delphi en modo proyecto por repo (cifra oficial, destino {units['target']})", ""]
+    out.append("Cada archivo evaluado se traduce una sola vez, dentro de su lote: hasta 12 archivos de la misma carpeta más la clausura de sus `uses` en el repo, con tope de 64 archivos. Los archivos que dan contexto y no son parte del corpus de archivo suelto no se cuentan. Cobertura = sentencias traducidas / sentencias evaluadas, global y no promedio por archivo. Migrable excluye los archivos de las reglas de `exclusion` (la unit completa, también si mezcla interfaz y lógica). Fallidos: el motor no produjo salida para el archivo. Excluidos por tamaño: más de 64 KiB o 5000 líneas, no se evalúan. Las columnas de archivo suelto usan los mismos archivos evaluados en proyecto.")
+    out.append("")
+    rows = [units_row(name, data) for name, data in units["byRepo"].items()]
+    rows += [units_row(f"**tier {tier}**", data) for tier, data in units["byTier"].items()]
+    rows.append(units_row("**total**", units["total"]))
+    out.append(md_table(["repo"] + UNITS_HEADERS[1:], rows))
+    out.append("")
+    out.append("Archivos evaluados excluidos de la cobertura migrable, por motivo (archivos, sentencias y sentencias traducidas):")
+    out.append("")
+    rows = []
+    for name, data in units["byRepo"].items():
+        detail = ", ".join(f"{k} {v['files']} ({v['statements']}, {v['translated']})" for k, v in sorted(data["excluded"].items()))
+        rows.append([name, detail or "-", data["crossUnitWarnings"]])
+    out.append(md_table(["repo", "excluidos", "avisos de tipos de otra unit"], rows))
+    out.append("")
+    out.append("Por destino (todos los archivos evaluados, sin cruzar con archivo suelto):")
+    out.append("")
+    rows = [[target, data["evaluated"], data["failed"], as_pct2(data["migrableCoverage"]), as_pct2(data["coverage"])] for target, data in units["byTarget"].items()]
+    out.append(md_table(["destino", "evaluados", "fallidos", "migrable en proyecto", "total en proyecto"], rows))
+    out.append("")
+    return out
+
+
 def render_report(summary, meta):
     out = []
     out.append("# Corpus real: reporte")
     out.append("")
     out.append(f"Motor `{meta['engineVersion']}` (imagen construida {meta['engineBuilt']}). Ejecutado {meta['startedAt']} en {meta['elapsedSeconds']} s. Destinos: {', '.join(meta['targets'])}. Referencia para tablas: `{meta['reference']}`. Timeout duro por unidad: {meta['timeoutSeconds']} s.")
     out.append("")
+    out.extend(render_units(summary.get("units")))
     out.append("## Por repositorio (modo archivo suelto)")
     out.append("")
     rows = []
@@ -1075,6 +1348,7 @@ def command_run(args):
     shutil.rmtree(workdir, ignore_errors=True)
     os.makedirs(workdir, exist_ok=True)
     tasks = []
+    records = []
     sources = {}
     inventory = {}
     for repo in manifest["repos"]:
@@ -1086,23 +1360,40 @@ def command_run(args):
         files = select_single(repo, args.corpus, manifest)
         sources[repo["name"]] = analyse_sources(repo, files, repo["language"])
         projects = expand_projects(repo, args.corpus, manifest) if not args.skip_projects else []
-        inventory[repo["name"]] = {"singleFiles": len(files), "projects": [{"name": p["name"], "files": len(p["files"])} for p in projects]}
+        units = None
+        if repo["language"] == "delphi" and not args.skip_units:
+            base = os.path.normpath(os.path.join(args.corpus, repo["name"]))
+            info, declared = units_inventory(base)
+            subjects = sorted(path for _, path in files if path in info)
+            units = (base, info, declared, units_plan(info, subjects), [p for p in subjects if not info[p]["fits"]])
+        inventory[repo["name"]] = {
+            "singleFiles": len(files),
+            "projects": [{"name": p["name"], "files": len(p["files"])} for p in projects],
+            "unitsBatches": len(units[3]) if units else 0,
+        }
         for target in targets:
             for rel, path in files:
                 tasks.append(("single", repo, rel, path, target))
             for project in projects:
                 tasks.append(("project", repo, project, None, target))
+            if units:
+                for batch in units[3]:
+                    tasks.append(("units", repo, (units[0], units[1], units[2], batch), None, target))
+                for path in units[4]:
+                    records.append(units_oversized(repo, units[0], units[1], path, target))
     print(f"{len(tasks)} tareas", file=sys.stderr)
-    records = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
         futures = []
         for kind, repo, unit, path, target in tasks:
             if kind == "single":
                 futures.append(pool.submit(single_task, repo, unit, path, target, timeout, repo["language"]))
+            elif kind == "units":
+                futures.append(pool.submit(units_task, repo, *unit, target, max(timeout, 60), workdir))
             else:
                 futures.append(pool.submit(project_task, repo, unit, target, max(timeout, 60), repo["language"], workdir))
         for index, future in enumerate(concurrent.futures.as_completed(futures), 1):
-            records.append(future.result())
+            result = future.result()
+            records.extend(result if isinstance(result, list) else [result])
             if index % 500 == 0:
                 print(f"{index}/{len(futures)}", file=sys.stderr)
         paths = {(repo["name"], unit): (repo, path) for kind, repo, unit, path, target in tasks if kind == "single"}
@@ -1146,6 +1437,58 @@ def command_run(args):
     else:
         print(out)
     shutil.rmtree(os.path.join(workdir, "in"), ignore_errors=True)
+
+
+def units_rows(document):
+    reference = document["meta"]["reference"]
+    tiers = {repo["name"]: repo["tier"] for repo in document["meta"]["repos"]}
+    return {
+        (r["repo"], r["unit"]): r
+        for r in document["records"]
+        if r["mode"] == UNITS_MODE and r["target"] == reference
+    }, tiers
+
+
+def command_compare(args):
+    before, tiers = units_rows(json.load(open(args.before)))
+    after, _ = units_rows(json.load(open(args.after)))
+    keys = sorted(set(before) & set(after))
+    groups = collections.defaultdict(list)
+    for key in keys:
+        groups[key[0]].append(key)
+        groups["*" + tiers[key[0]]].append(key)
+        groups["total"].append(key)
+    result = {}
+    for name, members in groups.items():
+        ok = [k for k in members if before[k]["status"] == "ok" and after[k]["status"] == "ok"]
+        old = units_figures([(before[k], None) for k in ok])
+        new = units_figures([(after[k], None) for k in ok])
+        entry = {
+            "files": len(members),
+            "comparable": len(ok),
+            "excludedBySize": sum(1 for k in members if after[k]["status"] == "limit_exceeded"),
+            "failedBefore": sum(1 for k in members if before[k]["status"] not in ("ok", "limit_exceeded")),
+            "failedAfter": sum(1 for k in members if after[k]["status"] not in ("ok", "limit_exceeded")),
+            "recovered": sum(1 for k in members if before[k]["status"] not in ("ok", "limit_exceeded") and after[k]["status"] == "ok"),
+            "regressed": sum(1 for k in members if before[k]["status"] == "ok" and after[k]["status"] != "ok"),
+            "before": {key: old[key] for key in ("statements", "translated", "coverage", "migrableStatements", "migrableTranslated", "migrableCoverage", "crossUnitWarnings")},
+            "after": {key: new[key] for key in ("statements", "translated", "coverage", "migrableStatements", "migrableTranslated", "migrableCoverage", "crossUnitWarnings")},
+        }
+        for key in ("coverage", "migrableCoverage"):
+            if entry["before"][key] is not None and entry["after"][key] is not None:
+                entry["after"][key + "Points"] = round(100 * (entry["after"][key] - entry["before"][key]), 2)
+        result[name] = entry
+    if args.json:
+        json.dump(result, open(args.json, "w"), ensure_ascii=False, indent=1)
+    rows = []
+    for name, e in sorted(result.items(), key=lambda item: (item[0].startswith("total"), item[0].startswith("*"), item[0])):
+        rows.append([
+            name, e["files"], e["excludedBySize"], e["failedBefore"], e["failedAfter"], e["recovered"], e["regressed"], e["comparable"],
+            as_pct2(e["before"]["migrableCoverage"]), as_pct2(e["after"]["migrableCoverage"]),
+            as_pct2(e["before"]["coverage"]), as_pct2(e["after"]["coverage"]),
+            e["before"]["crossUnitWarnings"], e["after"]["crossUnitWarnings"],
+        ])
+    print(md_table(["repo", "archivos", "excluidos por tamaño", "fallidos antes", "fallidos ahora", "recuperados", "regresiones", "comparables", "migrable antes", "migrable ahora", "total antes", "total ahora", "avisos antes", "avisos ahora"], rows))
 
 
 def same_failure(kind, signature, record):
@@ -1253,7 +1596,12 @@ def main():
     run.add_argument("--jobs", type=int, default=2)
     run.add_argument("--only", default="")
     run.add_argument("--skip-projects", action="store_true")
+    run.add_argument("--skip-units", action="store_true")
     run.add_argument("--tar", action="store_true")
+    compare = sub.add_parser("compare")
+    compare.add_argument("before")
+    compare.add_argument("after")
+    compare.add_argument("--json", default="")
     exec_count = sub.add_parser("exec")
     exec_count.add_argument("--manifest", required=True)
     exec_count.add_argument("--corpus", required=True)
@@ -1267,7 +1615,7 @@ def main():
     reduce.add_argument("--timeout", type=int, default=20)
     reduce.add_argument("--budget", type=int, default=600)
     args = parser.parse_args()
-    {"fetch-list": command_fetch_list, "run": command_run, "exec": command_exec, "reduce": command_reduce}[args.command](args)
+    {"fetch-list": command_fetch_list, "run": command_run, "compare": command_compare, "exec": command_exec, "reduce": command_reduce}[args.command](args)
 
 
 if __name__ == "__main__":
