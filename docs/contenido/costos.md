@@ -39,26 +39,64 @@ La misma pila en Oracle entra en los cupos Always Free. La infraestructura está
 
 ## AWS: estimación
 
-Corresponde al diseño de [despliegue en AWS](despliegue-cloud-aws.md), en us-east-1 y con un mes de uso bajo.
+Corresponde al diseño de [despliegue en AWS](despliegue-cloud-aws.md), en us-east-1, con la configuración por defecto del Terraform de `infra/terraform/` y un mes de uso bajo. Precios consultados el 2026-12-09 en la Price List API de AWS (archivos `current/us-east-1/index.json` de cada servicio, con la fecha de publicación de cada uno) y contrastados con la página de precios del servicio.
 
 Supuestos:
 
 - Todo encendido las 730 horas del mes, con el mínimo de tareas y de capacidad.
-- Tráfico bajo: menos de 50 GB de salida y unos pocos millones de peticiones.
-- Precios de lista de us-east-1 sin impuestos, plan de ahorro ni capa gratuita. No los verifiqué contra la calculadora de AWS a la fecha; las cifras están redondeadas y son aproximadas.
+- Tráfico bajo: 50 GB de salida y 3 millones de peticiones al mes.
+- Precios de lista sin impuestos, plan de ahorro ni capa gratuita.
+- El Terraform no crea NAT Gateway: el ALB es interno y las tareas salen por VPC endpoints, así que no hay IPv4 públicas que cobrar.
 
-| Componente | Configuración | USD al mes, aprox. |
+| Componente | Cantidad | Precio unitario | USD al mes |
+| --- | --- | --- | --- |
+| ECS Fargate ARM, API | 2 tareas de 1 vCPU y 2 GB: 2 x 730 h | 0,03238 USD por vCPU-hora y 0,00356 USD por GB-hora (0,0395 USD por tarea-hora) | 57,67 |
+| ECS Fargate ARM, worker | 1 tarea de 0,5 vCPU y 1 GB: 730 h (escala con la cola) | Los mismos (0,01975 USD por tarea-hora) | 14,42 |
+| Aurora MySQL Serverless v2 | 2 instancias de 0,5 ACU: 730 h; 10 GB; 10 millones de I/O | 0,12 USD por ACU-hora; 0,10 USD por GB-mes; 0,20 USD por millón de I/O | 90,60 |
+| ElastiCache Serverless Valkey | 100 MB mínimo facturable: 730 h; 50 millones de ECPU | 0,084 USD por GB-hora; 0,0023 USD por millón de ECPU | 6,25 |
+| Application Load Balancer | 730 h; 1 LCU de promedio | 0,0225 USD por hora; 0,008 USD por LCU-hora | 22,27 |
+| VPC endpoints de interfaz | 6 endpoints en 2 zonas: 12 x 730 h; 50 GB procesados | 0,01 USD por endpoint por zona y hora; 0,01 USD por GB | 88,10 |
+| NAT Gateway e IPv4 públicas | Ninguno en el diseño | 0,005 USD por hora por IPv4 pública, no aplica | 0,00 |
+| WAF | 1 ACL, 4 reglas; 3 millones de peticiones | 5 USD por ACL; 1 USD por regla; 0,60 USD por millón de peticiones | 10,80 |
+| CloudFront | 50 GB de salida; 3 millones de peticiones HTTPS | 0,085 USD por GB (primeros 10 TB); 0,01 USD por 10.000 peticiones HTTPS | 7,25 |
+| S3 | 1 GB; 100.000 GET | 0,023 USD por GB-mes; 0,004 USD por 10.000 GET | 0,06 |
+| CloudWatch | 3 GB de logs; 3 GB almacenados; 7 alarmas; 2 métricas propias | 0,50 USD por GB ingerido; 0,03 USD por GB-mes; 0,10 USD por alarma; 0,30 USD por métrica | 2,89 |
+| X-Ray | 500.000 trazas | 5 USD por millón de trazas | 2,50 |
+| Managed Prometheus | 105 millones de muestras (3 tareas, 200 series, cada 15 s); 1 GB | 0,90 USD por 10 millones de muestras; 0,03 USD por GB-mes | 9,49 |
+| Secrets Manager | 2 secretos; 10.000 llamadas | 0,40 USD por secreto; 0,05 USD por 10.000 llamadas | 0,85 |
+| ECR | 2 GB entre los 2 repositorios y la caché del ADOT | 0,10 USD por GB-mes | 0,20 |
+| Total | | | 313,35 |
+
+Fuentes, todas con precios de us-east-1 (entre paréntesis, la fecha de publicación del archivo de la Price List API):
+
+- Fargate: [precios de Fargate](https://aws.amazon.com/fargate/pricing/), oferta [`AmazonECS`](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/us-east-1/index.json) (2026-11-25).
+- Aurora: [precios de Aurora](https://aws.amazon.com/rds/aurora/pricing/), oferta [`AmazonRDS`](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/us-east-1/index.json) (2026-12-08). Es la configuración Standard (no I/O-Optimized).
+- Valkey: [precios de ElastiCache](https://aws.amazon.com/elasticache/pricing/), oferta [`AmazonElastiCache`](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonElastiCache/current/us-east-1/index.json) (2026-11-25). La página fija el mínimo de 100 MB por caché para Valkey.
+- ALB: [precios de Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/pricing/), oferta [`AWSELB`](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/us-east-1/index.json) (2026-11-25). La página no fija un mínimo de LCU; 1 es un supuesto.
+- VPC endpoints: [precios de PrivateLink](https://aws.amazon.com/privatelink/pricing/), oferta [`AmazonVPC`](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.json) (2026-12-04), usos `USE1-VpcEndpoint-Hours` y `USE1-VpcEndpoint-Bytes`. El endpoint gateway de S3 no se cobra. La página de PrivateLink no publica la tarifa horaria de us-east-1; solo la da la Price List API.
+- IPv4 públicas: [precios de VPC](https://aws.amazon.com/vpc/pricing/), oferta `AmazonVPC`, uso `USE1-PublicIPv4:InUseAddress`.
+- WAF: [precios de WAF](https://aws.amazon.com/waf/pricing/), oferta [`awswaf`](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/awswaf/current/us-east-1/index.json) (2026-12-03). Cada grupo administrado cuenta como una regla; la ACL de 4 reglas queda en el nivel base de 1.500 WCU.
+- CloudFront: [precios de CloudFront](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/), oferta [`AmazonCloudFront`](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudFront/current/index.json) (2026-10-19), usos `US-DataTransfer-Out-Bytes` y `US-Requests-Tier2-HTTPS`. La página indica que el tráfico del origen al borde no se cobra y no lista un cargo aparte por el VPC origin.
+- S3: [precios de S3](https://aws.amazon.com/s3/pricing/), oferta [`AmazonS3`](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.json) (2026-11-29).
+- CloudWatch: [precios de CloudWatch](https://aws.amazon.com/cloudwatch/pricing/), oferta [`AmazonCloudWatch`](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/us-east-1/index.json) (2026-12-08).
+- X-Ray: [precios de X-Ray](https://aws.amazon.com/xray/pricing/), oferta [`AWSXRay`](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSXRay/current/us-east-1/index.json) (2026-11-25).
+- Managed Prometheus: [precios de Managed Service for Prometheus](https://aws.amazon.com/prometheus/pricing/), oferta [`AmazonPrometheus`](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonPrometheus/current/us-east-1/index.json) (2026-10-14).
+- Secrets Manager: [precios de Secrets Manager](https://aws.amazon.com/secrets-manager/pricing/), oferta [`AWSSecretsManager`](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSecretsManager/current/us-east-1/index.json) (2026-11-25).
+- ECR: [precios de ECR](https://aws.amazon.com/ecr/pricing/), oferta [`AmazonECR`](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECR/current/us-east-1/index.json) (2026-12-03).
+
+Las cantidades de uso (I/O de Aurora, LCU, ECPU, logs, trazas, series de Prometheus, secretos y GB de imágenes) son supuestos de un mes de tráfico bajo, no mediciones; los precios unitarios sí vienen de AWS. Sumadas, esas filas pesan unos 23 USD, así que moverlas no cambia el orden de magnitud.
+
+Lo que más pesa es Aurora con dos instancias, los 12 VPC endpoints de interfaz y las dos tareas del API. AWS anunció que desde el 2027-02-01 el WAF deja de cobrar ACL y reglas, incluye los grupos administrados base y cobra 0,60 USD por millón de peticiones más 0,01 USD por hora por recurso protegido: con este diseño serían unos 9,10 USD en lugar de 10,80.
+
+### Ambiente de pruebas
+
+Con `aurora_instances = 1` y `api_desired_count = 1` (el resto, como en `qa.tfvars.example`), y los mismos supuestos de tráfico, cambian tres filas:
+
+| Componente | Cambio | USD al mes |
 | --- | --- | --- |
-| ECS Fargate, API | 2 tareas ARM de 1 vCPU y 2 GB | 58 |
-| ECS Fargate, worker | 1 tarea ARM de 0,5 vCPU y 1 GB (escala con la cola) | 15 |
-| Aurora MySQL Serverless v2 (RDS) | Escritor y lector en 0,5 ACU cada uno, más almacenamiento | 90 |
-| ElastiCache Serverless Valkey | Mínimo facturable | 6 |
-| Application Load Balancer | Una hora de ALB más LCU bajas | 22 |
-| NAT Gateway | Uno, con poco tráfico | 35 |
-| IPv4 públicas | ALB en 2 zonas y NAT | 11 |
-| WAF | Una ACL con 4 reglas | 10 |
-| CloudFront y S3 | Front estático | 2 |
-| CloudWatch, X-Ray, Managed Prometheus, Secrets Manager, ECR | Retención de 30 días, 2 secretos, 2 repos | 15 |
-| Total | | 260 aprox. |
+| Fargate, API | 1 tarea en lugar de 2 | 28,84 |
+| Aurora | 1 instancia de 0,5 ACU: 43,80 de cómputo, 1,00 de almacenamiento, 2,00 de I/O | 46,80 |
+| Managed Prometheus | 2 tareas: 70 millones de muestras | 6,34 |
+| Total | Las demás filas no cambian | 237,57 |
 
-Lo que más pesa es Aurora con dos instancias, el NAT y las dos tareas del API. En un ambiente de pruebas con un solo nodo de Aurora, una tarea de API y VPC endpoints en lugar del NAT, el total baja a unos 130 USD al mes. Con carga real, el costo crece sobre todo por las tareas del worker, que escalan hasta 10, y por las ACU de Aurora.
+Los VPC endpoints son casi la mitad de ese total. El ALB exige dos subredes, así que los endpoints también quedan en dos zonas; quitar los endpoints de `xray` y `aps-workspaces`, y con ellos esa telemetría, ahorraría unos 29 USD solo en endpoints. Con carga real, el costo crece sobre todo por las tareas del worker, que escalan hasta 10, y por las ACU de Aurora.
