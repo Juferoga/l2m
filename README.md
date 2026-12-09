@@ -66,7 +66,7 @@ git clone https://github.com/Juferoga/l2m.git && cd l2m
 docker compose --profile app up -d --build
 ```
 
-La primera vez compila las imágenes (unos minutos). Cuando `docker compose ps` muestre `api`, `worker` y `front` arriba:
+La primera vez compila las imágenes (unos minutos). El API tarda unos segundos más en arrancar: la app está lista cuando http://localhost:8080/health responde `UP`.
 
 | URL | Qué es |
 | --- | --- |
@@ -85,7 +85,7 @@ Si algo no arranca:
 | --- | --- |
 | La página pide iniciar sesión con Google | La imagen del front es anterior a la 1.7.0: `docker compose --profile app up -d --build` |
 | `port is already allocated` | Otro servicio usa el puerto: `L2M_API_PORT=18080 docker compose --profile app up -d` |
-| El API se reinicia | MySQL aún no está listo la primera vez; espera un minuto o revisa `docker compose logs api` |
+| La app muestra error 502 o «sin conexión» | El API aún está arrancando; espera a que http://localhost:8080/health responda o revisa `docker compose logs api` |
 
 Para probar el login real con Google en local hace falta un cliente OAuth propio: pon `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` y `ADMIN_EMAILS` en `~/.config/l2m/secrets.env` y corre `deploy/local/login.sh` (queda en http://localhost:4180; ver [Autenticación](docs/contenido/autenticacion.md)).
 
