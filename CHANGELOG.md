@@ -2,12 +2,28 @@
 
 Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/). La versión del motor (`worker/Cargo.toml`) es aparte y va en cada entrada.
 
-## [Unreleased]
+## [1.5.0] - 2026-12-08
+
+Motor 3.4.0. Versión que cierra las brechas más grandes que midió el corpus en la 1.4.0: las colecciones y los tipos de la RTL de Delphi, las operaciones de bits y los `REDEFINES` con `PIC` editada, que eran 3818 de los 4022 avisos `COBOL-REDEFINES`. El servicio Java generado pasa a ser reentrante. Equivalencia 120/120 por archivo y 35/35 por proyecto. Pruebas: API 416, worker 378 y 57 ignoradas, front 431. Corpus con el motor 3.4.0: cobertura global de sentencias COBOL 0,879 (antes 0,839), Delphi 0,353 en los repos difíciles (antes 0,340) y 0,264 en el tier de negocio (antes 0,258); 0 pánicos y 0 timeouts en 25 repos.
 
 ### Añadido
 
-- Copias públicas sin login de los cinco dashboards de Grafana (`l2m-publico-*`), sin variables y sin paneles que identifiquen usuarios: logs, trazas, redes /24, User-Agent y rutas crudas. `importar.sh --ocultar-publicos` las apaga y `--mostrar-publicos` las vuelve a activar.
-- Delphi: operaciones de bits sobre enteros (`and`, `or`, `xor`, `not`, `shl`, `shr`) con la semántica de Free Pascal en los cinco destinos ([#289](https://github.com/Juferoga/l2m/issues/289)).
+- Motor Delphi y Free Pascal:
+  - `TObject`, `TStrings` y `TStringList` de la RTL como clases conocidas ([#271](https://github.com/Juferoga/l2m/issues/271)), y `TList<T>`, `TObjectList<T>` y `TDictionary<K,V>` de `Generics.Collections` ([#272](https://github.com/Juferoga/l2m/issues/272)), con la colección nativa de cada destino y la semántica de Free Pascal 3.2.2 ([#285](https://github.com/Juferoga/l2m/pull/285)).
+  - `TBytes`, `TDateTime`, `TDate`, `TTime` y `TGUID`, con `EncodeDate`, `DecodeDate`, `DaysBetween`, `IncDay`, `FormatDateTime` con formato literal, `CreateGUID` y `GUIDToString` ([#273](https://github.com/Juferoga/l2m/issues/273), [#282](https://github.com/Juferoga/l2m/pull/282)).
+  - Operaciones de bits sobre enteros (`and`, `or`, `xor`, `not`, `shl`, `shr`) con la semántica de Free Pascal en los cinco destinos ([#289](https://github.com/Juferoga/l2m/issues/289), [#291](https://github.com/Juferoga/l2m/pull/291)).
+- Motor COBOL: `REDEFINES` cuyo redefinidor tiene `PIC` editada numérica, el registro completo como grupo que comparte el búfer y `REDEFINES` en `LOCAL-STORAGE` ([#274](https://github.com/Juferoga/l2m/issues/274), [#283](https://github.com/Juferoga/l2m/pull/283)). Los avisos `COBOL-REDEFINES` del corpus bajan de 4022 a 175.
+- Ejemplos de proyecto, fase 2: seis proyectos de la casa (entran `transferencias-cobol`, `despacho-cobol`, `calculo-cobol` y el nuevo `cuentas-delphi`) y doce del corpus, el máximo del catálogo ([#250](https://github.com/Juferoga/l2m/issues/250), [#286](https://github.com/Juferoga/l2m/pull/286)). `cuentas-delphi` y `contador-cobol` entran al arnés de equivalencia por proyecto.
+- Copias públicas sin login de los cinco dashboards de Grafana (`l2m-publico-*`), sin variables y sin paneles que identifiquen usuarios: logs, trazas, redes /24, User-Agent y rutas crudas. `importar.sh --ocultar-publicos` las apaga y `--mostrar-publicos` las vuelve a activar ([#284](https://github.com/Juferoga/l2m/pull/284)).
+
+### Cambiado
+
+- Java: el bean de Spring queda sin estado mutable. La WORKING-STORAGE, los archivos abiertos y el estado SQL viven en una `Execution` por llamada, y en modo proyecto una unidad de ejecución (`runUnit`) conserva la WORKING-STORAGE del programa llamado entre `CALL` de la misma ejecución ([#255](https://github.com/Juferoga/l2m/issues/255), [#279](https://github.com/Juferoga/l2m/pull/279)).
+- CI más rápido: caché de Go precompilada en `ignoradas`, `fmt`, `clippy` y `audit` en un job aparte y la capa de dependencias de las imágenes independiente de la versión del paquete. Un PR del motor baja de 4,6–5,2 min a unos 2,7–3 min ([#275](https://github.com/Juferoga/l2m/issues/275), [#277](https://github.com/Juferoga/l2m/pull/277)).
+
+### Corregido
+
+- Rust en modo proyecto: los `CALL` anidados (A→C y A→B→C) comparten la misma instancia del programa llamado y ven su WORKING-STORAGE, como en GnuCOBOL ([#280](https://github.com/Juferoga/l2m/issues/280), [#287](https://github.com/Juferoga/l2m/pull/287)).
 
 ## [1.4.1] - 2026-12-08
 
@@ -187,7 +203,7 @@ Primera versión pública. Motor 3.0.5. Pruebas: API 294, worker 126, front 183.
 - Observabilidad con Alloy hacia Grafana Cloud, dashboards y alertas como código.
 - Imágenes `ghcr.io/juferoga/l2m-api`, `l2m-worker` y `l2m-front` para `linux/amd64` y `linux/arm64`.
 
-[Unreleased]: https://github.com/Juferoga/l2m/compare/v1.4.1...HEAD
+[1.5.0]: https://github.com/Juferoga/l2m/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/Juferoga/l2m/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/Juferoga/l2m/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Juferoga/l2m/compare/v1.2.0...v1.3.0
