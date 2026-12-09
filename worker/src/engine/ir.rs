@@ -672,6 +672,7 @@ impl PartialEq for Todo {
 pub enum UnOp {
     Neg,
     Not,
+    BitNot,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -691,6 +692,11 @@ pub enum BinOp {
     Ge,
     And,
     Or,
+    BitAnd,
+    BitOr,
+    BitXor,
+    Shl,
+    Shr,
 }
 
 impl BinOp {
@@ -970,7 +976,7 @@ impl Expr {
                 .clone()
                 .unwrap_or(Type::Unknown),
             Self::Unary(UnOp::Not, _) => Type::Bool,
-            Self::Unary(UnOp::Neg, inner) => inner.ty(program),
+            Self::Unary(UnOp::Neg | UnOp::BitNot, inner) => inner.ty(program),
             Self::Binary(op, left, right) => {
                 if op.is_comparison() || op.is_logical() {
                     return Type::Bool;
@@ -979,7 +985,10 @@ impl Expr {
                 let rt = right.ty(program);
                 match op {
                     BinOp::Add if lt == Type::Str || rt == Type::Str => Type::Str,
-                    BinOp::Add | BinOp::Sub => join_numeric(lt, rt),
+                    BinOp::Add | BinOp::Sub | BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor => {
+                        join_numeric(lt, rt)
+                    }
+                    BinOp::Shl | BinOp::Shr => lt,
                     BinOp::Mul => match (&lt, &rt) {
                         (Type::Decimal(_), _) | (_, Type::Decimal(_)) => {
                             Type::Decimal((lt.scale() + rt.scale()).min(UNBOUNDED_SCALE))

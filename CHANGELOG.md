@@ -7,6 +7,7 @@ Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelo
 ### Añadido
 
 - Copias públicas sin login de los cinco dashboards de Grafana (`l2m-publico-*`), sin variables y sin paneles que identifiquen usuarios: logs, trazas, redes /24, User-Agent y rutas crudas. `importar.sh --ocultar-publicos` las apaga y `--mostrar-publicos` las vuelve a activar.
+- Delphi: operaciones de bits sobre enteros (`and`, `or`, `xor`, `not`, `shl`, `shr`) con la semántica de Free Pascal en los cinco destinos ([#289](https://github.com/Juferoga/l2m/issues/289)).
 
 ## [1.4.1] - 2026-12-08
 

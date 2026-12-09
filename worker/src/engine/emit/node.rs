@@ -44,8 +44,12 @@ const RESERVED: &str = "
 
 const P_OR: u8 = 3;
 const P_AND: u8 = 4;
+const P_BOR: u8 = 5;
+const P_BXOR: u8 = 6;
+const P_BAND: u8 = 7;
 const P_EQ: u8 = 8;
 const P_REL: u8 = 9;
+const P_SHIFT: u8 = 10;
 const P_ADD: u8 = 11;
 const P_MUL: u8 = 12;
 const P_POW: u8 = 13;
@@ -1419,6 +1423,9 @@ impl Node<'_> {
             }
             Expr::Var(id) if self.program.views.contains_key(id) => self.read_storage(*id),
             Expr::Var(id) => atom(self.names.var(*id)),
+            Expr::Unary(UnOp::BitNot, inner) if self.ty(inner) != Type::Int => {
+                call("Number", vec![self.big_int(expr)])
+            }
             Expr::Unary(op, inner) => unary(*op, self.expr(inner), P_UNARY),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
@@ -1475,6 +1482,9 @@ impl Node<'_> {
                 let division = bin("/", P_MUL, Assoc::Left, self.expr(left), self.expr(right));
                 return call("Math.trunc", vec![division]);
             }
+            BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shl | BinOp::Shr => {
+                return self.bitwise(op, left, right, whole);
+            }
         };
         let mut l = self.as_float(left);
         let r = self.as_float(right);
@@ -1495,6 +1505,56 @@ impl Node<'_> {
             return bin(symbol, prec, assoc, l, r);
         }
         bin(symbol, prec, assoc, l, r)
+    }
+
+    fn bitwise(&mut self, op: BinOp, left: &Expr, right: &Expr, whole: &Expr) -> Code {
+        if self.ty(whole) != Type::Int {
+            return call("Number", vec![self.wide_bits(op, left, right)]);
+        }
+        let (symbol, prec) = bit_symbol(op);
+        let code = bin(symbol, prec, Assoc::Left, self.expr(left), self.expr(right));
+        if op == BinOp::Shr {
+            bin("|", P_BOR, Assoc::Left, code, atom("0"))
+        } else {
+            code
+        }
+    }
+
+    fn big_int(&mut self, expr: &Expr) -> Code {
+        match expr {
+            Expr::Int(value) => atom(format!("{value}n")),
+            Expr::Binary(
+                op @ (BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shl | BinOp::Shr),
+                left,
+                right,
+            ) if self.ty(expr) != Type::Int => self.wide_bits(*op, left, right),
+            Expr::Unary(UnOp::BitNot, inner) if self.ty(inner) != Type::Int => {
+                un("~", P_UNARY, self.big_int(inner))
+            }
+            _ => call("BigInt", vec![self.expr(expr)]),
+        }
+    }
+
+    fn wide_bits(&mut self, op: BinOp, left: &Expr, right: &Expr) -> Code {
+        let l = self.big_int(left);
+        if !matches!(op, BinOp::Shl | BinOp::Shr) {
+            let (symbol, prec) = bit_symbol(op);
+            return bin(symbol, prec, Assoc::Left, l, self.big_int(right));
+        }
+        let count = match right {
+            Expr::Int(value) => atom(format!("{}n", value & 63)),
+            _ => call(
+                "BigInt",
+                vec![bin("&", P_BAND, Assoc::Left, self.expr(right), atom("63"))],
+            ),
+        };
+        let shifted = if op == BinOp::Shl {
+            bin("<<", P_SHIFT, Assoc::Left, l, count)
+        } else {
+            let unsigned = call("BigInt.asUintN", vec![atom("64"), l]);
+            bin(">>", P_SHIFT, Assoc::Left, unsigned, count)
+        };
+        call("BigInt.asIntN", vec![atom("64"), shifted])
     }
 
     fn builtin(&mut self, builtin: Builtin, args: &[Expr]) -> Code {
@@ -1797,3 +1857,13 @@ const SQL_SYNTAX: [&str; 12] = [
     "sqlInt({value})",
     "sqlText({value}, {width})",
 ];
+
+fn bit_symbol(op: BinOp) -> (&'static str, u8) {
+    match op {
+        BinOp::BitAnd => ("&", P_BAND),
+        BinOp::BitOr => ("|", P_BOR),
+        BinOp::BitXor => ("^", P_BXOR),
+        BinOp::Shl => ("<<", P_SHIFT),
+        _ => (">>>", P_SHIFT),
+    }
+}

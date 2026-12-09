@@ -44,6 +44,9 @@ const P_OR: u8 = 1;
 const P_AND: u8 = 2;
 const P_NOT: u8 = 3;
 const P_CMP: u8 = 4;
+const P_BOR: u8 = 5;
+const P_BXOR: u8 = 6;
+const P_BAND: u8 = 7;
 const P_ADD: u8 = 9;
 const P_MUL: u8 = 10;
 const P_UNARY: u8 = 11;
@@ -90,6 +93,7 @@ struct Python<'a> {
     rtl: BTreeSet<Rtl>,
     collections: BTreeSet<crate::engine::colecciones::Kind>,
     int_div: bool,
+    bits: bool,
     caught: Vec<String>,
 }
 
@@ -245,6 +249,7 @@ impl<'a> Python<'a> {
             rtl: BTreeSet::new(),
             collections: BTreeSet::new(),
             int_div: false,
+            bits: false,
             caught: Vec::new(),
         }
     }
@@ -311,6 +316,10 @@ impl Python<'_> {
         if self.int_div {
             self.w.blanks(2);
             self.w.source(rtl::INT_DIV);
+        }
+        if self.bits {
+            self.w.blanks(2);
+            self.w.source(rtl::BITS);
         }
         self.collections
             .extend(super::colecciones::declared_kinds(self.program));
@@ -1282,6 +1291,7 @@ impl Python<'_> {
             Expr::Index(id, idx) => self.element(*id, idx),
             Expr::Unary(UnOp::Neg, inner) => un("-", P_UNARY, self.expr(inner)),
             Expr::Unary(UnOp::Not, inner) => un("not ", P_NOT, self.expr(inner)),
+            Expr::Unary(UnOp::BitNot, inner) => un("~", P_UNARY, self.expr(inner)),
             Expr::Binary(op, left, right) => self.binary(*op, left, right, expr),
             Expr::Call(id, args) => self.call(*id, args),
             Expr::Builtin(builtin, args) => self.builtin(*builtin, args),
@@ -1364,6 +1374,20 @@ impl Python<'_> {
             BinOp::IntDiv => ("//", P_MUL, Assoc::Left),
             BinOp::Mod => ("%", P_MUL, Assoc::Left),
             BinOp::Pow => ("**", P_POW, Assoc::Right),
+            BinOp::BitAnd => ("&", P_BAND, Assoc::Left),
+            BinOp::BitOr => ("|", P_BOR, Assoc::Left),
+            BinOp::BitXor => ("^", P_BXOR, Assoc::Left),
+            BinOp::Shl | BinOp::Shr => {
+                self.bits = true;
+                let name = if op == BinOp::Shl {
+                    "_rtl_shl"
+                } else {
+                    "_rtl_shr"
+                };
+                let width = if lt == Type::Int { "32" } else { "64" };
+                let (l, r) = (self.expr(left), self.expr(right));
+                return call(name, vec![l, r, atom(width)]);
+            }
         };
         let mut l = self.operand(left, decimal);
         let r = self.operand(right, decimal);
