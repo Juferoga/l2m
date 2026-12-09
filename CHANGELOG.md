@@ -2,6 +2,16 @@
 
 Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/). La versión del motor (`worker/Cargo.toml`) es aparte y va en cada entrada.
 
+## [Unreleased]
+
+### Añadido
+
+- Delphi: clases, tipos y rutinas entre units del proyecto. Los archivos que comparten clases, records o interfaces se bajan juntos a un solo programa, con herencia y métodos redefinidos entre units, un orden de `initialization` como el de Free Pascal y la clase `Exception` creada una sola vez por grupo; las units que solo ofrecen rutinas, constantes o alias siguen siendo un módulo propio ([#290](https://github.com/Juferoga/l2m/issues/290), [#295](https://github.com/Juferoga/l2m/pull/295)). El ejemplo `cuentas-delphi` reparte ahora sus clases en cuatro units.
+
+### Corregido
+
+- Rust: la llamada desde un método a una rutina de otra unit con variables globales, o a una rutina del programa que las usa, deja un `DELPHI-CLASS` en la línea de la llamada. Antes la unit se llamaba sobre una instancia nueva y el resultado cambiaba sin avisar ([#290](https://github.com/Juferoga/l2m/issues/290), [#295](https://github.com/Juferoga/l2m/pull/295)).
+
 ## [1.5.0] - 2026-12-08
 
 Motor 3.4.0. Versión que cierra las brechas más grandes que midió el corpus en la 1.4.0: las colecciones y los tipos de la RTL de Delphi, las operaciones de bits y los `REDEFINES` con `PIC` editada, que eran 3818 de los 4022 avisos `COBOL-REDEFINES`. El servicio Java generado pasa a ser reentrante. Equivalencia 120/120 por archivo y 35/35 por proyecto. Pruebas: API 416, worker 378 y 57 ignoradas, front 431. Corpus con el motor 3.4.0: cobertura global de sentencias COBOL 0,879 (antes 0,839), Delphi 0,353 en los repos difíciles (antes 0,340) y 0,264 en el tier de negocio (antes 0,258); 0 pánicos y 0 timeouts en 25 repos.

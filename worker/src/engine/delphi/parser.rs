@@ -540,6 +540,7 @@ impl<'a> Parser<'a> {
             self.expect_sym(";")?;
             program.uses.extend(self.uses()?);
             self.declarations(&mut program.decls, &mut program.routines, false)?;
+            program.interface_decls = program.decls.len();
             if is_library && self.eat("end") {
                 self.expect_sym(".")?;
                 program.body = Some(Vec::new());
@@ -569,12 +570,31 @@ impl<'a> Parser<'a> {
             program.uses.extend(self.uses()?);
             let mut headers = Vec::new();
             self.declarations(&mut program.decls, &mut headers, true)?;
+            program.interface_decls = program.decls.len();
+            for decl in &program.decls {
+                match decl {
+                    Decl::Type { name, def, .. } => {
+                        program.public_types.push(name.to_ascii_lowercase());
+                        if let TypeDef::Enum(values) = def {
+                            program
+                                .public_values
+                                .extend(values.iter().map(|(name, _)| name.to_ascii_lowercase()));
+                        }
+                    }
+                    Decl::Const { name, .. } => {
+                        program.public_values.push(name.to_ascii_lowercase())
+                    }
+                    Decl::Var { names, .. } => program
+                        .public_values
+                        .extend(names.iter().map(|name| name.to_ascii_lowercase())),
+                }
+            }
             program.interface = headers
                 .iter()
                 .map(|routine| routine.name.to_ascii_lowercase())
                 .collect();
             self.expect("implementation")?;
-            program.uses.extend(self.uses()?);
+            program.implementation_uses.extend(self.uses()?);
             self.declarations(&mut program.decls, &mut program.routines, false)?;
             if self.eat("initialization") || self.eat("begin") {
                 let body = self.list(&["end", "finalization"])?;
@@ -591,6 +611,7 @@ impl<'a> Parser<'a> {
             return Ok(program);
         }
         self.declarations(&mut program.decls, &mut program.routines, false)?;
+        program.interface_decls = program.decls.len();
         if self.peek().is_none() {
             return Ok(program);
         }

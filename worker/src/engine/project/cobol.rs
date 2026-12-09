@@ -269,7 +269,7 @@ pub(crate) fn build(
             kind: Kind::Copybook,
             lines,
             tracker: None,
-            module: None,
+            modules: Vec::new(),
             book: None,
             extra: Vec::new(),
             failed: false,
@@ -591,7 +591,7 @@ pub(crate) fn build(
     let mut modules = Vec::new();
     for (index, module) in lowered.into_iter().enumerate() {
         if let Some(module) = module {
-            sources[parsed[index].source].module = Some(modules.len());
+            sources[parsed[index].source].modules.push(modules.len());
             modules.push(module);
         }
     }

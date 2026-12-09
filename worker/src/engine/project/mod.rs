@@ -1,5 +1,6 @@
 mod cobol;
 mod delphi;
+mod delphi_plan;
 mod layout;
 mod parallel;
 mod replacing;
@@ -141,7 +142,7 @@ pub(crate) struct SourceState {
     pub kind: Kind,
     pub lines: u64,
     pub tracker: Option<Tracker>,
-    pub module: Option<usize>,
+    pub modules: Vec<usize>,
     pub book: Option<String>,
     pub extra: Vec<Warning>,
     pub failed: bool,
