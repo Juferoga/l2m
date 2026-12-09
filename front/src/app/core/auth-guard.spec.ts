@@ -31,6 +31,17 @@ describe('guards', () => {
     expect(await run(authGuard, { user: 'anonymous', role: 'migrador', authenticated: false })).toBe('/ingresar?volver=%2Fhistorial');
   });
 
+  it('lets everyone in when the API runs without login', async () => {
+    const local: Me = { user: 'anonymous', role: 'migrador', authenticated: false, loginRequired: false };
+    expect(await run(authGuard, local)).toBe(true);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    expect(await run(guestGuard, local, { queryParamMap: convertToParamMap({}) } as ActivatedRouteSnapshot)).toBe('/migrar');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    expect(await run(authGuard, { ...local, loginRequired: true })).toBe('/ingresar?volver=%2Fhistorial');
+  });
+
   it('lets authenticated users through', async () => {
     expect(await run(authGuard, as('auditor'))).toBe(true);
   });

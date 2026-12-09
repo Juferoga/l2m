@@ -53,6 +53,7 @@ export class Shell {
 
   protected readonly home = this.auth.home;
   protected readonly name = this.auth.name;
+  protected readonly local = this.auth.local;
   protected readonly initials = computed(() => initials(this.name()));
 
   private readonly status = inject(SystemStatus);
