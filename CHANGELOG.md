@@ -2,11 +2,20 @@
 
 Los cambios de cada versión de Legacy2Modern. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/). La versión del motor (`worker/Cargo.toml`) es aparte y va en cada entrada.
 
-## [Unreleased]
+## [1.6.0] - 2026-12-09
+
+Motor 3.5.0. Versión que resuelve entre units de Delphi las clases, los records, las interfaces y las rutinas que antes llegaban como tipos opacos, y que pasa la cifra oficial de Delphi a la cobertura migrable en modo proyecto. Con el motor 3.5.0 la cobertura migrable de Delphi en modo proyecto sube de 35,47 % a 39,99 % sobre los mismos 1903 archivos del corpus (+4,52 puntos, 11 archivos recuperados y ninguno perdido) y los avisos de clases de otra unit bajan de 32585 a 13817. Equivalencia 120/120 por archivo y 40/40 por proyecto. Pruebas: API 416, worker 391 y 61 ignoradas, front 431. Corpus en archivo suelto sin cambios frente a la 1.5.0: cobertura global de sentencias COBOL 0,879, Delphi 0,353 en los repos difíciles y 0,264 en el tier de negocio; 0 pánicos y 0 timeouts en 25 repos.
 
 ### Añadido
 
-- Delphi: clases, tipos y rutinas entre units del proyecto. Los archivos que comparten clases, records o interfaces se bajan juntos a un solo programa, con herencia y métodos redefinidos entre units, un orden de `initialization` como el de Free Pascal y la clase `Exception` creada una sola vez por grupo; las units que solo ofrecen rutinas, constantes o alias siguen siendo un módulo propio ([#290](https://github.com/Juferoga/l2m/issues/290), [#295](https://github.com/Juferoga/l2m/pull/295)). El ejemplo `cuentas-delphi` reparte ahora sus clases en cuatro units.
+- Delphi: clases, tipos y rutinas entre units del proyecto. Los archivos que comparten clases, records o interfaces se bajan juntos a un solo programa, con herencia y métodos redefinidos entre units, un orden de `initialization` como el de Free Pascal y la clase `Exception` creada una sola vez por grupo; las units que solo ofrecen rutinas, constantes o alias siguen siendo un módulo propio ([#290](https://github.com/Juferoga/l2m/issues/290), [#295](https://github.com/Juferoga/l2m/pull/295)). El ejemplo `cuentas-delphi` reparte ahora sus clases en cuatro units y entra `herencia-units-delphi` al arnés de equivalencia por proyecto.
+- Corpus: el modo `units` de `tools/corpus` mide Delphi en modo proyecto, con la cobertura migrable como cifra oficial de Delphi (39,99 % con el motor 3.5.0), la total en proyecto y la de archivo suelto al lado. `make compare BEFORE=… AFTER=…` compara dos corridas sobre los archivos evaluados en ambas, con recuperados y regresiones. La serie `corpusProyecto` de `progreso.json` guarda estos puntos y la de archivo suelto (`corpus`) sigue igual ([#296](https://github.com/Juferoga/l2m/issues/296), [#298](https://github.com/Juferoga/l2m/pull/298)).
+- Documentación: arquitectura de Google Cloud con servicios gestionados (balanceador con Cloud Armor, Cloud Run, Cloud SQL para MySQL, Memorystore for Valkey), con su diagrama, la comparación de costos frente a la VM y AWS (402,65 USD al mes de mínimo y 223,60 en pruebas) y el Terraform de `infra/gcp-gestionado/`, validado y sin aplicar ([#299](https://github.com/Juferoga/l2m/pull/299)). Producción no cambia.
+
+### Cambiado
+
+- Estimación de costos de AWS con los precios unitarios oficiales de us-east-1 y cada fuente: 313,35 USD al mes con la configuración por defecto (antes 260) y 237,57 en el ambiente de pruebas reducido, alineada con el Terraform real ([#297](https://github.com/Juferoga/l2m/pull/297)).
+- `project-meta.json` del catálogo de ejemplos se regenera con las mediciones del motor 3.5.0: `dmvc-articles-crud` pasa de difícil a medio (0,37 a 0,66) y `cuentas-delphi` de básico a medio ([#296](https://github.com/Juferoga/l2m/issues/296), [#298](https://github.com/Juferoga/l2m/pull/298)).
 
 ### Corregido
 
@@ -213,6 +222,7 @@ Primera versión pública. Motor 3.0.5. Pruebas: API 294, worker 126, front 183.
 - Observabilidad con Alloy hacia Grafana Cloud, dashboards y alertas como código.
 - Imágenes `ghcr.io/juferoga/l2m-api`, `l2m-worker` y `l2m-front` para `linux/amd64` y `linux/arm64`.
 
+[1.6.0]: https://github.com/Juferoga/l2m/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/Juferoga/l2m/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/Juferoga/l2m/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/Juferoga/l2m/compare/v1.3.0...v1.4.0
