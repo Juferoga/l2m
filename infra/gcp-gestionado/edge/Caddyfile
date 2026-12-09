@@ -1,0 +1,117 @@
+{
+	auto_https off
+	admin off
+	servers {
+		trusted_proxies static 130.211.0.0/22 35.191.0.0/16
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+(csp_front) {
+	header ?Content-Security-Policy "default-src 'self'; script-src 'self' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://legacy2modern.goatcounter.com; font-src 'self'; connect-src 'self' https://legacy2modern.goatcounter.com; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+}
+
+(a_front) {
+	import csp_front
+	reverse_proxy 127.0.0.1:8080
+}
+
+:8000 {
+	log {
+		output stdout
+		format filter {
+			wrap json
+			request>remote_ip ip_mask {
+				ipv4 24
+				ipv6 48
+			}
+			request>client_ip ip_mask {
+				ipv4 24
+				ipv6 48
+			}
+			request>remote_port delete
+			request>uri regexp \?.* ""
+			request>headers>Referer regexp \?.* ""
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			request>headers>Proxy-Authorization delete
+			request>headers>X-Forwarded-For delete
+			request>headers>X-Real-Ip delete
+			resp_headers>Set-Cookie delete
+			resp_headers>Location regexp \?.* ""
+			resp_headers>Content-Security-Policy delete
+		}
+	}
+
+	header {
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	@privado not path / /index.html /privacidad /og-image.png
+	header @privado X-Robots-Tag "noindex, nofollow, noarchive, nosnippet"
+	encode zstd gzip
+
+	request_header -Remote-*
+	request_header -X-Auth-Request-*
+	request_header -X-Forwarded-User
+	request_header -X-Forwarded-Email
+	request_header -X-Forwarded-Preferred-Username
+	request_header -X-Forwarded-Groups
+
+	@publico path /favicon.ico /favicon.svg /robots.txt /og-image.png /apple-touch-icon.png
+	handle @publico {
+		import a_front
+	}
+
+	@publico_front path_regexp ^/(?:|index\.html|ingresar|privacidad|favicon\.(?:ico|svg)|media/[A-Za-z0-9_-]+\.(?:woff2?|ttf)|(?:main|chunk|polyfills|styles)-[A-Za-z0-9_-]{8}\.(?:js|css))$
+	handle @publico_front {
+		import a_front
+	}
+
+	handle /health {
+		reverse_proxy 127.0.0.1:8081
+	}
+
+	handle /oauth2/* {
+		reverse_proxy 127.0.0.1:4180 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle {
+		forward_auth 127.0.0.1:4180 {
+			uri /oauth2/auth
+			header_up X-Real-IP {remote_host}
+			copy_headers X-Auth-Request-Email>Remote-User X-Auth-Request-Preferred-Username>Remote-Name Authorization>X-Auth-Request-Id-Token
+
+			@unauthorized status 401
+			handle_response @unauthorized {
+				@api {
+					path /api /api/*
+					not path /api/docs /api/docs/*
+				}
+				handle @api {
+					header Content-Type application/json
+					header Cache-Control no-store
+					respond `{"error":"unauthenticated","message":"Inicia sesion para usar el API","details":[]}` 401
+				}
+				handle {
+					header Cache-Control no-store
+					redir * /oauth2/start?rd={http.request.uri.path} 302
+				}
+			}
+		}
+
+		handle /api/* {
+			request_body {
+				max_size 6MB
+			}
+			reverse_proxy 127.0.0.1:8081
+		}
+
+		handle {
+			import a_front
+		}
+	}
+}

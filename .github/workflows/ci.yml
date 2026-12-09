@@ -109,7 +109,7 @@ jobs:
             echo "worker=$(existe worker/Cargo.toml)"
             echo "front=$(existe front/package.json)"
             echo "equivalence=$(existe tools/equivalence/Makefile tools/legacy-runner/Dockerfile worker/Cargo.toml)"
-            echo "infra=$(existe infra/terraform infra/oracle infra/gcp)"
+            echo "infra=$(existe infra/terraform infra/oracle infra/gcp infra/gcp-gestionado)"
             echo "compose=$(existe docker-compose.yml deploy/vm/docker-compose.yml deploy/vm/docker-compose.heatwave.yml observability)"
           } | tee -a "$GITHUB_OUTPUT"
 
@@ -440,7 +440,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dir: [infra/terraform, infra/oracle, infra/gcp]
+        dir: [infra/terraform, infra/oracle, infra/gcp, infra/gcp-gestionado]
     defaults:
       run:
         working-directory: ${{ matrix.dir }}
