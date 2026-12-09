@@ -519,10 +519,16 @@ impl Layout {
                 path: naming.file.clone(),
                 content,
             });
-            outputs
-                .entry(module.path.clone())
-                .or_default()
-                .push(naming.file.clone());
+            for source in built
+                .sources
+                .iter()
+                .filter(|source| source.module == Some(index))
+            {
+                outputs
+                    .entry(source.path.clone())
+                    .or_default()
+                    .push(naming.file.clone());
+            }
             if module.entry {
                 entrypoint = naming.file.clone();
             }

@@ -373,6 +373,8 @@ pub struct Program {
     pub decls: Vec<Decl>,
     pub routines: Vec<Routine>,
     pub interface: Vec<String>,
+    pub public_types: Vec<String>,
+    pub public_values: Vec<String>,
     pub body: Option<Vec<Stmt>>,
     pub initialization: Option<Vec<Stmt>>,
     pub notes: Vec<(usize, String)>,

@@ -1,7 +1,7 @@
 BUILD ?= build
 FPC ?= fpc
 FPCFLAGS ?= -Mdelphi -v0
-SOURCES := banco.pas informes.pas tarifas.pas
+SOURCES := banco.pas cuentas.pas informes.pas tarifas.pas
 
 .PHONY: build run clean
 
