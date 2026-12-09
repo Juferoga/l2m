@@ -154,6 +154,7 @@ nav:
       - AWS: despliegue-cloud-aws.md
       - Oracle Always Free: despliegue-oracle.md
       - Google Cloud: despliegue-gcp.md
+      - Google Cloud gestionado: despliegue-gcp-gestionado.md
       - Despliegue continuo: despliegue-continuo.md
       - Costos: costos.md
   - Pruebas y calidad:

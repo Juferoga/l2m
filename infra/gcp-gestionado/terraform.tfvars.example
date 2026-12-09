@@ -1,0 +1,29 @@
+project_id  = "l2m-ejemplo-123456"
+region      = "us-central1"
+name_prefix = "l2m"
+environment = "gcp-gestionado"
+
+domain    = "migrador.example.com"
+image_tag = "1.6.0"
+
+google_oauth_client_id     = "000000000000-ejemplo.apps.googleusercontent.com"
+google_oauth_client_secret = "cambia-esto"
+admin_emails               = "admin@example.com"
+
+mailtrap_api_token = ""
+
+grafana_otlp_endpoint = "https://otlp-gateway-prod-us-central-0.grafana.net/otlp"
+grafana_instance_id   = "000000"
+grafana_otlp_token    = "glc_cambia-esto"
+
+app_min_instances = 2
+worker_instances  = 2
+
+db_tier                 = "db-custom-1-3840"
+db_high_availability    = true
+db_backup_retained_days = 7
+
+valkey_node_type     = "CUSTOM_PICO"
+valkey_replica_count = 1
+
+alert_email = "alertas@example.com"

@@ -1,0 +1,25 @@
+project_id  = "l2m-ejemplo-123456"
+region      = "us-central1"
+name_prefix = "l2m"
+environment = "gcp-pruebas"
+
+domain    = "pruebas.example.com"
+image_tag = "1.6.0"
+
+google_oauth_client_id     = "000000000000-ejemplo.apps.googleusercontent.com"
+google_oauth_client_secret = "cambia-esto"
+admin_emails               = "admin@example.com"
+
+grafana_otlp_endpoint = "https://otlp-gateway-prod-us-central-0.grafana.net/otlp"
+grafana_instance_id   = "000000"
+grafana_otlp_token    = "glc_cambia-esto"
+
+app_min_instances = 1
+app_max_instances = 3
+worker_instances  = 1
+
+db_high_availability   = false
+db_deletion_protection = false
+deletion_protection    = false
+
+valkey_replica_count = 0
