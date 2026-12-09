@@ -235,7 +235,7 @@ Las elecciones de arquitectura, con lo que se descartó y por qué.
 | Cola | Valkey Streams | Amazon SQS | Costo cero en Oracle; grupos de consumidores y reintentos suficientes para el volumen |
 | Consistencia | Patrón outbox, lease de 45 s e `Idempotency-Key` | Publicar directo a la cola | Prueba de caos con 0 trabajos perdidos y 0 duplicados |
 | Identidad | oauth2-proxy con Google, registro abierto y roles por admin | Authelia con usuarios en archivo; lista blanca de correos | Los evaluadores no comparten su correo por adelantado |
-| Nube | Una VM en Google Cloud, con Terraform también para Oracle Always Free | AWS con ECS, RDS y ElastiCache | Unos 59 USD al mes, cubiertos por el crédito de prueba, frente a unos 260 USD al mes en AWS; Oracle no tuvo capacidad A1 |
+| Nube | Una VM en Google Cloud, con Terraform también para Oracle Always Free | AWS con ECS, RDS y ElastiCache | Unos 59 USD al mes, cubiertos por el crédito de prueba, frente a unos 313 USD al mes en AWS; Oracle no tuvo capacidad A1 |
 | Acceso a la VM | Túnel de IAP en Google Cloud (OCI Bastion en Oracle), sin puerto 22 público | SSH directo | Sin superficie SSH expuesta a internet |
 | Correo | Mailtrap por outbox; las plantillas no traen píxel de rastreo, pero el *open tracking* de la cuenta sigue activo ([Correos](correos.md#privacidad)) | SMTP propio | Plan gratis con dominio verificado (DKIM y DMARC); entrega al menos una vez |
 | TLS | Intercambio híbrido X25519MLKEM768 | Solo X25519 | Tráfico grabado hoy no se descifra con un computador cuántico |
