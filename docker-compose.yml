@@ -18,7 +18,7 @@ services:
       - "127.0.0.1:4318:4318"
 
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
@@ -31,7 +31,7 @@ services:
       - "127.0.0.1:9090:9090"
 
   grafana:
-    image: grafana/grafana:13.3.2
+    image: grafana/grafana:13.4.0
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
@@ -66,7 +66,7 @@ services:
 
   valkey:
     <<: *logs
-    image: valkey/valkey:9.2.1-alpine
+    image: valkey/valkey:9.2.2-alpine
     command: ["valkey-server", "--save", "60", "1", "--appendonly", "yes", "--requirepass", "${VALKEY_PASSWORD:-l2m-local-dev}", "--maxmemory", "${VALKEY_MAXMEMORY:-512mb}", "--maxmemory-policy", "${VALKEY_MAXMEMORY_POLICY:-volatile-lru}"]
     ports:
       - "127.0.0.1:6379:6379"
@@ -195,7 +195,7 @@ services:
 
   alloy:
     <<: *logs
-    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    image: grafana/alloy:v1.22.1@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
