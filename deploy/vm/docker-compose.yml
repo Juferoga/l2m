@@ -199,7 +199,7 @@ services:
 
   alloy:
     <<: *hardening
-    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     command:
       - run
       - --server.http.listen-addr=127.0.0.1:12345
@@ -245,7 +245,7 @@ services:
   prometheus:
     <<: *hardening
     profiles: ["observabilidad-local"]
-    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=30d
@@ -258,7 +258,7 @@ services:
   grafana:
     <<: *hardening
     profiles: ["observabilidad-local"]
-    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     environment:
       GF_SERVER_ROOT_URL: https://${MIGRADOR_HOST}/grafana/
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
